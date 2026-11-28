@@ -1357,13 +1357,15 @@ def test_flet_runtime_tooling_and_native_extension_pins_stay_aligned() -> None:
     project = tomllib.loads((tasks.ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     runtime = next(item for item in project["project"]["dependencies"] if item.startswith("flet=="))
     version = runtime.removeprefix("flet==")
+    assert f"flet-secure-storage=={version}" in project["project"]["dependencies"]
     assert f"flet[all]=={version}" in project["dependency-groups"]["dev"]
     assert f"flet-mcp=={version}" in project["dependency-groups"]["dev"]
-    extension = tasks.ROOT / "extensions/finance-saf"
-    python = tomllib.loads((extension / "pyproject.toml").read_text(encoding="utf-8"))
-    assert runtime in python["project"]["dependencies"]
-    dart = (extension / "src/flutter/finance_saf/pubspec.yaml").read_text(encoding="utf-8")
-    assert f"  flet: {version}" in dart.splitlines()
+    for name in ("browser-history-bridge", "finance-saf", "notification-bridge", "popup-keyboard"):
+        extension = tasks.ROOT / "extensions" / name
+        python = tomllib.loads((extension / "pyproject.toml").read_text(encoding="utf-8"))
+        assert runtime in python["project"]["dependencies"], name
+        dart = extension / "src" / "flutter" / name.replace("-", "_") / "pubspec.yaml"
+        assert f"  flet: {version}" in dart.read_text(encoding="utf-8").splitlines(), dart
     locked = tomllib.loads((tasks.ROOT / "uv.lock").read_text(encoding="utf-8"))
     packages = {
         "flet",
@@ -1371,6 +1373,7 @@ def test_flet_runtime_tooling_and_native_extension_pins_stay_aligned() -> None:
         "flet-desktop",
         "flet-mcp",
         "flet-platform-assets",
+        "flet-secure-storage",
         "flet-web",
     }
     assert {

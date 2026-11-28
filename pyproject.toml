@@ -4,8 +4,8 @@ version = "0.4.23"
 description = "TextMoney: offline-first personal expense tracking"
 requires-python = ">=3.13"
 dependencies = [
-    "flet==1.1.2",
-    "flet-secure-storage==1.1.2",
+    "flet==1.1.4",
+    "flet-secure-storage==1.1.4",
     "httpx>=0.28.1,<0.29",
     "finance-saf==0.1.0",
     "notification-bridge==0.1.0",
@@ -27,8 +27,8 @@ popup-keyboard = { path = "extensions/popup-keyboard" }
 
 [dependency-groups]
 dev = [
-    "flet[all]==1.1.2",
-    "flet-mcp==1.1.2",
+    "flet[all]==1.1.4",
+    "flet-mcp==1.1.4",
     "invoke>=2.2,<3",
     "pytest>=8,<10",
     "ruff>=0.13,<1",

@@ -1,9 +1,9 @@
 # Flet and MCP
 
-The app pins Flet 1.1.2 and uses imperative controls with `ft.run(main)`.
+The app pins Flet 1.1.4 and uses imperative controls with `ft.run(main)`.
 Do not copy deprecated APIs or introduce `@ft.component`.
-Keep the runtime, `all` extras, MCP, and local SAF extension's Python and Dart
-dependencies aligned. Their pins and locked packages are checked by tests.
+Keep the runtime, `all` extras, MCP, Secure Storage, and local extensions' Python
+and Dart dependencies aligned. Tests check their pins and locked packages.
 Desktop startup restores the last normal window size and its normal, maximized,
 or full-screen state from device-local preferences before revealing the native
 window. Mobile preview keeps its 390-pixel launch width and does not restore
@@ -42,12 +42,12 @@ properties/events, Text/Image/Column/SafeArea, ScrollMode, RouteUrlStrategy, the
 hello-world example, and run/debug/build/serve/doctor commands. Documentation
 search returned no matches in this environment, so packaging details were
 cross-checked with installed 1.0.1 source and official publishing docs. The
-1.1.2 upgrade re-verified the dialog stack, keyboard listeners, text-field
-submission, and build CLI. Its MCP API index did not list `Theme.surfaces` or
-`ThemeSurfaces`; the installed 1.1.2 package confirmed both. Documentation
-search still returned no matches, so the 1.1.0 and 1.1.2 changes were checked
-against the official changelog. Re-verify after upgrades instead of treating
-this list as permanent API documentation.
+1.1.4 upgrade re-verified the dialog stack, keyboard listeners, text-field
+submission, accessibility features, theme surfaces, dropdown styles, and build
+CLI against the 1.1.4 MCP server and installed package. Its MCP API index
+lists `ThemeSurfaces`. The unqualified `Theme` lookup resolves to a component
+from another package, so `flet.Theme.surfaces` was verified against the installed
+1.1.4 source. Re-verify these APIs after upgrades.
 
 Flet packaging expects `src/assets`, while this repository maintains root
 `assets`. Invoke stages the copy. Hash routing is configured both for runtime
@@ -61,7 +61,7 @@ Sources: [Flet documentation](https://flet.dev/docs/),
 
 ## Reduced motion
 
-The device-local Motion setting defaults to System. Flet 1.1.2 exposes the
+The device-local Motion setting defaults to System. Flet 1.1.4 exposes the
 platform flags through `SemanticsService.get_accessibility_features()`. TextMoney
 reads the snapshot on startup, when selecting System, and during its normal
 five-second refresh while the client is connected and visible. It checks both
@@ -73,7 +73,7 @@ in either environment.
 
 Reduced motion skips app-controlled theme and Material page transitions, the
 main More menu and Settings section animations, and animated scrolling to
-revealed items. Flet 1.1.2 does not expose a duration for its native alert
+revealed items. Flet 1.1.4 does not expose a duration for its native alert
 dialog transitions. Full motion restores the app's defaults and leaves native
 OS accessibility behavior in place.
 
@@ -95,7 +95,7 @@ theme. The Add transaction button has a stronger native hover overlay and
 elevation, while retaining its gradient and existing touch and focus feedback.
 Mobile and mobile preview keep their previous behavior.
 
-Flet 1.1.2 does not expose a cursor setting for `NavigationRail` destinations.
+Flet 1.1.4 does not expose a cursor setting for `NavigationRail` destinations.
 Desktop layouts use native text buttons for the rail instead, retaining selection
 semantics, keyboard focus, and clipped button feedback. The rail and its buttons
 remain mounted during navigation to preserve keyboard focus. Mobile retains the
@@ -108,7 +108,7 @@ The stock Flet web client does not contain local extensions. Run
 or manifest change, then use `uv run inv run-web` or `uv run inv debug-web`.
 The build requires the Flutter SDK and the same web build dependencies as
 `uv run inv build-web`. It copies the compiled Flutter web client and restores
-Flet 1.1.2's unconfigured index, so the dynamic server can patch it for its
+Flet 1.1.4's unconfigured index, so the dynamic server can patch it for its
 WebSocket rather than start Pyodide. Invoke sets `FLET_WEB_PATH` to this client
 and refuses a missing or stale client. Python changes still hot reload.
 `uv run inv build-web` and `uv run inv serve-web` remain the separate static
@@ -141,26 +141,48 @@ can cancel the dialog after dismissing or selecting a search suggestion.
 If the popup extension's Python API changed, refresh its local wheel with
 `uv sync --locked --reinstall-package popup-keyboard` before running checks.
 
+## Flet 1.1.4 upgrade verification
+
+The runtime, CLI, desktop/web clients, platform assets, MCP, and local extension
+pins (`finance-saf`, `notification-bridge`, `browser-history-bridge`, and
+`popup-keyboard`) were upgraded together from 1.1.2 to 1.1.4, along with Flet
+Secure Storage. Android packaging uses `jni` `1.1.2` and `jni_flutter` `1.0.4+1`.
+
+Flet 1.1.4 namespaces preferences and secure storage for apps embedded with
+`FletApp`. TextMoney runs as a top-level app and continues to use its existing
+storage keys. See the [1.1.4 release notes](https://github.com/flet-dev/flet/releases/tag/v1.1.4).
+
+- `uv sync --locked --offline`, `uv run inv verify-flet`, and `uv run inv doctor`
+  passed with Flet 1.1.4 and Flutter 3.47.9.
+- `uv run inv test-popup-keyboard` resolved `flet` 1.1.4 in Flutter, passed
+  `flutter analyze`, and passed all 33 Dart tests.
+- `uv run inv check` passed translation validation, Ruff formatting and lint,
+  and Pyright. Pytest reported 2,920 passed and one native Windows test skipped.
+- The Linux AppImage built, passed structural validation, and started under
+  Xvfb. The verified artifact is `dist/linux/TextMoney-0.4.23-x86_64.AppImage`.
+- The Android build packaged Python and registered the extensions. Gradle
+  dependency resolution also failed in an isolated copy of Flutter's Gradle
+  project. A retry with dependency refresh reached script compilation, which
+  failed on unresolved references in Flutter's Gradle script. APK assembly and
+  payload verification remain blocked on the local Flutter/Gradle toolchain.
+- Web, Windows, macOS, iOS, Android device behavior, and interactive Linux
+  behavior remain unverified.
+
 ## Flet 1.1.2 upgrade verification
 
 The runtime, CLI, desktop/web clients, platform assets, MCP and local extension
-pins were upgraded together from 1.0.5. Flet 1.1.0 changes where Dart Material
-and Cupertino APIs are imported, but the local SAF extension uses neither
-library. Flet 1.1.0 changes seeded theme surfaces from tonal to neutral. The
-dark theme now explicitly keeps tonal surfaces to preserve the app's previous
-palette; the light theme already defines its surfaces explicitly. Flet 1.1.2
-fixes web reload/close errors while the app's `main()` is still running and
-reduces initial web font loading.
+pins were upgraded together from 1.0.5. Flet 1.1.0 changed the import paths for
+Dart Material and Cupertino APIs. The local SAF extension compiles without
+those imports. Flet 1.1.0 changed seeded theme surfaces from tonal to neutral.
+The dark theme explicitly kept tonal surfaces to preserve the app's previous
+palette. The light theme already defined its surfaces explicitly. Flet 1.1.2
+fixed web reload and close errors while `main()` was still running and reduced
+initial web font loading.
 
 - `uv sync --locked` and `uv run inv verify-flet` passed with 1.1.2.
-- `uv run inv check`: 2,225 passed, one native-Windows-only test skipped.
-- `uv run inv build-android` and `uv run inv check-beancount-apk` passed;
-  the APK is `build/apk/textmoney-0.4.9.apk`.
-- The SAF extension still compiles without importing the Material/Cupertino
-  Dart libraries affected by 1.1.0. Android runtime behavior and interactive
-  desktop/browser smoke tests were not run for this upgrade.
-
-Historical validation sections below retain their original versions.
+- `uv run inv check` reported 2,225 passed and one native Windows test skipped.
+- `uv run inv build-android` and `uv run inv check-beancount-apk` passed for
+  `build/apk/textmoney-0.4.9.apk`.
 
 ## Home balance cards
 
@@ -288,12 +310,12 @@ TextField client emits `submit` only with `shift_enter=True`: multiline and
 explicitly configured single-line fields use that event; other single-line fields
 use the focus-scoped listener. Input discovery
 follows Flet's dataclass control fields, excluding Python-only state.
-Flet 1.1.2 has no public programmatic button-click dispatch; the helper uses
+Flet 1.1.4 has no public programmatic button-click dispatch; the helper uses
 `button._trigger_event` and checks the active dialog stack. Regression tests
 exercise real sessions and protocol serialization; recheck these compatibility
 boundaries and actual keyboard delivery on a Flet upgrade.
 
-Flet 1.1.2's Material dropdown retains an internal Escape shortcut even after its
+Flet 1.1.4's Material dropdown retains an internal Escape shortcut even after its
 menu closes. The local popup keyboard extension uses a focus-scoped Flutter
 action dispatcher to forward only a **closed** menu's dismissal intent to the
 same listener's Escape handler. Open menus keep native Escape/Enter behavior.

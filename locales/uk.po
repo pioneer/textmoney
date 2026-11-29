@@ -2831,6 +2831,9 @@ msgstr "Оновити стан"
 msgid "ui.notification_settings_apps"
 msgstr "Програми для моніторингу"
 
+msgid "ui.notification_settings_apps_close"
+msgstr "Готово"
+
 msgid "ui.notification_settings_search"
 msgstr "Пошук установлених програм"
 

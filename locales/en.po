@@ -2825,6 +2825,9 @@ msgstr "Refresh status"
 msgid "ui.notification_settings_apps"
 msgstr "Apps to monitor"
 
+msgid "ui.notification_settings_apps_close"
+msgstr "Done"
+
 msgid "ui.notification_settings_search"
 msgstr "Search installed apps"
 

@@ -1,12 +1,15 @@
 import asyncio
 import sqlite3
+from collections.abc import Callable
+from contextlib import closing
 from datetime import date
 from pathlib import Path
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
 import pytest
-from form_controls import click_async
+from form_controls import click, click_async
 
 import app.ui.notification_settings as notification_settings
 from app.domain.notification_rules import Pattern, Rule
@@ -32,6 +35,8 @@ def _panel(store: NotificationStore) -> tuple[NotificationSettingsPanel, MagicMo
         return_value=(NotificationApp("bank.app", "Bank"), NotificationApp("other.app", "Other"))
     )
     page = MagicMock(spec=ft.Page)
+    page.platform = ft.PagePlatform.ANDROID
+    page.show_dialog.side_effect = lambda dialog: setattr(dialog, "open", True)
     return (
         NotificationSettingsPanel(
             page,
@@ -46,20 +51,33 @@ def _panel(store: NotificationStore) -> tuple[NotificationSettingsPanel, MagicMo
     )
 
 
+def _toggle_app(panel: NotificationSettingsPanel, app_id: str, value: bool) -> None:
+    checkbox = panel.app_rows[app_id][2]
+    checkbox.value = value
+    assert checkbox.on_change is not None
+    event = ft.Event(name="change", control=checkbox)
+    cast(Callable[[ft.Event[ft.Checkbox]], None], checkbox.on_change)(event)
+
+
 def test_settings_manual_setup_never_reads_notifications(tmp_path: Path) -> None:
     store = NotificationStore(tmp_path / "notifications.sqlite")
     try:
         panel, bridge = _panel(store)
         asyncio.run(panel.load())
         assert panel.permission.value == "notification_settings_connected"
+        assert panel.apps_dialog is None
+        click(panel.choose_apps)
+        assert panel.search not in panel.control.controls
+        assert panel.app_list not in panel.control.controls
+        assert panel.apps_dialog is not None and panel.apps_dialog.scrollable
         assert len(panel.app_list.controls) == 2
-        checkbox = panel.app_checkboxes["bank.app"]
-        event = MagicMock()
-        event.control.data = "bank.app"
-        event.control.value = True
-        panel._app_changed(event)
+        row, tile, checkbox = panel.app_rows["bank.app"]
+        assert row.content is tile and tile.leading is checkbox and tile.toggle_inputs
+        _toggle_app(panel, "bank.app", True)
         assert store.selected_apps() == ("bank.app",)
-        assert panel.app_checkboxes["bank.app"] is checkbox
+        assert panel.app_rows["bank.app"][0] is row
+        heading = panel.rules.controls[0]
+        assert isinstance(heading, ft.Text) and heading.value == "Bank"
         asyncio.run(panel._enable(MagicMock()))
         assert store.mode() == "manual"
         asyncio.run(panel._disable(MagicMock()))
@@ -67,6 +85,54 @@ def test_settings_manual_setup_never_reads_notifications(tmp_path: Path) -> None
         bridge.active.assert_not_awaited()
     finally:
         store.close()
+
+
+def test_app_picker_search_close_and_reopen_preserve_selection(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        panel, bridge = _panel(store)
+        asyncio.run(panel.load())
+        click(panel.choose_apps)
+        dialog = panel.apps_dialog
+        assert dialog is not None
+        old_search = panel.search
+        panel.search.value = " BANK.APP "
+        assert panel.search.on_change is not None
+        cast(Callable[[ft.Event[ft.TextField]], None], panel.search.on_change)(
+            ft.Event(name="change", control=panel.search)
+        )
+        assert panel.app_list.controls == [panel.app_rows["bank.app"][0]]
+        _toggle_app(panel, "bank.app", True)
+        click(cast(ft.TextButton, dialog.actions[0]))
+        cast(MagicMock, panel.page.pop_dialog).assert_called_once_with()
+        assert dialog.on_dismiss is not None
+        cast(Callable[[ft.Event[ft.AlertDialog]], None], dialog.on_dismiss)(
+            ft.Event(name="dismiss", control=dialog)
+        )
+        click(panel.choose_apps)
+        assert panel.apps_dialog is not dialog
+        assert panel.search is not old_search and not panel.search.value
+        assert len(panel.app_list.controls) == 2
+        assert panel.app_rows["bank.app"][2].value is True
+        bridge.active.assert_not_awaited()
+
+
+def test_app_picker_reports_selection_failure_and_restores_checkbox(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        panel, _bridge = _panel(store)
+        asyncio.run(panel.load())
+        click(panel.choose_apps)
+        monkeypatch.setattr(
+            store,
+            "set_app_selected",
+            MagicMock(side_effect=sqlite3.OperationalError("storage unavailable")),
+        )
+        _toggle_app(panel, "bank.app", True)
+        assert store.selected_apps() == ()
+        assert panel.app_rows["bank.app"][2].value is False
+        assert panel.app_status.visible
+        assert panel.app_status.value == "notification_settings_store_error"
 
 
 def test_settings_reports_listener_failure_without_false_connected_state(tmp_path: Path) -> None:
@@ -95,8 +161,8 @@ def test_settings_can_remove_uninstalled_sources_and_duplicate_disabled_rules(
         )
         panel, _bridge = _panel(store)
         asyncio.run(panel.load())
-        checkboxes = [item for item in panel.app_list.controls if isinstance(item, ft.Checkbox)]
-        assert any(item.data == "missing.app" and item.value for item in checkboxes)
+        click(panel.choose_apps)
+        assert panel.app_rows["missing.app"][2].value is True
         opened: list[NotificationRuleEditor] = []
         monkeypatch.setattr(NotificationRuleEditor, "open", lambda editor: opened.append(editor))
         event = MagicMock()
@@ -106,9 +172,7 @@ def test_settings_can_remove_uninstalled_sources_and_duplicate_disabled_rules(
         assert opened[0].name.value == "Declined"
         assert opened[0].enabled.value is False
         assert len(store.rules("missing.app")) == 1
-        event.control.data = "missing.app"
-        event.control.value = False
-        panel._app_changed(event)
+        _toggle_app(panel, "missing.app", False)
         assert store.selected_apps() == ()
     finally:
         store.close()

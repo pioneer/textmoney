@@ -63,10 +63,12 @@ class NotificationSettingsPanel:
         self.disable = ft.TextButton(on_click=self._disable)
         self.access_button = ft.TextButton(on_click=self._open_access)
         self.refresh = ft.TextButton(on_click=self._refresh)
-        self.search = ft.TextField(on_change=self._search_changed)
-        self.apps_heading = ft.Text(size=18)
-        self.app_list = ft.Column(spacing=0)
-        self.app_checkboxes: dict[str, ft.Checkbox] = {}
+        self.choose_apps = ft.TextButton(on_click=self._open_apps)
+        self.apps_dialog: ft.AlertDialog | None = None
+        self.search: ft.TextField
+        self.app_list: ft.Column
+        self.app_status: ft.Text
+        self.app_rows: dict[str, tuple[ft.MergeSemantics, ft.ListTile, ft.Checkbox]] = {}
         self.rules_heading = ft.Text(size=18)
         self.rules = ft.Column(spacing=8)
         self.clear = ft.TextButton(on_click=self._confirm_clear)
@@ -79,9 +81,7 @@ class NotificationSettingsPanel:
                 self.last_checked,
                 ft.Row([self.enable, self.disable, self.access_button, self.refresh], wrap=True),
                 self.status,
-                self.apps_heading,
-                self.search,
-                self.app_list,
+                self.choose_apps,
                 self.rules_heading,
                 self.rules,
                 ft.Row([self.clear, self.reset], wrap=True),
@@ -119,8 +119,7 @@ class NotificationSettingsPanel:
         self.disable.visible = self.store.mode() != "off"
         self.access_button.content = self.tr("notification_settings_access_button")
         self.refresh.content = self.tr("notification_settings_refresh")
-        self.apps_heading.value = self.tr("notification_settings_apps")
-        self.search.label = self.tr("notification_settings_search")
+        self.choose_apps.content = self.tr("notification_settings_apps")
         self.rules_heading.value = self.tr("notification_settings_rules")
         self.clear.content = self.tr("notification_settings_clear")
         self.reset.content = self.tr("notification_settings_reset")
@@ -129,35 +128,15 @@ class NotificationSettingsPanel:
             self.disable,
             self.access_button,
             self.refresh,
-            self.search,
+            self.choose_apps,
             self.clear,
             self.reset,
         ):
             control.disabled = self.busy
 
         selected = set(self.store.selected_apps())
-        known = {app.id for app in self.apps}
-        sources = list(self.apps) + [
-            NotificationApp(app_id, app_id) for app_id in sorted(selected - known)
-        ]
-        query = (self.search.value or "").strip().casefold()
-        matching = [app for app in sources if query in f"{app.name} {app.id}".casefold()]
-        checkboxes: list[ft.Control] = []
-        for app in matching[:100]:
-            if app.id not in self.app_checkboxes:
-                self.app_checkboxes[app.id] = ft.Checkbox(data=app.id, on_change=self._app_changed)
-            checkbox = self.app_checkboxes[app.id]
-            checkbox.label = f"{app.name} ({app.id})"
-            checkbox.value = app.id in selected
-            checkbox.disabled = self.busy
-            checkboxes.append(checkbox)
-        self.app_list.controls = checkboxes
-        if len(matching) > 100:
-            self.app_list.controls.append(ft.Text(self.tr("notification_settings_search_more")))
-        elif not matching:
-            self.app_list.controls.append(ft.Text(self.tr("notification_settings_apps_empty")))
-
-        names = {app.id: app.name for app in sources}
+        names = self._app_names(selected)
+        self._render_apps(names, selected)
         controls: list[ft.Control] = []
         for app_id in sorted(selected, key=lambda value: (names[value].casefold(), value)):
             controls.append(ft.Text(names[app_id], weight=ft.FontWeight.W_600))
@@ -260,11 +239,89 @@ class NotificationSettingsPanel:
     async def _open_access(self, event: ft.Event) -> None:
         await self._run(lambda: open_notification_access_settings(self.bridge))
 
-    def _search_changed(self, event: ft.Event) -> None:
+    def _open_apps(self, event: ft.Event) -> None:
+        if self.busy or self.apps_dialog is not None:
+            return
+        self.search = ft.TextField(
+            label=self.tr("notification_settings_search"), on_change=self._search_changed
+        )
+        self.app_status = ft.Text(color=ft.Colors.ERROR, selectable=True, visible=False)
+        self.app_list = ft.Column(spacing=0)
+
+        def close(_: ft.Event) -> None:
+            if dialog.open:
+                self.page.pop_dialog()
+
+        def dismissed(_: ft.Event) -> None:
+            self.apps_dialog = None
+            self.app_list.controls.clear()
+            self.app_rows.clear()
+
+        dialog = ft.AlertDialog(
+            modal=True,
+            scrollable=True,
+            title=self.tr("notification_settings_apps"),
+            inset_padding=ft.Padding.symmetric(horizontal=16, vertical=24),
+            content=ft.Column([self.search, self.app_status, self.app_list], width=420),
+            actions=[ft.TextButton(self.tr("notification_settings_apps_close"), on_click=close)],
+            on_dismiss=dismissed,
+        )
+        self.apps_dialog = dialog
         self.render()
+        show_dialog(self.page, dialog)
+
+    def _app_names(self, selected: set[str]) -> dict[str, str]:
+        names = {app.id: app.name for app in self.apps}
+        names.update((app_id, app_id) for app_id in sorted(selected - names.keys()))
+        return names
+
+    def _render_apps(self, names: dict[str, str], selected: set[str]) -> None:
+        dialog = self.apps_dialog
+        if dialog is None:
+            return
+        self.search.disabled = self.busy
+        self.app_status.value = self.tr(self.notice) if self.notice else ""
+        self.app_status.visible = bool(self.notice)
+        query = (self.search.value or "").strip().casefold()
+        matching = [
+            app_id for app_id, name in names.items() if query in f"{name} {app_id}".casefold()
+        ]
+        controls: list[ft.Control] = []
+        for app_id in matching[:100]:
+            if app_id not in self.app_rows:
+                checkbox = ft.Checkbox(data=app_id, on_change=self._app_changed)
+                tile = ft.ListTile(
+                    leading=checkbox,
+                    toggle_inputs=True,
+                    content_padding=0,
+                    shape=ft.RoundedRectangleBorder(radius=8),
+                )
+                self.app_rows[app_id] = (ft.MergeSemantics(content=tile), tile, checkbox)
+            row, tile, checkbox = self.app_rows[app_id]
+            name = names[app_id]
+            tile.title = name
+            tile.subtitle = app_id if name != app_id else None
+            tile.disabled = checkbox.disabled = self.busy
+            checkbox.value = app_id in selected
+            controls.append(row)
+        if len(matching) > 100:
+            controls.append(ft.Text(self.tr("notification_settings_search_more")))
+        elif not matching:
+            controls.append(ft.Text(self.tr("notification_settings_apps_empty")))
+        self.app_list.controls = controls
+        if dialog.open and dialog.parent is not None:
+            dialog.update()
+
+    def _search_changed(self, event: ft.Event) -> None:
+        if self.apps_dialog is not None and self.apps_dialog.open and event.control is self.search:
+            selected = set(self.store.selected_apps())
+            self._render_apps(self._app_names(selected), selected)
 
     def _app_changed(self, event: ft.Event[ft.Checkbox]) -> None:
-        if self.busy:
+        if self.busy or self.apps_dialog is None or not self.apps_dialog.open:
+            return
+        row = self.app_rows.get(event.control.data)
+        if row is None or row[2] is not event.control:
             return
         self.notice = None
         try:

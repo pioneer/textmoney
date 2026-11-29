@@ -424,7 +424,9 @@ No analytics or authentication is included.
 Notification imports are experimental on native Android. A device-local switch
 in Settings is off by default and reveals the import settings and Transactions
 inbox when enabled. Turning it off preserves the configured sources, rules and
-queue. The inbox is connected to the rule editor, optional AI consent and
+queue. **Apps to monitor** opens a searchable, scrollable source picker. Choices
+apply immediately, and the rules for selected apps appear in Settings. The inbox
+is connected to the rule editor, optional AI consent and
 reviewed journal saves. The bridge currently exposes only explicit
 active-notification checks; background delivery is not implemented. The local
 rule and queue store uses Android's no-backup directory, separately from the

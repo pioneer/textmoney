@@ -113,6 +113,14 @@ class NotificationInbox:
     def pending_count(self) -> int:
         return self.store.count(("pending", "saving"))
 
+    def focus_available(self) -> None:
+        if self.pending_count():
+            self.tab = "pending"
+            self.pages["pending"] = 0
+        elif self.store.count(("unmatched", "ignored", "uncertain")):
+            self.tab = "recent"
+            self.pages["recent"] = 0
+
     def render(self) -> None:
         self.title.value = self.tr("notification_inbox_title")
         self.check.content = self.tr("notification_inbox_check")
@@ -125,8 +133,14 @@ class NotificationInbox:
         self.old_history.disabled = self.check.disabled
         self.re_evaluate.content = self.tr("notification_recent_title")
         self.re_evaluate.disabled = self.busy
+        tab_counts = {
+            "pending": self.store.count(("pending", "saving")),
+            "recent": self.store.count(("unmatched", "ignored", "uncertain")),
+            "processed": self.store.count(("imported", "skipped", "expired", "cleared")),
+        }
         for tab, button in self.tabs.items():
-            button.content = self.tr(f"notification_inbox_tab_{tab}")
+            label = self.tr(f"notification_inbox_tab_{tab}")
+            button.content = f"{label} ({tab_counts[tab]})" if tab_counts[tab] else label
             button.disabled = self.busy or self.tab == tab
         if self.notice:
             self.status.value = self.tr(self.notice)
@@ -294,6 +308,7 @@ class NotificationInbox:
             self.notice = (
                 "notification_inbox_capacity" if result.capacity else "notification_inbox_checked"
             )
+            self.focus_available()
         except NotificationBridgeError as exc:
             logger.warning("Notification check failed (code=%s)", exc.code)
             self.notice = "notification_inbox_access_error"

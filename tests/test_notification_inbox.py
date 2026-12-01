@@ -78,6 +78,26 @@ def test_inbox_only_checks_on_command_and_counts_pending(tmp_path: Path) -> None
         store.close()
 
 
+def test_inbox_check_surfaces_unmatched_notifications_in_recent(tmp_path: Path) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    try:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        inbox, bridge, _review = _inbox(store)
+        bridge.active.return_value = (
+            IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid 5 EUR"),
+        )
+
+        asyncio.run(inbox._check(MagicMock()))
+
+        assert inbox.tab == "recent"
+        assert inbox.tabs["recent"].content == "notification_inbox_tab_recent (1)"
+        assert store.count(("unmatched",)) == 1
+        assert len(inbox.content.controls) == 1
+    finally:
+        store.close()
+
+
 def test_inbox_reports_access_failure_and_stale_skip(tmp_path: Path) -> None:
     store = NotificationStore(tmp_path / "notifications.sqlite")
     try:

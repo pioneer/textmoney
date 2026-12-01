@@ -238,6 +238,16 @@ def test_android_notification_composition_navigation_and_badge(
     assert view.current_screen == "settings"
     assert view.notification_section in view.settings_screen.controls
     assert view.notification_settings.help.value is not None
+    assert view.notification_settings_reveal
+    assert view.notification_section.key == ft.ScrollKey("notification-settings-section")
+    scroll = AsyncMock()
+    monkeypatch.setattr(view.body, "scroll_to", scroll)
+    asyncio.run(view._reveal_notification_settings(MagicMock(control=view.notification_section)))
+    scroll.assert_awaited_once_with(
+        scroll_key=view.notification_section.key,
+        duration=view.reveal_duration,
+    )
+    assert not view.notification_settings_reveal
     for label in ("nav_transactions", "notification_inbox_title", "notification_inbox_check"):
         assert view.tr(label) in view.notification_settings.help.value
     click(view.notification_settings.open_transactions)

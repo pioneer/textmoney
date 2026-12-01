@@ -306,6 +306,9 @@ class FinanceView(ft.Row):
                 spacing=8,
             )
         )
+        self.notification_section.key = ft.ScrollKey("notification-settings-section")
+        self.notification_section.on_size_change = self._reveal_notification_settings
+        self.notification_settings_reveal = False
         self.notification_initializing = False
         self.notification_failed = False
         self.notification_retry = ft.TextButton(on_click=self._retry_notification_setup)
@@ -4111,7 +4114,35 @@ class FinanceView(ft.Row):
             self.page.run_task(self.notification_settings.load)
 
     def _notification_open_settings(self) -> None:
+        self.notification_settings_reveal = True
+        already_open = self.current_screen == "settings"
         self._navigate("settings")
+        if already_open:
+            self.page.run_task(self._scroll_notification_settings)
+
+    async def _reveal_notification_settings(
+        self, event: ft.LayoutSizeChangeEvent[ft.LayoutControl]
+    ) -> None:
+        if (
+            event.control is not self.notification_section
+            or not self.notification_settings_reveal
+            or self.current_screen != "settings"
+        ):
+            return
+        await self._scroll_notification_settings()
+
+    async def _scroll_notification_settings(self) -> None:
+        if not self.notification_settings_reveal or self.current_screen != "settings":
+            return
+        self.notification_settings_reveal = False
+        try:
+            await self.body.scroll_to(
+                scroll_key=self.notification_section.key,
+                duration=self.reveal_duration,
+            )
+        except Exception as exc:
+            self._error(exc, notify=True)
+            self.page.update()
 
     def _notification_review(self, item: QueueItem) -> None:
         try:

@@ -8,6 +8,7 @@ import flet as ft
 import pytest
 from popup_keyboard import PopupMenuBackScope
 
+from app.domain.ledger import Account, Ledger
 from app.domain.notification_rules import NotificationRuleError, Pattern, Rule, Value
 from app.infrastructure.notification_store import (
     Evaluation,
@@ -166,6 +167,54 @@ def test_editor_builds_and_round_trips_fixed_and_captured_mappings(tmp_path: Pat
         assert mapping.currency_symbols == (("€", "EUR"), ("US$", "USD"))
         assert stored.rule.app_id == "bank.app"
         assert stored.rule.enabled is False
+    finally:
+        store.close()
+
+
+def test_editor_offers_template_captures_and_journal_values_as_dropdowns(
+    tmp_path: Path,
+) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    store.set_app_selected("bank.app", True)
+    ledger = Ledger(
+        accounts=(
+            Account("Assets:Cash", "Cash", "UAH", date(2020, 1, 1)),
+            Account("Assets:Bank", "Bank", "EUR", date(2020, 1, 1)),
+        ),
+        operating_currencies=("UAH", "USD"),
+    )
+    editor = NotificationRuleEditor(
+        page=MagicMock(spec=ft.Page),
+        translate=lambda key, **values: key.format(**values),
+        store=store,
+        app_id="bank.app",
+        ledger=ledger,
+    )
+    try:
+        editor.body_pattern.value = "Paid {amount} {currency}"
+        amount_mode, amount_value = editor.mappings["amount"]
+        amount_mode.value = "capture"
+        editor._mapping_mode_changed(MagicMock())
+        assert not amount_value.editable
+        assert [(option.key, option.text) for option in amount_value.options] == [
+            ("amount", "{amount}"),
+            ("currency", "{currency}"),
+        ]
+
+        account_mode, account_value = editor.mappings["account"]
+        account_mode.value = "fixed"
+        editor._mapping_mode_changed(MagicMock())
+        assert not account_value.editable
+        assert {option.key for option in account_value.options} == {
+            "Assets:Bank",
+            "Assets:Cash",
+        }
+
+        currency_mode, currency_value = editor.mappings["currency"]
+        currency_mode.value = "fixed"
+        editor._mapping_mode_changed(MagicMock())
+        assert not currency_value.editable
+        assert [option.key for option in currency_value.options] == ["UAH", "USD", "EUR"]
     finally:
         store.close()
 

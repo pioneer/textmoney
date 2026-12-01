@@ -157,6 +157,10 @@ class Pattern:
             position = end
         return captures if position == len(text) else None
 
+    @property
+    def capture_names(self) -> tuple[str, ...]:
+        return tuple(token.name for token in self.tokens if isinstance(token, _Capture))
+
 
 @dataclass(frozen=True)
 class Rule:

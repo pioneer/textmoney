@@ -218,7 +218,7 @@ class NotificationRuleEditor:
         self.ai_button = ft.TextButton(on_click=self._ai, visible=on_ai is not None)
         self.cancel_button = ft.TextButton(on_click=self._cancel)
         self.save_button = ft.TextButton(on_click=self._save)
-        self.mappings: dict[str, tuple[ft.Dropdown, ft.TextField]] = {}
+        self.mappings: dict[str, tuple[ft.Dropdown, ft.Dropdown]] = {}
         self.form = ft.Column(
             spacing=10,
             scroll=ft.ScrollMode.AUTO,
@@ -237,10 +237,14 @@ class NotificationRuleEditor:
                     expand=True,
                     on_select=self._mapping_mode_changed,
                 ),
-                ft.TextField(
-                    value=source.text if source is not None else "",
+                ft.Dropdown(
+                    value=source.text if source is not None else None,
+                    text=source.text if source is not None else "",
+                    options=[],
                     expand=True,
-                    on_change=self._draft_changed,
+                    editable=True,
+                    on_select=self._mapping_value_changed,
+                    on_text_change=self._mapping_value_changed,
                 ),
             )
 
@@ -352,6 +356,7 @@ class NotificationRuleEditor:
             ]
             value.label = self.tr("notification_rule_mapping_value")
             value.disabled = mode.value == "none" or self.action.value == "ignore"
+            self._mapping_options(field, mode, value)
         self.decimal_separator.label = self.tr("notification_rule_decimal_separator")
         self.decimal_separator.options = [
             ft.DropdownOption(key=".", text="."),
@@ -399,6 +404,75 @@ class NotificationRuleEditor:
         self.render()
         self._update_form()
 
+    def _mapping_value_changed(self, event: ft.Event[ft.Dropdown]) -> None:
+        if event.control.editable:
+            event.control.value = event.control.text
+        self._clear_feedback()
+        self._update_form()
+
+    def _capture_names(self) -> tuple[str, ...]:
+        names: list[str] = []
+        for source in (self.title_pattern.value, self.body_pattern.value):
+            if not source:
+                continue
+            try:
+                parsed = Pattern.parse(source)
+            except NotificationRuleError:
+                continue
+            names.extend(parsed.capture_names)
+        return tuple(dict.fromkeys(names))
+
+    def _mapping_options(self, field: str, mode: ft.Dropdown, value: ft.Dropdown) -> None:
+        selected_mode = cast(str, mode.value or "none")
+        selected_value = value.value
+        options: list[ft.DropdownOption] = []
+        editable = False
+        if selected_mode == "capture":
+            options = [
+                ft.DropdownOption(key=name, text=f"{{{name}}}") for name in self._capture_names()
+            ]
+        elif selected_mode == "fixed":
+            if field == "kind":
+                options = [
+                    ft.DropdownOption(key=kind, text=self.tr(f"kind_{kind}"))
+                    for kind in ("expense", "income", "transfer")
+                ]
+            elif field in ("account", "destination") and self.ledger is not None:
+                accounts = sorted(
+                    (account for account in self.ledger.accounts if account.active),
+                    key=lambda account: account.id.split(":"),
+                )
+                options = [
+                    ft.DropdownOption(
+                        key=account.id,
+                        text=f"{account.name} ({account.id})"
+                        if account.name != account.id
+                        else account.id,
+                    )
+                    for account in accounts
+                ]
+            elif field == "currency" and self.ledger is not None:
+                currencies = dict.fromkeys(
+                    (
+                        *self.ledger.operating_currencies,
+                        *(account.currency for account in self.ledger.accounts),
+                    )
+                )
+                options = [
+                    ft.DropdownOption(key=currency, text=currency) for currency in currencies
+                ]
+            else:
+                editable = True
+        value.editable = editable
+        if selected_value and selected_value not in {option.key for option in options} and options:
+            label = f"{{{selected_value}}}" if selected_mode == "capture" else str(selected_value)
+            options.append(ft.DropdownOption(key=str(selected_value), text=label))
+        value.options = options
+        if editable:
+            value.text = selected_value or value.text or ""
+        elif selected_value:
+            value.value = selected_value
+
     def _sample_selected(self, event: ft.Event[ft.Dropdown]) -> None:
         item = self.samples.get(self.sample_choice.value or "")
         if item is not None:
@@ -409,6 +483,8 @@ class NotificationRuleEditor:
 
     def _draft_changed(self, event: ft.Event) -> None:
         self._clear_feedback()
+        if event.control in (self.title_pattern, self.body_pattern):
+            self.render()
         self._update_form()
 
     def _clear_feedback(self) -> None:
@@ -455,7 +531,11 @@ class NotificationRuleEditor:
             values: dict[str, Value | None] = {}
             for field, (mode, entry) in self.mappings.items():
                 selected_mode = cast(str, mode.value)
-                text = (entry.value or "").strip()
+                text = (
+                    (entry.value or entry.text or "").strip()
+                    if entry.editable
+                    else (entry.value or "").strip()
+                )
                 if selected_mode == "none":
                     values[field] = None
                 elif selected_mode in ("fixed", "capture") and text:

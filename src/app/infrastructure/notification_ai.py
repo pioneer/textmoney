@@ -25,7 +25,11 @@ currency_symbols. fields contains exactly kind, amount, currency, account,
 destination, destination_amount, category, payee, description, date, time.
 Each field is null or {"text": "value", "captured": true/false}. Only use
 captured=true for names present in a pattern. Do not invent account or category
-identifiers. Decimal separator is "." or ","; grouping separator is null,
+identifiers. No journal account or category identifiers are supplied here, so
+leave account, destination and category null unless the sample itself contains
+an exact identifier. Never infer an account from a bank name, masked card
+number, wallet label, or merchant. Currency is a three-letter ISO code when
+clear from the notification. Decimal separator is "." or ","; grouping separator is null,
 ".", ",", " ", "\\u00a0", or "\\u202f", distinct from the decimal separator.
 Date format is one of "%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y", "%m/%d/%Y".
 currency_symbols is an array of [symbol, three-letter currency code] pairs.

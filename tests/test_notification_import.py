@@ -250,10 +250,16 @@ def test_android_notification_composition_navigation_and_badge(
     assert not view.notification_settings_reveal
     for label in ("nav_transactions", "notification_inbox_title", "notification_inbox_check"):
         assert view.tr(label) in view.notification_settings.help.value
+    scroll = AsyncMock()
+    monkeypatch.setattr(view.body, "scroll_to", scroll)
+    page.run_task.reset_mock()
     click(view.notification_settings.open_transactions)
     assert view.current_screen == "transactions"
     assert not view.notification_inbox_open
     assert view.notification_import_button.content == view.tr("notification_inbox_title")
+    page.run_task.assert_called_once_with(view._scroll_notification_transactions_top)
+    asyncio.run(view._scroll_notification_transactions_top())
+    scroll.assert_awaited_once_with(offset=0, duration=0)
     assert view._back() and view.current_screen == "settings"
     native.call.assert_awaited_once_with("storage_dir")
     store.close()

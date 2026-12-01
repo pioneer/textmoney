@@ -65,6 +65,34 @@ def test_pattern_literal_braces_anchoring_and_size_limit() -> None:
         pattern.match("x" * (MAX_NOTIFICATION_LENGTH + 1))
 
 
+def test_pattern_wildcards_and_backtracking_match_ukrsib_payment() -> None:
+    body = (
+        "Oplata: Google YouTubePremium 28.11.2026 23:52:00. "
+        "Kartka 535129****6050. Suma 298.00UAH. Dostupno 264738.50UAH. "
+        "Detali: ukrsibbank.com"
+    )
+    pattern = Pattern.parse(
+        "Oplata: {payee} {date} {time}. Kartka {card}. Suma {amount}UAH. "
+        "Dostupno {balance}UAH. Detali: {details}"
+    )
+    assert pattern.match(body) == {
+        "payee": "Google YouTubePremium",
+        "date": "28.11.2026",
+        "time": "23:52:00",
+        "card": "535129****6050",
+        "amount": "298.00",
+        "balance": "264738.50",
+        "details": "ukrsibbank.com",
+    }
+    assert Pattern.parse("Oplata: {code} {name} {date} {time}.*Suma {amount}UAH.*").match(body) == {
+        "code": "Google",
+        "name": "YouTubePremium",
+        "date": "28.11.2026",
+        "time": "23:52:00",
+        "amount": "298.00",
+    }
+
+
 @pytest.mark.parametrize(
     "source",
     ["", "{bad name}", "{unclosed", "extra}", "{a}{b}", "{a} and {a}", "{0}", "x" * 513],

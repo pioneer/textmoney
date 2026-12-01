@@ -3992,7 +3992,7 @@ class FinanceView(ft.Row):
                 ledger=lambda: self.journal.ledger if self.journal and self.journal.ready else None,
                 today=self._today,
                 on_changed=self._notification_changed,
-                on_open_transactions=lambda: self._navigate("transactions"),
+                on_open_transactions=self._notification_open_transactions,
                 on_ai=self._notification_ai_starter,
             )
             inbox = NotificationInbox(
@@ -4120,6 +4120,19 @@ class FinanceView(ft.Row):
         self._navigate("settings")
         if already_open:
             self.page.run_task(self._scroll_notification_settings)
+
+    def _notification_open_transactions(self) -> None:
+        self._navigate("transactions")
+        self.page.run_task(self._scroll_notification_transactions_top)
+
+    async def _scroll_notification_transactions_top(self) -> None:
+        if self.current_screen != "transactions":
+            return
+        try:
+            await self.body.scroll_to(offset=0, duration=0)
+        except Exception as exc:
+            self._error(exc, notify=True)
+            self.page.update()
 
     async def _reveal_notification_settings(
         self, event: ft.LayoutSizeChangeEvent[ft.LayoutControl]

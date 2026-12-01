@@ -2646,7 +2646,7 @@ msgid "ui.notification_rule_title_pattern"
 msgstr "Title pattern"
 
 msgid "ui.notification_rule_pattern_help"
-msgstr "Match literal text and use {{capture_name}} to capture a value. Double braces match literal braces."
+msgstr "Match the complete notification with literal text and {{capture_name}} values. Use .* to skip a period and its following text; double braces match literal braces."
 
 msgid "ui.notification_rule_body_pattern"
 msgstr "Body pattern"

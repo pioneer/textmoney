@@ -77,21 +77,28 @@ class _Capture:
     name: str
 
 
+@dataclass(frozen=True)
+class _Wildcard:
+    pass
+
+
 @dataclass(frozen=True, init=False)
 class Pattern:
     """Whole-field literal pattern with named ``{capture}`` placeholders.
 
-    Captures end at the first following literal, or at the end of the field.
-    Double braces represent literal braces. Adjacent captures are not allowed.
+    Captures use a nonempty span that lets the complete pattern match. ``.*``
+    matches a literal period followed by arbitrary text without capturing it,
+    and double braces represent literal braces. Adjacent captures are not
+    allowed.
     """
 
     source: str
-    tokens: tuple[str | _Capture, ...]
+    tokens: tuple[str | _Capture | _Wildcard, ...]
 
     def __init__(self, source: str) -> None:
         if not source or len(source) > MAX_PATTERN_LENGTH:
             raise NotificationRuleError("Pattern must contain 1-512 characters.")
-        tokens: list[str | _Capture] = []
+        tokens: list[str | _Capture | _Wildcard] = []
         literal: list[str] = []
         names: set[str] = set()
         pos = 0
@@ -99,6 +106,12 @@ class Pattern:
             char = source[pos]
             if char in "{}" and source[pos : pos + 2] == char * 2:
                 literal.append(char)
+                pos += 2
+            elif source[pos : pos + 2] == ".*":
+                if literal:
+                    tokens.append("".join(literal))
+                    literal.clear()
+                tokens.append(_Wildcard())
                 pos += 2
             elif char == "{":
                 end = source.find("}", pos + 1)
@@ -134,28 +147,23 @@ class Pattern:
     def match(self, text: str) -> dict[str, str] | None:
         if len(text) > MAX_NOTIFICATION_LENGTH:
             raise NotificationRuleError("Notification field exceeds the supported size.")
-        captures: dict[str, str] = {}
-        position = 0
-        for index, token in enumerate(self.tokens):
+        expression: list[str] = []
+        for token in self.tokens:
             if isinstance(token, str):
-                if not text.startswith(token, position):
-                    return None
-                position += len(token)
-                continue
-            if index + 1 == len(self.tokens):
-                end = len(text)
+                expression.append(re.escape(token))
+            elif isinstance(token, _Wildcard):
+                expression.append(r"\..*?")
             else:
-                delimiter = self.tokens[index + 1]
-                if not isinstance(delimiter, str):
-                    raise NotificationRuleError("Adjacent captures need a literal separator.")
-                end = text.find(delimiter, position)
-                if end == -1:
-                    return None
-            if end == position:
-                return None
-            captures[token.name] = text[position:end]
-            position = end
-        return captures if position == len(text) else None
+                normalized = token.name.casefold()
+                if normalized in {"date", "occurred_date", "payment_date"}:
+                    quantifier = r"(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[./]\d{1,2}[./]\d{2,4})"
+                elif normalized in {"time", "occurred_time", "payment_time"}:
+                    quantifier = r"\d{1,2}:\d{2}(?::\d{2})?"
+                else:
+                    quantifier = ".+?"
+                expression.append(f"(?P<{token.name}>{quantifier})")
+        matched = re.fullmatch("".join(expression), text, flags=re.DOTALL)
+        return matched.groupdict() if matched is not None else None
 
     @property
     def capture_names(self) -> tuple[str, ...]:

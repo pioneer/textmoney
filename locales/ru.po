@@ -2653,7 +2653,7 @@ msgid "ui.notification_rule_title_pattern"
 msgstr "Шаблон заголовка"
 
 msgid "ui.notification_rule_pattern_help"
-msgstr "Сопоставляйте обычный текст, а {{capture_name}} используйте для захвата значения. Двойные фигурные скобки обозначают буквальные скобки."
+msgstr "Сопоставляйте всё уведомление: обычный текст и {{capture_name}} для значений. .* пропускает точку и последующий текст; двойные фигурные скобки обозначают буквальные скобки."
 
 msgid "ui.notification_rule_body_pattern"
 msgstr "Шаблон текста"

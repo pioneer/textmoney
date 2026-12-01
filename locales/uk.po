@@ -2652,7 +2652,7 @@ msgid "ui.notification_rule_title_pattern"
 msgstr "Шаблон заголовка"
 
 msgid "ui.notification_rule_pattern_help"
-msgstr "Зіставляйте звичайний текст, а {{capture_name}} використовуйте для захоплення значення. Подвійні фігурні дужки задають буквальні дужки."
+msgstr "Зіставляйте все сповіщення: звичайний текст і {{capture_name}} для значень. .* пропускає крапку та подальший текст; подвійні фігурні дужки задають буквальні дужки."
 
 msgid "ui.notification_rule_body_pattern"
 msgstr "Шаблон тексту"

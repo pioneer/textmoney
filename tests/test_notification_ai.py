@@ -117,6 +117,15 @@ def test_ai_draft_requires_confirmation_and_returns_disabled_rule(tmp_path) -> N
                 "app_id": "other",
             }
         ),
+        json.dumps(
+            {
+                "name": "X",
+                "action": "ignore",
+                "title": None,
+                "body": "does not match",
+                "mapping": None,
+            }
+        ),
     ],
 )
 def test_ai_invalid_rules_are_rejected_without_changing_configuration(
@@ -232,7 +241,7 @@ def test_ai_rule_drafting_supports_every_text_provider(
             service,
             app_id="bank.app",
             title=None,
-            body="Payment declined",
+            body="Payment 5 EUR",
             confirmed=True,
             expected_model_id=model.id,
         )

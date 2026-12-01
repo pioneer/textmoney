@@ -378,6 +378,10 @@ def test_old_history_checks_only_on_request_and_recovers_one_selected_item(
         store.set_app_selected("bank.app", True)
         store.reset_history(100)
         inbox, bridge, _review = _inbox(store)
+        bridge.active.return_value = (
+            IncomingNotification("bank.app", "key:0", 90, "v1", "Bank", "Paid 5 EUR"),
+            IncomingNotification("bank.app", "key:1", 80, "v2", "Bank", "Paid 6 EUR"),
+        )
         opened: list[NotificationOldHistory] = []
         monkeypatch.setattr(NotificationOldHistory, "open", lambda view: opened.append(view))
         bridge.active.assert_not_awaited()
@@ -386,6 +390,7 @@ def test_old_history_checks_only_on_request_and_recovers_one_selected_item(
         assert len(opened) == 1
         assert store.count(("uncertain",)) == 0
         view = opened[0]
+        assert len(view.selection.options) == 2
         asyncio.run(view._confirm(MagicMock()))
         assert store.count(("uncertain",)) == 0
         view.selection.value = "0"
@@ -398,6 +403,16 @@ def test_old_history_checks_only_on_request_and_recovers_one_selected_item(
         assert store.count(("uncertain",)) == 1
         assert inbox.tab == "recent"
         assert inbox.notice == "notification_old_recovered"
+        asyncio.run(inbox._old_history(MagicMock()))
+        assert len(opened) == 2
+        remaining = opened[1]
+        assert len(remaining.selection.options) == 1
+        remaining.selection.value = "0"
+        remaining._selected(MagicMock())
+        remaining.acknowledge.value = True
+        remaining._changed(MagicMock())
+        asyncio.run(remaining._confirm(MagicMock()))
+        assert store.count(("uncertain",)) == 2
         asyncio.run(inbox._old_history(MagicMock()))
         assert inbox.notice == "notification_old_empty"
     finally:

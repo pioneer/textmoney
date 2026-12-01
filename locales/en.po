@@ -2898,7 +2898,7 @@ msgid "ui.notification_settings_history_failed"
 msgstr "Could not change history. Resolve any uncertain saves, then refresh and try again."
 
 msgid "ui.notification_old_title"
-msgstr "Recover old notification"
+msgstr "Recover old notifications"
 
 msgid "ui.notification_old_select"
 msgstr "Choose a visible notification"

@@ -166,30 +166,46 @@ public final class NotificationBridgePlugin
                 return;
             }
             List<Map<String, Object>> notifications = new ArrayList<>();
+            Set<String> groupsWithChildren = new HashSet<>();
             for (StatusBarNotification item : active) {
                 if (!allowed.contains(item.getPackageName())) continue;
                 Notification notification = item.getNotification();
-                if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
+                if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) == 0
+                        && notification.getGroup() != null) {
+                    groupsWithChildren.add(groupIdentity(item));
+                }
+            }
+            for (StatusBarNotification item : active) {
+                if (!allowed.contains(item.getPackageName())) continue;
+                Notification notification = item.getNotification();
+                boolean summary = (notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
+                if (summary && groupsWithChildren.contains(groupIdentity(item))) continue;
                 Bundle extras = notification.extras;
                 CharSequence rawTitle = extras.getCharSequence(Notification.EXTRA_TITLE);
-                CharSequence rawBody = extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
-                if (rawBody == null) rawBody = extras.getCharSequence(Notification.EXTRA_TEXT);
                 String title = rawTitle == null ? null : rawTitle.toString();
-                String body = rawBody == null ? null : rawBody.toString();
-                if ((title != null && title.length() > 4096)
-                        || (body != null && body.length() > 4096)) {
-                    result.error("content_too_large", "A notification exceeds the supported size.", null);
-                    return;
+                List<String> bodies = notificationBodies(extras);
+                for (int index = 0; index < bodies.size(); index++) {
+                    String body = bodies.get(index);
+                    if ((title != null && title.length() > 4096)
+                            || (body != null && body.length() > 4096)) {
+                        result.error(
+                                "content_too_large",
+                                "A notification exceeds the supported size.",
+                                null);
+                        return;
+                    }
+                    String key = version(
+                            item.getKey(), bodies.size() == 1 ? null : Integer.toString(index));
+                    Map<String, Object> value = new HashMap<>();
+                    value.put("app_id", item.getPackageName());
+                    value.put("key", key);
+                    value.put("posted", item.getPostTime() / 1000);
+                    value.put("posted_millis", item.getPostTime());
+                    value.put("version", version(title, body));
+                    value.put("title", title);
+                    value.put("body", body);
+                    notifications.add(value);
                 }
-                Map<String, Object> value = new HashMap<>();
-                value.put("app_id", item.getPackageName());
-                value.put("key", version(item.getKey(), null));
-                value.put("posted", item.getPostTime() / 1000);
-                value.put("posted_millis", item.getPostTime());
-                value.put("version", version(title, body));
-                value.put("title", title);
-                value.put("body", body);
-                notifications.add(value);
             }
             result.success(notifications);
         } catch (SecurityException error) {
@@ -197,6 +213,33 @@ public final class NotificationBridgePlugin
         } catch (NoSuchAlgorithmException error) {
             result.error("digest_unavailable", "Notification identity is unavailable.", null);
         }
+    }
+
+    private static String groupIdentity(StatusBarNotification item) {
+        String group = item.getNotification().getGroup();
+        return item.getPackageName() + "\n" + (group == null ? "" : group);
+    }
+
+    private static List<String> notificationBodies(Bundle extras) {
+        CharSequence[] lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES);
+        if (lines != null && lines.length > 1) {
+            List<String> bodies = new ArrayList<>();
+            for (CharSequence line : lines) {
+                if (line != null && !line.toString().isBlank()) bodies.add(line.toString());
+            }
+            if (!bodies.isEmpty()) return bodies;
+        }
+        CharSequence body = extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
+        if (body == null) body = extras.getCharSequence(Notification.EXTRA_TEXT);
+        if (body == null && lines != null) {
+            for (CharSequence line : lines) {
+                if (line != null && !line.toString().isBlank()) {
+                    body = line;
+                    break;
+                }
+            }
+        }
+        return Collections.singletonList(body == null ? null : body.toString());
     }
 
     private static String version(String title, String body) throws NoSuchAlgorithmException {

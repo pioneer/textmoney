@@ -2905,7 +2905,7 @@ msgid "ui.notification_settings_history_failed"
 msgstr "Не удалось изменить историю. Определите результаты неизвестных сохранений, обновите состояние и повторите попытку."
 
 msgid "ui.notification_old_title"
-msgstr "Восстановить старое уведомление"
+msgstr "Восстановить старые уведомления"
 
 msgid "ui.notification_old_select"
 msgstr "Выберите видимое уведомление"

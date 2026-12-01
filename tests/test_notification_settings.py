@@ -24,6 +24,7 @@ from app.infrastructure.notifications_android import (
     NotificationApp,
     NotificationBridgeError,
 )
+from app.localization import translate
 from app.ui.notification_rules import NotificationRuleEditor
 from app.ui.notification_settings import NotificationSettingsPanel
 
@@ -84,6 +85,85 @@ def test_settings_manual_setup_never_reads_notifications(tmp_path: Path) -> None
         asyncio.run(panel._disable(MagicMock()))
         assert store.mode() == "off"
         bridge.active.assert_not_awaited()
+    finally:
+        store.close()
+
+
+@pytest.mark.parametrize("count", [0, 1, 4])
+def test_rule_list_is_phone_safe_and_keeps_actions_reachable(tmp_path: Path, count: int) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    try:
+        store.set_app_selected("bank.app", True)
+        for index in range(count):
+            name = (
+                "Дуже довга назва правила для оплати в UKRSIB online 2.0, "
+                "яка повинна переноситися без перекриття кнопок"
+                if index == count - 1
+                else f"Правило {index + 1}"
+            )
+            store.save_rule(
+                f"rule-{index}",
+                Rule(
+                    name,
+                    "bank.app",
+                    "suggest" if index % 2 == 0 else "ignore",
+                    body=Pattern("Notification"),
+                    enabled=index % 2 == 0,
+                ),
+            )
+        bridge = MagicMock(spec=AndroidNotifications)
+        bridge.apps = AsyncMock(return_value=(NotificationApp("bank.app", "UKRSIB online 2.0"),))
+        page = MagicMock(spec=ft.Page)
+        page.platform, page.width = ft.PagePlatform.ANDROID, 390
+        panel = NotificationSettingsPanel(
+            page,
+            lambda key, **values: translate("uk", key, **values),
+            bridge,
+            store,
+            ledger=lambda: None,
+            today=lambda: date(2026, 11, 23),
+            on_changed=lambda: None,
+            on_open_transactions=lambda: None,
+        )
+        asyncio.run(panel.load())
+
+        cards = [
+            control
+            for control in panel.rules.controls
+            if isinstance(control, ft.Container) and control.data is not None
+        ]
+        assert len(cards) == count
+        for card in cards:
+            assert card.border is not None
+            assert card.bgcolor is None
+            assert isinstance(card.content, ft.Column)
+            assert not any(
+                isinstance(control, ft.Text) and control.expand for control in card.content.controls
+            )
+            buttons = [
+                control
+                for control in card.content.controls
+                if isinstance(control, ft.Row)
+                for control in control.controls
+                if isinstance(control, ft.TextButton)
+            ]
+            assert [button.content for button in buttons] == [
+                "Редагувати",
+                "Дублювати",
+                "Видалити",
+            ]
+            assert all(button.on_click is not None and not button.disabled for button in buttons)
+            assert next(
+                control for control in card.content.controls if isinstance(control, ft.Text)
+            ).value.startswith(f"{cards.index(card) + 1}. ")
+
+        add_rule = next(
+            control
+            for control in panel.rules.controls
+            if isinstance(control, ft.TextButton) and control.content == "Додати правило"
+        )
+        assert add_rule.data == "bank.app"
+        assert add_rule.on_click is not None and not add_rule.disabled
     finally:
         store.close()
 

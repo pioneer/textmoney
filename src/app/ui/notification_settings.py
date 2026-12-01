@@ -168,38 +168,62 @@ class NotificationSettingsPanel:
         for app_id in sorted(selected, key=lambda value: (names[value].casefold(), value)):
             controls.append(ft.Text(names[app_id], weight=ft.FontWeight.W_600))
             for position, entry in enumerate(self.store.rules(app_id), start=1):
+                actions = ft.Row(
+                    [
+                        ft.TextButton(
+                            self.tr("notification_settings_edit"),
+                            data=(app_id, entry.id),
+                            on_click=self._edit_rule,
+                            disabled=self.busy,
+                        ),
+                        ft.TextButton(
+                            self.tr("notification_settings_duplicate"),
+                            data=(app_id, entry.id),
+                            on_click=self._duplicate_rule,
+                            disabled=self.busy,
+                        ),
+                        ft.TextButton(
+                            self.tr("notification_settings_delete"),
+                            data=(app_id, entry.id),
+                            on_click=self._confirm_delete,
+                            disabled=self.busy,
+                        ),
+                    ],
+                    wrap=True,
+                    spacing=4,
+                    run_spacing=0,
+                )
                 controls.append(
-                    ft.Row(
-                        [
-                            ft.Text(f"{position}. {entry.rule.name}", expand=True),
-                            ft.Text(self.tr(f"notification_rule_{entry.rule.action}")),
-                            ft.Text(
-                                self.tr(
-                                    "notification_settings_rule_enabled"
-                                    if entry.rule.enabled
-                                    else "notification_settings_rule_disabled"
-                                )
-                            ),
-                            ft.TextButton(
-                                self.tr("notification_settings_edit"),
-                                data=(app_id, entry.id),
-                                on_click=self._edit_rule,
-                                disabled=self.busy,
-                            ),
-                            ft.TextButton(
-                                self.tr("notification_settings_duplicate"),
-                                data=(app_id, entry.id),
-                                on_click=self._duplicate_rule,
-                                disabled=self.busy,
-                            ),
-                            ft.TextButton(
-                                self.tr("notification_settings_delete"),
-                                data=(app_id, entry.id),
-                                on_click=self._confirm_delete,
-                                disabled=self.busy,
-                            ),
-                        ],
-                        wrap=True,
+                    ft.Container(
+                        data=(app_id, entry.id),
+                        padding=12,
+                        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                        border_radius=8,
+                        content=ft.Column(
+                            [
+                                ft.Text(
+                                    f"{position}. {entry.rule.name}",
+                                    weight=ft.FontWeight.W_500,
+                                    selectable=True,
+                                ),
+                                ft.Row(
+                                    [
+                                        ft.Text(self.tr(f"notification_rule_{entry.rule.action}")),
+                                        ft.Text(
+                                            self.tr(
+                                                "notification_settings_rule_enabled"
+                                                if entry.rule.enabled
+                                                else "notification_settings_rule_disabled"
+                                            )
+                                        ),
+                                    ],
+                                    wrap=True,
+                                    spacing=8,
+                                ),
+                                actions,
+                            ],
+                            spacing=8,
+                        ),
                     )
                 )
             controls.append(

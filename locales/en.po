@@ -19,7 +19,7 @@ msgid "ui.ai_settings"
 msgstr "AI"
 
 msgid "ui.ai_settings_help"
-msgstr "Choose a provider and model for each function. Keys stay on this device. Future AI actions will send their input to the selected provider and may incur charges."
+msgstr "Choose a provider and model for each function. Saved keys stay on this device and are used to refresh the models available to that key. Future AI actions will send their input to the selected provider and may incur charges."
 
 msgid "ui.ai_provider"
 msgstr "API key provider"
@@ -83,6 +83,18 @@ msgstr "Could not access local AI settings or secure storage."
 
 msgid "ui.ai_retry_settings"
 msgstr "Retry"
+
+msgid "ui.ai_refresh_models"
+msgstr "Refresh available models"
+
+msgid "ui.ai_models_refreshed"
+msgstr "Available models refreshed."
+
+msgid "ui.ai_models_refresh_failed"
+msgstr "Some provider model lists could not be refreshed. Static fallback models remain available."
+
+msgid "ui.ai_key_saved_models_failed"
+msgstr "The API key was saved, but its model list could not be refreshed."
 
 msgid "ui.ai_native_only"
 msgstr "AI settings require the native app."
@@ -2761,6 +2773,9 @@ msgstr "The selected model changed. Reopen this dialog and review the recipient 
 
 msgid "ui.notification_ai_sample_required"
 msgstr "Enter a notification title or body before sending."
+
+msgid "ui.notification_ai_samples_failed"
+msgstr "Current Android notifications could not be loaded. Choose a retained sample or enter one manually."
 
 msgid "ui.notification_ai_refused"
 msgstr "The provider declined the request. You can edit the sample or create a rule manually."

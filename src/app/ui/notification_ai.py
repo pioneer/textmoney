@@ -9,6 +9,8 @@ import flet as ft
 from app.domain.notification_rules import MAX_NOTIFICATION_LENGTH, Rule
 from app.infrastructure.ai import AIError, AIService, Model
 from app.infrastructure.notification_ai import draft_notification_rule
+from app.infrastructure.notification_store import IncomingNotification, QueueItem
+from app.localization import format_epoch
 from app.ui.dialogs import EditorDialog, show_dialog
 
 logger = logging.getLogger(__name__)
@@ -42,6 +44,8 @@ class NotificationAIConsent:
         title: str | None,
         body: str | None,
         on_draft: Callable[[Rule, str | None, str | None], None],
+        samples: tuple[IncomingNotification | QueueItem, ...] = (),
+        sample_notice: str | None = None,
     ) -> None:
         self.page = page
         self.tr = translate
@@ -50,6 +54,26 @@ class NotificationAIConsent:
         self.app_id = app_id
         self.on_draft = on_draft
         self.request: asyncio.Task[object] | None = None
+        self.samples = {str(index): item for index, item in enumerate(samples)}
+        self.sample_choice = ft.Dropdown(
+            label=self.tr("notification_rule_sample_choice"),
+            value="",
+            options=[
+                ft.DropdownOption(key="", text=self.tr("notification_rule_sample_manual")),
+                *(
+                    ft.DropdownOption(
+                        key=str(index),
+                        text=(
+                            f"{format_epoch(item.posted)} "
+                            f"— {' '.join((item.title or item.body or '').split())[:80]}"
+                        ),
+                    )
+                    for index, item in enumerate(samples)
+                ),
+            ],
+            on_select=self._sample_selected,
+            visible=bool(samples),
+        )
         self.title = ft.TextField(
             label=self.tr("notification_rule_sample_title"),
             value=title or "",
@@ -63,13 +87,18 @@ class NotificationAIConsent:
             max_lines=6,
             max_length=MAX_NOTIFICATION_LENGTH,
         )
-        self.status = ft.Text(color=ft.Colors.ERROR, selectable=True)
+        self.status = ft.Text(
+            value=self.tr(sample_notice) if sample_notice else "",
+            color=ft.Colors.ERROR,
+            selectable=True,
+        )
         self.progress = ft.ProgressRing(width=20, height=20, visible=False)
         self.cancel = ft.TextButton(self.tr("crud_cancel"), on_click=self._cancel)
         self.send = ft.TextButton(self.tr("notification_ai_send"), on_click=self._send)
         self.form = ft.Column(
             [
                 ft.Text(self.tr("notification_ai_consent", model=model.label), selectable=True),
+                self.sample_choice,
                 self.title,
                 self.body,
                 self.progress,
@@ -104,6 +133,7 @@ class NotificationAIConsent:
         title, body = self.title.value or None, self.body.value or None
         self.request = asyncio.current_task()
         self.send.disabled = True
+        self.sample_choice.disabled = True
         self.title.disabled = True
         self.body.disabled = True
         self.progress.visible = True
@@ -131,8 +161,19 @@ class NotificationAIConsent:
         finally:
             self.request = None
             self.send.disabled = False
+            self.sample_choice.disabled = False
             self.title.disabled = False
             self.body.disabled = False
             self.progress.visible = False
             if self.dialog and self.dialog.parent is not None:
                 self.dialog.update()
+
+    def _sample_selected(self, event: ft.Event[ft.Dropdown]) -> None:
+        item = self.samples.get(self.sample_choice.value or "")
+        if item is None:
+            return
+        self.title.value = item.title or ""
+        self.body.value = item.body or ""
+        self.status.value = ""
+        if self.form.parent is not None:
+            self.form.update()

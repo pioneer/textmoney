@@ -10,6 +10,7 @@ import app.ui.notification_ai as notification_ai_ui
 from app.domain.notification_rules import Pattern, Rule
 from app.infrastructure.ai import AIError, AIService, AISettings, Capability, Model, Provider
 from app.infrastructure.notification_ai import draft_notification_rule
+from app.infrastructure.notification_store import IncomingNotification
 from app.infrastructure.preferences import DesktopPreferences
 from app.ui.notification_ai import NotificationAIConsent
 
@@ -177,6 +178,83 @@ def test_ai_provider_failure_does_not_fall_back(tmp_path) -> None:
     asyncio.run(exercise())
 
 
+@pytest.mark.parametrize(
+    ("provider", "response"),
+    [
+        (
+            Provider.OPENAI,
+            {"output": [{"type": "message", "content": [{"type": "output_text", "text": "JSON"}]}]},
+        ),
+        (
+            Provider.XAI,
+            {"output": [{"type": "message", "content": [{"type": "output_text", "text": "JSON"}]}]},
+        ),
+        (Provider.ANTHROPIC, {"content": [{"type": "text", "text": "JSON"}]}),
+        (
+            Provider.GEMINI,
+            {"candidates": [{"content": {"parts": [{"text": "JSON"}]}}]},
+        ),
+        (Provider.MISTRAL, {"choices": [{"message": {"content": "JSON"}}]}),
+        (Provider.DEEPSEEK, {"choices": [{"message": {"content": "JSON"}}]}),
+    ],
+)
+def test_ai_rule_drafting_supports_every_text_provider(
+    tmp_path, provider: Provider, response: dict
+) -> None:
+    settings = AISettings(DesktopPreferences(tmp_path / "settings.json"), Credentials())
+    model = next(model for model in ai_models(provider))
+    proposed = {
+        "name": "Card payment",
+        "action": "suggest",
+        "body": "Payment {amount} EUR",
+        "mapping": {
+            "fields": {"amount": {"text": "amount", "captured": True}},
+        },
+    }
+    encoded = json.dumps(proposed)
+
+    def replace_json(value: object) -> object:
+        if value == "JSON":
+            return f"```json\n{encoded}\n```"
+        if isinstance(value, dict):
+            return {key: replace_json(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [replace_json(item) for item in value]
+        return value
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=replace_json(response))
+
+    async def exercise() -> None:
+        await settings.select(Capability.NOTIFICATION_RULE, model.id)
+        service = AIService(settings, transport=httpx.MockTransport(handle))
+        rule = await draft_notification_rule(
+            service,
+            app_id="bank.app",
+            title=None,
+            body="Payment declined",
+            confirmed=True,
+            expected_model_id=model.id,
+        )
+        assert rule.name == "Card payment"
+        assert rule.action == "suggest"
+        assert rule.title is None
+        assert rule.mapping is not None
+        assert rule.mapping.amount is not None
+        assert rule.mapping.amount.text == "amount"
+        assert rule.mapping.amount.captured
+
+    asyncio.run(exercise())
+
+
+def ai_models(provider: Provider) -> tuple[Model, ...]:
+    from app.infrastructure.ai import MODELS
+
+    return tuple(
+        model for model in MODELS[Capability.NOTIFICATION_RULE] if model.provider == provider
+    )
+
+
 def test_ai_dialog_sends_only_edited_sample_after_explicit_action(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -208,6 +286,34 @@ def test_ai_dialog_sends_only_edited_sample_after_explicit_action(
     )
     callback.assert_called_once_with(rule, "Bank", "Redacted")
     page.pop_dialog.assert_called_once()
+
+
+def test_ai_dialog_can_select_an_available_notification() -> None:
+    dialog = NotificationAIConsent(
+        MagicMock(spec=ft.Page),
+        lambda key, **values: key,
+        MagicMock(spec=AIService),
+        Model(Provider.ANTHROPIC, "claude-sonnet-5-5"),
+        "bank.app",
+        title=None,
+        body=None,
+        on_draft=MagicMock(),
+        samples=(
+            IncomingNotification(
+                "bank.app",
+                "key",
+                100,
+                "v1",
+                "UKRSIB online",
+                "Oplata: Merchant. Suma 130.00UAH.",
+            ),
+        ),
+    )
+    assert dialog.sample_choice.visible
+    dialog.sample_choice.value = "0"
+    dialog._sample_selected(MagicMock())
+    assert dialog.title.value == "UKRSIB online"
+    assert dialog.body.value == "Oplata: Merchant. Suma 130.00UAH."
 
 
 def test_ai_dialog_failure_keeps_sample_and_cancel_stops_request(

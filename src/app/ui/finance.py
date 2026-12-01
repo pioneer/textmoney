@@ -75,6 +75,7 @@ from app.infrastructure.notification_import import (
     save_reviewed_notification,
 )
 from app.infrastructure.notification_store import (
+    IncomingNotification,
     NotificationStore,
     NotificationStoreError,
     QueueItem,
@@ -4235,9 +4236,41 @@ class FinanceView(ft.Row):
             try:
                 settings = self.ai_settings()
                 model, _key = await settings.resolve(Capability.NOTIFICATION_RULE)
+                samples: list[IncomingNotification | QueueItem] = list(
+                    self.notification_store.items(
+                        ("pending", "unmatched", "ignored", "uncertain"),
+                        app_id=app_id,
+                        with_content=True,
+                        newest_first=True,
+                    )
+                    if self.notification_store is not None
+                    else ()
+                )
+                sample_notice: str | None = None
+                if self.notification_settings is not None:
+                    try:
+                        visible = await self.notification_settings.bridge.active((app_id,))
+                    except NotificationBridgeError as exc:
+                        logger.warning("Notification AI sample lookup failed (code=%s)", exc.code)
+                        sample_notice = "notification_ai_samples_failed"
+                    else:
+                        retained = {(item.app_id, item.key, item.posted_millis) for item in samples}
+                        samples.extend(
+                            item
+                            for item in sorted(
+                                visible, key=lambda value: value.posted, reverse=True
+                            )
+                            if (item.app_id, item.key, item.posted_millis) not in retained
+                        )
+                samples = samples[:100]
             except AIError as exc:
                 logger.warning("Notification AI setup failed (code=%s)", exc.code)
                 self._notification_ai_setup_dialog(exc.code)
+            except (NotificationStoreError, sqlite3.Error):
+                logger.exception("Notification AI sample lookup storage failed")
+                self._error(
+                    NotificationStoreError("Notification storage is unavailable."), notify=True
+                )
             else:
                 NotificationAIConsent(
                     self.page,
@@ -4248,6 +4281,8 @@ class FinanceView(ft.Row):
                     title=title,
                     body=body,
                     on_draft=on_draft,
+                    samples=tuple(samples),
+                    sample_notice=sample_notice,
                 ).open()
             finally:
                 self.notification_ai_busy = False

@@ -2,13 +2,22 @@ import asyncio
 import base64
 import json
 from io import BytesIO
+from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
 import httpx
 import pytest
 from PIL import Image
 
-from app.infrastructure.ai import MODELS, AIError, AIService, AISettings, Capability, Provider
+from app.infrastructure.ai import (
+    MODELS,
+    AIError,
+    AIService,
+    AISettings,
+    Capability,
+    Model,
+    Provider,
+)
 from app.infrastructure.preferences import DesktopPreferences
 from app.localization import translate
 from app.ui.ai_settings import AISettingsPanel
@@ -38,11 +47,25 @@ def photo() -> bytes:
     return stream.getvalue()
 
 
-def test_ai_settings_panel_persists_independent_selections_and_removes_keys(tmp_path):
+def test_ai_settings_panel_persists_independent_selections_and_removes_keys(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+):
     preferences = DesktopPreferences(tmp_path / "settings.json")
     credentials = FakeCredentials()
     settings = AISettings(preferences, credentials)
     panel = AISettingsPanel(lambda key: translate("en", key), lambda: settings)
+    monkeypatch.setattr(
+        AIService,
+        "discover_provider_models",
+        AsyncMock(
+            side_effect=lambda provider: {
+                capability: tuple(
+                    model for model in MODELS[capability] if model.provider == provider
+                )
+                for capability in Capability
+            }
+        ),
+    )
 
     async def exercise():
         event = ft.Event(name="change", control=panel.control, data=True)
@@ -110,6 +133,177 @@ def test_notification_model_selector_is_native_feature_only(tmp_path):
     assert "openai:gpt-5.4-mini" in {
         option.key for option in panel.models[Capability.NOTIFICATION_RULE].options
     }
+    assert MODELS[Capability.NOTIFICATION_RULE] == MODELS[Capability.UNDERSTAND]
+
+
+@pytest.mark.parametrize(
+    ("provider", "path", "payload", "text_model", "image_model"),
+    [
+        (
+            Provider.OPENAI,
+            "/v1/models",
+            {"data": [{"id": "gpt-6.2-key-model"}, {"id": "gpt-image-3"}]},
+            "gpt-6.2-key-model",
+            "gpt-image-3",
+        ),
+        (
+            Provider.GEMINI,
+            "/v1beta/models",
+            {
+                "models": [
+                    {
+                        "name": "models/gemini-4-text",
+                        "supportedGenerationMethods": ["generateContent"],
+                    },
+                    {
+                        "name": "models/gemini-4-image",
+                        "supportedGenerationMethods": ["generateContent"],
+                    },
+                ]
+            },
+            "gemini-4-text",
+            "gemini-4-image",
+        ),
+        (
+            Provider.XAI,
+            "/v1/models",
+            {"data": [{"id": "grok-4.20-key-model"}, {"id": "grok-imagine-image-3"}]},
+            "grok-4.20-key-model",
+            "grok-imagine-image-3",
+        ),
+        (
+            Provider.ANTHROPIC,
+            "/v1/models",
+            {
+                "data": [
+                    {
+                        "id": "claude-key-model",
+                        "capabilities": {"image_input": {"supported": True}},
+                    }
+                ]
+            },
+            "claude-key-model",
+            None,
+        ),
+        (
+            Provider.MISTRAL,
+            "/v1/models",
+            {
+                "data": [
+                    {
+                        "id": "mistral-key-model",
+                        "capabilities": {"completion_chat": True, "vision": True},
+                    }
+                ]
+            },
+            "mistral-key-model",
+            None,
+        ),
+        (
+            Provider.DEEPSEEK,
+            "/models",
+            {
+                "data": [
+                    {
+                        "id": "deepseek-key-model",
+                        "input_modalities": ["text", "image"],
+                        "output_modalities": ["text"],
+                    }
+                ]
+            },
+            "deepseek-key-model",
+            None,
+        ),
+    ],
+)
+def test_model_discovery_uses_each_api_key_catalog(
+    tmp_path,
+    provider: Provider,
+    path: str,
+    payload: dict,
+    text_model: str,
+    image_model: str | None,
+) -> None:
+    settings = AISettings(DesktopPreferences(tmp_path / "settings.json"), FakeCredentials())
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == path
+        assert "test-key" in request.headers.get(
+            "authorization",
+            request.headers.get("x-api-key", request.headers.get("x-goog-api-key", "")),
+        )
+        return httpx.Response(200, json=payload)
+
+    async def exercise() -> None:
+        await settings.save_key(provider, "test-key")
+        service = AIService(settings, transport=httpx.MockTransport(handle))
+        discovered = await service.discover_provider_models(provider)
+        settings.register_models(provider, discovered)
+        model_id = f"{provider}:{text_model}"
+        assert model_id in {model.id for model in settings.models(Capability.NOTIFICATION_RULE)}
+        assert model_id in {model.id for model in settings.models(Capability.UNDERSTAND)}
+        generation = {model.id for model in settings.models(Capability.GENERATE)}
+        if image_model is not None:
+            assert f"{provider}:{image_model}" in generation
+        await settings.select(Capability.NOTIFICATION_RULE, model_id)
+        assert (await settings.resolve(Capability.NOTIFICATION_RULE))[0].id == model_id
+
+        reopened = AISettings(settings.preferences, settings.credentials)
+        assert (await reopened.resolve(Capability.NOTIFICATION_RULE))[0].id == model_id
+
+    asyncio.run(exercise())
+
+
+def test_ai_settings_panel_refreshes_key_specific_models(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = AISettings(DesktopPreferences(tmp_path / "settings.json"), FakeCredentials())
+    panel = AISettingsPanel(
+        lambda key: translate("en", key),
+        lambda: settings,
+        notification_rules=lambda: True,
+    )
+    model = Model(Provider.OPENAI, "gpt-6.2-key-model")
+    discovered = {capability: (model,) for capability in Capability}
+    discover = AsyncMock(return_value=discovered)
+    monkeypatch.setattr(AIService, "discover_provider_models", discover)
+
+    async def exercise() -> None:
+        await settings.save_key(Provider.OPENAI, "test-key")
+        await panel._load(ft.Event(name="load", control=panel.control))
+        assert discover.await_count == 1
+        assert model.id in {
+            option.key for option in panel.models[Capability.NOTIFICATION_RULE].options
+        }
+        await panel._refresh_models(MagicMock())
+        assert discover.await_count == 2
+        assert panel.notice == "ai_models_refreshed"
+
+    asyncio.run(exercise())
+
+
+def test_ai_settings_keeps_fallback_models_when_discovery_fails(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = AISettings(DesktopPreferences(tmp_path / "settings.json"), FakeCredentials())
+    panel = AISettingsPanel(lambda key: translate("en", key), lambda: settings)
+    monkeypatch.setattr(
+        AIService,
+        "discover_provider_models",
+        AsyncMock(
+            side_effect=AIError("provider_rate_limit", provider=Provider.OPENAI),
+        ),
+    )
+
+    async def exercise() -> None:
+        await settings.save_key(Provider.OPENAI, "test-key")
+        await panel._load(ft.Event(name="load", control=panel.control))
+        assert panel.notice == "ai_models_refresh_failed"
+        assert "openai:gpt-5.4-mini" in {
+            option.key for option in panel.models[Capability.NOTIFICATION_RULE].options
+        }
+
+    asyncio.run(exercise())
 
 
 @pytest.mark.parametrize("value", ["invalid", "", True])

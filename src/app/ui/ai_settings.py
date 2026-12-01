@@ -1,9 +1,18 @@
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
 import flet as ft
 
-from app.infrastructure.ai import MODELS, PROVIDER_LABELS, AIError, AISettings, Capability, Provider
+from app.infrastructure.ai import (
+    MODELS,
+    PROVIDER_LABELS,
+    AIError,
+    AIService,
+    AISettings,
+    Capability,
+    Provider,
+)
 from app.ui.layout import action_toolbar, settings_field
 
 _FUNCTIONS = {
@@ -32,6 +41,7 @@ class AISettingsPanel:
         self.notice: str | None = None
         self.presence: dict[Provider, bool] = {}
         self.saved: dict[Capability, str] = {}
+        self.catalog = dict(MODELS)
         self.adaptation = True
         self.adapt_icons = ft.Checkbox(value=True, on_change=self._adaptation_changed)
         self.adapt_title = ft.Text()
@@ -60,6 +70,7 @@ class AISettingsPanel:
         self.save = ft.Button(on_click=self._save_key)
         self.remove = ft.OutlinedButton(on_click=self._remove_key)
         self.retry = ft.TextButton(on_click=self._load)
+        self.refresh_models = ft.TextButton(on_click=self._refresh_models)
         self.models = {
             capability: ft.Dropdown(expand=True, on_select=self._model_changed, data=capability)
             for capability in _FUNCTIONS
@@ -76,6 +87,7 @@ class AISettingsPanel:
                 settings_field(ft.Row([self.key])),
                 action_toolbar(self.save, self.remove),
                 ft.Divider(),
+                self.refresh_models,
                 *(
                     item
                     for capability in _FUNCTIONS
@@ -109,11 +121,14 @@ class AISettingsPanel:
         self.save.content = self.tr("ai_save_key")
         self.remove.content = self.tr("ai_remove_key")
         self.retry.content = self.tr("ai_retry_settings")
+        self.refresh_models.content = self.tr("ai_refresh_models")
         status = "ai_loading" if self.busy else self.notice
         self.status.value = self.tr(status) if status else ""
         self.status.visible = bool(status)
         self.retry.visible = self.loaded and not self.available and not self.busy
         self.form.visible = self.available
+        self.refresh_models.visible = self.available
+        self.refresh_models.disabled = self.busy or not any(self.presence.values())
         has_key = any(
             provider == self.provider.value and present
             for provider, present in self.presence.items()
@@ -135,7 +150,7 @@ class AISettingsPanel:
             )
             saved = self.saved.get(capability, "")
             options = [ft.DropdownOption(key=_UNSET, text=self.tr("ai_unconfigured"))]
-            models = MODELS[capability]
+            models = self.catalog[capability]
             options.extend(ft.DropdownOption(key=model.id, text=model.label) for model in models)
             selected = next((model for model in models if model.id == saved), None)
             notice = self.model_status[capability]
@@ -175,13 +190,47 @@ class AISettingsPanel:
 
     async def _load(self, event: ft.Event) -> None:
         async def load(settings: AISettings) -> None:
-            saved = {capability: await settings.selection(capability) for capability in _FUNCTIONS}
             presence = {provider: await settings.has_key(provider) for provider in Provider}
+            failures = await self._discover_models(settings, presence)
+            saved = {capability: await settings.selection(capability) for capability in _FUNCTIONS}
             adaptation = await settings.adapt_generated_icons()
             self.adaptation = adaptation
             self.saved, self.presence, self.available = saved, presence, True
+            self.catalog = {capability: settings.models(capability) for capability in Capability}
+            self.notice = "ai_models_refresh_failed" if failures else None
 
         await self._run(load)
+
+    async def _discover_models(self, settings: AISettings, presence: dict[Provider, bool]) -> int:
+        async def discover(provider: Provider) -> AIError | None:
+            try:
+                models = await AIService(settings).discover_provider_models(provider)
+            except AIError as exc:
+                logger.warning(
+                    "AI model discovery failed (code=%s, provider=%s)", exc.code, provider
+                )
+                return exc
+            settings.register_models(provider, models)
+            return None
+
+        failures = await asyncio.gather(
+            *(discover(provider) for provider, present in presence.items() if present)
+        )
+        return sum(failure is not None for failure in failures)
+
+    async def _refresh_models(self, event: ft.Event) -> None:
+        if self.busy or not self.available:
+            return
+
+        async def refresh(settings: AISettings) -> None:
+            self.notice = (
+                "ai_models_refresh_failed"
+                if await self._discover_models(settings, self.presence)
+                else "ai_models_refreshed"
+            )
+            self.catalog = {capability: settings.models(capability) for capability in Capability}
+
+        await self._run(refresh)
 
     async def _expanded(self, event: ft.Event[ft.ExpansionTile]) -> None:
         if event.data is True or event.data == "true":
@@ -203,7 +252,13 @@ class AISettingsPanel:
         async def save(settings: AISettings) -> None:
             await settings.save_key(provider, key)
             self.presence[provider] = True
-            self.notice = "ai_key_saved"
+            settings.clear_models(provider)
+            self.notice = (
+                "ai_key_saved_models_failed"
+                if await self._discover_models(settings, {provider: True})
+                else "ai_key_saved"
+            )
+            self.catalog = {capability: settings.models(capability) for capability in Capability}
 
         await self._run(save)
 
@@ -216,6 +271,8 @@ class AISettingsPanel:
         async def remove(settings: AISettings) -> None:
             await settings.remove_key(provider)
             self.presence[provider] = False
+            settings.clear_models(provider)
+            self.catalog = {capability: settings.models(capability) for capability in Capability}
             self.notice = "ai_key_removed"
 
         await self._run(remove)

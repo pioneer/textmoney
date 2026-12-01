@@ -422,6 +422,13 @@ def test_notification_ai_checks_model_and_opens_consent_without_sending(
     settings.resolve = AsyncMock(return_value=(model, "test-key"))
     view._ai_settings = settings
     view.preferences = MagicMock()
+    bridge = MagicMock()
+    bridge.active = AsyncMock(
+        return_value=(IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid"),)
+    )
+    panel = MagicMock()
+    panel.bridge = bridge
+    view.notification_settings = panel
     consent = MagicMock()
     monkeypatch.setattr(finance_ui, "NotificationAIConsent", consent)
     callback = MagicMock()
@@ -434,6 +441,8 @@ def test_notification_ai_checks_model_and_opens_consent_without_sending(
     consent.assert_called_once()
     assert consent.call_args.kwargs["body"] == "Paid"
     assert consent.call_args.kwargs["on_draft"] is callback
+    assert consent.call_args.kwargs["samples"] == bridge.active.return_value
+    bridge.active.assert_awaited_once_with(("bank.app",))
     consent.return_value.open.assert_called_once()
     callback.assert_not_called()
 

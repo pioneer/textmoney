@@ -2,10 +2,10 @@
 # Stable msgids are translation keys; translate msgstr values only.
 msgid ""
 msgstr ""
-"Project-Id-Version: TextMoney 0.4.24\n"
+"Project-Id-Version: TextMoney 0.4.25\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-11-29 05:18+0200\n"
-"PO-Revision-Date: 2026-11-29 05:18+0200\n"
+"POT-Creation-Date: 2026-12-01 06:31+0200\n"
+"PO-Revision-Date: 2026-12-01 06:31+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -80,6 +80,18 @@ msgid "ui.ai_settings_error"
 msgstr ""
 
 msgid "ui.ai_retry_settings"
+msgstr ""
+
+msgid "ui.ai_refresh_models"
+msgstr ""
+
+msgid "ui.ai_models_refreshed"
+msgstr ""
+
+msgid "ui.ai_models_refresh_failed"
+msgstr ""
+
+msgid "ui.ai_key_saved_models_failed"
 msgstr ""
 
 msgid "ui.ai_native_only"
@@ -2670,6 +2682,9 @@ msgid "ui.notification_ai_model_changed"
 msgstr ""
 
 msgid "ui.notification_ai_sample_required"
+msgstr ""
+
+msgid "ui.notification_ai_samples_failed"
 msgstr ""
 
 msgid "ui.notification_ai_refused"

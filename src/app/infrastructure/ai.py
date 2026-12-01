@@ -16,6 +16,7 @@ from app.infrastructure.preferences import PreferencesError
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024
 MAX_RESPONSE_BYTES = 32 * 1024 * 1024
+MAX_MODEL_RESPONSE_BYTES = 4 * 1024 * 1024
 IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
 
@@ -78,7 +79,18 @@ MODELS = {
         Model(Provider.GEMINI, "gemini-3-pro-image"),
         Model(Provider.XAI, "grok-imagine-image-2.0"),
     ),
-    Capability.NOTIFICATION_RULE: (Model(Provider.OPENAI, "gpt-5.4-mini"),),
+    Capability.NOTIFICATION_RULE: (
+        Model(Provider.OPENAI, "gpt-5.4-mini"),
+        Model(Provider.OPENAI, "gpt-5.4"),
+        Model(Provider.GEMINI, "gemini-2.5-flash"),
+        Model(Provider.GEMINI, "gemini-2.5-pro"),
+        Model(Provider.XAI, "grok-4.7"),
+        Model(Provider.ANTHROPIC, "claude-sonnet-5-5"),
+        Model(Provider.ANTHROPIC, "claude-haiku-5-5"),
+        Model(Provider.MISTRAL, "mistral-medium-2508"),
+        Model(Provider.MISTRAL, "mistral-small-2506"),
+        Model(Provider.DEEPSEEK, "deepseek-flash"),
+    ),
 }
 
 
@@ -110,6 +122,30 @@ class AISettings:
     def __init__(self, preferences: Preferences, credentials: Credentials):
         self.preferences = preferences
         self.credentials = credentials
+        self._discovered: dict[Capability, dict[Provider, tuple[Model, ...]]] = {
+            capability: {} for capability in Capability
+        }
+
+    def models(self, capability: Capability) -> tuple[Model, ...]:
+        discovered = self._discovered[capability]
+        models: list[Model] = []
+        for provider in Provider:
+            models.extend(
+                discovered[provider]
+                if provider in discovered
+                else tuple(model for model in MODELS[capability] if model.provider == provider)
+            )
+        return tuple(models)
+
+    def register_models(
+        self, provider: Provider, models: dict[Capability, tuple[Model, ...]]
+    ) -> None:
+        for capability in Capability:
+            self._discovered[capability][provider] = models.get(capability, ())
+
+    def clear_models(self, provider: Provider) -> None:
+        for capability in Capability:
+            self._discovered[capability].pop(provider, None)
 
     async def adapt_generated_icons(self) -> bool:
         try:
@@ -144,7 +180,7 @@ class AISettings:
         return value
 
     async def select(self, capability: Capability, model_id: str) -> None:
-        if model_id and not any(m.id == model_id for m in MODELS[capability]):
+        if model_id and not any(m.id == model_id for m in self.models(capability)):
             raise AIError("ai_model_unavailable")
         try:
             saved = await self.preferences.set(f"textmoney.ai.model.{capability}", model_id)
@@ -158,6 +194,15 @@ class AISettings:
             return await self.credentials.contains_key(_key_name(provider))
         except (OSError, RuntimeError):
             raise AIError("ai_settings_error", provider=provider) from None
+
+    async def provider_key(self, provider: Provider) -> str:
+        try:
+            key = await self.credentials.get(_key_name(provider))
+        except (OSError, RuntimeError):
+            raise AIError("ai_settings_error", provider=provider) from None
+        if not key:
+            raise AIError("ai_key_missing", provider=provider)
+        return key
 
     async def save_key(self, provider: Provider, key: str) -> None:
         key = key.strip()
@@ -178,7 +223,21 @@ class AISettings:
         model_id = await self.selection(capability)
         if not model_id:
             raise AIError("ai_unconfigured")
-        model = next((model for model in MODELS[capability] if model.id == model_id), None)
+        model = next((model for model in self.models(capability) if model.id == model_id), None)
+        if model is None:
+            provider_name, separator, name = model_id.partition(":")
+            try:
+                provider = Provider(provider_name)
+            except ValueError:
+                provider = None
+            if (
+                provider is not None
+                and separator
+                and name
+                and len(name) <= 256
+                and all(char.isalnum() or char in ".:_/-" for char in name)
+            ):
+                model = Model(provider, name)
         if model is None:
             raise AIError("ai_model_unavailable")
         try:
@@ -204,6 +263,113 @@ _OPENAI = "https://api.openai.com/v1"
 _XAI = "https://api.x.ai/v1"
 _ANTHROPIC = "https://api.anthropic.com/v1/messages"
 _GEMINI = "https://generativelanguage.googleapis.com/v1beta/models"
+_MODEL_LISTS = {
+    Provider.OPENAI: f"{_OPENAI}/models",
+    Provider.GEMINI: f"{_GEMINI}?pageSize=1000",
+    Provider.XAI: f"{_XAI}/models",
+    Provider.ANTHROPIC: (
+        f"{_ANTHROPIC.removesuffix('/messages')}/models?lifecycle=active&limit=1000"
+    ),
+    Provider.MISTRAL: "https://api.mistral.ai/v1/models",
+    Provider.DEEPSEEK: "https://api.deepseek.com/models",
+}
+
+
+def _model_name(provider: Provider, item: dict) -> str | None:
+    value = item.get("name") if provider == Provider.GEMINI else item.get("id")
+    if not isinstance(value, str):
+        return None
+    if provider == Provider.GEMINI and value.startswith("models/"):
+        value = value.removeprefix("models/")
+    if (
+        not value
+        or len(value) > 256
+        or any(not (char.isalnum() or char in ".:_/-") for char in value)
+    ):
+        return None
+    return value
+
+
+def _supported_model(provider: Provider, name: str, item: dict, capability: Capability) -> bool:
+    lowered = name.casefold()
+    if provider == Provider.OPENAI:
+        text = lowered.startswith(("gpt-", "chatgpt-", "o1", "o3", "o4"))
+        image = "image" in lowered or lowered.startswith(("dall-e", "sora"))
+        text = text and not image
+    elif provider == Provider.GEMINI:
+        methods = item.get("supportedGenerationMethods")
+        text = "gemini-" in lowered and isinstance(methods, list) and "generateContent" in methods
+        image = text and "image" in lowered
+        text = text and not image
+    elif provider == Provider.XAI:
+        text = lowered.startswith("grok-") and not any(
+            marker in lowered for marker in ("imagine", "image", "video", "voice", "audio")
+        )
+        image = lowered.startswith("grok-imagine-image")
+    elif provider == Provider.ANTHROPIC:
+        text = lowered.startswith("claude-")
+        image = False
+    elif provider == Provider.MISTRAL:
+        capabilities = item.get("capabilities")
+        if isinstance(capabilities, dict) and "completion_chat" in capabilities:
+            text = capabilities["completion_chat"] is True
+        else:
+            text = not any(
+                marker in lowered for marker in ("embed", "moderation", "ocr", "voxtral")
+            )
+        image = False
+    else:
+        text = lowered.startswith("deepseek-")
+        input_modalities = item.get("input_modalities")
+        output_modalities = item.get("output_modalities")
+        if isinstance(input_modalities, list):
+            text = "text" in input_modalities
+        if isinstance(output_modalities, list):
+            text = text and "text" in output_modalities
+        image = False
+
+    if capability == Capability.GENERATE:
+        return image
+    if capability == Capability.NOTIFICATION_RULE:
+        return text
+    if not text:
+        return False
+    input_modalities = item.get("input_modalities")
+    if isinstance(input_modalities, list) and "image" not in input_modalities:
+        return False
+    capabilities = item.get("capabilities")
+    if isinstance(capabilities, dict):
+        image_input = capabilities.get("image_input")
+        if isinstance(image_input, dict) and image_input.get("supported") is False:
+            return False
+        vision = capabilities.get("vision")
+        if isinstance(vision, bool) and not vision:
+            return False
+    return True
+
+
+def _discovered_models(provider: Provider, data: dict) -> dict[Capability, tuple[Model, ...]]:
+    items = data.get("models" if provider == Provider.GEMINI else "data")
+    if not isinstance(items, list) or len(items) > 10_000:
+        raise ValueError("Invalid model catalog.")
+    found: dict[Capability, list[Model]] = {capability: [] for capability in Capability}
+    seen: dict[Capability, set[str]] = {capability: set() for capability in Capability}
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid model catalog.")
+        name = _model_name(provider, item)
+        if name is None:
+            continue
+        for capability in Capability:
+            if _supported_model(provider, name, item, capability) and name not in seen[capability]:
+                seen[capability].add(name)
+                found[capability].append(Model(provider, name))
+    if not any(found.values()):
+        raise ValueError("Model catalog did not contain supported models.")
+    return {
+        capability: tuple(sorted(models, key=lambda model: model.name.casefold()))
+        for capability, models in found.items()
+    }
 
 
 def _image_type(data: bytes) -> str:
@@ -289,6 +455,122 @@ class AIService:
             raise AIError("invalid_image")
         model, key = await self.settings.resolve(Capability.UNDERSTAND)
         return await self._understand(model, key, image, media_type, prompt)
+
+    async def complete_text(
+        self,
+        capability: Capability,
+        instructions: str,
+        prompt: str,
+        *,
+        expected_model_id: str,
+    ) -> str:
+        _valid_prompt(instructions)
+        _valid_prompt(prompt)
+        model, key = await self.settings.resolve(capability)
+        if model.id != expected_model_id:
+            raise AIError("ai_model_changed", provider=model.provider)
+        provider = model.provider
+        if provider == Provider.GEMINI:
+            data = await self._post(
+                model,
+                key,
+                f"{_GEMINI}/{model.name}:generateContent",
+                {
+                    "systemInstruction": {"parts": [{"text": instructions}]},
+                    "contents": [{"parts": [{"text": prompt}]}],
+                    "generationConfig": {"responseMimeType": "application/json"},
+                },
+            )
+        elif provider == Provider.ANTHROPIC:
+            data = await self._post(
+                model,
+                key,
+                _ANTHROPIC,
+                {
+                    "model": model.name,
+                    "max_tokens": 4096,
+                    "system": instructions,
+                    "messages": [{"role": "user", "content": [{"type": "text", "text": prompt}]}],
+                },
+            )
+        elif provider in {Provider.OPENAI, Provider.XAI}:
+            endpoint = _OPENAI if provider == Provider.OPENAI else _XAI
+            options = (
+                {"text": {"format": {"type": "json_object"}}} if provider == Provider.OPENAI else {}
+            )
+            data = await self._post(
+                model,
+                key,
+                f"{endpoint}/responses",
+                {
+                    "model": model.name,
+                    "store": False,
+                    "max_output_tokens": 4096,
+                    **options,
+                    "input": [
+                        {
+                            "role": "developer",
+                            "content": [{"type": "input_text", "text": instructions}],
+                        },
+                        {
+                            "role": "user",
+                            "content": [{"type": "input_text", "text": prompt}],
+                        },
+                    ],
+                },
+            )
+        else:
+            data = await self._post(
+                model,
+                key,
+                _CHAT[provider],
+                {
+                    "model": model.name,
+                    "response_format": {"type": "json_object"},
+                    "messages": [
+                        {"role": "system", "content": instructions},
+                        {"role": "user", "content": prompt},
+                    ],
+                },
+            )
+        return self._response_text(data, provider)
+
+    async def discover_provider_models(
+        self, provider: Provider
+    ) -> dict[Capability, tuple[Model, ...]]:
+        key = await self.settings.provider_key(provider)
+        try:
+            data = await self._get(provider, key, _MODEL_LISTS[provider])
+            return _discovered_models(provider, data)
+        except (AttributeError, TypeError, ValueError):
+            raise AIError("invalid_provider_response", provider=provider) from None
+
+    @staticmethod
+    def _response_text(data: dict, provider: Provider) -> str:
+        try:
+            if provider == Provider.GEMINI:
+                return _text(_gemini_parts(data, provider))
+            if provider == Provider.ANTHROPIC:
+                if data.get("stop_reason") == "refusal":
+                    raise AIError("provider_refusal", provider=provider)
+                return _text(data["content"])
+            if provider in {Provider.OPENAI, Provider.XAI}:
+                parts = [
+                    part
+                    for item in data["output"]
+                    if item.get("type") == "message"
+                    for part in item["content"]
+                ]
+                if any(part["type"] == "refusal" for part in parts):
+                    raise AIError("provider_refusal", provider=provider)
+                return _text(parts)
+            choice = data["choices"][0]
+            if choice.get("finish_reason") == "content_filter" or choice["message"].get("refusal"):
+                raise AIError("provider_refusal", provider=provider)
+            content = choice["message"]["content"]
+            return _text([{"text": content}] if isinstance(content, str) else content)
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+            raise AIError("invalid_provider_response", provider=provider) from None
 
     async def understand_structured[T](
         self,
@@ -393,30 +675,7 @@ class AIService:
                     ],
                 },
             )
-        try:
-            if provider == Provider.GEMINI:
-                return _text(_gemini_parts(data, provider))
-            if provider == Provider.ANTHROPIC:
-                if data.get("stop_reason") == "refusal":
-                    raise AIError("provider_refusal", provider=provider)
-                return _text(data["content"])
-            if provider in {Provider.OPENAI, Provider.XAI}:
-                parts = [
-                    part
-                    for item in data["output"]
-                    if item.get("type") == "message"
-                    for part in item["content"]
-                ]
-                if any(part["type"] == "refusal" for part in parts):
-                    raise AIError("provider_refusal", provider=provider)
-                return _text(parts)
-            choice = data["choices"][0]
-            if choice.get("finish_reason") == "content_filter" or choice["message"].get("refusal"):
-                raise AIError("provider_refusal", provider=provider)
-            content = choice["message"]["content"]
-            return _text([{"text": content}] if isinstance(content, str) else content)
-        except (AttributeError, IndexError, KeyError, TypeError, ValueError):
-            raise AIError("invalid_provider_response", provider=provider) from None
+        return self._response_text(data, provider)
 
     async def generate_image(
         self, prompt: str, *, reference_image: bytes | None = None
@@ -532,6 +791,52 @@ class AIService:
                 async for chunk in response.aiter_bytes(chunk_size=65536):
                     payload.extend(chunk)
                     if len(payload) > MAX_RESPONSE_BYTES:
+                        raise AIError("invalid_provider_response", provider=provider)
+            data = json.loads(payload)
+            if not isinstance(data, dict):
+                raise ValueError
+            return data
+        except (TimeoutError, httpx.TimeoutException):
+            raise AIError("provider_timeout", provider=provider) from None
+        except httpx.RequestError:
+            raise AIError("provider_network_error", provider=provider) from None
+        except ValueError:
+            raise AIError("invalid_provider_response", provider=provider) from None
+
+    async def _get(self, provider: Provider, key: str, url: str) -> dict:
+        if provider == Provider.GEMINI:
+            headers = {"x-goog-api-key": key}
+        elif provider == Provider.ANTHROPIC:
+            headers = {"x-api-key": key, "anthropic-version": "2023-06-01"}
+        else:
+            headers = {"Authorization": f"Bearer {key}"}
+        try:
+            async with (
+                asyncio.timeout(60),
+                httpx.AsyncClient(
+                    transport=self.transport,
+                    trust_env=False,
+                    timeout=httpx.Timeout(30, connect=10),
+                ) as client,
+                client.stream("GET", url, headers=headers) as response,
+            ):
+                if not response.is_success:
+                    codes = {
+                        401: "invalid_credentials",
+                        403: "provider_access_denied",
+                        404: "ai_model_unavailable",
+                        429: "provider_rate_limit",
+                    }
+                    status = response.status_code
+                    raise AIError(
+                        codes.get(status, "provider_request_failed"),
+                        provider=provider,
+                        status=status,
+                    )
+                payload = bytearray()
+                async for chunk in response.aiter_bytes(chunk_size=65536):
+                    payload.extend(chunk)
+                    if len(payload) > MAX_MODEL_RESPONSE_BYTES:
                         raise AIError("invalid_provider_response", provider=provider)
             data = json.loads(payload)
             if not isinstance(data, dict):

@@ -2787,7 +2787,10 @@ msgid "ui.notification_settings_never_checked"
 msgstr "Notifications have not been checked yet."
 
 msgid "ui.notification_settings_help"
-msgstr "Choose apps and rules to suggest transactions for review. Manual checking reads current notifications only when you choose Check now; already dismissed notifications may be missed. Source notifications are never dismissed."
+msgstr "In {transactions}, open {inbox}, tap {check}, then review the suggested transactions. The check reads current Android notifications without dismissing them."
+
+msgid "ui.notification_settings_open_transactions"
+msgstr "Open Transactions"
 
 msgid "ui.notification_settings_mode_off"
 msgstr "Monitoring is off."
@@ -2817,7 +2820,7 @@ msgid "ui.notification_settings_disable"
 msgstr "Turn off"
 
 msgid "ui.notification_settings_access_button"
-msgstr "Open notification access"
+msgstr "Open Android settings"
 
 msgid "ui.notification_settings_refresh"
 msgstr "Refresh status"

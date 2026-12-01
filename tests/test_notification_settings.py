@@ -46,6 +46,7 @@ def _panel(store: NotificationStore) -> tuple[NotificationSettingsPanel, MagicMo
             ledger=lambda: None,
             today=lambda: date(2026, 11, 23),
             on_changed=lambda: None,
+            on_open_transactions=lambda: None,
         ),
         bridge,
     )
@@ -144,9 +145,35 @@ def test_settings_reports_listener_failure_without_false_connected_state(tmp_pat
         asyncio.run(panel._disable(MagicMock()))
         assert store.mode() == "off"
         assert panel.permission.value == "notification_settings_access_unknown"
+        assert panel.access_icon.icon == ft.Icons.INFO_OUTLINE
+        assert panel.access_button.visible
         assert panel.status.value == "notification_settings_bridge_error"
     finally:
         store.close()
+
+
+def test_settings_updates_access_banner_and_recovery_action(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        panel, bridge = _panel(store)
+        assert panel.access_button.visible
+        for access, key in (
+            (NotificationAccess(False, False), "notification_settings_access_required"),
+            (NotificationAccess(True, False), "notification_settings_disconnected"),
+        ):
+            bridge.status.return_value = access
+            asyncio.run(click_async(panel.refresh))
+            assert panel.permission.value == key
+            assert panel.access_status.bgcolor == ft.Colors.ERROR_CONTAINER
+            assert panel.access_icon.icon == ft.Icons.ERROR_OUTLINE
+            assert panel.access_button.visible
+
+        bridge.status.return_value = NotificationAccess(True, True)
+        asyncio.run(click_async(panel.refresh))
+        assert panel.permission.value == "notification_settings_connected"
+        assert panel.access_status.bgcolor == ft.Colors.PRIMARY_CONTAINER
+        assert panel.access_icon.icon == ft.Icons.CHECK_CIRCLE
+        assert not panel.access_button.visible
+        bridge.active.assert_not_awaited()
 
 
 def test_settings_can_remove_uninstalled_sources_and_duplicate_disabled_rules(

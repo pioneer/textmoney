@@ -2794,7 +2794,10 @@ msgid "ui.notification_settings_never_checked"
 msgstr "Уведомления еще не проверялись."
 
 msgid "ui.notification_settings_help"
-msgstr "Выберите приложения и правила для предложений транзакций. Ручная проверка читает текущие уведомления только после нажатия кнопки проверки; закрытые уведомления могут быть пропущены. Исходные уведомления не закрываются."
+msgstr "В разделе «{transactions}» откройте «{inbox}», нажмите «{check}» и проверьте предложенные операции. Проверка читает только уведомления, которые еще видны в Android, и не закрывает их."
+
+msgid "ui.notification_settings_open_transactions"
+msgstr "Перейти к операциям"
 
 msgid "ui.notification_settings_mode_off"
 msgstr "Мониторинг выключен."
@@ -2824,7 +2827,7 @@ msgid "ui.notification_settings_disable"
 msgstr "Выключить"
 
 msgid "ui.notification_settings_access_button"
-msgstr "Открыть доступ к уведомлениям"
+msgstr "Открыть настройки Android"
 
 msgid "ui.notification_settings_refresh"
 msgstr "Обновить состояние"

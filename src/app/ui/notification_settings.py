@@ -38,6 +38,7 @@ class NotificationSettingsPanel:
         ledger: Callable[[], Ledger | None],
         today: Callable[[], date],
         on_changed: Callable[[], None],
+        on_open_transactions: Callable[[], None],
         on_ai: Callable[[str], AIStarter] | None = None,
         now: Callable[[], int] = lambda: int(time.time()),
     ) -> None:
@@ -56,13 +57,20 @@ class NotificationSettingsPanel:
         self.notice: str | None = None
         self.help = ft.Text()
         self.mode = ft.Text()
-        self.permission = ft.Text()
+        self.permission = ft.Text(size=16, weight=ft.FontWeight.W_600, expand=True)
+        self.access_icon = ft.Icon(ft.Icons.INFO_OUTLINE, size=22)
+        self.access_status = ft.Container(
+            content=ft.Row([self.access_icon, self.permission]),
+            padding=12,
+            border_radius=12,
+        )
         self.last_checked = ft.Text()
         self.status = ft.Text(color=ft.Colors.ERROR, selectable=True)
         self.enable = ft.TextButton(on_click=self._enable)
         self.disable = ft.TextButton(on_click=self._disable)
         self.access_button = ft.TextButton(on_click=self._open_access)
         self.refresh = ft.TextButton(on_click=self._refresh)
+        self.open_transactions = ft.OutlinedButton(on_click=lambda _: on_open_transactions())
         self.choose_apps = ft.TextButton(on_click=self._open_apps)
         self.apps_dialog: ft.AlertDialog | None = None
         self.search: ft.TextField
@@ -75,12 +83,13 @@ class NotificationSettingsPanel:
         self.reset = ft.TextButton(on_click=self._confirm_reset)
         self.control = ft.Column(
             [
-                self.help,
+                ft.Semantics(content=self.access_status, container=True, live_region=True),
                 self.mode,
-                self.permission,
                 self.last_checked,
                 ft.Row([self.enable, self.disable, self.access_button, self.refresh], wrap=True),
                 self.status,
+                self.help,
+                self.open_transactions,
                 self.choose_apps,
                 self.rules_heading,
                 self.rules,
@@ -91,17 +100,35 @@ class NotificationSettingsPanel:
         self.render()
 
     def render(self) -> None:
-        self.help.value = self.tr("notification_settings_help")
+        self.help.value = self.tr(
+            "notification_settings_help",
+            transactions=self.tr("nav_transactions"),
+            inbox=self.tr("notification_inbox_title"),
+            check=self.tr("notification_inbox_check"),
+        )
+        self.open_transactions.content = self.tr("notification_settings_open_transactions")
         self.mode.value = self.tr(f"notification_settings_mode_{self.store.mode()}")
         if self.access is None:
             access_key = "notification_settings_access_unknown"
-        elif not self.access.granted:
-            access_key = "notification_settings_access_required"
-        elif not self.access.connected:
-            access_key = "notification_settings_disconnected"
-        else:
+            icon = ft.Icons.INFO_OUTLINE
+            background, foreground = ft.Colors.SURFACE_CONTAINER_HIGH, ft.Colors.ON_SURFACE
+        elif self.access.granted and self.access.connected:
             access_key = "notification_settings_connected"
+            icon = ft.Icons.CHECK_CIRCLE
+            background, foreground = ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER
+        else:
+            access_key = (
+                "notification_settings_disconnected"
+                if self.access.granted
+                else "notification_settings_access_required"
+            )
+            icon = ft.Icons.ERROR_OUTLINE
+            background, foreground = ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER
         self.permission.value = self.tr(access_key)
+        self.permission.color = self.access_icon.color = foreground
+        self.access_icon.icon = icon
+        self.access_status.bgcolor = background
+        self.access_button.visible = access_key != "notification_settings_connected"
         last_checked = self.store.last_checked()
         self.last_checked.value = (
             self.tr(

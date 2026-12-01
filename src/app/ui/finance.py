@@ -3988,6 +3988,7 @@ class FinanceView(ft.Row):
                 ledger=lambda: self.journal.ledger if self.journal and self.journal.ready else None,
                 today=self._today,
                 on_changed=self._notification_changed,
+                on_open_transactions=lambda: self._navigate("transactions"),
                 on_ai=self._notification_ai_starter,
             )
             inbox = NotificationInbox(

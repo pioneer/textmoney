@@ -4285,6 +4285,11 @@ class FinanceView(ft.Row):
                     NotificationStoreError("Notification storage is unavailable."), notify=True
                 )
             else:
+                currencies = (
+                    self.journal.ledger.operating_currencies
+                    if self.journal is not None and self.journal.ready
+                    else ()
+                )
                 NotificationAIConsent(
                     self.page,
                     self.tr,
@@ -4296,6 +4301,7 @@ class FinanceView(ft.Row):
                     on_draft=on_draft,
                     samples=tuple(samples),
                     sample_notice=sample_notice,
+                    currencies=currencies,
                 ).open()
             finally:
                 self.notification_ai_busy = False

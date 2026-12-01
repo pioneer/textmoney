@@ -20,11 +20,12 @@ times, card digits, merchants, amounts, balances and URLs. Keep stable source
 words and punctuation literal. Do not use "..." or regex syntax other than .*.
 Use the broadest useful capture when a field contains several changeable
 values. At most eight captures are allowed.
-For UKRSIB-style samples such as "Oplata: Google YouTubePremium
-28.11.2026 23:52:00. Kartka 535129****6050. Suma 298.00UAH. Dostupno
-264738.50UAH. Detali: ukrsibbank.com", use:
-"Oplata: {payee} {date} {time}. Kartka {card}. Suma {amount}UAH.
-Dostupno {balance}UAH. Detali: {details}".
+When an amount is followed by its currency token, even with optional spaces
+between them, use adjacent {amount}{currency} captures and set the transaction
+currency mapping to the captured currency. Use the same pattern for other
+numeric/currency pairs, for example {balance}{balance_currency}. Never
+hardcode one currency code when the notification provides a variable currency
+token.
 For action "ignore", mapping must be null. For "suggest", mapping must be an
 object with keys fields, decimal_separator, grouping_separator, date_format,
 currency_symbols. fields contains exactly kind, amount, currency, account,
@@ -115,6 +116,7 @@ async def draft_notification_rule(
     body: str | None,
     confirmed: bool,
     expected_model_id: str,
+    currencies: tuple[str, ...] = (),
 ) -> Rule:
     """Send only the confirmed sample and return an unenabled, locally validated draft."""
     if confirmed is not True:
@@ -130,9 +132,23 @@ async def draft_notification_rule(
     ):
         raise AIError("invalid_notification")
     model, _key = await service.settings.resolve(Capability.NOTIFICATION_RULE)
+    configured_currencies = tuple(
+        dict.fromkeys(
+            currency for currency in currencies if len(currency) == 3 and currency.isupper()
+        )
+    )
+    instructions = _INSTRUCTIONS
+    if configured_currencies:
+        instructions += (
+            "\nThe journal's configured operating currencies are: "
+            + ", ".join(configured_currencies)
+            + ". For fixed currency values and currency-symbol mappings, use only "
+            "these codes. A captured variable currency will be validated against "
+            "the selected journal account."
+        )
     output = await service.complete_text(
         Capability.NOTIFICATION_RULE,
-        _INSTRUCTIONS,
+        instructions,
         json.dumps({"title": title, "body": body}, ensure_ascii=False),
         expected_model_id=expected_model_id,
     )

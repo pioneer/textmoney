@@ -82,14 +82,24 @@ class _Wildcard:
     pass
 
 
+def _amount_capture(name: str) -> bool:
+    normalized = name.casefold()
+    return normalized in {"amount", "balance", "total"} or normalized.endswith("_amount")
+
+
+def _currency_capture(name: str) -> bool:
+    normalized = name.casefold()
+    return normalized == "currency" or normalized.endswith("_currency")
+
+
 @dataclass(frozen=True, init=False)
 class Pattern:
     """Whole-field literal pattern with named ``{capture}`` placeholders.
 
     Captures use a nonempty span that lets the complete pattern match. ``.*``
     matches a literal period followed by arbitrary text without capturing it,
-    and double braces represent literal braces. Adjacent captures are not
-    allowed.
+    and double braces represent literal braces. Adjacent captures are allowed
+    only for an amount/currency pair, for example ``{amount}{currency}``.
     """
 
     source: str
@@ -126,7 +136,8 @@ class Pattern:
                     tokens.append("".join(literal))
                     literal.clear()
                 elif tokens and isinstance(tokens[-1], _Capture):
-                    raise NotificationRuleError("Adjacent captures need a literal separator.")
+                    if not (_amount_capture(tokens[-1].name) and _currency_capture(name)):
+                        raise NotificationRuleError("Adjacent captures need a literal separator.")
                 tokens.append(_Capture(name))
                 names.add(name)
                 pos = end + 1
@@ -148,7 +159,9 @@ class Pattern:
         if len(text) > MAX_NOTIFICATION_LENGTH:
             raise NotificationRuleError("Notification field exceeds the supported size.")
         expression: list[str] = []
-        for token in self.tokens:
+        for index, token in enumerate(self.tokens):
+            following = self.tokens[index + 1] if index + 1 < len(self.tokens) else None
+            previous = self.tokens[index - 1] if index else None
             if isinstance(token, str):
                 expression.append(re.escape(token))
             elif isinstance(token, _Wildcard):
@@ -159,9 +172,24 @@ class Pattern:
                     quantifier = r"(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[./]\d{1,2}[./]\d{2,4})"
                 elif normalized in {"time", "occurred_time", "payment_time"}:
                     quantifier = r"\d{1,2}:\d{2}(?::\d{2})?"
+                elif (
+                    _amount_capture(token.name)
+                    and isinstance(following, _Capture)
+                    and _currency_capture(following.name)
+                ):
+                    quantifier = r"[+-]?\d+(?:[., \u00a0\u202f]\d+)*"
+                elif _currency_capture(token.name):
+                    quantifier = r"(?:[A-Za-z]{3}|[^\d\s.,]+)"
                 else:
                     quantifier = ".+?"
-                expression.append(f"(?P<{token.name}>{quantifier})")
+                prefix = (
+                    r"\s*"
+                    if isinstance(previous, _Capture)
+                    and _amount_capture(previous.name)
+                    and _currency_capture(token.name)
+                    else ""
+                )
+                expression.append(f"{prefix}(?P<{token.name}>{quantifier})")
         matched = re.fullmatch("".join(expression), text, flags=re.DOTALL)
         return matched.groupdict() if matched is not None else None
 

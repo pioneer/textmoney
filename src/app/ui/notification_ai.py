@@ -46,6 +46,7 @@ class NotificationAIConsent:
         on_draft: Callable[[Rule, str | None, str | None], None],
         samples: tuple[IncomingNotification | QueueItem, ...] = (),
         sample_notice: str | None = None,
+        currencies: tuple[str, ...] = (),
     ) -> None:
         self.page = page
         self.tr = translate
@@ -53,6 +54,7 @@ class NotificationAIConsent:
         self.model = model
         self.app_id = app_id
         self.on_draft = on_draft
+        self.currencies = currencies
         self.request: asyncio.Task[object] | None = None
         self.samples = {str(index): item for index, item in enumerate(samples)}
         self.sample_choice = ft.Dropdown(
@@ -148,6 +150,7 @@ class NotificationAIConsent:
                 body=body,
                 confirmed=True,
                 expected_model_id=self.model.id,
+                currencies=self.currencies,
             )
         except AIError as exc:
             logger.warning(

@@ -86,6 +86,7 @@ def test_ai_draft_requires_confirmation_and_returns_disabled_rule(tmp_path) -> N
             body="Payment 5 EUR declined",
             confirmed=True,
             expected_model_id="openai:gpt-5.4-mini",
+            currencies=("UAH", "USD"),
         )
         assert rule.name == "Declined payments" and not rule.enabled and rule.app_id == "bank.app"
         assert rule.action == "ignore"
@@ -95,6 +96,9 @@ def test_ai_draft_requires_confirmation_and_returns_disabled_rule(tmp_path) -> N
             "body": "Payment 5 EUR declined",
         }
         assert "bank.app" not in json.dumps(requests[0])
+        instructions = requests[0]["input"][0]["content"][0]["text"]
+        assert "UAH, USD" in instructions
+        assert "optional spaces" in instructions
 
     asyncio.run(exercise())
 
@@ -154,6 +158,7 @@ def test_ai_invalid_rules_are_rejected_without_changing_configuration(
                 body="declined",
                 confirmed=True,
                 expected_model_id="openai:gpt-5.4-mini",
+                currencies=(),
             )
         assert await settings.selection(Capability.NOTIFICATION_RULE) == "openai:gpt-5.4-mini"
         assert await settings.selection(Capability.UNDERSTAND) == ""
@@ -292,6 +297,7 @@ def test_ai_dialog_sends_only_edited_sample_after_explicit_action(
         body="Redacted",
         confirmed=True,
         expected_model_id="openai:gpt-5.4-mini",
+        currencies=(),
     )
     callback.assert_called_once_with(rule, "Bank", "Redacted")
     page.pop_dialog.assert_called_once()

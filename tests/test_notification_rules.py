@@ -71,19 +71,16 @@ def test_pattern_wildcards_and_backtracking_match_ukrsib_payment() -> None:
         "Kartka 535129****6050. Suma 298.00UAH. Dostupno 264738.50UAH. "
         "Detali: ukrsibbank.com"
     )
-    pattern = Pattern.parse(
-        "Oplata: {payee} {date} {time}. Kartka {card}. Suma {amount}UAH. "
-        "Dostupno {balance}UAH. Detali: {details}"
-    )
-    assert pattern.match(body) == {
+    pattern = Pattern.parse("Oplata: {payee} {date} {time}.*Suma {amount}{currency}.*")
+    expected = {
         "payee": "Google YouTubePremium",
         "date": "28.11.2026",
         "time": "23:52:00",
-        "card": "535129****6050",
         "amount": "298.00",
-        "balance": "264738.50",
-        "details": "ukrsibbank.com",
+        "currency": "UAH",
     }
+    assert pattern.match(body) == expected
+    assert pattern.match(body.replace("298.00UAH", "298.00 UAH")) == expected
     assert Pattern.parse("Oplata: {code} {name} {date} {time}.*Suma {amount}UAH.*").match(body) == {
         "code": "Google",
         "name": "YouTubePremium",

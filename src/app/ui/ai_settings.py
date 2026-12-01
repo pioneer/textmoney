@@ -55,7 +55,13 @@ class AISettingsPanel:
         self.title = ft.Text(size=18)
         self.help = ft.Text()
         self.status = ft.Text()
-        self.key_status = ft.Text()
+        self.key_status_icon = ft.Icon(ft.Icons.KEY_OFF, size=22)
+        self.key_status = ft.Text(weight=ft.FontWeight.W_600)
+        self.key_status_banner = ft.Container(
+            content=ft.Row([self.key_status_icon, self.key_status]),
+            padding=ft.Padding.symmetric(horizontal=12, vertical=10),
+            border_radius=8,
+        )
         self.provider = ft.Dropdown(
             expand=True,
             value=Provider.OPENAI,
@@ -83,7 +89,11 @@ class AISettingsPanel:
         self.form = ft.Column(
             [
                 settings_field(ft.Row([self.provider])),
-                self.key_status,
+                ft.Semantics(
+                    content=self.key_status_banner,
+                    container=True,
+                    live_region=True,
+                ),
                 settings_field(ft.Row([self.key])),
                 action_toolbar(self.save, self.remove),
                 ft.Divider(),
@@ -134,6 +144,13 @@ class AISettingsPanel:
             for provider, present in self.presence.items()
         )
         self.key_status.value = self.tr("ai_key_saved" if has_key else "ai_key_missing")
+        self.key_status_icon.icon = ft.Icons.CHECK_CIRCLE if has_key else ft.Icons.KEY_OFF
+        self.key_status_banner.bgcolor = (
+            ft.Colors.PRIMARY_CONTAINER if has_key else ft.Colors.SURFACE_CONTAINER_HIGH
+        )
+        self.key_status.color = self.key_status_icon.color = (
+            ft.Colors.ON_PRIMARY_CONTAINER if has_key else ft.Colors.ON_SURFACE_VARIANT
+        )
         self.provider.disabled = self.busy
         self.key.disabled = self.busy
         self.save.disabled = self.busy

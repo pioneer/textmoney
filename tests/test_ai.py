@@ -73,6 +73,8 @@ def test_ai_settings_panel_persists_independent_selections_and_removes_keys(
         await panel.control.on_change(event)  # type: ignore[misc]
         assert panel.form.visible
         assert panel.key.password and not panel.key.value
+        assert panel.key_status_icon.icon == ft.Icons.KEY_OFF
+        assert panel.key_status_banner.bgcolor == ft.Colors.SURFACE_CONTAINER_HIGH
         assert panel.adapt_icons.value is True
         assert panel.adapt_tile.toggle_inputs
         assert panel.adapt_icons.semantics_label == translate("en", "ai_adapt_icons")
@@ -88,6 +90,9 @@ def test_ai_settings_panel_persists_independent_selections_and_removes_keys(
             panel.key.value = key
             await panel.save.on_click(ft.Event(name="click", control=panel.save))  # type: ignore[misc]
             assert panel.key.value == ""
+            assert panel.key_status_icon.icon == ft.Icons.CHECK_CIRCLE
+            assert panel.key_status_banner.bgcolor == ft.Colors.PRIMARY_CONTAINER
+            assert panel.key_status.value == translate("en", "ai_key_saved")
 
         selections = {
             Capability.UNDERSTAND: "anthropic:claude-sonnet-5-5",

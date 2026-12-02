@@ -4110,6 +4110,7 @@ class FinanceView(ft.Row):
         if needs_setup:
             self._notification_open_settings()
             return
+        self.notification_inbox.apply_current_rules()
         self.notification_inbox.focus_available()
         self._navigate("transactions", notification_inbox=True)
         if self.notification_settings is not None:

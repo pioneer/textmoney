@@ -94,6 +94,43 @@ def test_inbox_check_surfaces_unmatched_notifications_in_recent(tmp_path: Path) 
         assert inbox.tabs["recent"].content == "notification_inbox_tab_recent (1)"
         assert store.count(("unmatched",)) == 1
         assert len(inbox.content.controls) == 1
+        card = inbox.content.controls[0]
+        assert isinstance(card, ft.Container)
+        assert card.border is not None and card.border_radius == 12
+    finally:
+        store.close()
+
+
+def test_opening_or_checking_applies_new_rules_to_retained_notifications(
+    tmp_path: Path,
+) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    try:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        inbox, _bridge, _review = _inbox(store)
+        store.intake(
+            IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid 5 EUR"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation("unmatched"),
+        )
+        store.save_rule(
+            "purchase",
+            Rule(
+                "Purchase",
+                "bank.app",
+                "suggest",
+                body=Pattern("Paid {amount} EUR"),
+                mapping=TransactionMapping(amount=Value("amount", captured=True)),
+            ),
+        )
+
+        inbox.apply_current_rules()
+
+        assert inbox.tab == "pending"
+        assert store.count(("pending",)) == 1
+        assert store.count(("unmatched",)) == 0
     finally:
         store.close()
 

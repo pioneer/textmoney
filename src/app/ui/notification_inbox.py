@@ -9,6 +9,7 @@ from typing import Literal
 
 import flet as ft
 
+from app.domain.ledger import LedgerError
 from app.infrastructure.notification_import import (
     RecentRulePreview,
     check_notifications,
@@ -120,6 +121,42 @@ class NotificationInbox:
         elif self.store.count(("unmatched", "ignored", "uncertain")):
             self.tab = "recent"
             self.pages["recent"] = 0
+
+    def apply_current_rules(self) -> None:
+        if not self.store.count(("unmatched", "ignored")):
+            return
+        try:
+            journal = self.journal()
+            ready = journal is not None and journal.ready
+            previews = preview_recent_re_evaluation(
+                self.store,
+                journal.ledger if ready and journal else None,
+                now=self.now(),
+                today=journal.today() if ready and journal else self.today(),
+                journal_id=journal_identity(journal) if ready and journal else None,
+            )
+            if not previews:
+                return
+            self.store.apply_recent_evaluations(
+                tuple(
+                    (entry.item.id, entry.preview.snapshot, entry.preview.evaluation)
+                    for entry in previews
+                ),
+                now=self.now(),
+            )
+        except NotificationCapacityError:
+            logger.warning("Current-rule application exceeded pending capacity")
+            self.notice = "notification_inbox_capacity"
+        except (LedgerError, NotificationStoreError, ValueError):
+            logger.warning("Current-rule application was refused")
+            self.notice = "notification_recent_failed"
+        except sqlite3.Error:
+            logger.exception("Current-rule application storage failed")
+            self.notice = "notification_recent_failed"
+        else:
+            self.notice = "notification_recent_applied"
+            self.focus_available()
+            self.on_changed()
 
     def render(self) -> None:
         self.title.value = self.tr("notification_inbox_title")
@@ -276,7 +313,16 @@ class NotificationInbox:
                         )
                     )
                 details.append(ft.Row(actions, wrap=True))
-            controls.append(ft.Container(content=ft.Column(details, spacing=4), padding=12))
+            controls.append(
+                ft.Container(
+                    content=ft.Column(details, spacing=6),
+                    padding=12,
+                    border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                    border_radius=12,
+                    bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+                    clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                )
+            )
         if not items:
             key = (
                 "notification_inbox_waiting"
@@ -308,6 +354,7 @@ class NotificationInbox:
             self.notice = (
                 "notification_inbox_capacity" if result.capacity else "notification_inbox_checked"
             )
+            self.apply_current_rules()
             self.focus_available()
         except NotificationBridgeError as exc:
             logger.warning("Notification check failed (code=%s)", exc.code)

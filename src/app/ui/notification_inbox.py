@@ -10,6 +10,7 @@ from typing import Literal
 import flet as ft
 
 from app.domain.ledger import LedgerError
+from app.domain.notification_duplicates import DuplicateMatch, notification_duplicates
 from app.infrastructure.notification_import import (
     RecentRulePreview,
     check_notifications,
@@ -33,6 +34,7 @@ from app.infrastructure.notifications_android import (
 from app.journal import Journal
 from app.localization import format_epoch_compact
 from app.ui.dialogs import EditorDialog, show_dialog
+from app.ui.notification_duplicates import NotificationDuplicateSheet
 from app.ui.notification_old_history import NotificationOldHistory
 from app.ui.notification_rules import describe_draft_errors, describe_draft_fields
 
@@ -302,14 +304,32 @@ class NotificationInbox:
             details: list[ft.Control] = [
                 *header,
             ]
+            duplicates = (
+                notification_duplicates(ledger, item.draft)
+                if ledger is not None and item.status == "pending"
+                else ()
+            )
+            if duplicates:
+                details.append(self._duplicate_indicator(item, duplicates))
             if item.rule_name:
                 details.append(
-                    ft.Text(
-                        f"{self.tr('notification_rule_name')}: {item.rule_name}",
-                        size=12,
-                        color=ft.Colors.ON_SURFACE_VARIANT,
-                        max_lines=1,
-                        overflow=ft.TextOverflow.ELLIPSIS,
+                    ft.Row(
+                        [
+                            ft.Text(
+                                self.tr("notification_inbox_rule_caught"),
+                                size=12,
+                                color=ft.Colors.ON_SURFACE_VARIANT,
+                            ),
+                            ft.Text(
+                                item.rule_name,
+                                size=12,
+                                weight=ft.FontWeight.W_600,
+                                max_lines=1,
+                                overflow=ft.TextOverflow.ELLIPSIS,
+                            ),
+                        ],
+                        wrap=True,
+                        spacing=4,
                     )
                 )
             if item.stale_rule:
@@ -337,10 +357,12 @@ class NotificationInbox:
                     )
                 )
             source_content: list[ft.Control] = []
-            if item.title is not None:
+            title = item.title.strip() if item.title is not None else ""
+            body = item.body.strip() if item.body is not None else ""
+            if title:
                 source_content.append(
                     ft.Text(
-                        item.title,
+                        title,
                         size=13,
                         weight=ft.FontWeight.W_600,
                         selectable=True,
@@ -348,10 +370,10 @@ class NotificationInbox:
                         overflow=ft.TextOverflow.ELLIPSIS,
                     )
                 )
-            if item.body is not None:
+            if body:
                 source_content.append(
                     ft.Text(
-                        item.body,
+                        body,
                         size=13,
                         selectable=True,
                         max_lines=4,
@@ -365,7 +387,7 @@ class NotificationInbox:
             if source_content:
                 details.append(
                     ft.Container(
-                        content=ft.Column(source_content, spacing=4, tight=True),
+                        content=ft.Column(source_content, spacing=0, tight=True),
                         padding=10,
                         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
                         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
@@ -483,6 +505,40 @@ class NotificationInbox:
             padding=ft.Padding.symmetric(horizontal=8, vertical=4),
             bgcolor=ft.Colors.SECONDARY_CONTAINER,
             border_radius=12,
+        )
+
+    def _duplicate_indicator(
+        self, item: QueueItem, matches: tuple[DuplicateMatch, ...]
+    ) -> ft.Container:
+        return ft.Container(
+            content=ft.Row(
+                [
+                    ft.Icon(
+                        ft.Icons.WARNING_AMBER,
+                        size=20,
+                        color=ft.Colors.ON_TERTIARY_CONTAINER,
+                    ),
+                    ft.Text(
+                        self.tr("notification_duplicate_possible"),
+                        weight=ft.FontWeight.W_600,
+                        expand=True,
+                    ),
+                    ft.Icon(
+                        ft.Icons.CHEVRON_RIGHT,
+                        size=18,
+                        color=ft.Colors.ON_TERTIARY_CONTAINER,
+                    ),
+                ],
+                spacing=8,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            data=(item, matches),
+            on_click=self._show_duplicates,
+            ink=True,
+            padding=ft.Padding.symmetric(horizontal=10, vertical=8),
+            border_radius=8,
+            bgcolor=ft.Colors.TERTIARY_CONTAINER,
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         )
 
     def _action(
@@ -696,7 +752,45 @@ class NotificationInbox:
         self.on_operations()
 
     def _review(self, event: ft.Event[ft.TextButton]) -> None:
-        self.on_review(event.control.data)
+        item = event.control.data
+        duplicates = self._duplicates(item)
+        if duplicates:
+            self._open_duplicate_sheet(item, duplicates)
+            return
+        self.on_review(item)
+
+    def _duplicates(self, item: QueueItem) -> tuple[DuplicateMatch, ...]:
+        journal = self.journal()
+        if journal is None or not journal.ready:
+            return ()
+        return notification_duplicates(journal.ledger, item.draft)
+
+    def _show_duplicates(self, event: ft.Event[ft.Container]) -> None:
+        item, matches = event.control.data
+        self._open_duplicate_sheet(item, matches)
+
+    def _open_duplicate_sheet(self, item: QueueItem, matches: tuple[DuplicateMatch, ...]) -> None:
+        journal = self.journal()
+        account_names = (
+            {account.id: account.name for account in journal.ledger.accounts}
+            if journal is not None and journal.ready
+            else {}
+        )
+        NotificationDuplicateSheet(
+            self.page,
+            self.tr,
+            self.store,
+            item,
+            matches,
+            account_names,
+            language=self.language,
+            on_review=self.on_review,
+            on_changed=self._duplicate_changed,
+        ).open()
+
+    def _duplicate_changed(self) -> None:
+        self.render()
+        self.on_changed()
 
     def _rules(self, event: ft.Event[ft.TextButton]) -> None:
         self.on_rules(event.control.data)

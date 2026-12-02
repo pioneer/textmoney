@@ -3005,6 +3005,48 @@ msgstr "Вихідне сповіщення змінилося. Уважно п�
 msgid "ui.notification_inbox_stale_rule"
 msgstr "Правила могли змінитися після створення цієї пропозиції. Перевірте її перед збереженням."
 
+msgid "ui.notification_inbox_rule_caught"
+msgstr "Спіймано правилом:"
+
+msgid "ui.notification_duplicate_possible"
+msgstr "Можливо, вже внесено"
+
+msgid "ui.notification_duplicate_title"
+msgstr "Схожі операції"
+
+msgid "ui.notification_duplicate_count"
+msgstr "Можливих збігів: {count}"
+
+msgid "ui.notification_duplicate_entry"
+msgstr "Операція в журналі"
+
+msgid "ui.notification_duplicate_date_amount"
+msgstr "Збігаються дата, сума та валюта"
+
+msgid "ui.notification_duplicate_account_match"
+msgstr "Рахунок збігається"
+
+msgid "ui.notification_duplicate_time_match"
+msgstr "Час збігається"
+
+msgid "ui.notification_duplicate_time_difference"
+msgstr "Час відрізняється на"
+
+msgid "ui.notification_duplicate_minutes"
+msgstr "хв"
+
+msgid "ui.notification_duplicate_no_time"
+msgstr "У записі журналу немає часу"
+
+msgid "ui.notification_duplicate_mark_entered"
+msgstr "Позначити як уже внесене"
+
+msgid "ui.notification_duplicate_import_separate"
+msgstr "Імпортувати як окрему операцію"
+
+msgid "ui.notification_duplicate_failed"
+msgstr "Сповіщення змінилося. Оновіть список і спробуйте ще раз."
+
 msgid "ui.notification_inbox_posted"
 msgstr "Час сповіщення: {time}"
 

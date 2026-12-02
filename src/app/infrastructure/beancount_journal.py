@@ -279,6 +279,7 @@ class JournalCodec:
                         "external",
                         links=tuple(entry.links),
                         tags=tuple(entry.tags),
+                        has_time="time" in entry.meta,
                     )
                 )
                 transaction_entries.append(entry)

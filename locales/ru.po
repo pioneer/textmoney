@@ -3006,6 +3006,48 @@ msgstr "Исходное уведомление изменилось. Внима
 msgid "ui.notification_inbox_stale_rule"
 msgstr "Правила могли измениться после создания этого предложения. Проверьте его перед сохранением."
 
+msgid "ui.notification_inbox_rule_caught"
+msgstr "Обработано правилом:"
+
+msgid "ui.notification_duplicate_possible"
+msgstr "Возможно, уже внесено"
+
+msgid "ui.notification_duplicate_title"
+msgstr "Похожие операции"
+
+msgid "ui.notification_duplicate_count"
+msgstr "Возможных совпадений: {count}"
+
+msgid "ui.notification_duplicate_entry"
+msgstr "Операция в журнале"
+
+msgid "ui.notification_duplicate_date_amount"
+msgstr "Совпадают дата, сумма и валюта"
+
+msgid "ui.notification_duplicate_account_match"
+msgstr "Счёт совпадает"
+
+msgid "ui.notification_duplicate_time_match"
+msgstr "Время совпадает"
+
+msgid "ui.notification_duplicate_time_difference"
+msgstr "Время отличается на"
+
+msgid "ui.notification_duplicate_minutes"
+msgstr "мин"
+
+msgid "ui.notification_duplicate_no_time"
+msgstr "У записи журнала нет времени"
+
+msgid "ui.notification_duplicate_mark_entered"
+msgstr "Отметить как уже внесённое"
+
+msgid "ui.notification_duplicate_import_separate"
+msgstr "Импортировать как отдельную операцию"
+
+msgid "ui.notification_duplicate_failed"
+msgstr "Уведомление изменилось. Обновите список и повторите попытку."
+
 msgid "ui.notification_inbox_posted"
 msgstr "Время уведомления: {time}"
 

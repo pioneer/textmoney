@@ -2,6 +2,7 @@ import asyncio
 import sqlite3
 from collections.abc import Callable
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
@@ -11,7 +12,7 @@ import pytest
 
 import app.infrastructure.notification_store as notification_store
 import app.ui.notification_inbox as notification_inbox
-from app.domain.ledger import Account, Category, Ledger
+from app.domain.ledger import Account, Category, Ledger, Posting, Transaction
 from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Value
 from app.infrastructure.notification_store import (
     Evaluation,
@@ -24,6 +25,7 @@ from app.infrastructure.notifications_android import (
     NotificationBridgeError,
 )
 from app.localization import format_epoch_compact
+from app.ui.notification_duplicates import NotificationDuplicateSheet
 from app.ui.notification_inbox import NotificationInbox, NotificationRecentPreview
 from app.ui.notification_old_history import NotificationOldHistory
 
@@ -159,7 +161,7 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
         store.set_mode("manual")
         store.set_app_selected("bank.app", True)
         store.intake(
-            IncomingNotification("bank.app", "key", 100, "v1", "UKRSIB online", "Paid 299 UAH"),
+            IncomingNotification("bank.app", "key", 100, "v1", " UKRSIB online ", " Paid 299 UAH "),
             now=101,
             source="manual",
             evaluate=lambda _: Evaluation(
@@ -204,6 +206,28 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
         app_images = [control for control in controls if isinstance(control, ft.Image)]
         assert len(app_images) == 1 and app_images[0].width == 24
         texts = [control.value for control in controls if isinstance(control, ft.Text)]
+        assert " UKRSIB online " not in texts
+        assert " Paid 299 UAH " not in texts
+        assert "UKRSIB online" in texts and "Paid 299 UAH" in texts
+        rule_row = next(
+            control
+            for control in controls
+            if isinstance(control, ft.Row)
+            and any(
+                isinstance(child, ft.Text) and child.value == "notification_inbox_rule_caught"
+                for child in control.controls
+            )
+        )
+        rule_name = rule_row.controls[1]
+        assert isinstance(rule_name, ft.Text) and rule_name.weight == ft.FontWeight.W_600
+        source_surface = next(
+            control
+            for control in controls
+            if isinstance(control, ft.Container)
+            and control.bgcolor == ft.Colors.SURFACE_CONTAINER_HIGHEST
+        )
+        assert isinstance(source_surface.content, ft.Column)
+        assert source_surface.content.spacing == 0
         assert "notification_inbox_status_pending" not in texts
         assert any("Monobank UAH (Assets:Bank:UKRSIB:UAH)" in value for value in texts)
         assert any("Підписки (Expenses:Subscriptions)" in value for value in texts)
@@ -249,6 +273,190 @@ def test_inbox_has_operations_back_action(tmp_path: Path) -> None:
         )
         operations.assert_called_once_with()
         assert inbox.operations.content == "nav_transactions"
+    finally:
+        store.close()
+
+
+def test_pending_duplicate_row_opens_sheet_before_review(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    try:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        store.intake(
+            IncomingNotification("bank.app", "key", 100, "v1", "Bank", " Paid "),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation(
+                "pending",
+                "Card purchase",
+                {
+                    "amount": "299.00",
+                    "currency": "UAH",
+                    "account": "Assets:Bank:UAH",
+                    "date": "2026-11-28",
+                    "time": "23:52",
+                },
+            ),
+        )
+        transaction = Transaction(
+            "journal-entry",
+            date(2026, 11, 28),
+            "2026-11-28T00:00:00",
+            "YouTube",
+            "Subscription",
+            (
+                Posting("Assets:Bank:UAH", Decimal("-299"), "UAH"),
+                Posting("Expenses:Subscriptions", Decimal("299"), "UAH"),
+            ),
+            "expense",
+            has_time=False,
+        )
+        journal = MagicMock()
+        journal.ready = True
+        journal.ledger = Ledger(
+            accounts=(Account("Assets:Bank:UAH", "Main account", "UAH", date(2020, 1, 1)),),
+            transactions=(transaction,),
+        )
+        inbox, _bridge, _review = _inbox(store)
+        inbox.journal = lambda: journal
+        inbox.render()
+        card = inbox.content.controls[0]
+        assert isinstance(card, ft.Container)
+        content = list(_walk(card))
+        duplicate_rows = [
+            control
+            for control in content
+            if isinstance(control, ft.Container) and isinstance(control.data, tuple)
+        ]
+        assert len(duplicate_rows) == 1
+        review = next(
+            control
+            for control in content
+            if isinstance(control, ft.IconButton) and control.tooltip == "notification_inbox_review"
+        )
+        opened = MagicMock()
+        monkeypatch.setattr(
+            notification_inbox.NotificationDuplicateSheet,
+            "open",
+            opened,
+        )
+        handler = review.on_click
+        assert handler is not None
+        cast(Callable[[ft.Event], object], handler)(ft.Event(name="click", control=review))
+        opened.assert_called_once()
+        _review.assert_not_called()
+    finally:
+        store.close()
+
+
+def test_duplicate_sheet_marks_entered_or_continues_import(tmp_path: Path) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    try:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        store.intake(
+            IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation(
+                "pending",
+                draft={"amount": "299.00", "currency": "UAH"},
+            ),
+        )
+        item = store.items(("pending",))[0]
+        transaction = Transaction(
+            "journal-entry",
+            date(2026, 11, 28),
+            "2026-11-28T00:00:00",
+            "YouTube",
+            "",
+            (
+                Posting("Assets:Bank:UAH", Decimal("-299"), "UAH"),
+                Posting("Expenses:Subscriptions", Decimal("299"), "UAH"),
+            ),
+            "expense",
+            has_time=False,
+        )
+        another = Transaction(
+            "other-entry",
+            date(2026, 11, 28),
+            "2026-11-28T23:52:00",
+            "YouTube Premium",
+            "",
+            (
+                Posting("Assets:Bank:UAH", Decimal("-299"), "UAH"),
+                Posting("Expenses:Subscriptions", Decimal("299"), "UAH"),
+            ),
+            "expense",
+            has_time=True,
+        )
+        ledger = Ledger(
+            accounts=(Account("Assets:Bank:UAH", "Main account", "UAH", date(2020, 1, 1)),),
+            transactions=(transaction, another),
+        )
+        matches = notification_inbox.notification_duplicates(
+            ledger,
+            {"date": "2026-11-28", "amount": "299", "currency": "UAH"},
+        )
+        page = MagicMock(spec=ft.Page)
+        reviewed = MagicMock()
+        changed = MagicMock()
+        sheet = NotificationDuplicateSheet(
+            page,
+            lambda key, **values: key,
+            store,
+            item,
+            matches,
+            {"Assets:Bank:UAH": "Main account"},
+            language=lambda: "uk",
+            on_review=reviewed,
+            on_changed=changed,
+        )
+        single = NotificationDuplicateSheet(
+            page,
+            lambda key, **values: key,
+            store,
+            item,
+            matches[:1],
+            {"Assets:Bank:UAH": "Main account"},
+            language=lambda: "uk",
+            on_review=reviewed,
+            on_changed=changed,
+        )
+        assert (
+            len(
+                [
+                    control
+                    for control in _walk(single.sheet.content)
+                    if isinstance(control, ft.Container)
+                    and control.border is not None
+                    and isinstance(control.content, ft.Column)
+                ]
+            )
+            == 1
+        )
+        text = [
+            control.value for control in _walk(sheet.sheet.content) if isinstance(control, ft.Text)
+        ]
+        assert any("notification_duplicate_no_time" in (value or "") for value in text)
+        candidate_cards = [
+            control
+            for control in _walk(sheet.sheet.content)
+            if isinstance(control, ft.Container)
+            and control.border is not None
+            and isinstance(control.content, ft.Column)
+        ]
+        assert len(candidate_cards) == 2
+        asyncio.run(sheet._mark_entered(MagicMock()))
+        assert store.count(("skipped",)) == 1
+        changed.assert_called_once_with()
+        page.pop_dialog.assert_called_once()
+
+        reviewed.reset_mock()
+        asyncio.run(sheet._import_separate(MagicMock()))
+        reviewed.assert_called_once_with(item)
     finally:
         store.close()
 
@@ -386,7 +594,8 @@ def test_inbox_shows_notification_time_mapped_fields_and_validation_errors(tmp_p
         card = inbox.content.controls[0]
         assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
         text = [control.value for control in _walk(card) if isinstance(control, ft.Text)]
-        assert "notification_rule_name: Purchase" in text
+        assert "notification_inbox_rule_caught" in text
+        assert "Purchase" in text
         assert format_epoch_compact(100, "en") in text
         assert "notification_inbox_title_unavailable" not in text
         assert "Paid 5 EUR" in text

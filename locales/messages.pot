@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.26\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-02 02:57+0200\n"
-"PO-Revision-Date: 2026-12-02 02:57+0200\n"
+"POT-Creation-Date: 2026-12-02 05:38+0200\n"
+"PO-Revision-Date: 2026-12-02 05:38+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -2907,6 +2907,48 @@ msgid "ui.notification_inbox_changed_source"
 msgstr ""
 
 msgid "ui.notification_inbox_stale_rule"
+msgstr ""
+
+msgid "ui.notification_inbox_rule_caught"
+msgstr ""
+
+msgid "ui.notification_duplicate_possible"
+msgstr ""
+
+msgid "ui.notification_duplicate_title"
+msgstr ""
+
+msgid "ui.notification_duplicate_count"
+msgstr ""
+
+msgid "ui.notification_duplicate_entry"
+msgstr ""
+
+msgid "ui.notification_duplicate_date_amount"
+msgstr ""
+
+msgid "ui.notification_duplicate_account_match"
+msgstr ""
+
+msgid "ui.notification_duplicate_time_match"
+msgstr ""
+
+msgid "ui.notification_duplicate_time_difference"
+msgstr ""
+
+msgid "ui.notification_duplicate_minutes"
+msgstr ""
+
+msgid "ui.notification_duplicate_no_time"
+msgstr ""
+
+msgid "ui.notification_duplicate_mark_entered"
+msgstr ""
+
+msgid "ui.notification_duplicate_import_separate"
+msgstr ""
+
+msgid "ui.notification_duplicate_failed"
 msgstr ""
 
 msgid "ui.notification_inbox_posted"

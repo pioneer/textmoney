@@ -264,6 +264,7 @@ class Transaction:
     fee_mode: str = "added"
     links: tuple[str, ...] = ()
     tags: tuple[str, ...] = ()
+    has_time: bool = False
 
 
 @dataclass(frozen=True)

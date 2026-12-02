@@ -455,6 +455,7 @@ def test_legacy_metadata_is_preserved_but_not_interpreted_or_migrated(tmp_path: 
         transaction = journal.ledger.transactions[0]
         assert transaction.kind == "expense"
         assert transaction.timestamp == "2026-01-03T00:00:00"
+        assert not transaction.has_time
         assert transaction.related_expense is None and transaction.fee_mode == "added"
         assert journal.ledger.accounts[0].name == "Assets:Cash"
         assert journal.default_fee_category == BANK_FEES
@@ -474,6 +475,7 @@ def test_legacy_metadata_is_preserved_but_not_interpreted_or_migrated(tmp_path: 
         assert 'timestamp: "2026-01-03T21:45:00+09:00"' in journal.source
         assert 'id: "user-owned"' in journal.source
         assert journal.ledger.transactions[0].timestamp == "2026-01-03T12:34:00"
+        assert journal.ledger.transactions[0].has_time
         await journal.edit_account("Assets:Cash", "New wallet", None, True, journal.source)
         assert 'name: "New wallet"' in journal.source
         assert 'display-name: "Old wallet"' in journal.source

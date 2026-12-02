@@ -2999,6 +2999,48 @@ msgstr "The source notification changed. Review it carefully."
 msgid "ui.notification_inbox_stale_rule"
 msgstr "Rules may have changed since this suggestion was created. Review it before saving."
 
+msgid "ui.notification_inbox_rule_caught"
+msgstr "Matched by rule:"
+
+msgid "ui.notification_duplicate_possible"
+msgstr "May already be entered"
+
+msgid "ui.notification_duplicate_title"
+msgstr "Similar journal entries"
+
+msgid "ui.notification_duplicate_count"
+msgstr "{count} possible match(es)"
+
+msgid "ui.notification_duplicate_entry"
+msgstr "Journal entry"
+
+msgid "ui.notification_duplicate_date_amount"
+msgstr "Date, amount and currency match"
+
+msgid "ui.notification_duplicate_account_match"
+msgstr "Account matches"
+
+msgid "ui.notification_duplicate_time_match"
+msgstr "Time matches"
+
+msgid "ui.notification_duplicate_time_difference"
+msgstr "Time differs by"
+
+msgid "ui.notification_duplicate_minutes"
+msgstr "min"
+
+msgid "ui.notification_duplicate_no_time"
+msgstr "Journal entry has no time"
+
+msgid "ui.notification_duplicate_mark_entered"
+msgstr "Mark as already entered"
+
+msgid "ui.notification_duplicate_import_separate"
+msgstr "Import as a separate transaction"
+
+msgid "ui.notification_duplicate_failed"
+msgstr "The notification changed. Refresh and try again."
+
 msgid "ui.notification_inbox_posted"
 msgstr "Notification time: {time}"
 

@@ -264,6 +264,10 @@ def format_date(value: date, language: str) -> str:
     return f"{value.day} {month} {value.year}"
 
 
+def format_date_compact(value: date, language: str) -> str:
+    return value.strftime("%m/%d/%Y" if language == "en" else "%d.%m.%Y")
+
+
 def format_timestamp(value: str, language: str, zone: str = "system") -> str:
     parsed = datetime.fromisoformat(value)
     return f"{format_date(parsed.date(), language)} · {parsed:%H:%M:%S}"

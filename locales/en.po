@@ -2778,7 +2778,7 @@ msgid "ui.notification_ai_samples_failed"
 msgstr "Current Android notifications could not be loaded. Choose a retained sample or enter one manually."
 
 msgid "ui.notification_ai_refused"
-msgstr "The provider declined the request. You can edit the sample or create a rule manually."
+msgstr "The provider declined this sample. Edit the sample, choose another model, or create the rule manually."
 
 msgid "ui.notification_ai_invalid"
 msgstr "The provider returned an invalid rule. You can retry or create a rule manually."

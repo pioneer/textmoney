@@ -38,6 +38,12 @@
 - Never swallow integration failures. Use explicit error semantics and useful
   traceback-preserving logging. Never log credentials, raw headers, private
   payloads, or sensitive URLs; defensive redaction is not permission to log them.
+- AI prompts and parsers must stay provider-, bank-, merchant-, app-, account-,
+  and user-agnostic. Never hardcode a maintainer's real notification sample,
+  named financial institution, merchant, package ID, account/category pattern,
+  or personal wording into product prompts or parsing code. Keep only generic
+  syntax and accounting invariants in production; real examples belong solely
+  in synthetic tests.
 - Add focused tests for changed behavior and failure paths. Run format, lint,
   Pyright, and tests through Invoke. Finish with `uv run inv check`; disclose
   untested platforms or blocked checks.

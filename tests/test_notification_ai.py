@@ -99,6 +99,9 @@ def test_ai_draft_requires_confirmation_and_returns_disabled_rule(tmp_path) -> N
         instructions = requests[0]["input"][0]["content"][0]["text"]
         assert "UAH, USD" in instructions
         assert "optional spaces" in instructions
+        assert "passive evidence" in instructions
+        assert "provider-, bank-," in instructions
+        assert "UKRSIB" not in instructions and "USB_P2P" not in instructions
 
     asyncio.run(exercise())
 

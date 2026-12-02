@@ -15,6 +15,10 @@ when involved. Preserve tracebacks and explicit errors. `except Exception: pass`
 bare silent catches, broad suppression, fake success returns, and retries hiding
 unknown failures are prohibited. Catch only when implementing a defined recovery,
 translation, or logging-and-reraise policy.
+Never fix notification AI behavior by embedding a named bank, merchant, app,
+account/category pattern, or maintainer-specific sample in prompts or parsers.
+Production guidance must express only generic syntax and accounting invariants;
+realistic examples stay in synthetic regression fixtures.
 
 Rerun the regression and original reproduction. Check no credentials/private data
 were added to logs or fixtures. Update docs only if behavior changed. Finish with

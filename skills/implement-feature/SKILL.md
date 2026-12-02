@@ -9,6 +9,9 @@ Read [architecture](../../docs/architecture.md). Define observable acceptance
 criteria, locate the controlling code, and make the smallest useful change.
 Keep decisions in domain/services and external I/O behind an adapter when needed.
 Do not add empty architecture or a framework for a single operation.
+AI prompts and parsers must remain bank-, merchant-, app-, account-, and user-
+agnostic. Never hardcode real notification samples or named financial patterns;
+realistic examples belong only in synthetic fixtures/tests.
 
 For Flet changes, follow [flet](../flet/SKILL.md). Await async APIs; avoid blocking
 handlers and own background tasks/cancellation. Provide loading, empty, success,

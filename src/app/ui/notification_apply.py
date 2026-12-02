@@ -14,6 +14,7 @@ from app.infrastructure.notification_store import (
     NotificationStoreError,
     QueueItem,
 )
+from app.localization import format_date_compact
 from app.ui.dialogs import EditorDialog, show_dialog
 from app.ui.notification_rules import describe_draft_errors
 
@@ -56,11 +57,13 @@ class NotificationRuleApplication:
         journal_id: str | None,
         current_fields: Mapping[str, str | None] | None,
         on_applied: Callable[[int, str], None],
+        language: Callable[[], str] = lambda: "en",
     ) -> None:
         self.page = page
         self.tr = translate
         self.store = store
         self.on_applied = on_applied
+        self.language = language
         self.overwrite_edits = current_fields is not None
         if current_fields is not None and (
             set(current_fields) != {field for field, _ in _FIELDS}
@@ -104,53 +107,170 @@ class NotificationRuleApplication:
             current_fields if current_fields is not None else item.draft or {}
         )
         after = self.preview.evaluation.draft or {}
-        details: list[ft.Control] = [
-            ft.Text(self.tr("notification_apply_help")),
-            ft.Text(
-                self.tr(
-                    "notification_apply_winner",
-                    name=self.preview.evaluation.rule_name or self.tr("notification_no_rule"),
-                )
-            ),
-            ft.Text(
-                self.tr(
-                    "notification_apply_outcome",
-                    outcome=self.tr(
-                        {
-                            "pending": "notification_rule_outcome_suggest",
-                            "ignored": "notification_rule_outcome_ignore",
-                            "unmatched": "notification_rule_outcome_unmatched",
-                        }[self.preview.evaluation.outcome]
-                    ),
-                )
-            ),
-        ]
+        details: list[ft.Control] = [ft.Text(self.tr("notification_apply_help"), size=12)]
         if self.overwrite_edits:
             details.append(ft.Text(self.tr("notification_apply_overwrite")))
-        empty = self.tr("notification_apply_empty")
-        for field, label in _FIELDS:
-            old_value = before.get(field)
-            new_value = old_value if field in _PRESERVED_FIELDS else after.get(field)
-            if old_value != new_value:
-                details.append(
+        details.append(
+            self._section(
+                self.tr("notification_apply_rule_section"),
+                [
+                    ft.Row(
+                        [
+                            ft.Text(
+                                self.tr("notification_inbox_rule_caught"),
+                                color=ft.Colors.ON_SURFACE_VARIANT,
+                                size=12,
+                            ),
+                            ft.Text(
+                                self.preview.evaluation.rule_name
+                                or self.tr("notification_no_rule"),
+                                weight=ft.FontWeight.W_600,
+                            ),
+                        ],
+                        wrap=True,
+                        spacing=4,
+                    ),
                     ft.Text(
                         self.tr(
-                            "notification_apply_change",
-                            field=self.tr(label),
-                            before=str(old_value) if old_value is not None else empty,
-                            after=str(new_value) if new_value is not None else empty,
+                            {
+                                "pending": "notification_rule_outcome_suggest",
+                                "ignored": "notification_rule_outcome_ignore",
+                                "unmatched": "notification_rule_outcome_unmatched",
+                            }[self.preview.evaluation.outcome]
                         ),
-                        selectable=True,
-                    )
+                        size=12,
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                    ),
+                ],
+            )
+        )
+
+        fields = self._field_rows(before, after, ledger)
+        if fields:
+            details.append(
+                self._section(
+                    self.tr("notification_apply_fields_section"),
+                    [ft.Text(value, selectable=True, size=14) for value in fields],
                 )
+            )
         errors = describe_draft_errors(self.tr, self.preview.evaluation.draft)
         if errors:
             details.append(
-                ft.Text(self.tr("notification_rule_test_errors", errors="; ".join(errors)))
+                self._section(
+                    self.tr("notification_apply_actions_required"),
+                    [
+                        ft.Text(f"• {error}", size=13, color=ft.Colors.ERROR, selectable=True)
+                        for error in errors
+                    ],
+                    error=True,
+                )
             )
         details.extend([self.confirm_duplicate, self.status])
         self.form = ft.Column(details, spacing=10)
         self.dialog: EditorDialog | None = None
+
+    @staticmethod
+    def _section(title: str, controls: list[ft.Control], *, error: bool = False) -> ft.Container:
+        return ft.Container(
+            content=ft.Column(
+                [
+                    ft.Text(
+                        title,
+                        size=12,
+                        weight=ft.FontWeight.W_600,
+                        color=ft.Colors.ERROR if error else ft.Colors.ON_SURFACE_VARIANT,
+                    ),
+                    *controls,
+                ],
+                spacing=6,
+                tight=True,
+            ),
+            padding=12,
+            border=ft.Border.all(
+                1,
+                ft.Colors.ERROR if error else ft.Colors.OUTLINE_VARIANT,
+            ),
+            border_radius=10,
+            bgcolor=ft.Colors.ERROR_CONTAINER if error else ft.Colors.SURFACE_CONTAINER_LOW,
+        )
+
+    def _field_rows(
+        self,
+        before: Mapping[str, object],
+        after: Mapping[str, object],
+        ledger: Ledger | None,
+    ) -> list[str]:
+        values: dict[str, str | None] = {}
+        for field, _label in _FIELDS:
+            value = before.get(field) if field in _PRESERVED_FIELDS else after.get(field)
+            if value is not None and str(value):
+                values[field] = str(value)
+        account_names = (
+            {account.id: account.name for account in ledger.accounts} if ledger is not None else {}
+        )
+        category_names = (
+            {category.id: category.name for category in ledger.categories}
+            if ledger is not None
+            else {}
+        )
+
+        def entity(field: str, names: dict[str, str]) -> str | None:
+            identifier = values.get(field)
+            if not identifier:
+                return None
+            name = names.get(identifier)
+            return f"{name} ({identifier})" if name and name != identifier else identifier
+
+        rows: list[str] = []
+        kind = values.get("kind")
+        if kind:
+            rows.append(
+                f"{self.tr('notification_rule_kind')}: "
+                f"{self.tr(f'kind_{kind}') if kind in {'expense', 'income', 'transfer'} else kind}"
+            )
+        amount = values.get("amount")
+        currency = values.get("currency")
+        if amount:
+            rows.append(f"{self.tr('notification_rule_amount')}: {amount} {currency}".strip())
+        for field, label, names in (
+            ("account", "notification_rule_account", account_names),
+            ("destination", "notification_rule_destination", account_names),
+            ("category", "notification_rule_category", category_names),
+        ):
+            value = entity(field, names)
+            if value:
+                rows.append(f"{self.tr(label)}: {value}")
+        destination_amount = values.get("destination_amount")
+        if destination_amount:
+            rows.append(f"{self.tr('notification_rule_destination_amount')}: {destination_amount}")
+        fee = values.get("fee")
+        fee_currency = values.get("fee_currency")
+        if fee and fee != "0":
+            rows.append(f"{self.tr('transfer_fee')}: {fee} {fee_currency}".strip())
+        fee_mode = values.get("fee_mode")
+        if fee and fee_mode in ("added", "deducted"):
+            rows.append(f"{self.tr('transfer_mode')}: {self.tr(f'transfer_{fee_mode}')}")
+        occurred = values.get("date")
+        clock = values.get("time")
+        if occurred:
+            try:
+                occurred = format_date_compact(date.fromisoformat(occurred), self.language())
+            except ValueError:
+                occurred = values.get("date")
+        if occurred or clock:
+            rows.append(
+                f"{self.tr('notification_rule_date')}: "
+                f"{occurred or ''}{' · ' if occurred and clock else ''}{clock or ''}".strip()
+            )
+        for field, label in (
+            ("payee", "notification_rule_payee"),
+            ("description", "notification_rule_description"),
+            ("reference", "incoming_reference_label"),
+        ):
+            value = values.get(field)
+            if value:
+                rows.append(f"{self.tr(label)}: {value}")
+        return rows
 
     def open(self) -> EditorDialog:
         self.dialog = EditorDialog(

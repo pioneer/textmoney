@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.26\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-02 22:39+0200\n"
-"PO-Revision-Date: 2026-12-02 22:39+0200\n"
+"POT-Creation-Date: 2026-12-02 23:59+0200\n"
+"PO-Revision-Date: 2026-12-02 23:59+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3096,6 +3096,15 @@ msgid "ui.notification_apply_help"
 msgstr ""
 
 msgid "ui.notification_apply_winner"
+msgstr ""
+
+msgid "ui.notification_apply_rule_section"
+msgstr ""
+
+msgid "ui.notification_apply_fields_section"
+msgstr ""
+
+msgid "ui.notification_apply_actions_required"
 msgstr ""
 
 msgid "ui.notification_apply_outcome"

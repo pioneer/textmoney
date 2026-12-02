@@ -3195,6 +3195,15 @@ msgstr "Проверьте выбранное правило и изменени
 msgid "ui.notification_apply_winner"
 msgstr "Выбранное правило: {name}"
 
+msgid "ui.notification_apply_rule_section"
+msgstr "Сработавшее правило"
+
+msgid "ui.notification_apply_fields_section"
+msgstr "Определённые данные операции"
+
+msgid "ui.notification_apply_actions_required"
+msgstr "Нужно выбрать перед импортом"
+
 msgid "ui.notification_apply_outcome"
 msgstr "Новый результат: {outcome}"
 

@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import closing
 from datetime import date
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -6,7 +7,8 @@ from unittest.mock import MagicMock
 import flet as ft
 import pytest
 
-from app.domain.notification_rules import Pattern, Rule
+from app.domain.ledger import Account, Category, Ledger
+from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Value
 from app.infrastructure.notification_store import (
     Evaluation,
     IncomingNotification,
@@ -15,6 +17,15 @@ from app.infrastructure.notification_store import (
     QueueItem,
 )
 from app.ui.notification_apply import _FIELDS, NotificationRuleApplication
+
+
+def _walk(control: ft.Control):
+    yield control
+    if isinstance(control, ft.Container) and control.content is not None:
+        yield from _walk(control.content)
+    elif isinstance(control, ft.Column | ft.Row):
+        for child in control.controls:
+            yield from _walk(child)
 
 
 def _pending(store: NotificationStore, key: str) -> None:
@@ -31,6 +42,7 @@ def _view(
     item: QueueItem,
     *,
     current_fields: dict[str, str | None] | None = None,
+    ledger: Ledger | None = None,
 ) -> tuple[NotificationRuleApplication, MagicMock]:
     callback = MagicMock()
     view = NotificationRuleApplication(
@@ -38,13 +50,51 @@ def _view(
         lambda key, **values: f"{key} {values}",
         store,
         item,
-        ledger=None,
+        ledger=ledger,
         today=date(2026, 11, 23),
         journal_id=None,
         current_fields=current_fields,
         on_applied=callback,
     )
     return view, callback
+
+
+def test_rule_application_groups_and_humanizes_detected_fields(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        _pending(store, "first")
+        item = store.items(("pending",))[0]
+        store.save_rule(
+            "purchase",
+            Rule(
+                "Card purchase",
+                "bank.app",
+                "suggest",
+                body=Pattern("Paid {amount}"),
+                mapping=TransactionMapping(
+                    kind=Value("expense"),
+                    amount=Value("amount", captured=True),
+                    account=Value("Assets:Bank:UAH"),
+                    category=Value("Expenses:Subscriptions"),
+                    date=Value("2026-11-23"),
+                ),
+            ),
+        )
+        ledger = Ledger(
+            accounts=(Account("Assets:Bank:UAH", "Monobank UAH", "UAH", date(2020, 1, 1)),),
+            categories=(Category("Expenses:Subscriptions", "Підписки", date(2020, 1, 1)),),
+        )
+        view, _callback = _view(store, item, ledger=ledger)
+        texts = [control.value for control in _walk(view.form) if isinstance(control, ft.Text)]
+
+        assert any((value or "").startswith("notification_apply_rule_section") for value in texts)
+        assert "Card purchase" in texts
+        assert any((value or "").startswith("notification_apply_fields_section") for value in texts)
+        assert any("kind_expense" in (value or "") for value in texts)
+        assert any("Monobank UAH (Assets:Bank:UAH)" in (value or "") for value in texts)
+        assert any("Підписки (Expenses:Subscriptions)" in (value or "") for value in texts)
+        assert "notification_apply_empty" not in texts
 
 
 def test_rule_application_previews_edits_and_changes_only_confirmed_item(tmp_path: Path) -> None:
@@ -63,8 +113,8 @@ def test_rule_application_previews_edits_and_changes_only_confirmed_item(tmp_pat
         fields: dict[str, str | None] = {name: None for name, _ in _FIELDS}
         fields["amount"] = "manually edited"
         view, callback = _view(store, first, current_fields=fields)
-        texts = [control.value for control in view.form.controls if isinstance(control, ft.Text)]
-        assert any("manually edited" in (text or "") for text in texts)
+        texts = [control.value for control in _walk(view.form) if isinstance(control, ft.Text)]
+        assert any((value or "").startswith("notification_apply_overwrite") for value in texts)
         assert len(store.items(("pending",))) == 2
         asyncio.run(view._apply(MagicMock()))
         assert len(store.items(("pending",))) == 1

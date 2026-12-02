@@ -3194,6 +3194,15 @@ msgstr "Перевірте вибране правило та зміни пол�
 msgid "ui.notification_apply_winner"
 msgstr "Вибране правило: {name}"
 
+msgid "ui.notification_apply_rule_section"
+msgstr "Правило, що спрацювало"
+
+msgid "ui.notification_apply_fields_section"
+msgstr "Визначені дані операції"
+
+msgid "ui.notification_apply_actions_required"
+msgstr "Потрібно вибрати перед імпортом"
+
 msgid "ui.notification_apply_outcome"
 msgstr "Новий результат: {outcome}"
 

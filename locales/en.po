@@ -3188,6 +3188,15 @@ msgstr "Review the winning rule and field changes. Only this notification will b
 msgid "ui.notification_apply_winner"
 msgstr "Winning rule: {name}"
 
+msgid "ui.notification_apply_rule_section"
+msgstr "Matching rule"
+
+msgid "ui.notification_apply_fields_section"
+msgstr "Detected transaction"
+
+msgid "ui.notification_apply_actions_required"
+msgstr "Required before import"
+
 msgid "ui.notification_apply_outcome"
 msgstr "New outcome: {outcome}"
 

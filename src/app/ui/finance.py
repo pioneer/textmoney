@@ -6921,6 +6921,7 @@ class FinanceView(ft.Row):
                     journal_id=journal_identity(journal),
                     current_fields=current_fields,
                     on_applied=applied,
+                    language=lambda: self.language,
                 ).open()
             except (NotificationStoreError, ValueError) as exc:
                 self._error(exc, notify=True)

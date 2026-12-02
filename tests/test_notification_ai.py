@@ -225,7 +225,7 @@ def test_ai_rule_drafting_supports_every_text_provider(
         "action": "suggest",
         "body": "Payment {amount} EUR",
         "mapping": {
-            "fields": {"amount": {"text": "amount", "captured": True}},
+            "fields": {"amount": {"text": "{amount}", "captured": True}},
         },
     }
     encoded = json.dumps(proposed)
@@ -291,7 +291,8 @@ def test_ai_dialog_sends_only_edited_sample_after_explicit_action(
         on_draft=callback,
     )
     send.assert_not_awaited()
-    dialog.body.value = "Redacted"
+    dialog.title.value = " Bank "
+    dialog.body.value = " Redacted \n"
     asyncio.run(dialog._send(MagicMock()))
     send.assert_awaited_once_with(
         dialog.service,

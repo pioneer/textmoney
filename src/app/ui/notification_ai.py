@@ -134,7 +134,8 @@ class NotificationAIConsent:
     async def _send(self, event: ft.Event) -> None:
         if self.request is not None:
             return
-        title, body = self.title.value or None, self.body.value or None
+        title = (self.title.value or "").strip() or None
+        body = (self.body.value or "").strip() or None
         self.request = asyncio.current_task()
         self.send.disabled = True
         self.sample_choice.disabled = True

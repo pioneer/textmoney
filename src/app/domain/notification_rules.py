@@ -163,7 +163,11 @@ class Pattern:
             following = self.tokens[index + 1] if index + 1 < len(self.tokens) else None
             previous = self.tokens[index - 1] if index else None
             if isinstance(token, str):
-                expression.append(re.escape(token))
+                expression.extend(
+                    r"\s+" if part.isspace() else re.escape(part)
+                    for part in re.split(r"(\s+)", token)
+                    if part
+                )
             elif isinstance(token, _Wildcard):
                 expression.append(r"\..*?")
             else:
@@ -190,8 +194,13 @@ class Pattern:
                     else ""
                 )
                 expression.append(f"{prefix}(?P<{token.name}>{quantifier})")
-        matched = re.fullmatch("".join(expression), text, flags=re.DOTALL)
-        return matched.groupdict() if matched is not None else None
+        compiled = "".join(expression)
+        candidates = (text, text.strip()) if text != text.strip() else (text,)
+        for candidate in candidates:
+            matched = re.fullmatch(compiled, candidate, flags=re.DOTALL)
+            if matched is not None:
+                return matched.groupdict()
+        return None
 
     @property
     def capture_names(self) -> tuple[str, ...]:

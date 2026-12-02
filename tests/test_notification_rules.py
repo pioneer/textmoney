@@ -65,6 +65,16 @@ def test_pattern_literal_braces_anchoring_and_size_limit() -> None:
         pattern.match("x" * (MAX_NOTIFICATION_LENGTH + 1))
 
 
+def test_pattern_ignores_notification_line_wrapping_and_outer_whitespace() -> None:
+    pattern = Pattern.parse("Transfer {amount}{currency} on {date} to external recipient")
+
+    assert pattern.match(" \nTransfer  10.00 UAH\non 2026-12-01 to external   recipient\n ") == {
+        "amount": "10.00",
+        "currency": "UAH",
+        "date": "2026-12-01",
+    }
+
+
 def test_pattern_wildcards_and_backtracking_match_ukrsib_payment() -> None:
     body = (
         "Oplata: Google YouTubePremium 28.11.2026 23:52:00. "

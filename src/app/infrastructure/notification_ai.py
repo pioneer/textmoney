@@ -107,8 +107,21 @@ def _normalize_proposal(value: dict[str, object]) -> dict[str, object]:
     fields = mapping.get("fields")
     if not isinstance(fields, dict) or not fields.keys() <= set(_MAPPING_FIELDS):
         raise ValueError("Invalid rule fields.")
+    normalized_fields: dict[str, object] = {}
+    for field in _MAPPING_FIELDS:
+        source = fields.get(field)
+        if (
+            isinstance(source, dict)
+            and source.get("captured") is True
+            and isinstance(source.get("text"), str)
+        ):
+            capture = source["text"].strip()
+            if capture.startswith("{") and capture.endswith("}"):
+                capture = capture[1:-1]
+            source = {"text": capture, "captured": True}
+        normalized_fields[field] = source
     proposed["mapping"] = {
-        "fields": {field: fields.get(field) for field in _MAPPING_FIELDS},
+        "fields": normalized_fields,
         "decimal_separator": mapping.get("decimal_separator", "."),
         "grouping_separator": mapping.get("grouping_separator"),
         "date_format": mapping.get("date_format", "%Y-%m-%d"),
@@ -130,6 +143,10 @@ async def draft_notification_rule(
     """Send only the confirmed sample and return an unenabled, locally validated draft."""
     if confirmed is not True:
         raise AIError("notification_consent_required")
+    title = title.strip() if title is not None else None
+    body = body.strip() if body is not None else None
+    title = title or None
+    body = body or None
     if (
         not app_id.strip()
         or len(app_id) > 1024

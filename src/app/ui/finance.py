@@ -6157,6 +6157,11 @@ class FinanceView(ft.Row):
             received.value = (
                 str(initial.destination_amount) if initial.destination_amount is not None else ""
             )
+            if initial.fee is not None and initial.fee > 0:
+                fee_enabled.value = True
+                fee.value = str(initial.fee)
+                fee_mode.value = initial.fee_mode or "added"
+                fee_currency.value = initial.fee_currency or initial.currency
             description.value = initial.description or ""
             payee.value = initial.payee or ""
             when.occurred.value = (
@@ -6887,6 +6892,11 @@ class FinanceView(ft.Row):
                     str(draft.destination_amount) if draft.destination_amount is not None else ""
                 )
                 notification_currency.value = draft.currency or ""
+                if draft.fee is not None:
+                    fee_enabled.value = draft.fee > 0
+                    fee.value = str(draft.fee)
+                    fee_mode.value = draft.fee_mode or "added"
+                    fee_currency.value = draft.fee_currency or draft.currency
                 description.value = draft.description or ""
                 payee.value = draft.payee or ""
                 when.occurred.value = (

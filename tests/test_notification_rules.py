@@ -65,6 +65,45 @@ def test_pattern_literal_braces_anchoring_and_size_limit() -> None:
         pattern.match("x" * (MAX_NOTIFICATION_LENGTH + 1))
 
 
+def test_rule_preview_captures_optional_commission() -> None:
+    ledger = Ledger(
+        accounts=(Account("Assets:Bank:UAH", "Bank", "UAH", date(2020, 1, 1)),),
+        categories=(Category("Expenses:Other", "Other", date(2020, 1, 1)),),
+    )
+    rule = Rule(
+        "Payment",
+        "bank.app",
+        "suggest",
+        body=Pattern.parse("Payment {amount}{currency}. Fee {fee}{fee_currency}. Date {date}"),
+        mapping=TransactionMapping(
+            kind=Value("expense"),
+            amount=Value("amount", captured=True),
+            currency=Value("currency", captured=True),
+            account=Value("Assets:Bank:UAH"),
+            category=Value("Expenses:Other"),
+            fee=Value("fee", captured=True),
+            fee_currency=Value("fee_currency", captured=True),
+            fee_mode=Value("added"),
+            date=Value("date", captured=True),
+            date_format="%d.%m.%Y",
+        ),
+    )
+
+    match = first_match(
+        (rule,),
+        "bank.app",
+        None,
+        "Payment 438UAH. Fee 4.38UAH. Date 01.12.2026",
+    )
+    assert match is not None
+    draft = preview_transaction(match, ledger, today=date(2026, 12, 1))
+    assert draft.amount == Decimal("438")
+    assert draft.fee == Decimal("4.38")
+    assert draft.fee_currency == "UAH"
+    assert draft.fee_mode == "added"
+    assert draft.errors == ()
+
+
 def test_pattern_ignores_notification_line_wrapping_and_outer_whitespace() -> None:
     pattern = Pattern.parse("Transfer {amount}{currency} on {date} to external recipient")
 

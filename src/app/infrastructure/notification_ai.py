@@ -34,7 +34,12 @@ token.
 For action "ignore", mapping must be null. For "suggest", mapping must be an
 object with keys fields, decimal_separator, grouping_separator, date_format,
 currency_symbols. fields contains exactly kind, amount, currency, account,
-destination, destination_amount, category, payee, description, date, time.
+destination, destination_amount, fee, fee_currency, fee_mode, category, payee,
+description, date, time. If the notification states a separate commission or
+fee, capture fee and fee_currency; set fee_mode to added when the fee is paid on
+top of the principal or deducted when it is withheld from the principal. Leave
+all three null when no fee is present. Fee category is configured in TextMoney,
+not in this AI response.
 Each field is null or {"text": "value", "captured": true/false}. Only use
 captured=true for names present in a pattern. Do not invent account or category
 identifiers. No journal account or category identifiers are supplied here, so
@@ -60,6 +65,9 @@ _MAPPING_FIELDS = (
     "account",
     "destination",
     "destination_amount",
+    "fee",
+    "fee_currency",
+    "fee_mode",
     "category",
     "payee",
     "description",

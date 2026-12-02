@@ -44,6 +44,9 @@ class TransactionMapping:
     account: Value | None = None
     destination: Value | None = None
     destination_amount: Value | None = None
+    fee: Value | None = None
+    fee_currency: Value | None = None
+    fee_mode: Value | None = None
     category: Value | None = None
     payee: Value | None = None
     description: Value | None = None
@@ -84,7 +87,12 @@ class _Wildcard:
 
 def _amount_capture(name: str) -> bool:
     normalized = name.casefold()
-    return normalized in {"amount", "balance", "total"} or normalized.endswith("_amount")
+    return (
+        normalized in {"amount", "balance", "total", "fee", "commission"}
+        or normalized.endswith("_amount")
+        or normalized.endswith("_fee")
+        or normalized.endswith("_commission")
+    )
 
 
 def _currency_capture(name: str) -> bool:
@@ -263,6 +271,9 @@ class Rule:
             self.mapping.account,
             self.mapping.destination,
             self.mapping.destination_amount,
+            self.mapping.fee,
+            self.mapping.fee_currency,
+            self.mapping.fee_mode,
             self.mapping.category,
             self.mapping.payee,
             self.mapping.description,
@@ -288,6 +299,9 @@ class Draft:
     account: str | None
     destination: str | None
     destination_amount: Decimal | None
+    fee: Decimal | None
+    fee_currency: str | None
+    fee_mode: Literal["added", "deducted"] | None
     category: str | None
     payee: str | None
     description: str | None
@@ -475,6 +489,43 @@ def preview_transaction(match: Match, ledger: Ledger, *, today: date) -> Draft:
             errors.append(("destination_amount", str(exc)))
             destination_amount = None
 
+    raw_fee = value("fee", mapping.fee)
+    fee: Decimal | None = None
+    if raw_fee is not None:
+        try:
+            fee = parse_amount(
+                raw_fee,
+                decimal_separator=mapping.decimal_separator,
+                grouping_separator=mapping.grouping_separator,
+            )
+            if fee < 0:
+                raise NotificationRuleError("Fee cannot be negative.")
+        except NotificationRuleError as exc:
+            errors.append(("fee", str(exc)))
+            fee = None
+
+    raw_fee_currency = value("fee_currency", mapping.fee_currency)
+    fee_currency: str | None = None
+    if raw_fee_currency is not None:
+        try:
+            fee_currency = currency_code(
+                dict(mapping.currency_symbols).get(raw_fee_currency, raw_fee_currency)
+            )
+        except LedgerError:
+            errors.append(("fee_currency", "Map the fee currency to a three-letter code."))
+    elif fee is not None and fee > 0:
+        fee_currency = currency
+
+    raw_fee_mode = value("fee_mode", mapping.fee_mode)
+    fee_mode: Literal["added", "deducted"] | None = None
+    if raw_fee_mode is not None:
+        if raw_fee_mode in ("added", "deducted"):
+            fee_mode = raw_fee_mode
+        else:
+            errors.append(("fee_mode", "Fee mode must be added or deducted."))
+    elif fee is not None and fee > 0:
+        fee_mode = "added"
+
     category = value("category", mapping.category, required=kind in ("expense", "income"))
     if category is not None:
         category_entry = next((item for item in ledger.categories if item.id == category), None)
@@ -507,6 +558,9 @@ def preview_transaction(match: Match, ledger: Ledger, *, today: date) -> Draft:
         account,
         destination,
         destination_amount,
+        fee,
+        fee_currency,
+        fee_mode,
         category,
         payee,
         description,

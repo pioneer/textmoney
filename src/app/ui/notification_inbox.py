@@ -581,6 +581,11 @@ class NotificationInbox:
             result.append(
                 f"{self.tr('notification_rule_destination_amount')}: {destination_amount}"
             )
+        fee = draft.get("fee")
+        fee_currency = draft.get("fee_currency")
+        if isinstance(fee, str) and fee and fee != "0":
+            value = f"{fee} {fee_currency}" if isinstance(fee_currency, str) else fee
+            result.append(f"{self.tr('transfer_fee')}: {value}")
         labels = {
             "payee": "notification_rule_payee",
             "description": "notification_rule_description",

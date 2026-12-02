@@ -140,6 +140,9 @@ def test_editor_builds_and_round_trips_fixed_and_captured_mappings(tmp_path: Pat
         _fill_minimum(editor)
         _set_mapping(editor, "destination", "fixed", "Assets:Savings")
         _set_mapping(editor, "destination_amount", "capture", "received")
+        _set_mapping(editor, "fee", "capture", "fee")
+        _set_mapping(editor, "fee_currency", "capture", "fee_currency")
+        _set_mapping(editor, "fee_mode", "fixed", "added")
         _set_mapping(editor, "payee", "fixed", "Corner shop")
         _set_mapping(editor, "description", "capture", "memo")
         _set_mapping(editor, "time", "fixed", "12:30")
@@ -160,6 +163,9 @@ def test_editor_builds_and_round_trips_fixed_and_captured_mappings(tmp_path: Pat
         assert mapping.amount == Value("amount", captured=True)
         assert mapping.account == Value("Assets:Bank")
         assert mapping.destination_amount == Value("received", captured=True)
+        assert mapping.fee == Value("fee", captured=True)
+        assert mapping.fee_currency == Value("fee_currency", captured=True)
+        assert mapping.fee_mode == Value("added")
         assert mapping.description == Value("memo", captured=True)
         assert mapping.decimal_separator == ","
         assert mapping.grouping_separator == "."

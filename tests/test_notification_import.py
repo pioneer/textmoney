@@ -571,11 +571,14 @@ def test_manual_check_creates_review_draft_and_rechecks_do_not_duplicate(tmp_pat
                 "Purchase",
                 "bank.app",
                 "suggest",
-                body=Pattern.parse("Paid {amount} {currency}"),
+                body=Pattern.parse("Paid {amount} {currency}. Fee {fee} {fee_currency}"),
                 mapping=TransactionMapping(
                     kind=Value("expense"),
                     amount=Value("amount", captured=True),
                     currency=Value("currency", captured=True),
+                    fee=Value("fee", captured=True),
+                    fee_currency=Value("fee_currency", captured=True),
+                    fee_mode=Value("added"),
                     account=Value("Assets:Bank"),
                     category=Value("Expenses:Food"),
                     date=Value("2026-11-20"),
@@ -594,7 +597,7 @@ def test_manual_check_creates_review_draft_and_rechecks_do_not_duplicate(tmp_pat
                             "posted_millis": 1_800_000_000_000,
                             "version": "a" * 64,
                             "title": "Bank",
-                            "body": "Paid 5 EUR",
+                            "body": "Paid 5 EUR. Fee 1 EUR",
                         }
                     ],
                 }
@@ -606,9 +609,12 @@ def test_manual_check_creates_review_draft_and_rechecks_do_not_duplicate(tmp_pat
         assert result.recorded == 1
         item = store.items(("pending",))[0]
         assert item.draft is not None
-        assert item.draft["amount"] == "5" and item.draft["errors"] == []
+        assert item.draft["amount"] == "5" and item.draft["fee"] == "1"
+        assert item.draft["fee_currency"] == "EUR" and item.draft["fee_mode"] == "added"
+        assert item.draft["errors"] == []
         decoded = read_review_draft(item)
-        assert decoded.amount == Decimal("5") and decoded.date == date(2026, 11, 20)
+        assert decoded.amount == Decimal("5") and decoded.fee == Decimal("1")
+        assert decoded.date == date(2026, 11, 20)
         with pytest.raises(NotificationStoreError, match="invalid"):
             read_review_draft(replace(item, draft={**item.draft, "amount": "NaN"}))
         assert not ledger.transactions
@@ -991,11 +997,14 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
                     "Purchase",
                     "bank.app",
                     "suggest",
-                    body=Pattern.parse("Paid {amount} {currency}"),
+                    body=Pattern.parse("Paid {amount} {currency}. Fee {fee} {fee_currency}"),
                     mapping=TransactionMapping(
                         kind=Value("expense"),
                         amount=Value("amount", captured=True),
                         currency=Value("currency", captured=True),
+                        fee=Value("fee", captured=True),
+                        fee_currency=Value("fee_currency", captured=True),
+                        fee_mode=Value("added"),
                         account=Value("Assets:Cash"),
                         category=Value("Expenses:Food"),
                         date=Value("2026-11-20"),
@@ -1015,7 +1024,7 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
                                 "posted_millis": 1_800_000_000_000,
                                 "version": "a" * 64,
                                 "title": "Bank",
-                                "body": "Paid 5 EUR",
+                                "body": "Paid 5 EUR. Fee 1 EUR",
                             }
                         ],
                     }
@@ -1044,6 +1053,7 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
             assert form.account.value == "Assets:Cash"
             assert form.category.value == "Expenses:Food"
             assert form.amount.value == "5"
+            assert form.fee_enabled.value and form.fee.value == "1"
             assert form.when.occurred.value == date_input(date(2026, 11, 20), "en")
             assert form.when.clock.value == "12:30"
             assert len(journal.ledger.transactions) == 1

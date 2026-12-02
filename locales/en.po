@@ -3287,6 +3287,12 @@ msgstr "Amount must be positive."
 msgid "ui.notification_rule_error_currency"
 msgstr "Map the currency to a three-letter code."
 
+msgid "ui.notification_rule_error_fee"
+msgstr "Fee cannot be negative."
+
+msgid "ui.notification_rule_error_fee_mode"
+msgstr "Choose whether the fee is added to or deducted from the amount."
+
 msgid "ui.notification_rule_error_date_range"
 msgstr "Date must be between 1970-01-01 and today."
 

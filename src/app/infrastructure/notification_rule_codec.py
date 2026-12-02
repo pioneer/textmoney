@@ -12,6 +12,9 @@ _FIELDS = (
     "account",
     "destination",
     "destination_amount",
+    "fee",
+    "fee_currency",
+    "fee_mode",
     "category",
     "payee",
     "description",
@@ -120,7 +123,22 @@ def _mapping(value: object) -> TransactionMapping | None:
         raise RuleCodecError("Invalid rule mapping.")
     fields = value["fields"]
     symbols = value["currency_symbols"]
-    if not isinstance(fields, dict) or set(fields) != set(_FIELDS):
+    if not isinstance(fields, dict) or not set(fields).issubset(set(_FIELDS)):
+        raise RuleCodecError("Invalid rule fields.")
+    required = {
+        "kind",
+        "amount",
+        "currency",
+        "account",
+        "destination",
+        "destination_amount",
+        "category",
+        "payee",
+        "description",
+        "date",
+        "time",
+    }
+    if not required.issubset(fields):
         raise RuleCodecError("Invalid rule fields.")
     if not isinstance(value["decimal_separator"], str) or (
         value["grouping_separator"] is not None and not isinstance(value["grouping_separator"], str)
@@ -144,6 +162,9 @@ def _mapping(value: object) -> TransactionMapping | None:
         account=_value(fields["account"]),
         destination=_value(fields["destination"]),
         destination_amount=_value(fields["destination_amount"]),
+        fee=_value(fields.get("fee")),
+        fee_currency=_value(fields.get("fee_currency")),
+        fee_mode=_value(fields.get("fee_mode")),
         category=_value(fields["category"]),
         payee=_value(fields["payee"]),
         description=_value(fields["description"]),

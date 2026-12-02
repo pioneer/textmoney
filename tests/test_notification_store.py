@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from dataclasses import replace
 from pathlib import Path
@@ -575,16 +576,25 @@ def test_rules_round_trip_and_reorder_without_replaying_samples(store: Notificat
         "Purchase",
         "bank.app",
         "suggest",
-        body=Pattern.parse("Paid {amount} {currency}"),
+        body=Pattern.parse("Paid {amount}{currency}. Fee {fee}{fee_currency}"),
         mapping=TransactionMapping(
             kind=Value("expense"),
             amount=Value("amount", captured=True),
             currency=Value("currency", captured=True),
             account=Value("Assets:Bank"),
+            fee=Value("fee", captured=True),
+            fee_currency=Value("currency", captured=True),
+            fee_mode=Value("added"),
         ),
     )
     ignored = Rule("Declined", "bank.app", "ignore", body=Pattern.parse("Declined {amount}"))
     assert decode_rule(encode_rule(purchase)) == purchase
+    legacy = json.loads(encode_rule(purchase))
+    for field in ("fee", "fee_currency", "fee_mode"):
+        legacy["mapping"]["fields"].pop(field)
+    decoded_legacy = decode_rule(json.dumps(legacy))
+    assert decoded_legacy.mapping is not None
+    assert decoded_legacy.mapping.fee is None
     store.save_rule("purchase", purchase)
     store.save_rule("ignored", ignored)
     store.reorder_rules("bank.app", ("ignored", "purchase"))

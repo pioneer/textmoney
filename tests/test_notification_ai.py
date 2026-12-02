@@ -224,10 +224,15 @@ def test_ai_rule_drafting_supports_every_text_provider(
     proposed = {
         "name": "Card payment",
         "action": "suggest",
-        "body": "Payment {amount} EUR",
+        "body": "Payment {amount}{currency}. Fee {fee}{fee_currency}",
         "mapping": {
             "fields": {
+                "kind": {"text": "expense", "captured": False},
                 "amount": {"text": "{amount}", "captured": True},
+                "currency": {"text": "{currency}", "captured": True},
+                "fee": {"text": "fee", "captured": True},
+                "fee_currency": {"text": "fee_currency", "captured": True},
+                "fee_mode": {"text": "added", "captured": False},
                 "provider_specific_fee": {"text": "1", "captured": False},
             },
         },
@@ -253,7 +258,7 @@ def test_ai_rule_drafting_supports_every_text_provider(
             service,
             app_id="bank.app",
             title=None,
-            body="Payment 5 EUR",
+            body="Payment 5EUR. Fee 0.25EUR",
             confirmed=True,
             expected_model_id=model.id,
         )
@@ -264,6 +269,9 @@ def test_ai_rule_drafting_supports_every_text_provider(
         assert rule.mapping.amount is not None
         assert rule.mapping.amount.text == "amount"
         assert rule.mapping.amount.captured
+        assert rule.mapping.fee is not None and rule.mapping.fee.text == "fee"
+        assert rule.mapping.fee_currency is not None and rule.mapping.fee_currency.captured
+        assert rule.mapping.fee_mode is not None and rule.mapping.fee_mode.text == "added"
 
     asyncio.run(exercise())
 

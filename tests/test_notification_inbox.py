@@ -170,6 +170,9 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
                 draft={
                     "amount": "299.00",
                     "currency": "UAH",
+                    "fee": "2.50",
+                    "fee_currency": "UAH",
+                    "fee_mode": "added",
                     "account": "Assets:Bank:UKRSIB:UAH",
                     "category": "Expenses:Subscriptions",
                 },
@@ -232,6 +235,7 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
         assert any("Monobank UAH (Assets:Bank:UKRSIB:UAH)" in value for value in texts)
         assert any("Підписки (Expenses:Subscriptions)" in value for value in texts)
         assert any("notification_rule_amount: 299.00 UAH" in value for value in texts)
+        assert any("transfer_fee: 2.50 UAH" in value for value in texts)
         actions = [control for control in controls if isinstance(control, ft.IconButton)]
         assert [action.tooltip for action in actions] == [
             "notification_inbox_review",

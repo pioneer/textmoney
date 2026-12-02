@@ -132,6 +132,9 @@ def read_review_draft(item: QueueItem) -> Draft:
         "account",
         "destination",
         "destination_amount",
+        "fee",
+        "fee_currency",
+        "fee_mode",
         "category",
         "payee",
         "description",
@@ -139,7 +142,13 @@ def read_review_draft(item: QueueItem) -> Draft:
         "time",
         "errors",
     }
-    if item.status != "pending" or not isinstance(data, dict) or set(data) != fields:
+    required = fields - {"fee", "fee_currency", "fee_mode"}
+    if (
+        item.status != "pending"
+        or not isinstance(data, dict)
+        or not required.issubset(data)
+        or not set(data).issubset(fields)
+    ):
         raise NotificationStoreError("Stored notification draft is invalid.")
 
     def text(key: str) -> str | None:
@@ -165,13 +174,27 @@ def read_review_draft(item: QueueItem) -> Draft:
         raise NotificationStoreError("Stored notification draft is invalid.")
     amount = text("amount")
     destination_amount = text("destination_amount")
+    raw_fee = data.get("fee")
+    if raw_fee is not None and (not isinstance(raw_fee, str) or len(raw_fee) > 4096):
+        raise NotificationStoreError("Stored notification draft is invalid.")
+    raw_fee_currency = data.get("fee_currency")
+    if raw_fee_currency is not None and (
+        not isinstance(raw_fee_currency, str) or len(raw_fee_currency) > 4096
+    ):
+        raise NotificationStoreError("Stored notification draft is invalid.")
+    raw_fee_mode = data.get("fee_mode")
+    if raw_fee_mode not in (None, "added", "deducted"):
+        raise NotificationStoreError("Stored notification draft is invalid.")
     occurred = text("date")
     try:
         parsed_amount = money(amount) if amount is not None else None
         parsed_destination = money(destination_amount) if destination_amount is not None else None
+        parsed_fee = money(raw_fee) if raw_fee is not None else None
         parsed_date = date.fromisoformat(occurred) if occurred is not None else None
-        if (parsed_amount is not None and parsed_amount <= 0) or (
-            parsed_destination is not None and parsed_destination <= 0
+        if (
+            (parsed_amount is not None and parsed_amount <= 0)
+            or (parsed_destination is not None and parsed_destination <= 0)
+            or (parsed_fee is not None and parsed_fee < 0)
         ):
             raise ValueError("Invalid draft amount.")
     except (LedgerError, ValueError) as exc:
@@ -183,6 +206,9 @@ def read_review_draft(item: QueueItem) -> Draft:
         text("account"),
         text("destination"),
         parsed_destination,
+        parsed_fee,
+        raw_fee_currency,
+        raw_fee_mode,
         text("category"),
         text("payee"),
         text("description"),
@@ -209,7 +235,7 @@ def _evaluate(
         return Evaluation("ignored", match.rule.name), match.captures
     preview = preview_transaction(match, ledger or Ledger(), today=today)
     draft = asdict(preview)
-    for key in ("amount", "destination_amount", "date"):
+    for key in ("amount", "destination_amount", "fee", "date"):
         if draft[key] is not None:
             draft[key] = str(draft[key])
     return Evaluation("pending", match.rule.name, draft, journal_id=journal_id), match.captures

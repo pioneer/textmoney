@@ -36,6 +36,9 @@ _MAPPING_FIELDS = (
     ("account", "notification_rule_account"),
     ("destination", "notification_rule_destination"),
     ("destination_amount", "notification_rule_destination_amount"),
+    ("fee", "transfer_fee"),
+    ("fee_currency", "exchange_fee_currency"),
+    ("fee_mode", "transfer_mode"),
     ("category", "notification_rule_category"),
     ("payee", "notification_rule_payee"),
     ("description", "notification_rule_description"),
@@ -58,6 +61,9 @@ _DRAFT_ERROR_KEYS = {
     "Choose expense, income, or transfer.": "notification_rule_error_kind",
     "Amount must be positive.": "notification_rule_error_positive",
     "Map the currency to a three-letter code.": "notification_rule_error_currency",
+    "Fee cannot be negative.": "notification_rule_error_fee",
+    "Map the fee currency to a three-letter code.": "notification_rule_error_currency",
+    "Fee mode must be added or deducted.": "notification_rule_error_fee_mode",
     "Date must be between 1970-01-01 and today.": "notification_rule_error_date_range",
     "Date does not match the configured format.": "notification_rule_error_date_format",
     "Time must be a local HH:MM or HH:MM:SS value.": "notification_rule_error_time",
@@ -439,6 +445,11 @@ class NotificationRuleEditor:
                     ft.DropdownOption(key=kind, text=self.tr(f"kind_{kind}"))
                     for kind in ("expense", "income", "transfer")
                 ]
+            elif field == "fee_mode":
+                options = [
+                    ft.DropdownOption(key=mode, text=self.tr(f"transfer_{mode}"))
+                    for mode in ("added", "deducted")
+                ]
             elif field in ("account", "destination") and self.ledger is not None:
                 accounts = sorted(
                     (account for account in self.ledger.accounts if account.active),
@@ -453,7 +464,7 @@ class NotificationRuleEditor:
                     )
                     for account in accounts
                 ]
-            elif field == "currency" and self.ledger is not None:
+            elif field in ("currency", "fee_currency") and self.ledger is not None:
                 currencies = dict.fromkeys(
                     (
                         *self.ledger.operating_currencies,
@@ -555,6 +566,9 @@ class NotificationRuleEditor:
                 account=values["account"],
                 destination=values["destination"],
                 destination_amount=values["destination_amount"],
+                fee=values["fee"],
+                fee_currency=values["fee_currency"],
+                fee_mode=values["fee_mode"],
                 category=values["category"],
                 payee=values["payee"],
                 description=values["description"],

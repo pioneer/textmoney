@@ -110,7 +110,7 @@ public final class NotificationBridgePlugin
                 }
                 break;
             case "apps":
-                result.success(apps());
+                apps(call, result);
                 break;
             case "storage_dir":
                 result.success(context.getNoBackupFilesDir().getAbsolutePath());
@@ -123,7 +123,20 @@ public final class NotificationBridgePlugin
         }
     }
 
-    private List<Map<String, Object>> apps() {
+    private void apps(MethodCall call, MethodChannel.Result result) {
+        List<?> requestedIcons = call.argument("icons");
+        if (requestedIcons == null || requestedIcons.size() > 200) {
+            result.error("invalid_apps", "Invalid selected source apps.", null);
+            return;
+        }
+        Set<String> icons = new HashSet<>();
+        for (Object value : requestedIcons) {
+            if (!(value instanceof String) || ((String) value).isEmpty()) {
+                result.error("invalid_apps", "Invalid selected source apps.", null);
+                return;
+            }
+            icons.add((String) value);
+        }
         PackageManager manager = context.getPackageManager();
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         List<ResolveInfo> activities = manager.queryIntentActivities(launcher, 0);
@@ -135,7 +148,7 @@ public final class NotificationBridgePlugin
             Map<String, Object> app = new HashMap<>();
             app.put("id", id);
             app.put("name", activity.loadLabel(manager).toString());
-            Drawable icon = activity.loadIcon(manager);
+            Drawable icon = icons.contains(id) ? activity.loadIcon(manager) : null;
             if (icon != null) {
                 Bitmap bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(bitmap);
@@ -152,7 +165,7 @@ public final class NotificationBridgePlugin
             apps.add(app);
         }
         Collections.sort(apps, Comparator.comparing(app -> app.get("name").toString()));
-        return apps;
+        result.success(apps);
     }
 
     private void active(MethodCall call, MethodChannel.Result result) {

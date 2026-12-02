@@ -4063,7 +4063,11 @@ class FinanceView(ft.Row):
         if self.notification_settings is not None and (
             self.current_screen == "settings" or self.notification_inbox_open
         ):
-            self.page.run_task(self.notification_settings.load)
+            self.page.run_task(
+                self.notification_settings.load
+                if self.current_screen == "settings"
+                else self.notification_settings.load_status
+            )
 
     def _notification_changed(self) -> None:
         if self.notification_inbox is not None:
@@ -4117,7 +4121,7 @@ class FinanceView(ft.Row):
         self.notification_inbox.focus_available()
         self._navigate("transactions", notification_inbox=True)
         if self.notification_settings is not None:
-            self.page.run_task(self.notification_settings.load)
+            self.page.run_task(self.notification_settings.load_status)
 
     def _notification_open_settings(self) -> None:
         self.notification_settings_reveal = True
@@ -8425,7 +8429,7 @@ class FinanceView(ft.Row):
             self._refresh()
         self._show_screen(visit.screen)
         if self.notification_inbox_open and self.notification_settings is not None:
-            self.page.run_task(self.notification_settings.load)
+            self.page.run_task(self.notification_settings.load_status)
 
     def _navigate(
         self,

@@ -89,6 +89,19 @@ def test_settings_manual_setup_never_reads_notifications(tmp_path: Path) -> None
         store.close()
 
 
+def test_inbox_status_refresh_does_not_reload_known_app_icons(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        panel, bridge = _panel(store)
+        panel.apps = (NotificationApp("bank.app", "Bank", b"png"),)
+        panel.icon_apps = frozenset({"bank.app"})
+
+        asyncio.run(panel.load_status())
+
+        bridge.status.assert_awaited_once()
+        bridge.apps.assert_not_awaited()
+
+
 @pytest.mark.parametrize("count", [0, 1, 4])
 def test_rule_list_is_phone_safe_and_keeps_actions_reachable(tmp_path: Path, count: int) -> None:
     store = NotificationStore(tmp_path / "notifications.sqlite")

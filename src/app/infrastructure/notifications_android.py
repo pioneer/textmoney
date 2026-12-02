@@ -88,8 +88,14 @@ class AndroidNotifications:
             raise NotificationBridgeError("invalid_response")
         return Path(result)
 
-    async def apps(self) -> tuple[NotificationApp, ...]:
-        result = await self._call("apps")
+    async def apps(self, icons: tuple[str, ...] = ()) -> tuple[NotificationApp, ...]:
+        if (
+            len(icons) > MAX_SELECTED_APPS
+            or any(not item or len(item) > 1024 for item in icons)
+            or len(set(icons)) != len(icons)
+        ):
+            raise NotificationBridgeError("invalid_apps")
+        result = await self._call("apps", icons=list(icons))
         if not isinstance(result, list) or len(result) > 10_000:
             raise NotificationBridgeError("invalid_response")
         apps: list[NotificationApp] = []

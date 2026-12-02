@@ -68,7 +68,9 @@ def test_experimental_notification_import_is_an_opt_in(
             "status": {"access": False, "connected": False},
             "apps": [],
         }
-        native.call = AsyncMock(side_effect=lambda method: {"ok": True, "value": replies[method]})
+        native.call = AsyncMock(
+            side_effect=lambda method, **_arguments: {"ok": True, "value": replies[method]}
+        )
         monkeypatch.setattr(finance_ui, "NotificationBridge", lambda: native)
         monkeypatch.setattr(asyncio, "sleep", AsyncMock(side_effect=asyncio.CancelledError))
 
@@ -309,7 +311,7 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
         view._navigate("transactions")
         page.run_task.reset_mock()
         view._open_notification_inbox(MagicMock())
-        page.run_task.assert_called_once_with(panel.load)
+        page.run_task.assert_called_once_with(panel.load_status)
         inbox.render()
         assert inbox.access_status.value == view.tr("notification_settings_access_unknown")
         asyncio.run(panel.load())
@@ -328,7 +330,7 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
         status[0] = {"ok": True, "value": {"access": True, "connected": False}}
         page.run_task.reset_mock()
         view._notification_lifecycle_changed(MagicMock(state=ft.AppLifecycleState.RESUME))
-        page.run_task.assert_called_once_with(panel.load)
+        page.run_task.assert_called_once_with(panel.load_status)
         asyncio.run(panel.load())
         assert inbox.access_status.value == view.tr("notification_settings_disconnected")
 
@@ -348,7 +350,7 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
         assert view._back()
         page.run_task.reset_mock()
         assert view._forward()
-        page.run_task.assert_called_once_with(panel.load)
+        page.run_task.assert_called_once_with(panel.load_status)
         assert all(call.args[0] != "active" for call in native.call.await_args_list)
     finally:
         store.close()

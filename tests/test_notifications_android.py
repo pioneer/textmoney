@@ -59,9 +59,10 @@ def test_bridge_reads_validated_app_icons() -> None:
         }
     )
 
-    apps = asyncio.run(AndroidNotifications(bridge).apps())
+    apps = asyncio.run(AndroidNotifications(bridge).apps(("bank.app",)))
 
     assert apps[0].icon == png
+    assert bridge.calls == [("apps", {"icons": ["bank.app"]})]
     bridge.response = {
         "ok": True,
         "value": [{"id": "bank.app", "name": "Bank", "icon": "not-base64"}],

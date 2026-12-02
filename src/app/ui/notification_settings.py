@@ -55,6 +55,7 @@ class NotificationSettingsPanel:
         self.now = now
         self.busy = False
         self.apps: tuple[NotificationApp, ...] = ()
+        self.icon_apps: frozenset[str] = frozenset()
         self.access: NotificationAccess | None = None
         self.notice: str | None = None
         self.help = ft.Text()
@@ -268,7 +269,20 @@ class NotificationSettingsPanel:
     async def load(self) -> None:
         async def action() -> None:
             self.access = await self.bridge.status()
-            self.apps = await self.bridge.apps()
+            selected = self.store.selected_apps()
+            self.apps = await self.bridge.apps(selected)
+            self.icon_apps = frozenset(selected)
+
+        await self._run(action)
+
+    async def load_status(self) -> None:
+        async def action() -> None:
+            self.access = await self.bridge.status()
+            selected = set(self.store.selected_apps())
+            if selected - self.icon_apps or not self.apps:
+                selected_apps = self.store.selected_apps()
+                self.apps = await self.bridge.apps(selected_apps)
+                self.icon_apps = frozenset(selected_apps)
 
         await self._run(action)
 

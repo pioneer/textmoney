@@ -55,6 +55,7 @@ class NotificationInbox:
         on_recovery: Callable[[QueueItem], None],
         on_settings: Callable[[], None],
         on_changed: Callable[[], None],
+        on_operations: Callable[[], None] = lambda: None,
         on_ai: Callable[[QueueItem], Awaitable[None]] | None = None,
         access: Callable[[], NotificationAccess | None] = lambda: None,
         access_failed: Callable[[], bool] = lambda: False,
@@ -72,6 +73,7 @@ class NotificationInbox:
         self.on_recovery = on_recovery
         self.on_settings = on_settings
         self.on_changed = on_changed
+        self.on_operations = on_operations
         self.on_ai = on_ai
         self.access = access
         self.access_failed = access_failed
@@ -83,6 +85,7 @@ class NotificationInbox:
         self.busy = False
         self.notice: str | None = None
         self.title = ft.Text(size=20, weight=ft.FontWeight.W_600)
+        self.operations = ft.TextButton(icon=ft.Icons.ARROW_BACK, on_click=self._operations)
         self.status = ft.Text(selectable=True)
         self.access_status = ft.Text(selectable=True)
         self.check = ft.Button(on_click=self._check)
@@ -99,7 +102,9 @@ class NotificationInbox:
         self.page_label = ft.Text()
         self.control = ft.Column(
             [
-                self.title,
+                ft.Row(
+                    [self.operations, self.title], vertical_alignment=ft.CrossAxisAlignment.CENTER
+                ),
                 ft.Row([self.check, self.settings, self.old_history, self.re_evaluate], wrap=True),
                 self.status,
                 self.access_status,
@@ -160,6 +165,7 @@ class NotificationInbox:
 
     def render(self) -> None:
         self.title.value = self.tr("notification_inbox_title")
+        self.operations.content = self.tr("nav_transactions")
         self.check.content = self.tr("notification_inbox_check")
         self.check.disabled = (
             self.busy or self.store.mode() == "off" or not self.store.selected_apps()
@@ -235,68 +241,159 @@ class NotificationInbox:
             )
         selected = set(self.store.selected_apps())
         app_names = {app.id: app.name for app in self.apps()}
+        journal = self.journal()
+        ledger = journal.ledger if journal is not None and journal.ready else None
+        account_names = {account.id: account.name for account in ledger.accounts} if ledger else {}
+        category_names = (
+            {category.id: category.name for category in ledger.categories} if ledger else {}
+        )
         for item in items:
             name = app_names.get(item.app_id)
-            source = f"{name} ({item.app_id})" if name and name != item.app_id else item.app_id
-            details: list[ft.Control] = [
-                ft.Text(source, weight=ft.FontWeight.W_600),
-                ft.Text(self.tr(f"notification_inbox_status_{item.status}")),
-                ft.Text(
-                    self.tr(
-                        "notification_inbox_posted",
-                        time=format_epoch(item.posted),
-                    )
-                ),
+            source = name or item.app_id
+            status = (
+                None
+                if item.status == "pending"
+                else self.tr(f"notification_inbox_status_{item.status}")
+            )
+            header: list[ft.Control] = [
+                ft.Column(
+                    [
+                        ft.Text(
+                            source,
+                            size=15,
+                            weight=ft.FontWeight.W_600,
+                            max_lines=2,
+                            overflow=ft.TextOverflow.ELLIPSIS,
+                        ),
+                        ft.Text(
+                            self.tr(
+                                "notification_inbox_posted",
+                                time=format_epoch(item.posted),
+                            ),
+                            size=11,
+                            color=ft.Colors.ON_SURFACE_VARIANT,
+                        ),
+                    ],
+                    spacing=0,
+                    expand=True,
+                    tight=True,
+                )
             ]
-            details.append(ft.Text(item.rule_name or self.tr("notification_no_rule")))
+            if status is not None:
+                header.append(self._status_chip(status))
+            details: list[ft.Control] = [
+                ft.Row(header, vertical_alignment=ft.CrossAxisAlignment.START),
+            ]
+            if item.rule_name:
+                details.append(
+                    ft.Text(
+                        f"{self.tr('notification_rule_name')}: {item.rule_name}",
+                        size=12,
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                        max_lines=1,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                    )
+                )
             if item.stale_rule:
-                details.append(ft.Text(self.tr("notification_inbox_stale_rule")))
+                details.append(
+                    ft.Text(
+                        self.tr("notification_inbox_stale_rule"),
+                        size=11,
+                        color=ft.Colors.ERROR,
+                    )
+                )
             if item.changed:
-                details.append(ft.Text(self.tr("notification_inbox_changed_source")))
+                details.append(
+                    ft.Text(
+                        self.tr("notification_inbox_changed_source"),
+                        size=11,
+                        color=ft.Colors.ERROR,
+                    )
+                )
             if item.status == "pending" and item.first_seen + PENDING_AGE - self.now() <= 7 * DAY:
-                details.append(ft.Text(self.tr("notification_inbox_expiring")))
-            if item.title is not None:
-                details.append(ft.Text(item.title, selectable=True))
-            elif item.status in ("pending", "unmatched", "ignored", "uncertain"):
-                details.append(ft.Text(self.tr("notification_inbox_title_unavailable")))
+                details.append(
+                    ft.Text(
+                        self.tr("notification_inbox_expiring"),
+                        size=11,
+                        color=ft.Colors.ERROR,
+                    )
+                )
+            if item.title is not None and (name is None or item.title != name):
+                details.append(
+                    ft.Text(
+                        item.title,
+                        size=13,
+                        weight=ft.FontWeight.W_500,
+                        selectable=True,
+                        max_lines=2,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                    )
+                )
             if item.body is not None:
-                details.append(ft.Text(item.body, selectable=True))
+                details.append(
+                    ft.Text(
+                        item.body,
+                        size=13,
+                        selectable=True,
+                        max_lines=4,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                    )
+                )
             elif item.status in ("pending", "unmatched", "ignored", "uncertain"):
-                details.append(ft.Text(self.tr("notification_inbox_body_unavailable")))
+                details.append(ft.Text(self.tr("notification_inbox_body_unavailable"), size=12))
             if item.status == "pending":
                 details.extend(
-                    ft.Text(value, selectable=True)
-                    for value in describe_draft_fields(self.tr, item.draft)
+                    ft.Text(
+                        value,
+                        size=12,
+                        selectable=True,
+                    )
+                    for value in self._draft_fields(item.draft, account_names, category_names)
                 )
                 errors = describe_draft_errors(self.tr, item.draft)
                 if errors:
                     details.append(
-                        ft.Text(self.tr("notification_rule_test_errors", errors="; ".join(errors)))
+                        ft.Text(
+                            "; ".join(errors),
+                            size=11,
+                            color=ft.Colors.ERROR,
+                            selectable=True,
+                        )
                     )
             actions: list[ft.Control] = []
             if item.status == "pending":
                 actions = [
-                    ft.TextButton(
-                        self.tr("notification_inbox_review"), data=item, on_click=self._review
+                    self._action(
+                        ft.Icons.FACT_CHECK,
+                        self.tr("notification_inbox_review"),
+                        item,
+                        self._review,
                     ),
-                    ft.TextButton(
-                        self.tr("notification_inbox_skip"), data=item, on_click=self._skip
+                    self._action(
+                        ft.Icons.CLOSE,
+                        self.tr("notification_inbox_skip"),
+                        item,
+                        self._skip,
                     ),
                 ]
             elif item.status == "saving":
                 actions = [
-                    ft.TextButton(
-                        self.tr("notification_inbox_recover"), data=item, on_click=self._recover
+                    self._action(
+                        ft.Icons.HISTORY,
+                        self.tr("notification_inbox_recover"),
+                        item,
+                        self._recover,
                     )
                 ]
             elif item.status in ("unmatched", "ignored", "uncertain") and (
                 item.title is not None or item.body is not None
             ):
                 actions = [
-                    ft.TextButton(
+                    self._action(
+                        ft.Icons.ADD_CIRCLE_OUTLINE,
                         self.tr("notification_inbox_rule"),
-                        data=item,
-                        on_click=self._rules,
+                        item,
+                        self._rules,
                         disabled=item.app_id not in selected,
                     )
                 ]
@@ -308,11 +405,21 @@ class NotificationInbox:
                     and (item.title is not None or item.body is not None)
                 ):
                     actions.append(
-                        ft.TextButton(
-                            self.tr("notification_ai_title"), data=item, on_click=self._ai
+                        self._action(
+                            ft.Icons.AUTO_AWESOME,
+                            self.tr("notification_ai_title"),
+                            item,
+                            self._ai,
                         )
                     )
-                details.append(ft.Row(actions, wrap=True))
+                details.append(
+                    ft.Row(
+                        actions,
+                        alignment=ft.MainAxisAlignment.END,
+                        wrap=True,
+                        spacing=0,
+                    )
+                )
             controls.append(
                 ft.Container(
                     content=ft.Column(details, spacing=6),
@@ -333,6 +440,83 @@ class NotificationInbox:
         self.content.controls = controls
         if self.control.parent is not None:
             self.control.update()
+
+    def _status_chip(self, label: str) -> ft.Container:
+        return ft.Container(
+            content=ft.Text(
+                label,
+                size=11,
+                max_lines=2,
+                overflow=ft.TextOverflow.ELLIPSIS,
+            ),
+            padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+            bgcolor=ft.Colors.SECONDARY_CONTAINER,
+            border_radius=12,
+        )
+
+    def _action(
+        self,
+        icon: ft.IconData,
+        tooltip: str,
+        item: QueueItem,
+        on_click: Callable,
+        *,
+        disabled: bool = False,
+    ) -> ft.IconButton:
+        return ft.IconButton(
+            icon=icon,
+            tooltip=tooltip,
+            data=item,
+            on_click=on_click,
+            disabled=disabled,
+            icon_size=20,
+            padding=8,
+            visual_density=ft.VisualDensity.COMPACT,
+            size_constraints=ft.BoxConstraints(min_width=40, min_height=40),
+        )
+
+    def _draft_fields(
+        self,
+        draft: dict[str, object] | None,
+        account_names: dict[str, str],
+        category_names: dict[str, str],
+    ) -> list[str]:
+        if draft is None:
+            return []
+        result: list[str] = []
+        amount = draft.get("amount")
+        currency = draft.get("currency")
+        if isinstance(amount, str) and amount:
+            value = f"{amount} {currency}" if isinstance(currency, str) and currency else amount
+            result.append(f"{self.tr('notification_rule_amount')}: {value}")
+        destination_amount = draft.get("destination_amount")
+        if isinstance(destination_amount, str) and destination_amount:
+            result.append(
+                f"{self.tr('notification_rule_destination_amount')}: {destination_amount}"
+            )
+        labels = {
+            "payee": "notification_rule_payee",
+            "description": "notification_rule_description",
+            "date": "notification_rule_date",
+            "time": "notification_rule_time",
+        }
+        for field, names, label in (
+            ("account", account_names, "notification_rule_account"),
+            ("destination", account_names, "notification_rule_destination"),
+            ("category", category_names, "notification_rule_category"),
+        ):
+            identifier = draft.get(field)
+            if not isinstance(identifier, str) or not identifier:
+                continue
+            display = names.get(identifier)
+            value = f"{display} ({identifier})" if display and display != identifier else identifier
+            result.append(f"{self.tr(label)}: {value}")
+        result.extend(
+            f"{self.tr(label)}: {draft[field]}"
+            for field, label in labels.items()
+            if isinstance(draft.get(field), str) and draft[field]
+        )
+        return result
 
     async def _check(self, event: ft.Event) -> None:
         if self.busy:
@@ -474,6 +658,9 @@ class NotificationInbox:
 
     def _settings(self, event: ft.Event) -> None:
         self.on_settings()
+
+    def _operations(self, event: ft.Event) -> None:
+        self.on_operations()
 
     def _review(self, event: ft.Event[ft.TextButton]) -> None:
         self.on_review(event.control.data)

@@ -4006,6 +4006,7 @@ class FinanceView(ft.Row):
                 on_recovery=self._notification_recovery,
                 on_settings=self._notification_open_settings,
                 on_changed=self._notification_changed,
+                on_operations=self._notification_open_transactions,
                 on_ai=self._notification_ai_item,
                 access=lambda: panel.access,
                 access_failed=lambda: panel.notice == "notification_settings_bridge_error",

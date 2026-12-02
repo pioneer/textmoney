@@ -317,7 +317,9 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
         card = inbox.content.controls[0]
         assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
         heading = card.content.controls[0]
-        assert isinstance(heading, ft.Text) and heading.value == "Example Bank (bank.app)"
+        assert isinstance(heading, ft.Row) and isinstance(heading.controls[0], ft.Column)
+        source = heading.controls[0].controls[0]
+        assert isinstance(source, ft.Text) and source.value == "Example Bank"
         store.set_mode("off")
         inbox.render()
         assert inbox.access_status.value == ""
@@ -340,7 +342,9 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
         card = inbox.content.controls[0]
         assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
         heading = card.content.controls[0]
-        assert isinstance(heading, ft.Text) and heading.value == "bank.app"
+        assert isinstance(heading, ft.Row) and isinstance(heading.controls[0], ft.Column)
+        source = heading.controls[0].controls[0]
+        assert isinstance(source, ft.Text) and source.value == "bank.app"
         assert view._back()
         page.run_task.reset_mock()
         assert view._forward()

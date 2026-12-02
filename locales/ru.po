@@ -3208,7 +3208,7 @@ msgid "ui.notification_rule_test_captures"
 msgstr "Захваты: {captures}."
 
 msgid "ui.notification_rule_test_errors"
-msgstr "Черновик требует внимания: {errors}."
+msgstr "Предлагаемая операция требует внимания: {errors}."
 
 msgid "ui.notification_rule_test_no_errors"
 msgstr "Ошибок проверки черновика нет."
@@ -3220,7 +3220,7 @@ msgid "ui.notification_rule_error_other"
 msgstr "Проверьте одно из соответствующих значений."
 
 msgid "ui.notification_rule_error_required"
-msgstr "Обязательно для импорта."
+msgstr "Выберите значение перед импортом."
 
 msgid "ui.notification_rule_error_missing"
 msgstr "Соответствующее значение отсутствует."

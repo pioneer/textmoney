@@ -3207,7 +3207,7 @@ msgid "ui.notification_rule_test_captures"
 msgstr "Захоплення: {captures}."
 
 msgid "ui.notification_rule_test_errors"
-msgstr "Чернетка потребує уваги: {errors}."
+msgstr "Запропонована операція потребує уваги: {errors}."
 
 msgid "ui.notification_rule_test_no_errors"
 msgstr "Помилок перевірки чернетки немає."
@@ -3219,7 +3219,7 @@ msgid "ui.notification_rule_error_other"
 msgstr "Перевірте одне зі значень відповідності."
 
 msgid "ui.notification_rule_error_required"
-msgstr "Обов’язкове для імпорту."
+msgstr "Потрібно вибрати перед імпортом."
 
 msgid "ui.notification_rule_error_missing"
 msgstr "Відповідне значення відсутнє."

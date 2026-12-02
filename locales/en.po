@@ -3201,7 +3201,7 @@ msgid "ui.notification_rule_test_captures"
 msgstr "Captures: {captures}."
 
 msgid "ui.notification_rule_test_errors"
-msgstr "Draft needs attention: {errors}."
+msgstr "Proposed transaction needs attention: {errors}."
 
 msgid "ui.notification_rule_test_no_errors"
 msgstr "No draft validation errors."
@@ -3213,7 +3213,7 @@ msgid "ui.notification_rule_error_other"
 msgstr "A mapped value needs review."
 
 msgid "ui.notification_rule_error_required"
-msgstr "Required for import."
+msgstr "Select a value before import."
 
 msgid "ui.notification_rule_error_missing"
 msgstr "Mapped value is missing."

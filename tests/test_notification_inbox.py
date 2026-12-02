@@ -1,7 +1,9 @@
 import asyncio
 import sqlite3
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
@@ -9,6 +11,7 @@ import pytest
 
 import app.infrastructure.notification_store as notification_store
 import app.ui.notification_inbox as notification_inbox
+from app.domain.ledger import Account, Category, Ledger
 from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Value
 from app.infrastructure.notification_store import (
     Evaluation,
@@ -41,6 +44,16 @@ def _inbox(store: NotificationStore) -> tuple[NotificationInbox, MagicMock, Magi
         today=lambda: date(2026, 11, 23),
     )
     return inbox, bridge, review
+
+
+def _walk(control: ft.Control):
+    yield control
+    if isinstance(control, ft.Container):
+        if control.content is not None:
+            yield from _walk(control.content)
+    elif isinstance(control, ft.Column | ft.Row):
+        for child in control.controls:
+            yield from _walk(child)
 
 
 def test_inbox_only_checks_on_command_and_counts_pending(tmp_path: Path) -> None:
@@ -131,6 +144,97 @@ def test_opening_or_checking_applies_new_rules_to_retained_notifications(
         assert inbox.tab == "pending"
         assert store.count(("pending",)) == 1
         assert store.count(("unmatched",)) == 0
+    finally:
+        store.close()
+
+
+def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    try:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        store.intake(
+            IncomingNotification("bank.app", "key", 100, "v1", "UKRSIB online", "Paid 299 UAH"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation(
+                "pending",
+                rule_name="Card purchase",
+                draft={
+                    "amount": "299.00",
+                    "currency": "UAH",
+                    "account": "Assets:Bank:UKRSIB:UAH",
+                    "category": "Expenses:Subscriptions",
+                },
+            ),
+        )
+        inbox, _bridge, _review = _inbox(store)
+        journal = MagicMock()
+        journal.ready = True
+        journal.ledger = Ledger(
+            accounts=(
+                Account(
+                    "Assets:Bank:UKRSIB:UAH",
+                    "Monobank UAH",
+                    "UAH",
+                    date(2020, 1, 1),
+                ),
+            ),
+            categories=(Category("Expenses:Subscriptions", "Підписки", date(2020, 1, 1)),),
+        )
+        inbox.journal = lambda: journal
+        inbox.render()
+
+        card = inbox.content.controls[0]
+        assert isinstance(card, ft.Container)
+        assert card.border is not None and card.border_radius == 12
+        controls = list(_walk(card))
+        texts = [control.value for control in controls if isinstance(control, ft.Text)]
+        assert "notification_inbox_status_pending" not in texts
+        assert any("Monobank UAH (Assets:Bank:UKRSIB:UAH)" in value for value in texts)
+        assert any("Підписки (Expenses:Subscriptions)" in value for value in texts)
+        assert any("notification_rule_amount: 299.00 UAH" in value for value in texts)
+        actions = [control for control in controls if isinstance(control, ft.IconButton)]
+        assert [action.tooltip for action in actions] == [
+            "notification_inbox_review",
+            "notification_inbox_skip",
+        ]
+        assert all(
+            action.size_constraints is not None
+            and action.size_constraints.min_width == 40
+            and action.size_constraints.min_height == 40
+            for action in actions
+        )
+
+        store.apply_evaluation(
+            store.items(("pending",))[0].id,
+            store.items(("pending",))[0].snapshot,
+            Evaluation("unmatched"),
+        )
+        inbox.tab = "recent"
+        inbox.render()
+        recent_card = inbox.content.controls[0]
+        recent_actions = [
+            control for control in _walk(recent_card) if isinstance(control, ft.IconButton)
+        ]
+        assert [action.tooltip for action in recent_actions] == ["notification_inbox_rule"]
+    finally:
+        store.close()
+
+
+def test_inbox_has_operations_back_action(tmp_path: Path) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    try:
+        inbox, _bridge, _review = _inbox(store)
+        operations = MagicMock()
+        inbox.on_operations = operations
+        handler = inbox.operations.on_click
+        assert handler is not None
+        cast(Callable[[ft.Event], object], handler)(
+            ft.Event(name="click", control=inbox.operations)
+        )
+        operations.assert_called_once_with()
+        assert inbox.operations.content == "nav_transactions"
     finally:
         store.close()
 
@@ -267,13 +371,13 @@ def test_inbox_shows_notification_time_mapped_fields_and_validation_errors(tmp_p
         inbox.render()
         card = inbox.content.controls[0]
         assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
-        text = [control.value for control in card.content.controls if isinstance(control, ft.Text)]
-        assert "Purchase" in text
+        text = [control.value for control in _walk(card) if isinstance(control, ft.Text)]
+        assert "notification_rule_name: Purchase" in text
         assert any(value.startswith("notification_inbox_posted ") for value in text if value)
-        assert "notification_inbox_title_unavailable" in text
+        assert "notification_inbox_title_unavailable" not in text
         assert "Paid 5 EUR" in text
-        assert "notification_rule_amount: 5" in text
-        assert "notification_rule_currency: EUR" in text
+        assert "notification_rule_amount: 5 EUR" in text
+        assert "notification_rule_currency: EUR" not in text
         assert any(
             "notification_rule_error_required" in value for value in text if isinstance(value, str)
         )

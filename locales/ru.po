@@ -3105,6 +3105,12 @@ msgstr "Недавние уведомления проверены повтор�
 msgid "ui.notification_inbox_status_pending"
 msgstr "Готово к проверке"
 
+msgid "ui.notification_inbox_match_caught"
+msgstr "Обработано правилом"
+
+msgid "ui.notification_inbox_rule_label"
+msgstr "Правило:"
+
 msgid "ui.notification_inbox_status_saving"
 msgstr "Результат сохранения требует проверки"
 

@@ -117,6 +117,7 @@ def test_inbox_check_surfaces_unmatched_notifications_in_recent(tmp_path: Path) 
         card = inbox.content.controls[0]
         assert isinstance(card, ft.Container)
         assert card.border is not None and card.border_radius == 12
+        assert card.bgcolor == ft.Colors.TERTIARY_CONTAINER
     finally:
         store.close()
 
@@ -217,7 +218,7 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
             for control in controls
             if isinstance(control, ft.Row)
             and any(
-                isinstance(child, ft.Text) and child.value == "notification_inbox_rule_caught"
+                isinstance(child, ft.Text) and child.value == "notification_inbox_rule_label"
                 for child in control.controls
             )
         )
@@ -231,7 +232,7 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
         )
         assert isinstance(source_surface.content, ft.Column)
         assert source_surface.content.spacing == 0
-        assert "notification_inbox_status_pending" not in texts
+        assert "notification_inbox_match_caught" in texts
         assert any("Monobank UAH (Assets:Bank:UKRSIB:UAH)" in value for value in texts)
         assert any("Підписки (Expenses:Subscriptions)" in value for value in texts)
         assert any("notification_rule_amount: 299.00 UAH" in value for value in texts)
@@ -256,10 +257,15 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
         inbox.tab = "recent"
         inbox.render()
         recent_card = inbox.content.controls[0]
+        assert isinstance(recent_card, ft.Container)
+        assert recent_card.bgcolor == ft.Colors.TERTIARY_CONTAINER
         recent_actions = [
             control for control in _walk(recent_card) if isinstance(control, ft.IconButton)
         ]
         assert [action.tooltip for action in recent_actions] == ["notification_inbox_rule"]
+        ignored = ft.Container()
+        inbox._style_card(ignored, "ignored")
+        assert ignored.bgcolor == ft.Colors.SURFACE_CONTAINER_LOWEST
     finally:
         store.close()
 
@@ -598,7 +604,8 @@ def test_inbox_shows_notification_time_mapped_fields_and_validation_errors(tmp_p
         card = inbox.content.controls[0]
         assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
         text = [control.value for control in _walk(card) if isinstance(control, ft.Text)]
-        assert "notification_inbox_rule_caught" in text
+        assert "notification_inbox_rule_label" in text
+        assert "notification_inbox_match_caught" in text
         assert "Purchase" in text
         assert format_epoch_compact(100, "en") in text
         assert "notification_inbox_title_unavailable" not in text

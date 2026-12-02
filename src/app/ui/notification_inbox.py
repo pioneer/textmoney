@@ -255,10 +255,10 @@ class NotificationInbox:
             app = apps.get(item.app_id)
             name = app.name if app is not None else None
             source = name or item.app_id
-            status = (
-                None
+            status = self.tr(
+                "notification_inbox_match_caught"
                 if item.status == "pending"
-                else self.tr(f"notification_inbox_status_{item.status}")
+                else f"notification_inbox_status_{item.status}"
             )
             app_identity: list[ft.Control] = []
             if app is not None and app.icon is not None:
@@ -299,8 +299,7 @@ class NotificationInbox:
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 )
             ]
-            if status is not None:
-                header.append(self._status_chip(status))
+            header.append(self._status_chip(status, item.status))
             details: list[ft.Control] = [
                 *header,
             ]
@@ -316,7 +315,7 @@ class NotificationInbox:
                     ft.Row(
                         [
                             ft.Text(
-                                self.tr("notification_inbox_rule_caught"),
+                                self.tr("notification_inbox_rule_label"),
                                 size=12,
                                 color=ft.Colors.ON_SURFACE_VARIANT,
                             ),
@@ -473,16 +472,14 @@ class NotificationInbox:
                         spacing=0,
                     )
                 )
-            controls.append(
-                ft.Container(
-                    content=ft.Column(details, spacing=6),
-                    padding=12,
-                    border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-                    border_radius=12,
-                    bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-                    clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-                )
+            card = ft.Container(
+                content=ft.Column(details, spacing=6),
+                padding=12,
+                border_radius=12,
+                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             )
+            self._style_card(card, item.status)
+            controls.append(card)
         if not items:
             key = (
                 "notification_inbox_waiting"
@@ -494,18 +491,46 @@ class NotificationInbox:
         if self.control.parent is not None:
             self.control.update()
 
-    def _status_chip(self, label: str) -> ft.Container:
+    def _status_chip(self, label: str, status: str) -> ft.Container:
+        colors = self._status_colors(status)
         return ft.Container(
             content=ft.Text(
                 label,
                 size=11,
+                weight=ft.FontWeight.W_600,
                 max_lines=2,
                 overflow=ft.TextOverflow.ELLIPSIS,
+                color=colors[1],
             ),
             padding=ft.Padding.symmetric(horizontal=8, vertical=4),
-            bgcolor=ft.Colors.SECONDARY_CONTAINER,
+            bgcolor=colors[0],
             border_radius=12,
         )
+
+    @staticmethod
+    def _status_colors(status: str) -> tuple[ft.ColorValue, ft.ColorValue]:
+        if status in ("pending", "imported"):
+            return ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER
+        if status in ("unmatched", "uncertain"):
+            return ft.Colors.TERTIARY_CONTAINER, ft.Colors.ON_TERTIARY_CONTAINER
+        if status == "saving":
+            return ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER
+        return ft.Colors.SURFACE_CONTAINER_HIGH, ft.Colors.ON_SURFACE_VARIANT
+
+    @staticmethod
+    def _style_card(card: ft.Container, status: str) -> None:
+        if status in ("pending", "imported"):
+            card.bgcolor = ft.Colors.SURFACE_CONTAINER_LOW
+            card.border = ft.Border.all(1, ft.Colors.PRIMARY)
+        elif status in ("unmatched", "uncertain"):
+            card.bgcolor = ft.Colors.TERTIARY_CONTAINER
+            card.border = ft.Border.all(1, ft.Colors.TERTIARY)
+        elif status == "saving":
+            card.bgcolor = ft.Colors.ERROR_CONTAINER
+            card.border = ft.Border.all(1, ft.Colors.ERROR)
+        else:
+            card.bgcolor = ft.Colors.SURFACE_CONTAINER_LOWEST
+            card.border = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
 
     def _duplicate_indicator(
         self, item: QueueItem, matches: tuple[DuplicateMatch, ...]

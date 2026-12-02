@@ -3098,6 +3098,12 @@ msgstr "Recent notifications re-evaluated. Review any new suggestions before sav
 msgid "ui.notification_inbox_status_pending"
 msgstr "Ready for review"
 
+msgid "ui.notification_inbox_match_caught"
+msgstr "Matched by rule"
+
+msgid "ui.notification_inbox_rule_label"
+msgstr "Rule:"
+
 msgid "ui.notification_inbox_status_saving"
 msgstr "Save outcome needs review"
 

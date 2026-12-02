@@ -2783,6 +2783,21 @@ msgstr "The provider declined this sample. Edit the sample, choose another model
 msgid "ui.notification_ai_invalid"
 msgstr "The provider returned an invalid rule. You can retry or create a rule manually."
 
+msgid "ui.notification_ai_invalid_json"
+msgstr "The provider did not return valid JSON. Retry with this model or choose another."
+
+msgid "ui.notification_ai_invalid_structure"
+msgstr "The provider returned an unsupported rule structure. Retry with this model or choose another."
+
+msgid "ui.notification_ai_invalid_rule"
+msgstr "The provider returned an invalid pattern or rule value. Retry or create the rule manually."
+
+msgid "ui.notification_ai_invalid_mapping"
+msgstr "The provider referenced a field not present in the notification pattern. Retry or create the rule manually."
+
+msgid "ui.notification_ai_sample_mismatch"
+msgstr "The generated pattern does not match this notification. Retry with the same sample or create the rule manually."
+
 msgid "ui.notification_ai_failed"
 msgstr "Could not draft a rule. Check AI Settings, retry, or create a rule manually."
 

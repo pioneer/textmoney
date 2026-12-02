@@ -82,30 +82,28 @@ def _json_object(text: str) -> dict[str, object]:
 
 
 def _normalize_proposal(value: dict[str, object]) -> dict[str, object]:
-    allowed = {"name", "action", "title", "body", "mapping"}
-    if not value.keys() <= allowed or "name" not in value or "action" not in value:
+    if "name" not in value or "action" not in value:
         raise ValueError("Invalid rule response.")
-    proposed = {**value}
-    proposed.setdefault("title", None)
-    proposed.setdefault("body", None)
-    proposed.setdefault("mapping", None)
+    proposed = {
+        "name": value["name"],
+        "action": value["action"],
+        "title": value.get("title"),
+        "body": value.get("body"),
+        "mapping": value.get("mapping"),
+    }
     mapping = proposed.get("mapping")
     if proposed["action"] == "ignore":
         if mapping is not None:
             raise ValueError("Ignore rules cannot contain a mapping.")
         return proposed
-    if proposed["action"] != "suggest" or not isinstance(mapping, dict):
+    if proposed["action"] != "suggest":
         raise ValueError("Invalid rule mapping.")
-    if not mapping.keys() <= {
-        "fields",
-        "decimal_separator",
-        "grouping_separator",
-        "date_format",
-        "currency_symbols",
-    }:
+    if mapping is None:
+        mapping = {}
+    if not isinstance(mapping, dict):
         raise ValueError("Invalid rule mapping.")
-    fields = mapping.get("fields")
-    if not isinstance(fields, dict) or not fields.keys() <= set(_MAPPING_FIELDS):
+    fields = mapping.get("fields", {})
+    if not isinstance(fields, dict):
         raise ValueError("Invalid rule fields.")
     normalized_fields: dict[str, object] = {}
     for field in _MAPPING_FIELDS:
@@ -120,12 +118,15 @@ def _normalize_proposal(value: dict[str, object]) -> dict[str, object]:
                 capture = capture[1:-1]
             source = {"text": capture, "captured": True}
         normalized_fields[field] = source
+    symbols = mapping.get("currency_symbols", [])
+    if isinstance(symbols, dict):
+        symbols = list(symbols.items())
     proposed["mapping"] = {
         "fields": normalized_fields,
         "decimal_separator": mapping.get("decimal_separator", "."),
         "grouping_separator": mapping.get("grouping_separator"),
         "date_format": mapping.get("date_format", "%Y-%m-%d"),
-        "currency_symbols": mapping.get("currency_symbols", []),
+        "currency_symbols": symbols,
     }
     return proposed
 
@@ -179,18 +180,25 @@ async def draft_notification_rule(
         expected_model_id=expected_model_id,
     )
     try:
-        proposed = _normalize_proposal(_json_object(output))
+        raw = _json_object(output)
+    except ValueError:
+        raise AIError("notification_ai_invalid_json", provider=model.provider) from None
+    try:
+        proposed = _normalize_proposal(raw)
+    except (AttributeError, TypeError, ValueError):
+        raise AIError("notification_ai_invalid_structure", provider=model.provider) from None
+    try:
         rule = decode_rule(
             json.dumps(
                 {"version": 1, "app_id": app_id, "enabled": False, **proposed},
                 ensure_ascii=False,
             )
         )
-        if rule.missing_captures():
-            raise ValueError("Rule references undefined captures.")
-        for pattern, sample in ((rule.title, title), (rule.body, body)):
-            if pattern is not None and (sample is None or pattern.match(sample) is None):
-                raise ValueError("Rule does not match the confirmed sample.")
-        return rule
     except (AttributeError, IndexError, KeyError, TypeError, ValueError):
-        raise AIError("invalid_structured_output", provider=model.provider) from None
+        raise AIError("notification_ai_invalid_rule", provider=model.provider) from None
+    if rule.missing_captures():
+        raise AIError("notification_ai_invalid_mapping", provider=model.provider)
+    for pattern, sample in ((rule.title, title), (rule.body, body)):
+        if pattern is not None and (sample is None or pattern.match(sample) is None):
+            raise AIError("notification_ai_sample_mismatch", provider=model.provider)
+    return rule

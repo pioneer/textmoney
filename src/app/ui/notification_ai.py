@@ -29,6 +29,11 @@ _ERRORS = {
     "provider_network_error": "icon_ai_network_error",
     "provider_refusal": "notification_ai_refused",
     "invalid_structured_output": "notification_ai_invalid",
+    "notification_ai_invalid_json": "notification_ai_invalid_json",
+    "notification_ai_invalid_structure": "notification_ai_invalid_structure",
+    "notification_ai_invalid_rule": "notification_ai_invalid_rule",
+    "notification_ai_invalid_mapping": "notification_ai_invalid_mapping",
+    "notification_ai_sample_mismatch": "notification_ai_sample_mismatch",
 }
 
 

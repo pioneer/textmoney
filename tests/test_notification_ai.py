@@ -153,7 +153,7 @@ def test_ai_invalid_rules_are_rejected_without_changing_configuration(
     async def exercise() -> None:
         await settings.select(Capability.NOTIFICATION_RULE, "openai:gpt-5.4-mini")
         service = AIService(settings, transport=httpx.MockTransport(handle))
-        with pytest.raises(AIError, match="invalid_structured_output"):
+        with pytest.raises(AIError) as exc:
             await draft_notification_rule(
                 service,
                 app_id="bank.app",
@@ -163,6 +163,7 @@ def test_ai_invalid_rules_are_rejected_without_changing_configuration(
                 expected_model_id="openai:gpt-5.4-mini",
                 currencies=(),
             )
+        assert exc.value.code.startswith("notification_ai_")
         assert await settings.selection(Capability.NOTIFICATION_RULE) == "openai:gpt-5.4-mini"
         assert await settings.selection(Capability.UNDERSTAND) == ""
 
@@ -225,7 +226,10 @@ def test_ai_rule_drafting_supports_every_text_provider(
         "action": "suggest",
         "body": "Payment {amount} EUR",
         "mapping": {
-            "fields": {"amount": {"text": "{amount}", "captured": True}},
+            "fields": {
+                "amount": {"text": "{amount}", "captured": True},
+                "provider_specific_fee": {"text": "1", "captured": False},
+            },
         },
     }
     encoded = json.dumps(proposed)

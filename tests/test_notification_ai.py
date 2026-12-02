@@ -357,7 +357,7 @@ def test_ai_dialog_failure_keeps_sample_and_cancel_stops_request(
         on_draft=callback,
     )
     asyncio.run(dialog._send(MagicMock()))
-    assert dialog.status.value == "notification_ai_refused"
+    assert dialog.status.value == ("notification_ai_refused\nnotification_ai_error_code")
     assert dialog.body.value == "Redacted"
     callback.assert_not_called()
     page.pop_dialog.assert_not_called()

@@ -2798,6 +2798,9 @@ msgstr "The provider referenced a field not present in the notification pattern.
 msgid "ui.notification_ai_sample_mismatch"
 msgstr "The generated pattern does not match this notification. Retry with the same sample or create the rule manually."
 
+msgid "ui.notification_ai_error_code"
+msgstr "Diagnostic code: {code}"
+
 msgid "ui.notification_ai_failed"
 msgstr "Could not draft a rule. Check AI Settings, retry, or create a rule manually."
 

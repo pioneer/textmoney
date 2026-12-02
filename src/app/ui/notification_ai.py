@@ -164,7 +164,10 @@ class NotificationAIConsent:
             logger.warning(
                 "Notification rule draft failed (code=%s, provider=%s)", exc.code, exc.provider
             )
-            self.status.value = self.tr(_ERRORS.get(exc.code, "notification_ai_failed"))
+            self.status.value = (
+                f"{self.tr(_ERRORS.get(exc.code, 'notification_ai_failed'))}\n"
+                f"{self.tr('notification_ai_error_code', code=exc.code)}"
+            )
         else:
             self.request = None
             self.page.pop_dialog()

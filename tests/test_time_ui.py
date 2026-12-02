@@ -22,6 +22,7 @@ from app.localization import (
     date_input,
     format_date,
     format_epoch,
+    format_epoch_compact,
     format_timestamp,
     parse_date_input,
     translate,
@@ -86,6 +87,8 @@ def test_format_epoch_renders_pre_epoch_instants_without_local_time_conversion()
     assert format_epoch(100, "UTC") == "1970-01-01 00:01"
     assert format_epoch(0, "UTC") == "1970-01-01 00:00"
     assert format_epoch(1_800_000_000, "Europe/Kyiv") == "2027-01-15 10:00"
+    assert format_epoch_compact(1_800_000_000, "uk", "Europe/Kyiv") == "15.01.2027 10:00"
+    assert format_epoch_compact(1_800_000_000, "en", "Europe/Kyiv") == "01/15/2027 10:00"
 
 
 def test_unchanged_edit_uses_local_wall_time_and_accepts_dst_fold() -> None:

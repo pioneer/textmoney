@@ -279,6 +279,13 @@ def format_epoch(seconds: int, zone: str = "system") -> str:
     return local_datetime(instant, zone).strftime("%Y-%m-%d %H:%M")
 
 
+def format_epoch_compact(seconds: int, language: str, zone: str = "system") -> str:
+    instant = datetime.fromtimestamp(seconds, UTC)
+    value = local_datetime(instant, zone)
+    pattern = "%m/%d/%Y %H:%M" if language == "en" else "%d.%m.%Y %H:%M"
+    return value.strftime(pattern)
+
+
 def date_input(value: date, language: str) -> str:
     return value.strftime("%m/%d/%Y" if language == "en" else "%d.%m.%Y")
 

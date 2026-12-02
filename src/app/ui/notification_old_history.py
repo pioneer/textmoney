@@ -11,7 +11,7 @@ from app.infrastructure.notification_store import (
     NotificationStore,
     NotificationStoreError,
 )
-from app.localization import format_epoch
+from app.localization import format_epoch_compact
 from app.ui.dialogs import EditorDialog, show_dialog
 
 logger = logging.getLogger(__name__)
@@ -28,6 +28,7 @@ class NotificationOldHistory:
         *,
         now: Callable[[], int],
         on_recovered: Callable[[], None],
+        language: Callable[[], str] = lambda: "en",
     ) -> None:
         self.page = page
         self.tr = translate
@@ -35,6 +36,7 @@ class NotificationOldHistory:
         self.candidates = candidates
         self.now = now
         self.on_recovered = on_recovered
+        self.language = language
         self.page_index = 0
         self.selection = ft.Dropdown(
             label=self.tr("notification_old_select"), on_select=self._selected
@@ -73,7 +75,7 @@ class NotificationOldHistory:
         self.selection.options = [
             ft.DropdownOption(
                 key=str(index),
-                text=f"{item.app_id} · " + format_epoch(item.posted),
+                text=f"{item.app_id} · " + format_epoch_compact(item.posted, self.language()),
             )
             for index, item in enumerate(self.candidates[start : start + PAGE_SIZE], start=start)
         ]

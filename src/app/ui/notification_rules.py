@@ -20,7 +20,7 @@ from app.domain.notification_rules import (
 )
 from app.infrastructure.notification_import import RuleTest, test_rule
 from app.infrastructure.notification_store import NotificationStore, NotificationStoreError, Outcome
-from app.localization import format_epoch
+from app.localization import format_epoch_compact
 from app.ui.dialogs import EditorDialog, show_dialog
 
 logger = logging.getLogger(__name__)
@@ -147,6 +147,7 @@ class NotificationRuleEditor:
         today: Callable[[], date] = date.today,
         on_saved: Callable[[Rule], None] | None = None,
         on_ai: AIStarter | None = None,
+        language: Callable[[], str] = lambda: "en",
     ) -> None:
         self.page = page
         self.tr = translate
@@ -156,6 +157,7 @@ class NotificationRuleEditor:
         self.today = today
         self.on_saved = on_saved
         self.on_ai = on_ai
+        self.language = language
         self.entries = store.rules(app_id)
         if draft is not None and (rule_id is not None or draft.app_id != app_id):
             raise NotificationStoreError("Rule draft must use the selected source app.")
@@ -380,7 +382,7 @@ class NotificationRuleEditor:
                 ft.DropdownOption(
                     key=key,
                     text=(
-                        f"{format_epoch(item.posted)} "
+                        f"{format_epoch_compact(item.posted, self.language())} "
                         f"— {' '.join((item.title or item.body or '').split())[:80]}"
                     ),
                 )
@@ -721,6 +723,7 @@ class NotificationRuleEditor:
                 today=self.today,
                 on_saved=saved,
                 on_ai=self.on_ai,
+                language=self.language,
             ).open()
 
         await self.on_ai(

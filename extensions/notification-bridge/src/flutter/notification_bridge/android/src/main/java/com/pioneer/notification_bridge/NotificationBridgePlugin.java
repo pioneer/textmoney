@@ -7,15 +7,20 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.service.notification.StatusBarNotification;
 
 import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -118,21 +123,35 @@ public final class NotificationBridgePlugin
         }
     }
 
-    private List<Map<String, String>> apps() {
+    private List<Map<String, Object>> apps() {
         PackageManager manager = context.getPackageManager();
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         List<ResolveInfo> activities = manager.queryIntentActivities(launcher, 0);
         Set<String> seen = new HashSet<>();
-        List<Map<String, String>> apps = new ArrayList<>();
+        List<Map<String, Object>> apps = new ArrayList<>();
         for (ResolveInfo activity : activities) {
             String id = activity.activityInfo.packageName;
             if (id.equals(context.getPackageName()) || !seen.add(id)) continue;
-            Map<String, String> app = new HashMap<>();
+            Map<String, Object> app = new HashMap<>();
             app.put("id", id);
             app.put("name", activity.loadLabel(manager).toString());
+            Drawable icon = activity.loadIcon(manager);
+            if (icon != null) {
+                Bitmap bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
+                Canvas canvas = new Canvas(bitmap);
+                icon.setBounds(0, 0, 48, 48);
+                icon.draw(canvas);
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                if (bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                    app.put(
+                            "icon",
+                            Base64.getEncoder().encodeToString(output.toByteArray()));
+                }
+                bitmap.recycle();
+            }
             apps.add(app);
         }
-        Collections.sort(apps, Comparator.comparing(app -> app.get("name")));
+        Collections.sort(apps, Comparator.comparing(app -> app.get("name").toString()));
         return apps;
     }
 

@@ -18,7 +18,12 @@ from app.infrastructure.notification_store import (
     IncomingNotification,
     NotificationStore,
 )
-from app.infrastructure.notifications_android import AndroidNotifications, NotificationBridgeError
+from app.infrastructure.notifications_android import (
+    AndroidNotifications,
+    NotificationApp,
+    NotificationBridgeError,
+)
+from app.localization import format_epoch_compact
 from app.ui.notification_inbox import NotificationInbox, NotificationRecentPreview
 from app.ui.notification_old_history import NotificationOldHistory
 
@@ -183,12 +188,21 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
             categories=(Category("Expenses:Subscriptions", "Підписки", date(2020, 1, 1)),),
         )
         inbox.journal = lambda: journal
+        inbox.apps = lambda: (
+            NotificationApp(
+                "bank.app",
+                "UKRSIB online",
+                b"\x89PNG\r\n\x1a\nimage",
+            ),
+        )
         inbox.render()
 
         card = inbox.content.controls[0]
         assert isinstance(card, ft.Container)
         assert card.border is not None and card.border_radius == 12
         controls = list(_walk(card))
+        app_images = [control for control in controls if isinstance(control, ft.Image)]
+        assert len(app_images) == 1 and app_images[0].width == 24
         texts = [control.value for control in controls if isinstance(control, ft.Text)]
         assert "notification_inbox_status_pending" not in texts
         assert any("Monobank UAH (Assets:Bank:UKRSIB:UAH)" in value for value in texts)
@@ -373,7 +387,7 @@ def test_inbox_shows_notification_time_mapped_fields_and_validation_errors(tmp_p
         assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
         text = [control.value for control in _walk(card) if isinstance(control, ft.Text)]
         assert "notification_rule_name: Purchase" in text
-        assert any(value.startswith("notification_inbox_posted ") for value in text if value)
+        assert format_epoch_compact(100, "en") in text
         assert "notification_inbox_title_unavailable" not in text
         assert "Paid 5 EUR" in text
         assert "notification_rule_amount: 5 EUR" in text

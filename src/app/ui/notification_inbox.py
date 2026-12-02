@@ -31,7 +31,7 @@ from app.infrastructure.notifications_android import (
     NotificationBridgeError,
 )
 from app.journal import Journal
-from app.localization import format_epoch
+from app.localization import format_epoch_compact
 from app.ui.dialogs import EditorDialog, show_dialog
 from app.ui.notification_old_history import NotificationOldHistory
 from app.ui.notification_rules import describe_draft_errors, describe_draft_fields
@@ -56,6 +56,7 @@ class NotificationInbox:
         on_settings: Callable[[], None],
         on_changed: Callable[[], None],
         on_operations: Callable[[], None] = lambda: None,
+        language: Callable[[], str] = lambda: "en",
         on_ai: Callable[[QueueItem], Awaitable[None]] | None = None,
         access: Callable[[], NotificationAccess | None] = lambda: None,
         access_failed: Callable[[], bool] = lambda: False,
@@ -74,6 +75,7 @@ class NotificationInbox:
         self.on_settings = on_settings
         self.on_changed = on_changed
         self.on_operations = on_operations
+        self.language = language
         self.on_ai = on_ai
         self.access = access
         self.access_failed = access_failed
@@ -240,7 +242,7 @@ class NotificationInbox:
                 )
             )
         selected = set(self.store.selected_apps())
-        app_names = {app.id: app.name for app in self.apps()}
+        apps = {app.id: app for app in self.apps()}
         journal = self.journal()
         ledger = journal.ledger if journal is not None and journal.ready else None
         account_names = {account.id: account.name for account in ledger.accounts} if ledger else {}
@@ -248,41 +250,57 @@ class NotificationInbox:
             {category.id: category.name for category in ledger.categories} if ledger else {}
         )
         for item in items:
-            name = app_names.get(item.app_id)
+            app = apps.get(item.app_id)
+            name = app.name if app is not None else None
             source = name or item.app_id
             status = (
                 None
                 if item.status == "pending"
                 else self.tr(f"notification_inbox_status_{item.status}")
             )
+            app_identity: list[ft.Control] = []
+            if app is not None and app.icon is not None:
+                app_identity.append(
+                    ft.Image(
+                        src=app.icon,
+                        width=24,
+                        height=24,
+                        border_radius=5,
+                        semantics_label=source,
+                    )
+                )
+            else:
+                app_identity.append(
+                    ft.Icon(ft.Icons.APPS, size=20, color=ft.Colors.ON_SURFACE_VARIANT)
+                )
+            app_identity.extend(
+                [
+                    ft.Text(
+                        source,
+                        size=15,
+                        weight=ft.FontWeight.W_600,
+                        max_lines=1,
+                        expand=True,
+                        overflow=ft.TextOverflow.ELLIPSIS,
+                    ),
+                    ft.Text(
+                        format_epoch_compact(item.posted, self.language()),
+                        size=11,
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                    ),
+                ]
+            )
             header: list[ft.Control] = [
-                ft.Column(
-                    [
-                        ft.Text(
-                            source,
-                            size=15,
-                            weight=ft.FontWeight.W_600,
-                            max_lines=2,
-                            overflow=ft.TextOverflow.ELLIPSIS,
-                        ),
-                        ft.Text(
-                            self.tr(
-                                "notification_inbox_posted",
-                                time=format_epoch(item.posted),
-                            ),
-                            size=11,
-                            color=ft.Colors.ON_SURFACE_VARIANT,
-                        ),
-                    ],
-                    spacing=0,
-                    expand=True,
-                    tight=True,
+                ft.Row(
+                    app_identity,
+                    spacing=8,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 )
             ]
             if status is not None:
                 header.append(self._status_chip(status))
             details: list[ft.Control] = [
-                ft.Row(header, vertical_alignment=ft.CrossAxisAlignment.START),
+                *header,
             ]
             if item.rule_name:
                 details.append(
@@ -318,19 +336,20 @@ class NotificationInbox:
                         color=ft.Colors.ERROR,
                     )
                 )
-            if item.title is not None and (name is None or item.title != name):
-                details.append(
+            source_content: list[ft.Control] = []
+            if item.title is not None:
+                source_content.append(
                     ft.Text(
                         item.title,
                         size=13,
-                        weight=ft.FontWeight.W_500,
+                        weight=ft.FontWeight.W_600,
                         selectable=True,
                         max_lines=2,
                         overflow=ft.TextOverflow.ELLIPSIS,
                     )
                 )
             if item.body is not None:
-                details.append(
+                source_content.append(
                     ft.Text(
                         item.body,
                         size=13,
@@ -340,7 +359,19 @@ class NotificationInbox:
                     )
                 )
             elif item.status in ("pending", "unmatched", "ignored", "uncertain"):
-                details.append(ft.Text(self.tr("notification_inbox_body_unavailable"), size=12))
+                source_content.append(
+                    ft.Text(self.tr("notification_inbox_body_unavailable"), size=12)
+                )
+            if source_content:
+                details.append(
+                    ft.Container(
+                        content=ft.Column(source_content, spacing=4, tight=True),
+                        padding=10,
+                        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                        border_radius=8,
+                    )
+                )
             if item.status == "pending":
                 details.extend(
                     ft.Text(
@@ -579,6 +610,7 @@ class NotificationInbox:
                     self.store,
                     candidates,
                     now=self.now,
+                    language=self.language,
                     on_recovered=self._old_recovered,
                 ).open()
         except NotificationBridgeError as exc:
@@ -626,6 +658,7 @@ class NotificationInbox:
                 self.store,
                 previews,
                 now=self.now,
+                language=self.language,
                 journal=self.journal,
                 journal_snapshot=(journal_id, source)
                 if journal_id and source is not None
@@ -724,6 +757,7 @@ class NotificationRecentPreview:
         previews: tuple[RecentRulePreview, ...],
         *,
         now: Callable[[], int],
+        language: Callable[[], str] = lambda: "en",
         journal: Callable[[], Journal | None],
         journal_snapshot: tuple[str, str] | None,
         on_applied: Callable[[], None],
@@ -733,6 +767,7 @@ class NotificationRecentPreview:
         self.store = store
         self.previews = previews
         self.now = now
+        self.language = language
         self.journal = journal
         self.journal_snapshot = journal_snapshot
         self.on_applied = on_applied
@@ -745,7 +780,7 @@ class NotificationRecentPreview:
         ]
         for entry in previews:
             item, evaluation = entry.item, entry.preview.evaluation
-            timestamp = format_epoch(item.posted)
+            timestamp = format_epoch_compact(item.posted, self.language())
             details.extend(
                 [
                     ft.Text(f"{item.app_id} · {timestamp}", weight=ft.FontWeight.W_600),

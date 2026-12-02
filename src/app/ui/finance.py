@@ -3994,6 +3994,7 @@ class FinanceView(ft.Row):
                 on_changed=self._notification_changed,
                 on_open_transactions=self._notification_open_transactions,
                 on_ai=self._notification_ai_starter,
+                language=lambda: self.language,
             )
             inbox = NotificationInbox(
                 self.tr,
@@ -4007,6 +4008,7 @@ class FinanceView(ft.Row):
                 on_settings=self._notification_open_settings,
                 on_changed=self._notification_changed,
                 on_operations=self._notification_open_transactions,
+                language=lambda: self.language,
                 on_ai=self._notification_ai_item,
                 access=lambda: panel.access,
                 access_failed=lambda: panel.notice == "notification_settings_bridge_error",
@@ -4231,6 +4233,7 @@ class FinanceView(ft.Row):
                 today=self._today,
                 on_saved=saved,
                 on_ai=self._notification_ai_starter(item.app_id),
+                language=lambda: self.language,
             ).open()
         except NotificationStoreError as exc:
             self._error(exc, notify=True)
@@ -4305,6 +4308,7 @@ class FinanceView(ft.Row):
                     samples=tuple(samples),
                     sample_notice=sample_notice,
                     currencies=currencies,
+                    language=lambda: self.language,
                 ).open()
             finally:
                 self.notification_ai_busy = False
@@ -6933,6 +6937,7 @@ class FinanceView(ft.Row):
                     today=journal.today,
                     on_saved=lambda _rule: apply_review_rule(),
                     on_ai=self._notification_ai_starter(review.item.app_id),
+                    language=lambda: self.language,
                 ).open()
             except sqlite3.Error:
                 logger.exception("Notification rule lookup storage failed")

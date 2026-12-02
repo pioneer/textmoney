@@ -1,5 +1,7 @@
 """Validated Android notification-bridge responses, without UI or journal access."""
 
+import base64
+import binascii
 import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -30,6 +32,7 @@ class NotificationAccess:
 class NotificationApp:
     id: str
     name: str
+    icon: bytes | None = None
 
 
 class AndroidNotifications:
@@ -100,11 +103,28 @@ class AndroidNotifications:
                 or len(item["id"]) > 1024
                 or not item["name"].strip()
                 or len(item["name"]) > 512
+                or (
+                    item.get("icon") is not None
+                    and (not isinstance(item["icon"], str) or len(item["icon"]) > 64 * 1024)
+                )
                 or item["id"] in seen
             ):
                 raise NotificationBridgeError("invalid_response")
             seen.add(item["id"])
-            apps.append(NotificationApp(item["id"], item["name"]))
+            icon = None
+            if item.get("icon") is not None:
+                try:
+                    decoded = base64.b64decode(item["icon"], validate=True)
+                except (binascii.Error, ValueError):
+                    raise NotificationBridgeError("invalid_response") from None
+                if (
+                    not decoded
+                    or len(decoded) > 48 * 1024
+                    or not decoded.startswith(b"\x89PNG\r\n\x1a\n")
+                ):
+                    raise NotificationBridgeError("invalid_response")
+                icon = decoded
+            apps.append(NotificationApp(item["id"], item["name"], icon))
         return tuple(apps)
 
     async def active(self, selected: tuple[str, ...]) -> tuple[IncomingNotification, ...]:

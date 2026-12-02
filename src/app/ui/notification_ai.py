@@ -10,7 +10,7 @@ from app.domain.notification_rules import MAX_NOTIFICATION_LENGTH, Rule
 from app.infrastructure.ai import AIError, AIService, Model
 from app.infrastructure.notification_ai import draft_notification_rule
 from app.infrastructure.notification_store import IncomingNotification, QueueItem
-from app.localization import format_epoch
+from app.localization import format_epoch_compact
 from app.ui.dialogs import EditorDialog, show_dialog
 
 logger = logging.getLogger(__name__)
@@ -47,6 +47,7 @@ class NotificationAIConsent:
         samples: tuple[IncomingNotification | QueueItem, ...] = (),
         sample_notice: str | None = None,
         currencies: tuple[str, ...] = (),
+        language: Callable[[], str] = lambda: "en",
     ) -> None:
         self.page = page
         self.tr = translate
@@ -55,6 +56,7 @@ class NotificationAIConsent:
         self.app_id = app_id
         self.on_draft = on_draft
         self.currencies = currencies
+        self.language = language
         self.request: asyncio.Task[object] | None = None
         self.samples = {str(index): item for index, item in enumerate(samples)}
         self.sample_choice = ft.Dropdown(
@@ -66,7 +68,7 @@ class NotificationAIConsent:
                     ft.DropdownOption(
                         key=str(index),
                         text=(
-                            f"{format_epoch(item.posted)} "
+                            f"{format_epoch_compact(item.posted, self.language())} "
                             f"— {' '.join((item.title or item.body or '').split())[:80]}"
                         ),
                     )

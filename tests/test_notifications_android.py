@@ -1,4 +1,5 @@
 import asyncio
+import base64
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -39,6 +40,34 @@ def test_bridge_reads_only_selected_app_notifications() -> None:
     assert bridge.calls == [("active", {"apps": ["bank.app"]})]
     with pytest.raises(NotificationBridgeError, match="invalid_response"):
         asyncio.run(AndroidNotifications(bridge).active(("another.app",)))
+
+
+def test_bridge_reads_validated_app_icons() -> None:
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    )
+    bridge = FakeBridge(
+        {
+            "ok": True,
+            "value": [
+                {
+                    "id": "bank.app",
+                    "name": "Bank",
+                    "icon": base64.b64encode(png).decode("ascii"),
+                }
+            ],
+        }
+    )
+
+    apps = asyncio.run(AndroidNotifications(bridge).apps())
+
+    assert apps[0].icon == png
+    bridge.response = {
+        "ok": True,
+        "value": [{"id": "bank.app", "name": "Bank", "icon": "not-base64"}],
+    }
+    with pytest.raises(NotificationBridgeError, match="invalid_response"):
+        asyncio.run(AndroidNotifications(bridge).apps())
 
 
 @pytest.mark.parametrize(

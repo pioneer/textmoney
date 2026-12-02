@@ -20,7 +20,7 @@ from app.infrastructure.notifications_android import (
     NotificationApp,
     NotificationBridgeError,
 )
-from app.localization import format_epoch
+from app.localization import format_epoch_compact
 from app.ui.dialogs import show_dialog
 from app.ui.notification_rules import AIStarter, NotificationRuleEditor
 
@@ -40,6 +40,7 @@ class NotificationSettingsPanel:
         on_changed: Callable[[], None],
         on_open_transactions: Callable[[], None],
         on_ai: Callable[[str], AIStarter] | None = None,
+        language: Callable[[], str] = lambda: "en",
         now: Callable[[], int] = lambda: int(time.time()),
     ) -> None:
         self.page = page
@@ -50,6 +51,7 @@ class NotificationSettingsPanel:
         self.today = today
         self.on_changed = on_changed
         self.on_ai = on_ai
+        self.language = language
         self.now = now
         self.busy = False
         self.apps: tuple[NotificationApp, ...] = ()
@@ -133,7 +135,7 @@ class NotificationSettingsPanel:
         self.last_checked.value = (
             self.tr(
                 "notification_settings_last_check",
-                time=format_epoch(last_checked),
+                time=format_epoch_compact(last_checked, self.language()),
             )
             if last_checked is not None
             else self.tr("notification_settings_never_checked")
@@ -411,6 +413,7 @@ class NotificationSettingsPanel:
                 today=self.today,
                 on_saved=self._saved,
                 on_ai=self.on_ai(app_id) if self.on_ai is not None else None,
+                language=self.language,
             ).open()
         except NotificationStoreError:
             logger.warning("Notification rule is unavailable")

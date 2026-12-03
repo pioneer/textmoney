@@ -12,6 +12,7 @@ import sys
 import tempfile
 import tomllib
 from base64 import b64decode, b64encode
+from datetime import datetime
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
@@ -1337,6 +1338,13 @@ def upload_telegram_file(apk: Path) -> None:
         client.loop.run_until_complete(
             client.send_file("me", str(apk), progress_callback=report_progress)
         )
+        uploaded_at = datetime.now().astimezone().isoformat(timespec="seconds")
+        client.loop.run_until_complete(
+            client.send_message(
+                "me",
+                f"Uploaded {apk.name} to Telegram Saved Messages at {uploaded_at}.",
+            )
+        )
     except RPCError as exc:
         raise Exit("Telegram rejected the APK upload; check Telegram API access.", code=1) from exc
     except OSError as exc:
@@ -1346,7 +1354,7 @@ def upload_telegram_file(apk: Path) -> None:
     session_file = session.with_suffix(".session")
     if session_file.exists():
         session_file.chmod(0o600)
-    print(f"Uploaded {apk.name} to Telegram Saved Messages.")
+    print(f"Uploaded {apk.name} to Telegram Saved Messages at {uploaded_at}.")
 
 
 @task

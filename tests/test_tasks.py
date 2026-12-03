@@ -867,6 +867,9 @@ def test_upload_telegram_sends_to_saved_messages_with_private_session(
             progress_callback(5 * 1024**2, 10 * 1024**2)
             progress_callback(10 * 1024**2, 10 * 1024**2)
 
+        async def send_message(self, recipient: str, text: str) -> None:
+            calls.append(("send_message", recipient, text))
+
         def disconnect(self) -> None:
             calls.append(("disconnect",))
             self.loop.close()
@@ -880,6 +883,21 @@ def test_upload_telegram_sends_to_saved_messages_with_private_session(
     monkeypatch.setenv("TELEGRAM_API_ID", "12345")
     monkeypatch.setenv("TELEGRAM_API_HASH", "test-api-hash")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(
+        tasks,
+        "datetime",
+        MagicMock(
+            now=MagicMock(
+                return_value=MagicMock(
+                    astimezone=MagicMock(
+                        return_value=MagicMock(
+                            isoformat=MagicMock(return_value="2026-12-03T01:30:00+02:00")
+                        )
+                    )
+                )
+            )
+        ),
+    )
     apk = tmp_path / "textmoney-dev.apk"
     apk.write_bytes(b"dev apk")
 
@@ -890,6 +908,11 @@ def test_upload_telegram_sends_to_saved_messages_with_private_session(
         ("client", str(session_dir / "session"), 12345, "test-api-hash"),
         ("start",),
         ("send_file", "me", str(apk)),
+        (
+            "send_message",
+            "me",
+            "Uploaded textmoney-dev.apk to Telegram Saved Messages at 2026-12-03T01:30:00+02:00.",
+        ),
         ("disconnect",),
     ]
     if sys.platform != "win32":
@@ -898,15 +921,22 @@ def test_upload_telegram_sends_to_saved_messages_with_private_session(
     monkeypatch.delenv("TELEGRAM_API_ID")
     monkeypatch.delenv("TELEGRAM_API_HASH")
     tasks.upload_telegram_file(apk)
-    assert calls[-4:] == [
+    assert calls[-5:] == [
         ("client", str(session_dir / "session"), 12345, "test-api-hash"),
         ("start",),
         ("send_file", "me", str(apk)),
+        (
+            "send_message",
+            "me",
+            "Uploaded textmoney-dev.apk to Telegram Saved Messages at 2026-12-03T01:30:00+02:00.",
+        ),
         ("disconnect",),
     ]
     output = capsys.readouterr().out
     assert "Telegram upload: 5.0/10.0 MiB (50%)" in output
     assert "Telegram upload: 10.0/10.0 MiB (100%)" in output
+    assert "Uploaded textmoney-dev.apk to Telegram Saved Messages at " in output
+    assert "2026-12-03T01:30:00+02:00" in output
 
 
 def test_upload_telegram_task_defaults_to_current_dev_apk(

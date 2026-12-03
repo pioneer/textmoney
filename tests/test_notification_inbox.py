@@ -1,6 +1,7 @@
 import asyncio
 import sqlite3
 from collections.abc import Callable
+from contextlib import closing
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -111,7 +112,8 @@ def test_inbox_check_surfaces_unmatched_notifications_in_recent(tmp_path: Path) 
         asyncio.run(inbox._check(MagicMock()))
 
         assert inbox.tab == "recent"
-        assert inbox.tabs["recent"].content == "notification_inbox_tab_recent (1)"
+        assert inbox.tab_items["recent"].label == "notification_inbox_tab_recent (1)"
+        assert inbox.tabs.selected_index == 1
         assert store.count(("unmatched",)) == 1
         assert len(inbox.content.controls) == 1
         card = inbox.content.controls[0]
@@ -240,6 +242,7 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
         assert [action.tooltip for action in actions] == [
             "notification_inbox_review",
             "notification_inbox_skip",
+            "notification_inbox_mark_processed",
         ]
         assert all(
             action.size_constraints is not None
@@ -502,6 +505,30 @@ def test_inbox_reports_access_failure_and_stale_skip(tmp_path: Path) -> None:
         store.close()
 
 
+def test_caught_notification_can_be_marked_processed(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        store.intake(
+            IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation(
+                "pending",
+                "Purchase",
+                draft={"amount": "5", "errors": []},
+            ),
+        )
+        inbox, _bridge, _review = _inbox(store)
+        item = store.items(("pending",))[0]
+
+        inbox._mark_processed(MagicMock(control=MagicMock(data=item)))
+
+        assert store.count(("pending",)) == 0
+        assert store.count(("skipped",)) == 1
+        assert inbox.notice == "notification_inbox_marked_processed"
+
+
 def test_skip_reports_storage_failure_without_removing_candidate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -742,7 +769,7 @@ def test_recent_re_evaluation_reports_capacity_and_journal_changes(
         store.close()
 
 
-def test_inbox_pages_large_queues_without_losing_pending_count(tmp_path: Path) -> None:
+def test_inbox_shows_large_queues_without_pagination(tmp_path: Path) -> None:
     store = NotificationStore(tmp_path / "notifications.sqlite")
     try:
         store.set_mode("manual")
@@ -756,13 +783,7 @@ def test_inbox_pages_large_queues_without_losing_pending_count(tmp_path: Path) -
             )
         inbox, _bridge, _review = _inbox(store)
         assert inbox.pending_count() == 21
-        assert len(inbox.content.controls) == 20
-        assert inbox.previous.disabled and not inbox.next.disabled
-        inbox._next(MagicMock())
-        assert len(inbox.content.controls) == 1
-        assert not inbox.previous.disabled and inbox.next.disabled
-        inbox._previous(MagicMock())
-        assert len(inbox.content.controls) == 20
+        assert len(inbox.content.controls) == 21
     finally:
         store.close()
 

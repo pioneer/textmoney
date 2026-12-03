@@ -3134,6 +3134,12 @@ msgstr "Review transaction"
 msgid "ui.notification_inbox_skip"
 msgstr "Skip in TextMoney"
 
+msgid "ui.notification_inbox_mark_processed"
+msgstr "Mark as processed"
+
+msgid "ui.notification_inbox_marked_processed"
+msgstr "The notification was marked as processed."
+
 msgid "ui.notification_inbox_recover"
 msgstr "Review save outcome"
 

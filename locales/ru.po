@@ -3141,6 +3141,12 @@ msgstr "Проверить транзакцию"
 msgid "ui.notification_inbox_skip"
 msgstr "Пропустить в TextMoney"
 
+msgid "ui.notification_inbox_mark_processed"
+msgstr "Отметить как обработанное"
+
+msgid "ui.notification_inbox_marked_processed"
+msgstr "Уведомление отмечено как обработанное."
+
 msgid "ui.notification_inbox_recover"
 msgstr "Проверить результат сохранения"
 

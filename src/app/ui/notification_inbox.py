@@ -40,7 +40,7 @@ from app.ui.notification_rules import describe_draft_errors, describe_draft_fiel
 
 logger = logging.getLogger(__name__)
 InboxTab = Literal["pending", "recent", "processed"]
-PAGE_SIZE = 20
+_TAB_IDS: tuple[InboxTab, ...] = ("pending", "recent", "processed")
 
 
 class NotificationInbox:
@@ -85,7 +85,6 @@ class NotificationInbox:
         self.now = now
         self.today = today
         self.tab: InboxTab = "pending"
-        self.pages: dict[InboxTab, int] = {"pending": 0, "recent": 0, "processed": 0}
         self.busy = False
         self.notice: str | None = None
         self.title = ft.Text(size=20, weight=ft.FontWeight.W_600)
@@ -96,14 +95,15 @@ class NotificationInbox:
         self.settings = ft.TextButton(on_click=self._settings)
         self.old_history = ft.TextButton(on_click=self._old_history)
         self.re_evaluate = ft.TextButton(on_click=self._re_evaluate)
-        self.tabs = {
-            tab: ft.TextButton(data=tab, on_click=self._select_tab)
-            for tab in ("pending", "recent", "processed")
-        }
-        self.content = ft.Column(spacing=8)
-        self.previous = ft.TextButton(on_click=self._previous)
-        self.next = ft.TextButton(on_click=self._next)
-        self.page_label = ft.Text()
+        self.tab_items = {tab: ft.Tab() for tab in _TAB_IDS}
+        self.tab_bar = ft.TabBar(tabs=list(self.tab_items.values()), scrollable=True)
+        self.tabs = ft.Tabs(
+            length=len(_TAB_IDS),
+            selected_index=0,
+            content=self.tab_bar,
+            on_change=self._select_tab,
+        )
+        self.content = ft.Column(spacing=6)
         self.control = ft.Column(
             [
                 ft.Row(
@@ -112,9 +112,8 @@ class NotificationInbox:
                 ft.Row([self.check, self.settings, self.old_history, self.re_evaluate], wrap=True),
                 self.status,
                 self.access_status,
-                ft.Row(list(self.tabs.values()), wrap=True),
+                self.tabs,
                 self.content,
-                ft.Row([self.previous, self.page_label, self.next], wrap=True),
             ],
             spacing=8,
         )
@@ -126,10 +125,8 @@ class NotificationInbox:
     def focus_available(self) -> None:
         if self.pending_count():
             self.tab = "pending"
-            self.pages["pending"] = 0
         elif self.store.count(("unmatched", "ignored", "uncertain")):
             self.tab = "recent"
-            self.pages["recent"] = 0
 
     def apply_current_rules(self) -> None:
         if not self.store.count(("unmatched", "ignored")):
@@ -185,10 +182,10 @@ class NotificationInbox:
             "recent": self.store.count(("unmatched", "ignored", "uncertain")),
             "processed": self.store.count(("imported", "skipped", "expired", "cleared")),
         }
-        for tab, button in self.tabs.items():
+        for tab, tab_control in self.tab_items.items():
             label = self.tr(f"notification_inbox_tab_{tab}")
-            button.content = f"{label} ({tab_counts[tab]})" if tab_counts[tab] else label
-            button.disabled = self.busy or self.tab == tab
+            tab_control.label = f"{label} ({tab_counts[tab]})" if tab_counts[tab] else label
+        self.tabs.selected_index = _TAB_IDS.index(self.tab)
         if self.notice:
             self.status.value = self.tr(self.notice)
         elif self.store.mode() == "off" or not self.store.selected_apps():
@@ -212,20 +209,7 @@ class NotificationInbox:
             "recent": ("unmatched", "ignored", "uncertain"),
             "processed": ("imported", "skipped", "expired", "cleared"),
         }[self.tab]
-        total = self.store.count(statuses)
-        last_page = max(0, (total - 1) // PAGE_SIZE)
-        self.pages[self.tab] = min(self.pages[self.tab], last_page)
-        page = self.pages[self.tab]
-        items = self.store.items(
-            statuses, limit=PAGE_SIZE, offset=page * PAGE_SIZE, newest_first=True
-        )
-        self.previous.content = self.tr("notification_inbox_previous")
-        self.previous.disabled = self.busy or page == 0
-        self.next.content = self.tr("notification_inbox_next")
-        self.next.disabled = self.busy or page >= last_page
-        self.page_label.value = self.tr(
-            "notification_inbox_page", page=page + 1, pages=last_page + 1
-        )
+        items = self.store.items(statuses, newest_first=True)
         controls: list[ft.Control] = []
         expired = self.store.expired_count()
         if self.tab == "pending" and expired:
@@ -412,6 +396,7 @@ class NotificationInbox:
                             selectable=True,
                         )
                     )
+            errors = ()
             actions: list[ft.Control] = []
             if item.status == "pending":
                 actions = [
@@ -428,6 +413,15 @@ class NotificationInbox:
                         self._skip,
                     ),
                 ]
+                if item.rule_name and not item.stale_rule and not item.changed and not errors:
+                    actions.append(
+                        self._action(
+                            ft.Icons.DONE_ALL,
+                            self.tr("notification_inbox_mark_processed"),
+                            item,
+                            self._mark_processed,
+                        )
+                    )
             elif item.status == "saving":
                 actions = [
                     self._action(
@@ -473,7 +467,7 @@ class NotificationInbox:
                     )
                 )
             card = ft.Container(
-                content=ft.Column(details, spacing=6),
+                content=ft.Column(details, spacing=2),
                 padding=12,
                 border_radius=12,
                 clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
@@ -676,8 +670,27 @@ class NotificationInbox:
             self.render()
             self.on_changed()
 
-    def _select_tab(self, event: ft.Event[ft.TextButton]) -> None:
-        self.tab = event.control.data
+    def _mark_processed(self, event: ft.Event[ft.IconButton]) -> None:
+        item: QueueItem = event.control.data
+        try:
+            self.store.skip(item.id, snapshot=item.review_snapshot)
+        except NotificationStoreError:
+            logger.warning("Marking a notification processed was refused")
+            self.notice = "notification_inbox_changed"
+        except sqlite3.Error:
+            logger.exception("Marking a notification processed failed in storage")
+            self.notice = "notification_inbox_storage_error"
+            self.status.value = self.tr(self.notice)
+            if self.status.parent is not None:
+                self.status.update()
+            return
+        else:
+            self.notice = "notification_inbox_marked_processed"
+        self.render()
+        self.on_changed()
+
+    def _select_tab(self, event: ft.Event[ft.Tabs]) -> None:
+        self.tab = _TAB_IDS[event.control.selected_index]
         self.render()
 
     async def _old_history(self, event: ft.Event) -> None:
@@ -719,7 +732,6 @@ class NotificationInbox:
 
     def _old_recovered(self) -> None:
         self.tab = "recent"
-        self.pages["recent"] = 0
         self.notice = "notification_old_recovered"
         self.render()
         self.on_changed()
@@ -769,16 +781,6 @@ class NotificationInbox:
         self.notice = "notification_recent_applied"
         self.render()
         self.on_changed()
-
-    def _previous(self, event: ft.Event) -> None:
-        if self.pages[self.tab] > 0:
-            self.pages[self.tab] -= 1
-            self.render()
-
-    def _next(self, event: ft.Event) -> None:
-        if not self.next.disabled:
-            self.pages[self.tab] += 1
-            self.render()
 
     def _settings(self, event: ft.Event) -> None:
         self.on_settings()

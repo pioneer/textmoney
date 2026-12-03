@@ -276,6 +276,68 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
         store.close()
 
 
+def test_inbox_card_drops_blank_lines_from_notification_text(tmp_path: Path) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    try:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        store.intake(
+            IncomingNotification(
+                "bank.app",
+                "key",
+                100,
+                "v1",
+                "UKRSIB online\n\nPurchase done",
+                "Dovidka 729\n\nSuma 299 UAH\n",
+            ),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation("unmatched"),
+        )
+        inbox, _bridge, _review = _inbox(store)
+        inbox.tab = "recent"
+        inbox.render()
+
+        card = inbox.content.controls[0]
+        assert isinstance(card, ft.Container)
+        texts = [control.value for control in _walk(card) if isinstance(control, ft.Text)]
+        assert "UKRSIB online\nPurchase done" in texts
+        assert "Dovidka 729\nSuma 299 UAH" in texts
+        assert all("\n\n" not in value for value in texts if isinstance(value, str))
+    finally:
+        store.close()
+
+
+def test_caught_pending_offers_mark_processed_even_with_draft_errors(
+    tmp_path: Path,
+) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    try:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        store.intake(
+            IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid 5 EUR"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation(
+                "pending",
+                rule_name="Card purchase",
+                draft={"amount": "5.00", "currency": "EUR", "errors": [["category", "unknown"]]},
+            ),
+        )
+        inbox, _bridge, _review = _inbox(store)
+        inbox.render()
+
+        card = inbox.content.controls[0]
+        assert isinstance(card, ft.Container)
+        texts = [control.value for control in _walk(card) if isinstance(control, ft.Text)]
+        assert any("notification_rule_category" in value for value in texts)
+        actions = [control for control in _walk(card) if isinstance(control, ft.IconButton)]
+        assert "notification_inbox_mark_processed" in [action.tooltip for action in actions]
+    finally:
+        store.close()
+
+
 def test_inbox_has_operations_back_action(tmp_path: Path) -> None:
     store = NotificationStore(tmp_path / "notifications.sqlite")
     try:
@@ -799,7 +861,9 @@ def test_old_history_checks_only_on_request_and_recovers_one_selected_item(
         inbox, bridge, _review = _inbox(store)
         bridge.active.return_value = (
             IncomingNotification("bank.app", "key:0", 90, "v1", "Bank", "Paid 5 EUR"),
-            IncomingNotification("bank.app", "key:1", 80, "v2", "Bank", "Paid 6 EUR"),
+            IncomingNotification(
+                "bank.app", "key:1", 80, "v2", "Bank\n\n", "Dovidka 729\n\nSuma 6 EUR"
+            ),
         )
         opened: list[NotificationOldHistory] = []
         monkeypatch.setattr(NotificationOldHistory, "open", lambda view: opened.append(view))
@@ -828,6 +892,7 @@ def test_old_history_checks_only_on_request_and_recovers_one_selected_item(
         assert len(remaining.selection.options) == 1
         remaining.selection.value = "0"
         remaining._selected(MagicMock())
+        assert remaining.sample.value == "Bank\nDovidka 729\nSuma 6 EUR"
         remaining.acknowledge.value = True
         remaining._changed(MagicMock())
         asyncio.run(remaining._confirm(MagicMock()))

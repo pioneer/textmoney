@@ -134,6 +134,7 @@ from app.ui.notification_inbox import NotificationInbox
 from app.ui.notification_recovery import NotificationRecovery
 from app.ui.notification_rules import AIStarter, DraftCallback, NotificationRuleEditor
 from app.ui.notification_settings import NotificationSettingsPanel
+from app.ui.notification_text import compact_notification_text
 from app.ui.operations import OperationsLocation, OperationsView
 from app.ui.theme import (
     DARK_NAVIGATION_SURFACE,
@@ -6985,8 +6986,14 @@ class FinanceView(ft.Row):
                                     self.language,
                                 )
                             ),
-                            ft.Text(review.item.title or self.tr("notification_unavailable")),
-                            ft.Text(review.item.body or self.tr("notification_unavailable")),
+                            ft.Text(
+                                compact_notification_text(review.item.title)
+                                or self.tr("notification_unavailable")
+                            ),
+                            ft.Text(
+                                compact_notification_text(review.item.body)
+                                or self.tr("notification_unavailable")
+                            ),
                             ft.Row(
                                 [
                                     ft.TextButton(

@@ -1025,8 +1025,8 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
                                 "posted": 1_800_000_000,
                                 "posted_millis": 1_800_000_000_000,
                                 "version": "a" * 64,
-                                "title": "Bank",
-                                "body": "Paid 5 EUR. Fee 1 EUR",
+                                "title": "Bank\n\n",
+                                "body": "Paid 5 EUR.\n\nFee 1 EUR",
                             }
                         ],
                     }
@@ -1093,6 +1093,14 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
                 and control.title == view.tr("notification_source")
             )
             assert source_tile.controls is not None
+            source_texts = [
+                control.value
+                for control in source_tile.controls
+                if isinstance(control, ft.Text) and isinstance(control.value, str)
+            ]
+            assert "Bank" in source_texts
+            assert "Paid 5 EUR.\nFee 1 EUR" in source_texts
+            assert all("\n\n" not in value for value in source_texts)
             source_actions = source_tile.controls[-1]
             assert isinstance(source_actions, ft.Row)
             edit_button = next(

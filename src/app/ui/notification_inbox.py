@@ -37,6 +37,7 @@ from app.ui.dialogs import EditorDialog, show_dialog
 from app.ui.notification_duplicates import NotificationDuplicateSheet
 from app.ui.notification_old_history import NotificationOldHistory
 from app.ui.notification_rules import describe_draft_errors, describe_draft_fields
+from app.ui.notification_text import compact_notification_text
 
 logger = logging.getLogger(__name__)
 InboxTab = Literal["pending", "recent", "processed"]
@@ -340,8 +341,8 @@ class NotificationInbox:
                     )
                 )
             source_content: list[ft.Control] = []
-            title = item.title.strip() if item.title is not None else ""
-            body = item.body.strip() if item.body is not None else ""
+            title = compact_notification_text(item.title)
+            body = compact_notification_text(item.body)
             if title:
                 source_content.append(
                     ft.Text(
@@ -396,7 +397,6 @@ class NotificationInbox:
                             selectable=True,
                         )
                     )
-            errors = ()
             actions: list[ft.Control] = []
             if item.status == "pending":
                 actions = [
@@ -413,7 +413,7 @@ class NotificationInbox:
                         self._skip,
                     ),
                 ]
-                if item.rule_name and not item.stale_rule and not item.changed and not errors:
+                if item.rule_name:
                     actions.append(
                         self._action(
                             ft.Icons.DONE_ALL,

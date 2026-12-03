@@ -13,6 +13,7 @@ from app.infrastructure.notification_store import (
 )
 from app.localization import format_epoch_compact
 from app.ui.dialogs import EditorDialog, show_dialog
+from app.ui.notification_text import compact_notification_text
 
 logger = logging.getLogger(__name__)
 PAGE_SIZE = 20
@@ -109,7 +110,9 @@ class NotificationOldHistory:
             self.selection.value = None
         else:
             item = self.candidates[int(index)]
-            self.sample.value = "\n".join(part for part in (item.title, item.body) if part)
+            self.sample.value = "\n".join(
+                part for part in map(compact_notification_text, (item.title, item.body)) if part
+            )
         self.acknowledge.value = False
         self.status.value = ""
         self._changed(event)

@@ -429,7 +429,11 @@ apply immediately, and the rules for selected apps appear in Settings. Settings
 shows the connection status and offers a shortcut to Android settings when
 access needs attention. **Open Transactions** leads to the screen where users
 open the import inbox and check notifications. The inbox connects to the rule
-editor, optional AI consent and reviewed journal saves. The bridge exposes explicit
+editor, optional AI consent and reviewed journal saves. Every pending and recent
+card also offers **Mark as processed**, which moves that one item to Processed,
+erases its captured text and draft, and writes nothing to the journal. Ignored
+and unmatched items otherwise stay in Recent so changed rules can re-evaluate
+them. The bridge exposes explicit
 active-notification checks; background delivery is not implemented. The local
 rule and queue store uses Android's no-backup directory, separately from the
 journal. When enabled, retention pruning runs on startup, resume, and intake,

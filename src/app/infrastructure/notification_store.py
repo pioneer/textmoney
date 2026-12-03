@@ -1132,6 +1132,7 @@ class NotificationStore:
                 raise NotificationStoreError("There is no unresolved import for this notification.")
 
     def skip(self, item_id: int, *, snapshot: str | None = None) -> None:
+        """Move one reviewable notification to processed without writing to a journal."""
         with self._transaction():
             if snapshot is not None:
                 row = self._db.execute(
@@ -1143,12 +1144,12 @@ class NotificationStore:
                 """
                 UPDATE notification_items
                 SET status = 'skipped', title = NULL, body = NULL, draft = NULL, editing = 0
-                WHERE id = ? AND status = 'pending'
+                WHERE id = ? AND status IN ('pending', 'unmatched', 'ignored', 'uncertain')
                 """,
                 (item_id,),
             ).rowcount
             if updated != 1:
-                raise NotificationStoreError("Pending notification is unavailable.")
+                raise NotificationStoreError("Notification is unavailable.")
 
     def clear_captured(self) -> None:
         with self._transaction():

@@ -64,6 +64,15 @@ def _walk(control: ft.Control):
             yield from _walk(child)
 
 
+def _processed_buttons(control: ft.Control) -> list[ft.OutlinedButton]:
+    return [
+        child
+        for child in _walk(control)
+        if isinstance(child, ft.OutlinedButton)
+        and child.content == "notification_inbox_mark_processed"
+    ]
+
+
 def test_inbox_only_checks_on_command_and_counts_pending(tmp_path: Path) -> None:
     store = NotificationStore(tmp_path / "notifications.sqlite")
     try:
@@ -242,8 +251,8 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
         assert [action.tooltip for action in actions] == [
             "notification_inbox_review",
             "notification_inbox_skip",
-            "notification_inbox_mark_processed",
         ]
+        assert len(_processed_buttons(card)) == 1
         assert all(
             action.size_constraints is not None
             and action.size_constraints.min_width == 40
@@ -332,8 +341,7 @@ def test_caught_pending_offers_mark_processed_even_with_draft_errors(
         assert isinstance(card, ft.Container)
         texts = [control.value for control in _walk(card) if isinstance(control, ft.Text)]
         assert any("notification_rule_category" in value for value in texts)
-        actions = [control for control in _walk(card) if isinstance(control, ft.IconButton)]
-        assert "notification_inbox_mark_processed" in [action.tooltip for action in actions]
+        assert len(_processed_buttons(card)) == 1
     finally:
         store.close()
 
@@ -589,6 +597,70 @@ def test_caught_notification_can_be_marked_processed(tmp_path: Path) -> None:
         assert store.count(("pending",)) == 0
         assert store.count(("skipped",)) == 1
         assert inbox.notice == "notification_inbox_marked_processed"
+
+
+@pytest.mark.parametrize("retained_content", [True, False])
+def test_pending_and_recent_cards_have_a_labelled_mark_processed_button(
+    tmp_path: Path, retained_content: bool
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        suggestion = Evaluation(
+            "pending", "Purchase", draft={"amount": "5", "errors": []}, journal_id="a" * 64
+        )
+        for key, posted, evaluation in (
+            ("saving", 100, suggestion),
+            ("suggested", 100, suggestion),
+            ("declined", 100, Evaluation("ignored", "Declined")),
+            ("other", 100, Evaluation("unmatched")),
+            ("other", 101, Evaluation("unmatched")),  # reused key: possible duplicate
+        ):
+            store.intake(
+                IncomingNotification("bank.app", key, posted, f"v{posted}", "Bank", key),
+                now=101,
+                source="manual",
+                evaluate=lambda _, result=evaluation: result,
+            )
+        saving = next(item for item in store.items(("pending",)) if item.key == "saving")
+        store.begin_import(saving.id, journal_id="a" * 64)
+        if not retained_content:
+            store.set_app_selected("bank.app", False)
+            store.set_app_selected("bank.app", True)
+        inbox, _bridge, review = _inbox(store)
+
+        expected: tuple[tuple[notification_inbox.InboxTab, int], ...] = (
+            ("pending", 1),
+            ("recent", 3),
+        )
+        for tab, count in expected:
+            inbox.tab = tab
+            inbox.render()
+            for remaining in range(count, 0, -1):
+                buttons = _processed_buttons(inbox.content)
+                assert len(buttons) == remaining
+                button = buttons[0]
+                assert button.icon == ft.Icons.TASK_ALT
+                assert button.visible and not button.disabled
+                assert button.on_click == inbox._mark_processed
+
+                inbox._mark_processed(MagicMock(control=button))
+
+                assert inbox.tab == tab
+                assert inbox.notice == "notification_inbox_marked_processed"
+            assert not _processed_buttons(inbox.content)
+
+        assert [item.key for item in store.items(("saving",))] == ["saving"]
+        assert store.count(("pending", "unmatched", "ignored", "uncertain")) == 0
+        assert store.count(("skipped",)) == 4
+        inbox.tab = "processed"
+        inbox.render()
+        assert len(inbox.content.controls) == 4
+        assert not _processed_buttons(inbox.content)
+        for card in inbox.content.controls:
+            assert isinstance(card, ft.Container)
+            assert card.bgcolor == ft.Colors.SURFACE_DIM
+        review.assert_not_called()
 
 
 def test_skip_reports_storage_failure_without_removing_candidate(

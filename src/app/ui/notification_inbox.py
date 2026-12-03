@@ -413,15 +413,6 @@ class NotificationInbox:
                         self._skip,
                     ),
                 ]
-                if item.rule_name:
-                    actions.append(
-                        self._action(
-                            ft.Icons.DONE_ALL,
-                            self.tr("notification_inbox_mark_processed"),
-                            item,
-                            self._mark_processed,
-                        )
-                    )
             elif item.status == "saving":
                 actions = [
                     self._action(
@@ -464,6 +455,15 @@ class NotificationInbox:
                         alignment=ft.MainAxisAlignment.END,
                         wrap=True,
                         spacing=0,
+                    )
+                )
+            if item.status in ("pending", "unmatched", "ignored", "uncertain"):
+                details.append(
+                    ft.OutlinedButton(
+                        self.tr("notification_inbox_mark_processed"),
+                        icon=ft.Icons.TASK_ALT,
+                        data=item,
+                        on_click=self._mark_processed,
                     )
                 )
             card = ft.Container(
@@ -670,7 +670,7 @@ class NotificationInbox:
             self.render()
             self.on_changed()
 
-    def _mark_processed(self, event: ft.Event[ft.IconButton]) -> None:
+    def _mark_processed(self, event: ft.Event[ft.OutlinedButton]) -> None:
         item: QueueItem = event.control.data
         try:
             self.store.skip(item.id, snapshot=item.review_snapshot)

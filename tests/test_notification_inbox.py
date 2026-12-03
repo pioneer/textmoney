@@ -117,7 +117,7 @@ def test_inbox_check_surfaces_unmatched_notifications_in_recent(tmp_path: Path) 
         card = inbox.content.controls[0]
         assert isinstance(card, ft.Container)
         assert card.border is not None and card.border_radius == 12
-        assert card.bgcolor == ft.Colors.TERTIARY_CONTAINER
+        assert card.bgcolor == ft.Colors.SURFACE
     finally:
         store.close()
 
@@ -227,8 +227,7 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
         source_surface = next(
             control
             for control in controls
-            if isinstance(control, ft.Container)
-            and control.bgcolor == ft.Colors.SURFACE_CONTAINER_HIGHEST
+            if isinstance(control, ft.Container) and control.bgcolor == ft.Colors.SURFACE_DIM
         )
         assert isinstance(source_surface.content, ft.Column)
         assert source_surface.content.spacing == 0
@@ -258,14 +257,18 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
         inbox.render()
         recent_card = inbox.content.controls[0]
         assert isinstance(recent_card, ft.Container)
-        assert recent_card.bgcolor == ft.Colors.TERTIARY_CONTAINER
+        assert recent_card.bgcolor == ft.Colors.SURFACE
+        assert inbox._status_colors("unmatched") == (
+            ft.Colors.ERROR_CONTAINER,
+            ft.Colors.ON_ERROR_CONTAINER,
+        )
         recent_actions = [
             control for control in _walk(recent_card) if isinstance(control, ft.IconButton)
         ]
         assert [action.tooltip for action in recent_actions] == ["notification_inbox_rule"]
         ignored = ft.Container()
         inbox._style_card(ignored, "ignored")
-        assert ignored.bgcolor == ft.Colors.SURFACE_CONTAINER_LOWEST
+        assert ignored.bgcolor == ft.Colors.SURFACE_DIM
     finally:
         store.close()
 

@@ -388,7 +388,7 @@ class NotificationInbox:
                     ft.Container(
                         content=ft.Column(source_content, spacing=0, tight=True),
                         padding=10,
-                        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                        bgcolor=ft.Colors.SURFACE_DIM,
                         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
                         border_radius=8,
                     )
@@ -511,7 +511,9 @@ class NotificationInbox:
     def _status_colors(status: str) -> tuple[ft.ColorValue, ft.ColorValue]:
         if status in ("pending", "imported"):
             return ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER
-        if status in ("unmatched", "uncertain"):
+        if status == "unmatched":
+            return ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER
+        if status == "uncertain":
             return ft.Colors.TERTIARY_CONTAINER, ft.Colors.ON_TERTIARY_CONTAINER
         if status == "saving":
             return ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER
@@ -520,16 +522,19 @@ class NotificationInbox:
     @staticmethod
     def _style_card(card: ft.Container, status: str) -> None:
         if status in ("pending", "imported"):
-            card.bgcolor = ft.Colors.SURFACE_CONTAINER_LOW
+            card.bgcolor = ft.Colors.SURFACE
             card.border = ft.Border.all(1, ft.Colors.PRIMARY)
-        elif status in ("unmatched", "uncertain"):
-            card.bgcolor = ft.Colors.TERTIARY_CONTAINER
+        elif status == "unmatched":
+            card.bgcolor = ft.Colors.SURFACE
+            card.border = ft.Border.all(1, ft.Colors.ERROR)
+        elif status == "uncertain":
+            card.bgcolor = ft.Colors.SURFACE
             card.border = ft.Border.all(1, ft.Colors.TERTIARY)
         elif status == "saving":
             card.bgcolor = ft.Colors.ERROR_CONTAINER
             card.border = ft.Border.all(1, ft.Colors.ERROR)
         else:
-            card.bgcolor = ft.Colors.SURFACE_CONTAINER_LOWEST
+            card.bgcolor = ft.Colors.SURFACE_DIM
             card.border = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
 
     def _duplicate_indicator(

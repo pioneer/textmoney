@@ -2959,7 +2959,7 @@ msgid "ui.notification_old_empty"
 msgstr "Сейчас нет видимых старых уведомлений, которые можно восстановить."
 
 msgid "ui.notification_old_recovered"
-msgstr "Уведомление добавлено в недавние для проверки правил и возможных дубликатов."
+msgstr "Уведомление добавлено в необработанные для проверки правил и возможных дубликатов."
 
 msgid "ui.notification_inbox_title"
 msgstr "Импорт из уведомлений"
@@ -2973,11 +2973,8 @@ msgstr "Проверить сейчас"
 msgid "ui.notification_inbox_settings"
 msgstr "Настройки импорта"
 
-msgid "ui.notification_inbox_tab_pending"
-msgstr "Ожидают"
-
-msgid "ui.notification_inbox_tab_recent"
-msgstr "Недавние"
+msgid "ui.notification_inbox_tab_unprocessed"
+msgstr "Необработанные"
 
 msgid "ui.notification_inbox_tab_processed"
 msgstr "Обработанные"
@@ -2994,20 +2991,17 @@ msgstr "Страница {page} из {pages}"
 msgid "ui.notification_inbox_setup"
 msgstr "Настройте импорт из уведомлений и выберите приложения для проверки."
 
-msgid "ui.notification_inbox_empty_pending"
+msgid "ui.notification_inbox_empty_unprocessed"
 msgstr "Проверьте уведомления, чтобы найти транзакции."
 
 msgid "ui.notification_inbox_waiting"
 msgstr "Ожидание подходящих уведомлений."
 
-msgid "ui.notification_inbox_empty_recent"
-msgstr "Нет недавних неподходящих или проигнорированных уведомлений."
-
 msgid "ui.notification_inbox_empty_processed"
 msgstr "Нет обработанных уведомлений."
 
 msgid "ui.notification_inbox_expired"
-msgstr "Срок ожидания уведомлений ({count}) истёк, их содержимое удалено."
+msgstr "Срок хранения непроверенных предложений ({count}) истёк, их содержимое удалено."
 
 msgid "ui.notification_inbox_acknowledge_expired"
 msgstr "Понятно"
@@ -3076,10 +3070,10 @@ msgid "ui.notification_inbox_body_unavailable"
 msgstr "Текст уведомления недоступен."
 
 msgid "ui.notification_recent_title"
-msgstr "Повторно проверить недавние"
+msgstr "Повторно проверить недавние уведомления"
 
 msgid "ui.notification_recent_help"
-msgstr "Просмотрите изменения недавних уведомлений без совпадений или игнорируемых уведомлений. Ожидающие черновики и возможные дубликаты не изменяются. Транзакции не сохраняются."
+msgstr "Просмотрите изменения недавних уведомлений без совпадений или игнорируемых уведомлений. Имеющиеся предложения и возможные дубликаты не изменяются. Транзакции не сохраняются."
 
 msgid "ui.notification_recent_count"
 msgstr "Будет изменено уведомлений: {count}."
@@ -3157,7 +3151,7 @@ msgid "ui.notification_edit_matching_rule"
 msgstr "Изменить подходящее правило"
 
 msgid "ui.notification_inbox_capacity"
-msgstr "Очередь заполнена. Проверьте или пропустите предложения перед повторной проверкой."
+msgstr "Слишком много предложений ожидают проверки. Проверьте или пропустите часть из них перед повторной проверкой уведомлений."
 
 msgid "ui.notification_inbox_checked"
 msgstr "Проверка уведомлений завершена."

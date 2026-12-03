@@ -2952,7 +2952,7 @@ msgid "ui.notification_old_empty"
 msgstr "No recoverable old notifications are currently visible."
 
 msgid "ui.notification_old_recovered"
-msgstr "The notification is in Recent for duplicate-aware rule review."
+msgstr "The notification is in Not processed for duplicate-aware rule review."
 
 msgid "ui.notification_inbox_title"
 msgstr "Import notifications"
@@ -2966,11 +2966,8 @@ msgstr "Check now"
 msgid "ui.notification_inbox_settings"
 msgstr "Import settings"
 
-msgid "ui.notification_inbox_tab_pending"
-msgstr "Pending"
-
-msgid "ui.notification_inbox_tab_recent"
-msgstr "Recent"
+msgid "ui.notification_inbox_tab_unprocessed"
+msgstr "Not processed"
 
 msgid "ui.notification_inbox_tab_processed"
 msgstr "Processed"
@@ -2987,20 +2984,17 @@ msgstr "Page {page} of {pages}"
 msgid "ui.notification_inbox_setup"
 msgstr "Set up notification imports and choose apps to check."
 
-msgid "ui.notification_inbox_empty_pending"
+msgid "ui.notification_inbox_empty_unprocessed"
 msgstr "Check notifications to find transactions."
 
 msgid "ui.notification_inbox_waiting"
 msgstr "Waiting for matching notifications."
 
-msgid "ui.notification_inbox_empty_recent"
-msgstr "No recent unmatched or ignored notifications."
-
 msgid "ui.notification_inbox_empty_processed"
 msgstr "No processed notifications."
 
 msgid "ui.notification_inbox_expired"
-msgstr "{count} pending notifications expired and their contents were removed."
+msgstr "{count} unreviewed suggestions expired and their contents were removed."
 
 msgid "ui.notification_inbox_acknowledge_expired"
 msgstr "Acknowledge"
@@ -3069,10 +3063,10 @@ msgid "ui.notification_inbox_body_unavailable"
 msgstr "Notification body unavailable."
 
 msgid "ui.notification_recent_title"
-msgstr "Re-evaluate recent"
+msgstr "Re-evaluate recent notifications"
 
 msgid "ui.notification_recent_help"
-msgstr "Review changes to recent unmatched or ignored notifications. Pending drafts and possible duplicates are not changed. No transactions are saved."
+msgstr "Review changes to recent unmatched or ignored notifications. Existing suggestions and possible duplicates are not changed. No transactions are saved."
 
 msgid "ui.notification_recent_count"
 msgstr "{count} notifications will change."
@@ -3150,7 +3144,7 @@ msgid "ui.notification_edit_matching_rule"
 msgstr "Edit matching rule"
 
 msgid "ui.notification_inbox_capacity"
-msgstr "The pending inbox is full. Review or skip suggestions before checking again."
+msgstr "Too many suggestions await review. Review or skip some before checking again."
 
 msgid "ui.notification_inbox_checked"
 msgstr "Notification check complete."

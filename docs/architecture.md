@@ -43,7 +43,7 @@ src/app/infrastructure/notifications_android.py validated Android notification b
 src/app/infrastructure/notification_import.py manual checks and guarded reviewed journal saves
 src/app/ui/notification_rules.py named-rule editor and sample testing
 src/app/ui/notification_settings.py source and rule settings panel
-src/app/ui/notification_inbox.py paged notification review queue
+src/app/ui/notification_inbox.py two-tab notification review queue
 src/app/ui/notification_old_history.py explicit old-notification recovery
 src/app/ui/notification_recovery.py uncertain-save review
 src/app/ui/notification_ai.py single-sample AI consent
@@ -429,22 +429,38 @@ apply immediately, and the rules for selected apps appear in Settings. Settings
 shows the connection status and offers a shortcut to Android settings when
 access needs attention. **Open Transactions** leads to the screen where users
 open the import inbox and check notifications. The inbox connects to the rule
-editor, optional AI consent and reviewed journal saves. Every pending and recent
-card also offers **Mark as processed**, which moves that one item to Processed,
-erases its captured text and draft, and writes nothing to the journal. Ignored
-and unmatched items otherwise stay in Recent so changed rules can re-evaluate
-them. The bridge exposes explicit
+editor, optional AI consent and reviewed journal saves.
+
+The inbox has two tabs. **Not processed** lists suggestions awaiting review and
+unresolved saves first, then unmatched, ignored and possible-duplicate
+notifications, each group newest first. The navigation badge counts only the
+first group. An item moves to **Processed** after a verified import, or when the
+user skips it or chooses **Mark as processed**. A suggestion left unreviewed for
+30 days also expires into Processed, and clearing captured content moves pending
+suggestions there. Every Not processed card except an unresolved save offers
+**Mark as processed**, which erases that item's captured text and draft and
+writes nothing to the journal. Otherwise, unmatched, ignored and
+possible-duplicate notifications stay there so rules or a manual review can still
+use them. Pruning removes their text after seven days, or beyond the 200 newest
+samples, and their record after 90 days.
+
+The bridge exposes explicit
 active-notification checks; background delivery is not implemented. The local
 rule and queue store uses Android's no-backup directory, separately from the
 journal. When enabled, retention pruning runs on startup, resume, and intake,
 without reading notifications on startup or resume. Opening or returning to the
 inbox refreshes listener access and installed-app names without checking
 notification content. Permission and connection failures remain visible there.
-The inbox reports expired pending items
+The inbox reports expired suggestions
 until the user acknowledges the displayed count; new expiries cannot be
-silently acknowledged by a stale notice. Explicit recent re-evaluation previews and
-atomically applies changed unmatched/ignored samples; pending drafts and
-possible duplicates are excluded. Pending drafts retain their reviewed values
+silently acknowledged by a stale notice.
+
+Opening the inbox, and each completed **Check now**, applies the current rules to
+unmatched and ignored samples from the last seven days that still hold their
+text. This happens atomically and without a preview. **Re-evaluate recent
+notifications** covers the same samples but previews the changes and waits for
+confirmation. Neither changes existing suggestions or possible duplicates, and
+neither writes to the journal. Pending drafts retain their reviewed values
 when source-app rules change; a warning identifies changed or unknown rule
 revisions without invalidating an open transaction review. From transaction
 review, editing the matching rule is available only while its source and

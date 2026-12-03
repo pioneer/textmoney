@@ -40,8 +40,13 @@ from app.ui.notification_rules import describe_draft_errors, describe_draft_fiel
 from app.ui.notification_text import compact_notification_text
 
 logger = logging.getLogger(__name__)
-InboxTab = Literal["pending", "recent", "processed"]
-_TAB_IDS: tuple[InboxTab, ...] = ("pending", "recent", "processed")
+InboxTab = Literal["unprocessed", "processed"]
+_TAB_IDS: tuple[InboxTab, ...] = ("unprocessed", "processed")
+# Groups are listed in order, so newer samples never bury suggestions awaiting review.
+_TAB_STATUS_GROUPS: dict[InboxTab, tuple[tuple[str, ...], ...]] = {
+    "unprocessed": (("pending", "saving"), ("unmatched", "ignored", "uncertain")),
+    "processed": (("imported", "skipped", "expired", "cleared"),),
+}
 
 
 class NotificationInbox:
@@ -85,7 +90,7 @@ class NotificationInbox:
         self.apps = apps
         self.now = now
         self.today = today
-        self.tab: InboxTab = "pending"
+        self.tab: InboxTab = "unprocessed"
         self.busy = False
         self.notice: str | None = None
         self.title = ft.Text(size=20, weight=ft.FontWeight.W_600)
@@ -96,7 +101,7 @@ class NotificationInbox:
         self.settings = ft.TextButton(on_click=self._settings)
         self.old_history = ft.TextButton(on_click=self._old_history)
         self.re_evaluate = ft.TextButton(on_click=self._re_evaluate)
-        self.tab_items = {tab: ft.Tab() for tab in _TAB_IDS}
+        self.tab_items: dict[InboxTab, ft.Tab] = {tab: ft.Tab() for tab in _TAB_IDS}
         self.tab_bar = ft.TabBar(tabs=list(self.tab_items.values()), scrollable=True)
         self.tabs = ft.Tabs(
             length=len(_TAB_IDS),
@@ -124,10 +129,11 @@ class NotificationInbox:
         return self.store.count(("pending", "saving"))
 
     def focus_available(self) -> None:
-        if self.pending_count():
-            self.tab = "pending"
-        elif self.store.count(("unmatched", "ignored", "uncertain")):
-            self.tab = "recent"
+        if self._tab_count("unprocessed"):
+            self.tab = "unprocessed"
+
+    def _tab_count(self, tab: InboxTab) -> int:
+        return sum(self.store.count(statuses) for statuses in _TAB_STATUS_GROUPS[tab])
 
     def apply_current_rules(self) -> None:
         if not self.store.count(("unmatched", "ignored")):
@@ -178,14 +184,10 @@ class NotificationInbox:
         self.old_history.disabled = self.check.disabled
         self.re_evaluate.content = self.tr("notification_recent_title")
         self.re_evaluate.disabled = self.busy
-        tab_counts = {
-            "pending": self.store.count(("pending", "saving")),
-            "recent": self.store.count(("unmatched", "ignored", "uncertain")),
-            "processed": self.store.count(("imported", "skipped", "expired", "cleared")),
-        }
         for tab, tab_control in self.tab_items.items():
             label = self.tr(f"notification_inbox_tab_{tab}")
-            tab_control.label = f"{label} ({tab_counts[tab]})" if tab_counts[tab] else label
+            count = self._tab_count(tab)
+            tab_control.label = f"{label} ({count})" if count else label
         self.tabs.selected_index = _TAB_IDS.index(self.tab)
         if self.notice:
             self.status.value = self.tr(self.notice)
@@ -205,15 +207,14 @@ class NotificationInbox:
             elif not access.connected:
                 access_key = "notification_settings_disconnected"
         self.access_status.value = self.tr(access_key) if access_key else ""
-        statuses = {
-            "pending": ("pending", "saving"),
-            "recent": ("unmatched", "ignored", "uncertain"),
-            "processed": ("imported", "skipped", "expired", "cleared"),
-        }[self.tab]
-        items = self.store.items(statuses, newest_first=True)
+        items = tuple(
+            item
+            for statuses in _TAB_STATUS_GROUPS[self.tab]
+            for item in self.store.items(statuses, newest_first=True)
+        )
         controls: list[ft.Control] = []
         expired = self.store.expired_count()
-        if self.tab == "pending" and expired:
+        if self.tab == "unprocessed" and expired:
             controls.append(
                 ft.Row(
                     [
@@ -477,7 +478,7 @@ class NotificationInbox:
         if not items:
             key = (
                 "notification_inbox_waiting"
-                if self.tab == "pending" and self.store.mode() == "background"
+                if self.tab == "unprocessed" and self.store.mode() == "background"
                 else f"notification_inbox_empty_{self.tab}"
             )
             controls.append(ft.Text(self.tr(key)))
@@ -731,7 +732,7 @@ class NotificationInbox:
             self.render()
 
     def _old_recovered(self) -> None:
-        self.tab = "recent"
+        self.tab = "unprocessed"
         self.notice = "notification_old_recovered"
         self.render()
         self.on_changed()

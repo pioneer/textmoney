@@ -341,6 +341,8 @@ class NotificationInbox:
                         color=ft.Colors.ERROR,
                     )
                 )
+            # Selection comes from the surrounding SelectionArea: Flet's selectable
+            # text always occupies max_lines, which leaves empty lines in the card.
             source_content: list[ft.Control] = []
             title = compact_notification_text(item.title)
             body = compact_notification_text(item.body)
@@ -350,7 +352,6 @@ class NotificationInbox:
                         title,
                         size=13,
                         weight=ft.FontWeight.W_600,
-                        selectable=True,
                         max_lines=2,
                         overflow=ft.TextOverflow.ELLIPSIS,
                     )
@@ -360,7 +361,6 @@ class NotificationInbox:
                     ft.Text(
                         body,
                         size=13,
-                        selectable=True,
                         max_lines=4,
                         overflow=ft.TextOverflow.ELLIPSIS,
                     )
@@ -372,7 +372,9 @@ class NotificationInbox:
             if source_content:
                 details.append(
                     ft.Container(
-                        content=ft.Column(source_content, spacing=0, tight=True),
+                        content=ft.SelectionArea(
+                            content=ft.Column(source_content, spacing=0, tight=True)
+                        ),
                         padding=10,
                         bgcolor=ft.Colors.SURFACE_DIM,
                         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),

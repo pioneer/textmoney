@@ -56,7 +56,7 @@ def _inbox(store: NotificationStore) -> tuple[NotificationInbox, MagicMock, Magi
 
 def _walk(control: ft.Control):
     yield control
-    if isinstance(control, ft.Container):
+    if isinstance(control, ft.Container | ft.SelectionArea):
         if control.content is not None:
             yield from _walk(control.content)
     elif isinstance(control, ft.Column | ft.Row):
@@ -245,8 +245,9 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
             for control in controls
             if isinstance(control, ft.Container) and control.bgcolor == ft.Colors.SURFACE_DIM
         )
-        assert isinstance(source_surface.content, ft.Column)
-        assert source_surface.content.spacing == 0
+        assert isinstance(source_surface.content, ft.SelectionArea)
+        assert isinstance(source_surface.content.content, ft.Column)
+        assert source_surface.content.content.spacing == 0
         assert "notification_inbox_match_caught" in texts
         assert any("Monobank UAH (Assets:Bank:UKRSIB:UAH)" in value for value in texts)
         assert any("Підписки (Expenses:Subscriptions)" in value for value in texts)
@@ -317,6 +318,32 @@ def test_inbox_card_drops_blank_lines_from_notification_text(tmp_path: Path) -> 
         assert all("\n\n" not in value for value in texts if isinstance(value, str))
     finally:
         store.close()
+
+
+def test_inbox_card_source_text_reserves_no_empty_lines_and_stays_selectable(
+    tmp_path: Path,
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        store.intake(
+            IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation("unmatched"),
+        )
+        inbox, _bridge, _review = _inbox(store)
+
+        area = next(
+            control
+            for control in _walk(inbox.content.controls[0])
+            if isinstance(control, ft.SelectionArea)
+        )
+        texts = [control for control in _walk(area) if isinstance(control, ft.Text)]
+
+        assert [(text.value, text.max_lines) for text in texts] == [("Bank", 2), ("Paid", 4)]
+        # Flet's selectable text always occupies max_lines, drawing empty lines in the card.
+        assert not any(text.selectable for text in texts)
 
 
 def test_caught_pending_offers_mark_processed_even_with_draft_errors(

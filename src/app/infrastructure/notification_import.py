@@ -422,7 +422,7 @@ async def check_notifications(
         updated=results.count("updated"),
         changed=results.count("changed") + results.count("uncertain"),
         duplicates=results.count("duplicate"),
-        excluded=sum(results.count(kind) for kind in ("off", "unselected", "too_old")),
+        excluded=sum(results.count(kind) for kind in ("off", "unselected", "too_old", "empty")),
         capacity=results.count("capacity"),
     )
 

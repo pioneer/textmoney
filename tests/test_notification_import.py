@@ -230,7 +230,10 @@ def test_android_notification_composition_navigation_and_badge(
     view._open_notification_inbox(MagicMock())
     assert view.notification_inbox_open
     assert view.current_screen == "transactions"
-    assert view.transactions_screen.controls == [view.notification_inbox.control]
+    inbox_control, add_button_space = view.transactions_screen.controls
+    assert inbox_control is view.notification_inbox.control
+    # The floating add button must never trap the last card underneath it.
+    assert isinstance(add_button_space, ft.Container) and add_button_space.height == 96
     assert transactions is view.bottom_buttons[1]
     assert view._back()
     assert not view.notification_inbox_open
@@ -835,7 +838,8 @@ def test_recent_rule_preview_and_batch_are_explicit_and_atomic(tmp_path: Path) -
         store.set_app_selected("bank.app", True)
         with pytest.raises(NotificationStoreError):
             store.apply_recent_evaluations(batch, now=101)
-        assert store.count(("unmatched",)) == 2
+        assert store.count(("cleared",)) == 2
+        assert store.count(("ignored",)) == 0
     finally:
         store.close()
 
@@ -1286,3 +1290,23 @@ def test_reviewed_save_reserves_and_resolves_only_verified_journal_writes(
             store.close()
 
     asyncio.run(scenario())
+
+
+def test_check_skips_notifications_without_text(tmp_path: Path) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    try:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        bridge = MagicMock()
+        bridge.active = AsyncMock(
+            return_value=(IncomingNotification("bank.app", "bundle", 100, "v1", None, None),)
+        )
+
+        result = asyncio.run(
+            check_notifications(bridge, store, None, now=101, today=date(2026, 11, 23))
+        )
+
+        assert result.excluded == 1 and result.recorded == 0
+        assert store.items(("pending", "unmatched", "ignored", "uncertain")) == ()
+    finally:
+        store.close()

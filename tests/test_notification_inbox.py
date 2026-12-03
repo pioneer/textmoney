@@ -807,8 +807,10 @@ def test_unprocessed_cards_have_a_labelled_mark_processed_button(
             store.set_app_selected("bank.app", True)
         inbox, _bridge, review = _inbox(store)
 
-        assert len(inbox.content.controls) == 5
-        for remaining in range(4, 0, -1):
+        # Samples that lost their text have nothing left to review: already processed.
+        markable = 4 if retained_content else 1
+        assert len(inbox.content.controls) == markable + 1
+        for remaining in range(markable, 0, -1):
             buttons = _processed_buttons(inbox.content)
             assert len(buttons) == remaining
             button = buttons[0]
@@ -832,7 +834,8 @@ def test_unprocessed_cards_have_a_labelled_mark_processed_button(
 
         assert [item.key for item in store.items(("saving",))] == ["saving"]
         assert store.count(("pending", "unmatched", "ignored", "uncertain")) == 0
-        assert store.count(("skipped",)) == 4
+        assert store.count(("skipped",)) == markable
+        assert store.count(("cleared",)) == 4 - markable
         inbox.tab = "processed"
         inbox.render()
         assert len(inbox.content.controls) == 4

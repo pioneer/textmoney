@@ -207,9 +207,9 @@ def test_old_recovery_candidates_are_visible_selected_and_not_already_retained(
     new = incoming(key="new", posted=NOW + 1)
     other = incoming(key="other", app="other.app", posted=NOW - 10)
     empty = replace(old, key="empty", title=None, body=None)
-    assert store.old_recovery_candidates((old, retained, old, new, other, empty), now=NOW + 1) == (
-        old,
-    )
+    blank = replace(old, key="blank", title=" ", body="")
+    candidates = (old, retained, old, new, other, empty, blank)
+    assert store.old_recovery_candidates(candidates, now=NOW + 1) == (old,)
     assert len(store.items(("uncertain",))) == 1
     store.recover_old(old, now=NOW + 1, confirm_possible_duplicate=True)
     assert store.old_recovery_candidates((old,), now=NOW + 1) == ()
@@ -290,7 +290,8 @@ def test_uncertain_update_refreshes_sample_without_reviving_cleared_content(
         )
     store.clear_captured()
     assert intake(store, replace(changed, version="v4"), now=NOW) == "changed"
-    cleared = store.items(("uncertain",))[0]
+    assert store.items(("uncertain",)) == ()
+    cleared = next(item for item in store.items(("cleared",)) if item.id == refreshed.id)
     assert cleared.title is None and cleared.body is None
 
 
@@ -526,10 +527,116 @@ def test_samples_expire_and_deselect_drops_raw_samples(store: NotificationStore)
     )
     assert result == "recorded"
     store.set_app_selected("bank.app", False)
-    sample = store.items(("unmatched",))[0]
+    sample = store.items(("cleared",))[0]
     assert sample.title is None and sample.body is None
     store.set_app_selected("bank.app", True)
     assert intake(store, incoming()) == "duplicate"
+
+
+def unmatched(_: IncomingNotification) -> Evaluation:
+    return Evaluation("unmatched")
+
+
+@pytest.mark.parametrize(("title", "body"), [(None, None), ("", ""), ("  ", "\n")])
+def test_notifications_without_text_are_never_recorded(
+    store: NotificationStore, title: str | None, body: str | None
+) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    evaluated: list[IncomingNotification] = []
+
+    def evaluate(item: IncomingNotification) -> Evaluation:
+        evaluated.append(item)
+        return Evaluation("unmatched")
+
+    # Android re-creates a bundle summary under one key with a new post time.
+    for posted in (NOW - 3, NOW - 2, NOW - 1):
+        item = replace(incoming(posted=posted), title=title, body=body)
+        assert store.intake(item, now=NOW, source="manual", evaluate=evaluate) == "empty"
+
+    assert evaluated == []
+    assert store.items(("pending", "unmatched", "ignored", "uncertain", "cleared")) == ()
+
+
+@pytest.mark.parametrize(("title", "body"), [("Bank", None), (None, "Paid 5 EUR")])
+def test_notifications_with_only_a_title_or_a_body_are_recorded(
+    store: NotificationStore, title: str | None, body: str | None
+) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    item = replace(incoming(), title=title, body=body)
+
+    assert store.intake(item, now=NOW, source="manual", evaluate=unmatched) == "recorded"
+
+
+def test_textless_update_leaves_a_retained_notification_alone(store: NotificationStore) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    assert intake(store, incoming()) == "recorded"
+    before = store.items(("pending",))[0]
+
+    assert intake(store, replace(incoming(version="v2"), title=None, body=None)) == "empty"
+
+    assert store.items(("pending",)) == (before,)
+
+
+def test_samples_that_lose_their_text_move_to_processed(store: NotificationStore) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    store.intake(incoming("unknown"), now=NOW, source="manual", evaluate=unmatched)
+    store.intake(
+        incoming("declined"), now=NOW, source="manual", evaluate=lambda _: Evaluation("ignored")
+    )
+    assert intake(store, incoming("suggested")) == "recorded"
+    assert intake(store, incoming("unknown", posted=NOW, version="v2")) == "uncertain"
+
+    store.prune(NOW + notification_store.SAMPLE_AGE - 1)
+    assert store.count(("unmatched", "ignored", "uncertain")) == 3
+    store.prune(NOW + notification_store.SAMPLE_AGE)
+
+    assert store.count(("unmatched", "ignored", "uncertain")) == 0
+    cleared = store.items(("cleared",))
+    assert len(cleared) == 3
+    assert all(item.title is None and item.body is None for item in cleared)
+    assert [item.key for item in store.items(("pending",))] == ["suggested"]
+    assert store.expired_count() == 0
+
+
+def test_blank_cards_recorded_earlier_move_to_processed(store: NotificationStore) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    store.intake(incoming(), now=NOW, source="manual", evaluate=unmatched)
+    # Earlier versions recorded notifications that never had any text.
+    store._db.execute("UPDATE notification_items SET title = NULL, body = NULL")
+
+    store.prune(NOW)
+
+    assert store.count(("unmatched",)) == 0
+    assert store.count(("cleared",)) == 1
+
+
+def test_samples_beyond_the_retained_limit_move_to_processed(
+    store: NotificationStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(notification_store, "MAX_SAMPLES", 1)
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    for key in ("first", "second"):
+        store.intake(incoming(key), now=NOW, source="manual", evaluate=unmatched)
+
+    assert [item.key for item in store.items(("unmatched",))] == ["second"]
+    assert [item.key for item in store.items(("cleared",))] == ["first"]
+
+
+def test_clearing_captured_content_moves_samples_to_processed(store: NotificationStore) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    store.intake(incoming(), now=NOW, source="manual", evaluate=unmatched)
+
+    store.clear_captured()
+
+    assert store.count(("unmatched",)) == 0
+    assert store.count(("cleared",)) == 1
 
 
 def test_clear_and_reset_do_not_replay_still_visible_notifications(

@@ -1407,7 +1407,11 @@ class FinanceView(ft.Row):
             and self.notification_inbox is not None
         ):
             self.notification_inbox.render()
-            self.transactions_screen.controls = [self.notification_inbox.control]
+            # Leave room to scroll the last card clear of the floating add button.
+            self.transactions_screen.controls = [
+                self.notification_inbox.control,
+                ft.Container(height=96),
+            ]
         self.accounts_panel_content.controls = [
             action_toolbar(self.account_save),
             self.account_list,

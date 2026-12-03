@@ -442,7 +442,10 @@ an unresolved save offers **Mark as processed**, which erases that item's
 captured text and draft and writes nothing to the journal. Otherwise, unmatched,
 ignored and possible-duplicate notifications stay there so rules or a manual
 review can still use them. Pruning removes their text after seven days, or beyond
-the 200 newest samples, and their record after 90 days.
+the 200 newest samples, and their record after 90 days. A sample left without
+text, including by deselecting its app or clearing captured content, moves to
+Processed. A notification that arrives with neither a title nor a body, such as
+the summary Android adds over bundled notifications, is not recorded.
 
 Suggestion cards lead with reviewing the transaction and list any fields still to
 complete in a tappable warning. Marking a suggestion processed first asks for

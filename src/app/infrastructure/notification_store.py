@@ -47,6 +47,7 @@ IntakeResult = Literal[
     "uncertain",
     "capacity",
     "recorded",
+    "empty",
 ]
 
 
@@ -67,6 +68,11 @@ class IncomingNotification:
     title: str | None
     body: str | None
     posted_millis: int | None = None
+
+    @property
+    def has_text(self) -> bool:
+        """Whether anything is left to match or review."""
+        return bool((self.title or "").strip() or (self.body or "").strip())
 
 
 @dataclass(frozen=True)
@@ -254,6 +260,7 @@ class NotificationStore:
                     """,
                     (app_id,),
                 )
+                self._retire_textless_samples()
 
     def selected_apps(self) -> tuple[str, ...]:
         rows = self._db.execute(
@@ -494,6 +501,7 @@ class NotificationStore:
             """,
             (MAX_SAMPLES,),
         )
+        self._retire_textless_samples()
         old = self._db.execute(
             """
             SELECT id, app_id, posted FROM notification_items
@@ -517,6 +525,16 @@ class NotificationStore:
             if len(excess) != extra:
                 raise NotificationStoreError("Notification history capacity is exhausted.")
             self._forget(excess)
+
+    def _retire_textless_samples(self) -> None:
+        """Move samples with nothing left to review to processed."""
+        self._db.execute(
+            """
+            UPDATE notification_items SET status = 'cleared'
+            WHERE status IN ('ignored', 'unmatched', 'uncertain')
+                AND title IS NULL AND body IS NULL
+            """
+        )
 
     def _forget(self, rows: list[sqlite3.Row]) -> None:
         for row in rows:
@@ -554,6 +572,10 @@ class NotificationStore:
             if mode == "off" or (source == "background" and mode != "background"):
                 return "off"
             self._validate_notification(item, now)
+            if not item.has_text:
+                # Android adds a textless summary over bundled notifications and
+                # re-creates it under one key, which would pile up as possible duplicates.
+                return "empty"
             posted_millis = (
                 item.posted_millis if item.posted_millis is not None else item.posted * 1000
             )
@@ -732,11 +754,7 @@ class NotificationStore:
                 item.posted_millis if item.posted_millis is not None else item.posted * 1000
             )
             identity = (item.app_id, item.key, posted_millis)
-            if (
-                identity in seen
-                or item.posted > cutoffs[item.app_id]
-                or (item.title is None and item.body is None)
-            ):
+            if identity in seen or item.posted > cutoffs[item.app_id] or not item.has_text:
                 continue
             seen.add(identity)
             if (
@@ -1160,6 +1178,7 @@ class NotificationStore:
                     title = NULL, body = NULL, draft = NULL, editing = 0
                 """
             )
+            self._retire_textless_samples()
 
     def reset_history(self, now: int) -> None:
         with self._transaction():

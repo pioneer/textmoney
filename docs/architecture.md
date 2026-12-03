@@ -435,14 +435,19 @@ The inbox has two tabs. **Not processed** lists suggestions awaiting review and
 unresolved saves first, then unmatched, ignored and possible-duplicate
 notifications, each group newest first. The navigation badge counts only the
 first group. An item moves to **Processed** after a verified import, or when the
-user skips it or chooses **Mark as processed**. A suggestion left unreviewed for
-30 days also expires into Processed, and clearing captured content moves pending
-suggestions there. Every Not processed card except an unresolved save offers
-**Mark as processed**, which erases that item's captured text and draft and
-writes nothing to the journal. Otherwise, unmatched, ignored and
-possible-duplicate notifications stay there so rules or a manual review can still
-use them. Pruning removes their text after seven days, or beyond the 200 newest
-samples, and their record after 90 days.
+user chooses **Mark as processed** or confirms it is already entered. A
+suggestion left unreviewed for 30 days also expires into Processed, and clearing
+captured content moves pending suggestions there. Every Not processed card except
+an unresolved save offers **Mark as processed**, which erases that item's
+captured text and draft and writes nothing to the journal. Otherwise, unmatched,
+ignored and possible-duplicate notifications stay there so rules or a manual
+review can still use them. Pruning removes their text after seven days, or beyond
+the 200 newest samples, and their record after 90 days.
+
+Suggestion cards lead with reviewing the transaction and list any fields still to
+complete in a tappable warning. Marking a suggestion processed first asks for
+confirmation and offers review instead; with a possible journal duplicate it
+opens the duplicate choices. Other notifications are marked in one tap.
 
 The bridge exposes explicit
 active-notification checks; background delivery is not implemented. The local

@@ -34,6 +34,7 @@ from app.infrastructure.notifications_android import (
 from app.journal import Journal
 from app.localization import format_epoch_compact
 from app.ui.dialogs import EditorDialog, show_dialog
+from app.ui.notification_discard import NotificationDiscardDialog, review_label_key
 from app.ui.notification_duplicates import NotificationDuplicateSheet
 from app.ui.notification_old_history import NotificationOldHistory
 from app.ui.notification_rules import describe_draft_errors, describe_draft_fields
@@ -381,6 +382,7 @@ class NotificationInbox:
                         border_radius=8,
                     )
                 )
+            errors: list[str] = []
             if item.status == "pending":
                 details.extend(
                     ft.Text(
@@ -392,83 +394,65 @@ class NotificationInbox:
                 )
                 errors = describe_draft_errors(self.tr, item.draft)
                 if errors:
-                    details.append(
-                        ft.Text(
-                            "; ".join(errors),
-                            size=11,
-                            color=ft.Colors.ERROR,
-                            selectable=True,
-                        )
-                    )
-            actions: list[ft.Control] = []
+                    details.append(self._needs_input(item, errors))
+            ai = (
+                self._action(
+                    ft.Icons.AUTO_AWESOME,
+                    self.tr("notification_ai_title"),
+                    item,
+                    self._ai,
+                )
+                if self.on_ai is not None
+                and item.status in ("pending", "unmatched", "ignored", "uncertain")
+                and item.app_id in selected
+                and (item.title is not None or item.body is not None)
+                else None
+            )
             if item.status == "pending":
-                actions = [
-                    self._action(
-                        ft.Icons.FACT_CHECK,
-                        self.tr("notification_inbox_review"),
-                        item,
-                        self._review,
-                    ),
-                    self._action(
-                        ft.Icons.CLOSE,
-                        self.tr("notification_inbox_skip"),
-                        item,
-                        self._skip,
-                    ),
-                ]
-            elif item.status == "saving":
-                actions = [
-                    self._action(
-                        ft.Icons.HISTORY,
-                        self.tr("notification_inbox_recover"),
-                        item,
-                        self._recover,
-                    )
-                ]
-            elif item.status in ("unmatched", "ignored", "uncertain") and (
-                item.title is not None or item.body is not None
-            ):
-                actions = [
-                    self._action(
-                        ft.Icons.ADD_CIRCLE_OUTLINE,
-                        self.tr("notification_inbox_rule"),
-                        item,
-                        self._rules,
-                        disabled=item.app_id not in selected,
-                    )
-                ]
-            if actions:
-                if (
-                    self.on_ai is not None
-                    and item.status in ("pending", "unmatched", "ignored", "uncertain")
-                    and item.app_id in selected
-                    and (item.title is not None or item.body is not None)
-                ):
-                    actions.append(
+                details.extend(self._suggestion_actions(item, errors, ai))
+            else:
+                actions: list[ft.Control] = []
+                if item.status == "saving":
+                    actions = [
                         self._action(
-                            ft.Icons.AUTO_AWESOME,
-                            self.tr("notification_ai_title"),
+                            ft.Icons.HISTORY,
+                            self.tr("notification_inbox_recover"),
                             item,
-                            self._ai,
+                            self._recover,
+                        )
+                    ]
+                elif item.status in ("unmatched", "ignored", "uncertain") and (
+                    item.title is not None or item.body is not None
+                ):
+                    actions = [
+                        self._action(
+                            ft.Icons.ADD_CIRCLE_OUTLINE,
+                            self.tr("notification_inbox_rule"),
+                            item,
+                            self._rules,
+                            disabled=item.app_id not in selected,
+                        )
+                    ]
+                if actions:
+                    if ai is not None:
+                        actions.append(ai)
+                    details.append(
+                        ft.Row(
+                            actions,
+                            alignment=ft.MainAxisAlignment.END,
+                            wrap=True,
+                            spacing=0,
                         )
                     )
-                details.append(
-                    ft.Row(
-                        actions,
-                        alignment=ft.MainAxisAlignment.END,
-                        wrap=True,
-                        spacing=0,
+                if item.status in ("unmatched", "ignored", "uncertain"):
+                    details.append(
+                        ft.OutlinedButton(
+                            self.tr("notification_inbox_mark_processed"),
+                            icon=ft.Icons.TASK_ALT,
+                            data=item,
+                            on_click=self._mark_processed,
+                        )
                     )
-                )
-            if item.status in ("pending", "unmatched", "ignored", "uncertain"):
-                details.append(
-                    ft.OutlinedButton(
-                        self.tr("notification_inbox_mark_processed"),
-                        icon=ft.Icons.TASK_ALT,
-                        data=item,
-                        on_click=self._mark_processed,
-                    )
-                )
             card = ft.Container(
                 content=ft.Column(details, spacing=2),
                 padding=12,
@@ -567,6 +551,72 @@ class NotificationInbox:
             bgcolor=ft.Colors.TERTIARY_CONTAINER,
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         )
+
+    def _needs_input(self, item: QueueItem, errors: list[str]) -> ft.Container:
+        return ft.Container(
+            content=ft.Row(
+                [
+                    ft.Icon(ft.Icons.WARNING_AMBER, size=20, color=ft.Colors.ON_ERROR_CONTAINER),
+                    ft.Column(
+                        [
+                            ft.Text(
+                                self.tr("notification_inbox_needs_input"),
+                                weight=ft.FontWeight.W_600,
+                                color=ft.Colors.ON_ERROR_CONTAINER,
+                            ),
+                            *(
+                                ft.Text(error, size=12, color=ft.Colors.ON_ERROR_CONTAINER)
+                                for error in errors
+                            ),
+                        ],
+                        spacing=2,
+                        tight=True,
+                        expand=True,
+                    ),
+                    ft.Icon(ft.Icons.CHEVRON_RIGHT, size=18, color=ft.Colors.ON_ERROR_CONTAINER),
+                ],
+                spacing=8,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            data=item,
+            on_click=self._review,
+            ink=True,
+            margin=ft.Margin.only(top=6),
+            padding=ft.Padding.symmetric(horizontal=10, vertical=8),
+            border_radius=8,
+            bgcolor=ft.Colors.ERROR_CONTAINER,
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        )
+
+    def _suggestion_actions(
+        self, item: QueueItem, errors: list[str], ai: ft.IconButton | None
+    ) -> list[ft.Control]:
+        """Lead with review; leaving a suggestion unsaved stays deliberately quiet."""
+        primary: list[ft.Control] = [
+            ft.FilledButton(
+                self.tr(review_label_key(errors)),
+                icon=ft.Icons.FACT_CHECK,
+                data=item,
+                on_click=self._review,
+                expand=True,
+            )
+        ]
+        if ai is not None:
+            primary.append(ai)
+        return [
+            ft.Container(content=ft.Row(primary, spacing=4), padding=ft.Padding.only(top=6)),
+            ft.Row(
+                [
+                    ft.TextButton(
+                        self.tr("notification_inbox_mark_processed"),
+                        style=ft.ButtonStyle(color=ft.Colors.ON_SURFACE_VARIANT),
+                        data=item,
+                        on_click=self._mark_processed,
+                    )
+                ],
+                alignment=ft.MainAxisAlignment.CENTER,
+            ),
+        ]
 
     def _action(
         self,
@@ -673,8 +723,25 @@ class NotificationInbox:
             self.render()
             self.on_changed()
 
-    def _mark_processed(self, event: ft.Event[ft.OutlinedButton]) -> None:
+    def _mark_processed(self, event: ft.Event) -> None:
         item: QueueItem = event.control.data
+        if item.status != "pending":
+            self._discard(item)
+            return
+        duplicates = self._duplicates(item)
+        if duplicates:
+            self._open_duplicate_sheet(item, duplicates)
+            return
+        NotificationDiscardDialog(
+            self.page,
+            self.tr,
+            item,
+            describe_draft_errors(self.tr, item.draft),
+            on_review=self._open_review,
+            on_discard=self._discard,
+        ).open()
+
+    def _discard(self, item: QueueItem) -> None:
         try:
             self.store.skip(item.id, snapshot=item.review_snapshot)
         except NotificationStoreError:
@@ -791,8 +858,10 @@ class NotificationInbox:
     def _operations(self, event: ft.Event) -> None:
         self.on_operations()
 
-    def _review(self, event: ft.Event[ft.TextButton]) -> None:
-        item = event.control.data
+    def _review(self, event: ft.Event) -> None:
+        self._open_review(event.control.data)
+
+    def _open_review(self, item: QueueItem) -> None:
         duplicates = self._duplicates(item)
         if duplicates:
             self._open_duplicate_sheet(item, duplicates)
@@ -829,6 +898,7 @@ class NotificationInbox:
         ).open()
 
     def _duplicate_changed(self) -> None:
+        self.notice = "notification_inbox_marked_processed"
         self.render()
         self.on_changed()
 
@@ -850,25 +920,6 @@ class NotificationInbox:
             self.notice = "notification_inbox_expired_changed"
         except sqlite3.Error:
             logger.exception("Expired notification acknowledgement storage failed")
-            self.notice = "notification_inbox_storage_error"
-            self.status.value = self.tr(self.notice)
-            if self.status.parent is not None:
-                self.status.update()
-            return
-        else:
-            self.notice = None
-        self.render()
-        self.on_changed()
-
-    def _skip(self, event: ft.Event[ft.TextButton]) -> None:
-        item: QueueItem = event.control.data
-        try:
-            self.store.skip(item.id, snapshot=item.review_snapshot)
-        except NotificationStoreError:
-            logger.warning("Skipping a notification was refused")
-            self.notice = "notification_inbox_changed"
-        except sqlite3.Error:
-            logger.exception("Skipping a notification failed in storage")
             self.notice = "notification_inbox_storage_error"
             self.status.value = self.tr(self.notice)
             if self.status.parent is not None:

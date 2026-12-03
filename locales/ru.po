@@ -3132,14 +3132,38 @@ msgstr "Сохранённое содержимое очищено"
 msgid "ui.notification_inbox_review"
 msgstr "Проверить транзакцию"
 
-msgid "ui.notification_inbox_skip"
-msgstr "Пропустить в TextMoney"
-
 msgid "ui.notification_inbox_mark_processed"
 msgstr "Отметить как обработанное"
 
 msgid "ui.notification_inbox_marked_processed"
 msgstr "Уведомление отмечено как обработанное."
+
+msgid "ui.notification_inbox_complete"
+msgstr "Дополнить транзакцию"
+
+msgid "ui.notification_inbox_needs_input"
+msgstr "Дополните перед сохранением"
+
+msgid "ui.notification_discard_title"
+msgstr "Не сохранять эту транзакцию?"
+
+msgid "ui.notification_discard_incomplete"
+msgstr "Ещё нужно дополнить:"
+
+msgid "ui.notification_discard_ready"
+msgstr "Транзакция готова, но ещё не сохранена."
+
+msgid "ui.notification_discard_amount"
+msgstr "{amount} не будет добавлено в журнал."
+
+msgid "ui.notification_discard_no_amount"
+msgstr "В журнал ничего не будет добавлено."
+
+msgid "ui.notification_discard_erase"
+msgstr "Сохранённый текст уведомления и черновик будут удалены. Это действие нельзя отменить."
+
+msgid "ui.notification_discard_confirm"
+msgstr "Отметить без сохранения"
 
 msgid "ui.notification_inbox_recover"
 msgstr "Проверить результат сохранения"

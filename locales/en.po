@@ -3125,14 +3125,38 @@ msgstr "Captured content cleared"
 msgid "ui.notification_inbox_review"
 msgstr "Review transaction"
 
-msgid "ui.notification_inbox_skip"
-msgstr "Skip in TextMoney"
-
 msgid "ui.notification_inbox_mark_processed"
 msgstr "Mark as processed"
 
 msgid "ui.notification_inbox_marked_processed"
 msgstr "The notification was marked as processed."
+
+msgid "ui.notification_inbox_complete"
+msgstr "Complete transaction"
+
+msgid "ui.notification_inbox_needs_input"
+msgstr "Complete before saving"
+
+msgid "ui.notification_discard_title"
+msgstr "Don't save this transaction?"
+
+msgid "ui.notification_discard_incomplete"
+msgstr "Still to complete:"
+
+msgid "ui.notification_discard_ready"
+msgstr "The transaction is ready but has not been saved."
+
+msgid "ui.notification_discard_amount"
+msgstr "{amount} will not be added to the journal."
+
+msgid "ui.notification_discard_no_amount"
+msgstr "Nothing will be added to the journal."
+
+msgid "ui.notification_discard_erase"
+msgstr "The captured notification text and draft will be erased. This cannot be undone."
+
+msgid "ui.notification_discard_confirm"
+msgstr "Mark without saving"
 
 msgid "ui.notification_inbox_recover"
 msgstr "Review save outcome"

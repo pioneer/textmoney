@@ -64,12 +64,49 @@ def _walk(control: ft.Control):
             yield from _walk(child)
 
 
-def _processed_buttons(control: ft.Control) -> list[ft.OutlinedButton]:
+def _buttons(
+    control: ft.Control, label: str
+) -> list[ft.Button | ft.TextButton | ft.OutlinedButton]:
     return [
         child
         for child in _walk(control)
-        if isinstance(child, ft.OutlinedButton)
-        and child.content == "notification_inbox_mark_processed"
+        if isinstance(child, ft.Button | ft.TextButton | ft.OutlinedButton)
+        and child.content == label
+    ]
+
+
+def _processed_buttons(control: ft.Control) -> list[ft.Button | ft.TextButton | ft.OutlinedButton]:
+    return _buttons(control, "notification_inbox_mark_processed")
+
+
+def _click(control: ft.Button | ft.TextButton | ft.OutlinedButton | ft.Container) -> None:
+    handler = control.on_click
+    assert handler is not None
+    cast(Callable[[ft.Event], object], handler)(ft.Event(name="click", control=control))
+
+
+def _shown_discard_dialog(inbox: NotificationInbox) -> tuple[ft.AlertDialog, ft.TextButton]:
+    """Return the last confirmation and its body button that discards without saving."""
+    dialog = cast(MagicMock, inbox.page).show_dialog.call_args.args[0]
+    assert isinstance(dialog, ft.AlertDialog) and isinstance(dialog.content, ft.Column)
+    discard = dialog.content.controls[-1]
+    assert isinstance(discard, ft.TextButton)
+    assert discard.content == "notification_discard_confirm"
+    return dialog, discard
+
+
+def _dialog_texts(dialog: ft.AlertDialog) -> list[str]:
+    assert dialog.content is not None
+    return [control.value for control in _walk(dialog.content) if isinstance(control, ft.Text)]
+
+
+def _needs_input(control: ft.Control) -> list[ft.Container]:
+    return [
+        child
+        for child in _walk(control)
+        if isinstance(child, ft.Container)
+        and child.bgcolor == ft.Colors.ERROR_CONTAINER
+        and child.on_click is not None
     ]
 
 
@@ -101,7 +138,7 @@ def test_inbox_only_checks_on_command_and_counts_pending(tmp_path: Path) -> None
         assert inbox.pending_count() == 1
         asyncio.run(inbox._check(MagicMock()))
         assert inbox.pending_count() == 1
-        inbox._skip(event)
+        inbox._discard(event.control.data)
         assert inbox.pending_count() == 0
         assert len(store.items(("skipped",))) == 1
     finally:
@@ -253,18 +290,10 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
         assert any("Підписки (Expenses:Subscriptions)" in value for value in texts)
         assert any("notification_rule_amount: 299.00 UAH" in value for value in texts)
         assert any("transfer_fee: 2.50 UAH" in value for value in texts)
-        actions = [control for control in controls if isinstance(control, ft.IconButton)]
-        assert [action.tooltip for action in actions] == [
-            "notification_inbox_review",
-            "notification_inbox_skip",
-        ]
+        assert not any(isinstance(control, ft.IconButton) for control in controls)
+        primary = _buttons(card, "notification_inbox_review")
+        assert len(primary) == 1 and isinstance(primary[0], ft.FilledButton)
         assert len(_processed_buttons(card)) == 1
-        assert all(
-            action.size_constraints is not None
-            and action.size_constraints.min_width == 40
-            and action.size_constraints.min_height == 40
-            for action in actions
-        )
 
         store.apply_evaluation(
             store.items(("pending",))[0].id,
@@ -283,6 +312,12 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
             control for control in _walk(unmatched_card) if isinstance(control, ft.IconButton)
         ]
         assert [action.tooltip for action in unmatched_actions] == ["notification_inbox_rule"]
+        assert all(
+            action.size_constraints is not None
+            and action.size_constraints.min_width == 40
+            and action.size_constraints.min_height == 40
+            for action in unmatched_actions
+        )
         ignored = ft.Container()
         inbox._style_card(ignored, "ignored")
         assert ignored.bgcolor == ft.Colors.SURFACE_DIM
@@ -446,22 +481,22 @@ def test_pending_duplicate_row_opens_sheet_before_review(
             if isinstance(control, ft.Container) and isinstance(control.data, tuple)
         ]
         assert len(duplicate_rows) == 1
-        review = next(
-            control
-            for control in content
-            if isinstance(control, ft.IconButton) and control.tooltip == "notification_inbox_review"
-        )
         opened = MagicMock()
         monkeypatch.setattr(
             notification_inbox.NotificationDuplicateSheet,
             "open",
             opened,
         )
-        handler = review.on_click
-        assert handler is not None
-        cast(Callable[[ft.Event], object], handler)(ft.Event(name="click", control=review))
+        _click(_buttons(card, "notification_inbox_review")[0])
         opened.assert_called_once()
+        _click(_processed_buttons(card)[0])
+        assert opened.call_count == 2
         _review.assert_not_called()
+        cast(MagicMock, inbox.page).show_dialog.assert_not_called()
+        assert store.count(("pending",)) == 1
+
+        inbox._duplicate_changed()
+        assert inbox.notice == "notification_inbox_marked_processed"
     finally:
         store.close()
 
@@ -593,7 +628,7 @@ def test_inbox_reports_access_failure_and_stale_skip(tmp_path: Path) -> None:
             IncomingNotification("bank.app", "key", 100, "v2", "Bank", "Paid 6 EUR"),
         )
         asyncio.run(inbox._check(MagicMock()))
-        inbox._skip(event)
+        inbox._discard(event.control.data)
         assert inbox.pending_count() == 1
         assert inbox.status.value == "notification_inbox_changed"
         bridge.active.side_effect = NotificationBridgeError("access_required")
@@ -618,14 +653,128 @@ def test_caught_notification_can_be_marked_processed(tmp_path: Path) -> None:
                 draft={"amount": "5", "errors": []},
             ),
         )
-        inbox, _bridge, _review = _inbox(store)
-        item = store.items(("pending",))[0]
+        inbox, _bridge, review = _inbox(store)
 
-        inbox._mark_processed(MagicMock(control=MagicMock(data=item)))
+        _click(_processed_buttons(inbox.content)[0])
+
+        assert store.count(("pending",)) == 1
+        dialog, discard = _shown_discard_dialog(inbox)
+        texts = _dialog_texts(dialog)
+        assert "notification_discard_ready" in texts
+        assert "notification_discard_incomplete" not in texts
+        assert "notification_discard_erase" in texts
+        submit = dialog.actions[-1]
+        assert isinstance(submit, ft.TextButton)
+        assert submit.content == "notification_inbox_review"
+
+        _click(discard)
 
         assert store.count(("pending",)) == 0
         assert store.count(("skipped",)) == 1
         assert inbox.notice == "notification_inbox_marked_processed"
+        review.assert_not_called()
+
+
+def _incomplete_suggestion(store: NotificationStore, version: str = "v1") -> None:
+    store.intake(
+        IncomingNotification("bank.app", "key", 100, version, "Bank", f"Paid 5 EUR {version}"),
+        now=101,
+        source="manual",
+        evaluate=lambda _: Evaluation(
+            "pending",
+            "Purchase",
+            {"amount": "5.00", "currency": "EUR", "errors": [("category", "Required for import.")]},
+        ),
+    )
+
+
+def test_incomplete_suggestion_leads_to_completing_it(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        _incomplete_suggestion(store)
+        inbox, _bridge, review = _inbox(store)
+        item = store.items(("pending",))[0]
+        card = inbox.content.controls[0]
+
+        warnings = _needs_input(card)
+        assert len(warnings) == 1
+        warning = warnings[0]
+        assert warning.ink and warning.border_radius == 8
+        assert warning.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
+        texts = [control.value for control in _walk(warning) if isinstance(control, ft.Text)]
+        assert texts == [
+            "notification_inbox_needs_input",
+            "notification_rule_category: notification_rule_error_required",
+        ]
+        primary = _buttons(card, "notification_inbox_complete")
+        assert len(primary) == 1 and isinstance(primary[0], ft.FilledButton)
+        assert not _buttons(card, "notification_inbox_review")
+        quiet = _processed_buttons(card)[0]
+        assert isinstance(quiet, ft.TextButton) and quiet.icon is None
+
+        _click(warning)
+        _click(primary[0])
+
+        assert [call.args[0].id for call in review.call_args_list] == [item.id, item.id]
+        assert store.count(("pending",)) == 1
+
+
+@pytest.mark.parametrize("choice", ["cancel", "review", "discard"])
+def test_marking_incomplete_suggestion_processed_asks_first(tmp_path: Path, choice: str) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        _incomplete_suggestion(store)
+        inbox, _bridge, review = _inbox(store)
+        inbox.tr = lambda key, **values: f"{key} {values}" if values else key
+        inbox.render()
+        page = cast(MagicMock, inbox.page)
+
+        _click(_processed_buttons(inbox.content)[0])
+
+        assert store.count(("pending",)) == 1
+        dialog, discard = _shown_discard_dialog(inbox)
+        assert dialog.modal
+        texts = _dialog_texts(dialog)
+        assert "notification_discard_incomplete" in texts
+        assert "• notification_rule_category: notification_rule_error_required" in texts
+        assert "notification_discard_amount {'amount': '5.00 EUR'}" in texts
+        cancel, submit = dialog.actions
+        assert isinstance(cancel, ft.TextButton) and isinstance(submit, ft.TextButton)
+        assert submit.content == "notification_inbox_complete"
+
+        _click({"cancel": cancel, "review": submit, "discard": discard}[choice])
+
+        page.pop_dialog.assert_called_once_with()
+        assert store.count(("skipped",)) == (1 if choice == "discard" else 0)
+        assert store.count(("pending",)) == (0 if choice == "discard" else 1)
+        assert review.call_count == (1 if choice == "review" else 0)
+
+        # A second event for the closed dialog, such as a doubled Enter, does nothing.
+        _click(discard)
+        _click(submit)
+
+        page.pop_dialog.assert_called_once_with()
+        assert store.count(("skipped",)) == (1 if choice == "discard" else 0)
+        assert review.call_count == (1 if choice == "review" else 0)
+
+
+def test_confirming_a_changed_suggestion_keeps_it(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        _incomplete_suggestion(store)
+        inbox, _bridge, _review = _inbox(store)
+        _click(_processed_buttons(inbox.content)[0])
+        _dialog, discard = _shown_discard_dialog(inbox)
+        _incomplete_suggestion(store, "v2")
+
+        _click(discard)
+
+        assert store.count(("pending",)) == 1
+        assert store.count(("skipped",)) == 0
+        assert inbox.status.value == "notification_inbox_changed"
 
 
 @pytest.mark.parametrize("retained_content", [True, False])
@@ -663,12 +812,20 @@ def test_unprocessed_cards_have_a_labelled_mark_processed_button(
             buttons = _processed_buttons(inbox.content)
             assert len(buttons) == remaining
             button = buttons[0]
-            assert button.icon == ft.Icons.TASK_ALT
+            suggested = button.data.status == "pending"
+            assert isinstance(button, ft.TextButton if suggested else ft.OutlinedButton)
+            assert button.icon == (None if suggested else ft.Icons.TASK_ALT)
             assert button.visible and not button.disabled
             assert button.on_click == inbox._mark_processed
+            cast(MagicMock, inbox.page).show_dialog.reset_mock()
 
-            inbox._mark_processed(MagicMock(control=button))
+            _click(button)
 
+            # Only a suggestion has a transaction to lose, so only it asks first.
+            if suggested:
+                _click(_shown_discard_dialog(inbox)[1])
+            else:
+                cast(MagicMock, inbox.page).show_dialog.assert_not_called()
             assert inbox.tab == "unprocessed"
             assert inbox.notice == "notification_inbox_marked_processed"
         assert not _processed_buttons(inbox.content)
@@ -754,7 +911,7 @@ def test_empty_tabs_explain_themselves_and_keep_the_selection(
         assert message() == "notification_inbox_empty_processed"
 
 
-def test_skip_reports_storage_failure_without_removing_candidate(
+def test_mark_processed_reports_storage_failure_without_removing_candidate(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     store = NotificationStore(tmp_path / "notifications.sqlite")
@@ -773,7 +930,7 @@ def test_skip_reports_storage_failure_without_removing_candidate(
         monkeypatch.setattr(
             store, "skip", MagicMock(side_effect=sqlite3.OperationalError("storage unavailable"))
         )
-        inbox._skip(event)
+        inbox._discard(event.control.data)
         assert inbox.status.value == "notification_inbox_storage_error"
         assert store.count(("pending",)) == 1
     finally:

@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.26\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-03 20:44+0200\n"
-"PO-Revision-Date: 2026-12-03 20:44+0200\n"
+"POT-Creation-Date: 2026-12-03 23:28+0200\n"
+"PO-Revision-Date: 2026-12-03 23:28+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3035,13 +3035,37 @@ msgstr ""
 msgid "ui.notification_inbox_review"
 msgstr ""
 
-msgid "ui.notification_inbox_skip"
-msgstr ""
-
 msgid "ui.notification_inbox_mark_processed"
 msgstr ""
 
 msgid "ui.notification_inbox_marked_processed"
+msgstr ""
+
+msgid "ui.notification_inbox_complete"
+msgstr ""
+
+msgid "ui.notification_inbox_needs_input"
+msgstr ""
+
+msgid "ui.notification_discard_title"
+msgstr ""
+
+msgid "ui.notification_discard_incomplete"
+msgstr ""
+
+msgid "ui.notification_discard_ready"
+msgstr ""
+
+msgid "ui.notification_discard_amount"
+msgstr ""
+
+msgid "ui.notification_discard_no_amount"
+msgstr ""
+
+msgid "ui.notification_discard_erase"
+msgstr ""
+
+msgid "ui.notification_discard_confirm"
 msgstr ""
 
 msgid "ui.notification_inbox_recover"

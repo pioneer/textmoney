@@ -18,10 +18,12 @@ from app.domain.ledger import EPOCH
 from app.domain.operations import OperationScope
 from app.domain.storage import ConflictError
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.notification_store import QueueItem
 from app.journal import FILENAME, Journal
 from app.localization import date_input
 from app.ui.dialogs import EditorDialog, show_dialog
 from app.ui.finance import FinanceView
+from app.ui.notification_discard import NotificationDiscardDialog
 
 
 def keyboard_session(platform: ft.PagePlatform = ft.PagePlatform.LINUX) -> Session:
@@ -1189,5 +1191,53 @@ def test_report_month_enter_keeps_invalid_year_and_selects_valid_year(
         assert view.budgets.month == date(2027, 2, 1)
         refresh.assert_awaited_once()
         assert (tmp_path / FILENAME).read_bytes() == original
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("platform", [ft.PagePlatform.LINUX, ft.PagePlatform.WINDOWS])
+@pytest.mark.parametrize("key", ["Escape", "Enter", "Numpad Enter"])
+def test_notification_discard_keys_never_discard(platform: ft.PagePlatform, key: str) -> None:
+    async def scenario() -> None:
+        session = keyboard_session(platform)
+        item = QueueItem(
+            1,
+            "bank.app",
+            "key",
+            100,
+            100_000,
+            101,
+            "pending",
+            None,
+            None,
+            None,
+            None,
+            False,
+            None,
+            "v1",
+            "",
+            "",
+            False,
+        )
+        review, discard = MagicMock(), MagicMock()
+        view = NotificationDiscardDialog(
+            session.page,
+            lambda name, **values: name,
+            item,
+            ["Category: required"],
+            on_review=review,
+            on_discard=discard,
+        )
+        dialog = view.open()
+        session.page.update()
+
+        await press(session, key)
+
+        assert not dialog.open
+        discard.assert_not_called()
+        if key == "Escape":
+            review.assert_not_called()
+        else:
+            review.assert_called_once_with(item)
 
     asyncio.run(scenario())

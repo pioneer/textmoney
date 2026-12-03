@@ -908,11 +908,6 @@ def test_upload_telegram_sends_to_saved_messages_with_private_session(
         ("client", str(session_dir / "session"), 12345, "test-api-hash"),
         ("start",),
         ("send_file", "me", str(apk)),
-        (
-            "send_message",
-            "me",
-            "Uploaded textmoney-dev.apk to Telegram Saved Messages at 2026-12-03T01:30:00+02:00.",
-        ),
         ("disconnect",),
     ]
     if sys.platform != "win32":
@@ -921,15 +916,10 @@ def test_upload_telegram_sends_to_saved_messages_with_private_session(
     monkeypatch.delenv("TELEGRAM_API_ID")
     monkeypatch.delenv("TELEGRAM_API_HASH")
     tasks.upload_telegram_file(apk)
-    assert calls[-5:] == [
+    assert calls[-4:] == [
         ("client", str(session_dir / "session"), 12345, "test-api-hash"),
         ("start",),
         ("send_file", "me", str(apk)),
-        (
-            "send_message",
-            "me",
-            "Uploaded textmoney-dev.apk to Telegram Saved Messages at 2026-12-03T01:30:00+02:00.",
-        ),
         ("disconnect",),
     ]
     output = capsys.readouterr().out

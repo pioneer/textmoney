@@ -1339,12 +1339,6 @@ def upload_telegram_file(apk: Path) -> None:
             client.send_file("me", str(apk), progress_callback=report_progress)
         )
         uploaded_at = datetime.now().astimezone().isoformat(timespec="seconds")
-        client.loop.run_until_complete(
-            client.send_message(
-                "me",
-                f"Uploaded {apk.name} to Telegram Saved Messages at {uploaded_at}.",
-            )
-        )
     except RPCError as exc:
         raise Exit("Telegram rejected the APK upload; check Telegram API access.", code=1) from exc
     except OSError as exc:

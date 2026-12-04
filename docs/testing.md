@@ -19,6 +19,14 @@ POSIX shells:
 PYTEST_ADDOPTS='-q -k budget' uv run inv test
 ```
 
+`uv run inv test` and `uv run inv check` run the whole suite in parallel with
+pytest-xdist, by default with one worker per CPU up to eight. Override this with
+`--workers`, for example `uv run inv check --workers=4` to use less memory and
+CPU. `--workers=0` runs in one process, which suits small selections, `--pdb` and
+`-s`; set it as an option, because `-n` in `PYTEST_ADDOPTS` is overridden by the
+task. Direct `pytest` runs stay serial. Tests must not depend on execution order
+or on state shared between processes, such as fixed ports or fixed file paths.
+
 Tests do not open a window or build Flutter. Current coverage checks
 settings parsing, pure readiness decisions, side-effect-free entry point,
 imperative view construction, Flet event failure tracebacks, sanitized logging,

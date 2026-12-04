@@ -1605,6 +1605,7 @@ def test_check_order_and_failure(monkeypatch: pytest.MonkeyPatch) -> None:
         calls.append(" ".join(args))
 
     monkeypatch.setattr(tasks, "execute", record)
+    monkeypatch.setattr(tasks.os, "process_cpu_count", lambda: 12)
     tasks.check(Context())
     assert calls == [
         f"{sys.executable} tools/locales.py validate",
@@ -1613,8 +1614,37 @@ def test_check_order_and_failure(monkeypatch: pytest.MonkeyPatch) -> None:
         "ruff check .",
         "pyright",
         f"{sys.executable} tools/locales.py compile",
-        "pytest",
+        "pytest -n 8 --dist worksteal",
     ]
+
+
+@pytest.mark.parametrize("cpus,workers", [(None, "1"), (4, "4"), (8, "8"), (64, "8")])
+def test_default_test_workers_follow_cpus_up_to_the_cap(
+    monkeypatch: pytest.MonkeyPatch, cpus: int | None, workers: str
+) -> None:
+    execute = MagicMock()
+    monkeypatch.setattr(tasks, "execute", execute)
+    monkeypatch.setattr(tasks.os, "process_cpu_count", lambda: cpus)
+    tasks.test(Context())
+    assert execute.call_args.args == ("pytest", "-n", workers, "--dist", "worksteal")
+
+
+@pytest.mark.parametrize(
+    "arguments,workers",
+    [
+        (["test", "--workers", "0"], "0"),
+        (["test", "--workers=12"], "12"),
+        (["check", "--workers=3"], "3"),
+        (["check", "--workers", "auto"], "auto"),
+    ],
+)
+def test_workers_can_be_overridden_from_the_command_line(
+    monkeypatch: pytest.MonkeyPatch, arguments: list[str], workers: str
+) -> None:
+    execute = MagicMock()
+    monkeypatch.setattr(tasks, "execute", execute)
+    Program(namespace=Collection(tasks.test, tasks.check)).run(["inv", *arguments], exit=False)
+    assert execute.call_args.args == ("pytest", "-n", workers, "--dist", "worksteal")
 
 
 @pytest.mark.parametrize(

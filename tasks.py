@@ -39,6 +39,13 @@ ANDROID_SIGNING_ENV = (
     "FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD",
     "FLET_ANDROID_SIGNING_KEY_PASSWORD",
 )
+# Eight workers come close to the speed of twelve on a 6-core/12-thread laptop while
+# using less memory and leaving threads for other applications.
+MAX_TEST_WORKERS = 8
+WORKERS_HELP = (
+    f"pytest-xdist workers: a number, 'auto' or 0 for one process. "
+    f"Default: CPU count, at most {MAX_TEST_WORKERS}."
+)
 
 
 def execute(
@@ -1008,11 +1015,15 @@ def doctor(context: Context) -> None:
     execute("flet", "doctor")
 
 
-@task
-def test(context: Context) -> None:
-    """Run all non-GUI regression tests."""
+def default_test_workers() -> str:
+    return str(min(MAX_TEST_WORKERS, os.process_cpu_count() or 1))
+
+
+@task(help={"workers": WORKERS_HELP})
+def test(context: Context, workers: str = "") -> None:
+    """Run all non-GUI regression tests, in parallel by default."""
     compile_translations()
-    execute("pytest")
+    execute("pytest", "-n", workers or default_test_workers(), "--dist", "worksteal")
 
 
 @task
@@ -1089,13 +1100,14 @@ def test_popup_keyboard(context: Context, flutter: str = "flutter") -> None:
     execute(flutter, "test", "--no-pub", cwd=directory)
 
 
-@task
-def check(context: Context) -> None:
+@task(help={"workers": WORKERS_HELP})
+def check(context: Context, workers: str = "") -> None:
     """Run format-check, lint, typecheck, test in order; stop on failure."""
     translations_validate(context)
     compile_translations()
-    for operation in (format_check, lint, typecheck, test):
+    for operation in (format_check, lint, typecheck):
         operation(context)
+    test(context, workers=workers)
 
 
 @task

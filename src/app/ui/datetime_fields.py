@@ -1,5 +1,6 @@
 """Shared manual and picker date/time controls for expense forms."""
 
+from collections.abc import Callable
 from datetime import date, datetime
 
 import flet as ft
@@ -27,6 +28,7 @@ class DateTimeFields(ft.Column):
         self.device_zone = device_zone
         self.compact = compact
         self.time_controls = ft.Column(spacing=8)
+        self._changed: Callable[[], None] | None = None
         stamp = (
             datetime.fromisoformat(timestamp).replace(tzinfo=None)
             if timestamp
@@ -47,6 +49,16 @@ class DateTimeFields(ft.Column):
     @property
     def pristine(self) -> bool:
         return self._field_values() == self.initial_values
+
+    def watch(self, changed: Callable[[], None]) -> None:
+        """Report every date or time edit, whether typed or picked."""
+        self._changed = changed
+        self.occurred.on_change = self.clock.on_change = lambda _: changed()
+
+    def _picked(self) -> None:
+        if self._changed is not None:
+            self._changed()
+        self.page.update()
 
     def set_device_zone(self, zone: str | None) -> None:
         self.device_zone = zone
@@ -136,7 +148,7 @@ class DateTimeFields(ft.Column):
                         else chosen,
                         self.language,
                     )
-                    self.page.update()
+                    self._picked()
 
             if self.device_zone is None:
                 raise LedgerError("crud_timezone_unavailable")
@@ -181,7 +193,7 @@ class DateTimeFields(ft.Column):
         def selected() -> None:
             if picker.value is not None:
                 self.clock.value = picker.value.strftime("%H:%M:%S")
-                self.page.update()
+                self._picked()
 
         picker = ft.TimePicker(
             value=value,

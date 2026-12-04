@@ -48,6 +48,7 @@ from app.domain.ledger import (
     exchange_values,
     money,
 )
+from app.domain.notification_review import Gap, ReviewForm, review_gaps
 from app.domain.notification_rules import Draft as NotificationDraft
 from app.domain.notification_rules import Rule as NotificationRule
 from app.domain.operations import PAGE_SIZE, OperationScope, transaction_key
@@ -98,6 +99,7 @@ from app.localization import (
     format_date,
     format_timestamp,
     localized_error,
+    parse_date_input,
     system_language,
     translate,
     translate_plural,
@@ -131,6 +133,7 @@ from app.ui.layout import (
 from app.ui.notification_ai import NotificationAIConsent
 from app.ui.notification_apply import NotificationRuleApplication
 from app.ui.notification_inbox import NotificationInbox
+from app.ui.notification_marks import ReviewMarks
 from app.ui.notification_recovery import NotificationRecovery
 from app.ui.notification_rules import AIStarter, DraftCallback, NotificationRuleEditor
 from app.ui.notification_settings import NotificationSettingsPanel
@@ -4807,6 +4810,7 @@ class FinanceView(ft.Row):
         stretch: bool = False,
         after_save: Callable[[], Awaitable[None]] | None = None,
         on_cancel: Callable[[], None] | None = None,
+        precheck: Callable[[], bool] | None = None,
     ) -> None:
         def cancel_edit() -> None:
             if cancel.disabled:
@@ -4819,6 +4823,8 @@ class FinanceView(ft.Row):
         submit = ft.TextButton(self.tr("crud_delete" if deleting else "crud_save"))
 
         async def commit(event: ft.Event[ft.TextButton]) -> None:
+            if precheck is not None and not precheck():
+                return
             disabled_states = [(control, control.disabled) for control in controls]
             submit.disabled = cancel.disabled = True
             for control in controls:
@@ -6145,7 +6151,32 @@ class FinanceView(ft.Row):
             label=self.tr("currency"),
             value=initial.currency or "" if initial else "",
         )
-        if initial is not None:
+        marks = (
+            ReviewMarks(
+                self.tr,
+                sign=sign,
+                sign_hint=sign_hint,
+                clock=when.clock,
+                fields={
+                    "currency": notification_currency,
+                    "amount": amount,
+                    "account": account,
+                    "category": category,
+                    "destination": destination,
+                    "destination_amount": received,
+                    "date": when.occurred,
+                    "time": when.clock,
+                    "fee": fee,
+                    "fee_category": fee_category,
+                    "fee_currency": fee_currency,
+                },
+            )
+            if review is not None
+            else None
+        )
+        # A time the notification did not yield stays in view instead of under Advanced.
+        surface_time = initial is not None and initial.time is None
+        if review is not None and initial is not None and marks is not None:
             sign.selected = (
                 ["-"]
                 if initial.kind == "expense"
@@ -6176,8 +6207,8 @@ class FinanceView(ft.Row):
             when.occurred.value = (
                 date_input(initial.date, self.language) if initial.date is not None else ""
             )
-            when.clock.value = initial.time or ""
-            if review is not None and review.state is not None:
+            when.clock.value = marks.read(initial, review.item.posted, self._effective_zone())
+            if review.state is not None:
                 state = review.state
                 sign.selected = list(state.sign)
                 special.value = state.special
@@ -6227,9 +6258,10 @@ class FinanceView(ft.Row):
                     [
                         aligned_dropdown(special),
                         aligned_dropdown(reference),
+                        *([marks.fee_note] if marks is not None else []),
                         fee_fields,
                         payee,
-                        when.time_controls,
+                        *([] if surface_time else [when.time_controls]),
                         *([self._transaction_code(transaction)] if transaction else []),
                         *(
                             [
@@ -6331,6 +6363,53 @@ class FinanceView(ft.Row):
                 and currencies[account.value] != currencies[destination.value]
             )
 
+        def mark_gaps() -> tuple[Gap, ...]:
+            if marks is None:
+                return ()
+            try:
+                occurred = parse_date_input(when.occurred.value or "", when.language)
+            except LedgerError:
+                occurred = None
+            gaps = review_gaps(
+                ReviewForm(
+                    kind=operation(),
+                    currency=notification_currency.value or "",
+                    account=account.value,
+                    category=category.value,
+                    amount=amount.value or "",
+                    destination=destination.value,
+                    destination_amount=received.value or "",
+                    date_text=when.occurred.value or "",
+                    occurred=occurred,
+                    time=when.clock.value or "",
+                    fee_enabled=bool(fee_enabled.value),
+                    fee=fee.value or "",
+                    fee_mode=fee_mode.value or "added",
+                    fee_category=fee_category.value,
+                    fee_currency=fee_currency.value,
+                ),
+                journal.ledger,
+                today=journal.today(),
+            )
+            marks.show(gaps)
+            return gaps
+
+        def hidden_by_advanced(gaps: tuple[Gap, ...]) -> bool:
+            names = {"fee", "fee_category", "fee_currency", *(() if surface_time else ("time",))}
+            return any(gap.name in names for gap in gaps)
+
+        def open_filled_advanced() -> None:
+            """Open Advanced when it holds something filled in or still needed."""
+            gaps = mark_gaps()
+            if marks is not None and (
+                fee_enabled.value
+                or payee.value
+                or marks.fee_note.visible
+                or (special.visible and special.value != "income")
+                or hidden_by_advanced(gaps)
+            ):
+                advanced.expanded = True
+
         def update_balances() -> None:
             kind = operation()
             source_id = account.value or ""
@@ -6398,6 +6477,8 @@ class FinanceView(ft.Row):
                 "source_account"
                 if transferring or sign.selected == ["-"]
                 else "destination_account"
+                if sign.selected
+                else "primary_account"
             )
             destination.label = self.tr("destination_account")
             primary_currency = currencies.get(account.value or "", "")
@@ -6521,6 +6602,7 @@ class FinanceView(ft.Row):
                         )
                 except LedgerError as exc:
                     preview.value = movement + "\n" + localized_error(self.language, str(exc))
+            mark_gaps()
 
         def refresh_main_category(kind: str) -> None:
             root = "Income:" if kind == "income" else "Expenses:"
@@ -6644,6 +6726,7 @@ class FinanceView(ft.Row):
                     category.value = posting.account
                     category.leading_icon = self._entity_dropdown_icon(posting.account)
                     amount.value = str(posting.amount)
+                    mark_gaps()
                 batch_button.disabled = not batch_supported()
                 batch_help.visible = (
                     transaction is None and review is None and batch_button.disabled
@@ -6661,6 +6744,7 @@ class FinanceView(ft.Row):
                 refresh_main_category(kind)
                 category_values[kind] = category.value = identifier
                 category.leading_icon = self._entity_dropdown_icon(identifier)
+                mark_gaps()
 
             self._quick_category_dialog(
                 journal,
@@ -6711,6 +6795,19 @@ class FinanceView(ft.Row):
         amount.on_change = received.on_change = fee.on_change = recalculate
         fee_currency.on_select = recalculate
         fee_mode.on_select = recalculate
+        if review is not None:
+
+            def entity_selected(event: ft.Event[ft.Dropdown]) -> None:
+                mark_gaps()
+                self._transaction_entity_dropdown_selected(event)
+
+            def date_edited() -> None:
+                mark_gaps()
+                self.page.update()
+
+            category.on_select = fee_category.on_select = entity_selected
+            notification_currency.on_change = recalculate
+            when.watch(date_edited)
 
         def start_batch(event: ft.Event[ft.TextButton]) -> None:
             kind = operation()
@@ -6911,8 +7008,12 @@ class FinanceView(ft.Row):
                 when.occurred.value = (
                     date_input(draft.date, self.language) if draft.date is not None else ""
                 )
-                when.clock.value = draft.time or ""
+                assert marks is not None
+                when.clock.value = marks.read(
+                    draft, active_review.item.posted, self._effective_zone()
+                )
                 configure()
+                open_filled_advanced()
                 self._notification_changed()
 
             try:
@@ -7019,10 +7120,7 @@ class FinanceView(ft.Row):
                             ),
                         ],
                     ),
-                    ft.Text(
-                        self.tr("notification_needs_attention"),
-                        visible=bool(initial and (initial.errors or initial.time is None)),
-                    ),
+                    *([marks.summary] if marks is not None else []),
                     notification_currency,
                 ]
                 if review is not None
@@ -7037,11 +7135,13 @@ class FinanceView(ft.Row):
             received,
             preview,
             when,
+            *([when.time_controls] if surface_time else []),
             advanced,
             batch_button,
             batch_help,
         ]
         configure()
+        open_filled_advanced()
 
         def remember_review() -> None:
             if review is None:
@@ -7068,6 +7168,18 @@ class FinanceView(ft.Row):
                 dict(category_values),
                 dict(fee_drafts),
             )
+
+        def ready_to_save() -> bool:
+            """Name every remaining field at once instead of letting save refuse one."""
+            if marks is None or not journal.ready or self.journal is not journal:
+                return True  # Save reports an unusable journal itself.
+            if journal.source != source or not (gaps := mark_gaps()):
+                return True
+            if hidden_by_advanced(gaps):
+                advanced.expanded = True
+            self.page.update()
+            marks.explain(self.page, gaps)
+            return False
 
         async def submit() -> str | None:
             if review is None:
@@ -7098,6 +7210,7 @@ class FinanceView(ft.Row):
             stretch=True,
             after_save=after_review,
             on_cancel=remember_review if review is not None else None,
+            precheck=ready_to_save,
         )
 
     def _edit_entity(self, event: ft.Event[ft.IconButton]) -> None:

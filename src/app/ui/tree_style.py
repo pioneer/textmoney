@@ -44,6 +44,7 @@ class CategoryMenuAnchor(fc.Canvas):
             on_resize=self._resized,
         )
         self.dropdown = dropdown
+        self._closed_height = height
         self._base_menu_height = base_menu_height
         self._base_menu_style = base_menu_style
         self._menu_style_provider = menu_style_provider
@@ -56,6 +57,8 @@ class CategoryMenuAnchor(fc.Canvas):
 
     def before_update(self) -> None:
         super().before_update()
+        # A fixed height would squeeze the field to make room for its error text.
+        self.height = None if self.dropdown.error_text else self._closed_height
         self._align_menu()
 
     def _align_menu(self) -> None:

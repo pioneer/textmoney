@@ -2615,8 +2615,47 @@ msgstr "Choose a transaction type."
 msgid "ui.notification_currency_mismatch"
 msgstr "Enter the currency of the selected account."
 
-msgid "ui.notification_needs_attention"
-msgstr "Some details could not be determined. Review and complete them before saving."
+msgid "ui.notification_gap_summary"
+msgstr "Still to complete: {fields}"
+
+msgid "ui.notification_gap_title"
+msgstr "Complete these fields first"
+
+msgid "ui.notification_gap_type_label"
+msgstr "Transaction type"
+
+msgid "ui.notification_gap_type"
+msgstr "Choose the transaction type"
+
+msgid "ui.notification_gap_currency"
+msgstr "Enter a currency code"
+
+msgid "ui.notification_gap_amount"
+msgstr "Enter an amount above zero"
+
+msgid "ui.notification_gap_account"
+msgstr "Choose an account"
+
+msgid "ui.notification_gap_account_currency"
+msgstr "Account is in {account}, not {currency}"
+
+msgid "ui.notification_gap_category"
+msgstr "Choose a category"
+
+msgid "ui.notification_gap_date"
+msgstr "Enter the date"
+
+msgid "ui.notification_gap_date_format"
+msgstr "Enter the date as {format}"
+
+msgid "ui.notification_gap_time"
+msgstr "Enter the time"
+
+msgid "ui.notification_time_from_arrival"
+msgstr "From the notification's arrival time"
+
+msgid "ui.notification_fee_unread"
+msgstr "The fee in this notification could not be read. Check it before saving."
 
 msgid "ui.notification_state_error"
 msgstr "The notification state changed or is unavailable. Reopen the item and review any unresolved save before retrying."

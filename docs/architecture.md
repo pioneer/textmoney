@@ -37,6 +37,7 @@ src/app/domain/recovery.py checksummed, hash-only Android save records and class
 src/app/domain/ledger.py   explicit accounts, Decimal postings and running-balance checks
 src/app/domain/operations.py bounded keyset history selection over the loaded ledger
 src/app/domain/notification_rules.py bounded notification patterns and journal-aware draft validation
+src/app/domain/notification_review.py fields a reviewed draft still lacks and arrival-time estimate
 src/app/infrastructure/notification_store.py private bounded notification/rule state
 src/app/infrastructure/notification_rule_codec.py strict local rule serialization
 src/app/infrastructure/notifications_android.py validated Android notification bridge
@@ -44,6 +45,7 @@ src/app/infrastructure/notification_import.py manual checks and guarded reviewed
 src/app/ui/notification_rules.py named-rule editor and sample testing
 src/app/ui/notification_settings.py source and rule settings panel
 src/app/ui/notification_inbox.py two-tab notification review queue
+src/app/ui/notification_marks.py review-form error states and remaining-field summary
 src/app/ui/notification_old_history.py explicit old-notification recovery
 src/app/ui/notification_recovery.py uncertain-save review
 src/app/ui/notification_ai.py single-sample AI consent
@@ -451,6 +453,15 @@ Suggestion cards lead with reviewing the transaction and list any fields still t
 complete in a tappable warning. Marking a suggestion processed first asks for
 confirmation and offers review instead; with a possible journal duplicate it
 opens the duplicate choices. Other notifications are marked in one tap.
+
+The review form marks each field the journal would refuse with an error and a
+short instruction, summarises them above the form, and updates both as the
+values change. Saving with gaps lists all of them and writes nothing. Optional
+text is never marked. A time the notification did not yield is shown under the
+date rather than under Advanced; it is estimated from the arrival time, and
+labelled so, only when the extracted date is the arrival date. Advanced opens
+when it holds a value filled in from the notification (a caught time alone does
+not count), a field still to complete, or a fee that could not be read.
 
 The bridge exposes explicit
 active-notification checks; background delivery is not implemented. The local

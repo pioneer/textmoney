@@ -2622,8 +2622,47 @@ msgstr "Выберите тип операции."
 msgid "ui.notification_currency_mismatch"
 msgstr "Введите валюту выбранного счёта."
 
-msgid "ui.notification_needs_attention"
-msgstr "Некоторые данные не удалось определить. Проверьте и заполните их перед сохранением."
+msgid "ui.notification_gap_summary"
+msgstr "Осталось заполнить: {fields}"
+
+msgid "ui.notification_gap_title"
+msgstr "Сначала заполните эти поля"
+
+msgid "ui.notification_gap_type_label"
+msgstr "Тип операции"
+
+msgid "ui.notification_gap_type"
+msgstr "Выберите тип операции"
+
+msgid "ui.notification_gap_currency"
+msgstr "Укажите код валюты"
+
+msgid "ui.notification_gap_amount"
+msgstr "Укажите сумму больше нуля"
+
+msgid "ui.notification_gap_account"
+msgstr "Выберите счёт"
+
+msgid "ui.notification_gap_account_currency"
+msgstr "Валюта счёта — {account}, а не {currency}"
+
+msgid "ui.notification_gap_category"
+msgstr "Выберите категорию"
+
+msgid "ui.notification_gap_date"
+msgstr "Укажите дату"
+
+msgid "ui.notification_gap_date_format"
+msgstr "Введите дату в формате {format}"
+
+msgid "ui.notification_gap_time"
+msgstr "Укажите время"
+
+msgid "ui.notification_time_from_arrival"
+msgstr "Из времени уведомления"
+
+msgid "ui.notification_fee_unread"
+msgstr "Не удалось прочитать комиссию из уведомления. Проверьте её перед сохранением."
 
 msgid "ui.notification_state_error"
 msgstr "Состояние уведомления изменилось или недоступно. Откройте его снова и проверьте незавершённое сохранение перед повторной попыткой."

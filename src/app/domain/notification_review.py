@@ -1,0 +1,210 @@
+"""What a reviewed notification still needs before the journal would accept it."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime
+from decimal import Decimal
+
+from app.domain.ledger import (
+    BANK_FEES,
+    EPOCH,
+    ZERO,
+    Ledger,
+    LedgerError,
+    cashflow_amounts,
+    currency_code,
+    exchange_values,
+    money,
+)
+from app.timekeeping import local_datetime, wall_timestamp
+
+
+@dataclass(frozen=True)
+class ReviewForm:
+    """Current form values; ``occurred`` is None when the date is empty or unreadable."""
+
+    kind: str
+    currency: str
+    account: str | None
+    category: str | None
+    amount: str
+    destination: str | None
+    destination_amount: str
+    date_text: str
+    occurred: date | None
+    time: str
+    fee_enabled: bool
+    fee: str
+    fee_mode: str
+    fee_category: str | None
+    fee_currency: str | None
+
+
+@dataclass(frozen=True)
+class Gap:
+    """A field the journal would refuse, with the translation key explaining why."""
+
+    name: str
+    message: str
+    values: Mapping[str, str] = field(default_factory=dict)
+
+
+def arrival_time(
+    posted: int, occurred: date | None, extracted: str | None, zone: str
+) -> str | None:
+    """Estimate a missing transaction time from when its notification arrived.
+
+    Offered only when the extracted date is the arrival date in ``zone``;
+    otherwise the time stays unknown.
+    """
+    if extracted is not None or occurred is None:
+        return None
+    arrived = local_datetime(datetime.fromtimestamp(posted, UTC), zone)
+    return arrived.strftime("%H:%M") if arrived.date() == occurred else None
+
+
+def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, ...]:
+    """List the first problem of each blocking field, in the order the form shows them.
+
+    Mirrors the journal's refusals for a new transaction. Optional text, and a
+    category before the transaction type is chosen, are never listed.
+    """
+    gaps: list[Gap] = []
+
+    def refuse(name: str, message: str, **values: str) -> None:
+        gaps.append(Gap(name, message, values))
+
+    day = form.occurred
+    if day is not None and not EPOCH <= day <= today:
+        day = None
+    accounts = {item.id: item for item in ledger.accounts}
+    categories = {item.id: item for item in ledger.categories}
+    source = accounts.get(form.account or "")
+    target = accounts.get(form.destination or "") if form.kind == "transfer" else None
+    exchange = (
+        source is not None
+        and target is not None
+        and source.id != target.id
+        and source.currency != target.currency
+    )
+
+    try:
+        currency = currency_code(form.currency)
+    except LedgerError:
+        currency = None
+        refuse("currency", "notification_gap_currency")
+    if not form.kind:
+        refuse("kind", "notification_gap_type")
+    amount, problem = _positive(form.amount)
+    if problem:
+        refuse("amount", problem)
+
+    if source is None or not source.active:
+        refuse("account", "notification_gap_account")
+    elif currency is not None and source.currency != currency:
+        refuse(
+            "account",
+            "notification_gap_account_currency",
+            account=source.currency,
+            currency=currency,
+        )
+    elif day is not None and day < source.opened:
+        refuse("account", "notification_rule_error_account_date")
+
+    if form.kind in {"expense", "income", "reimbursement"}:
+        root = "Income:" if form.kind == "income" else "Expenses:"
+        category = categories.get(form.category or "")
+        if (
+            category is None
+            or not category.id.startswith(root)
+            or not ledger.category_active(category.id)
+        ):
+            refuse("category", "notification_gap_category")
+        elif day is not None and day < category.opened:
+            refuse("category", "notification_rule_error_category_date")
+
+    received: Decimal | None = None
+    if form.kind == "transfer":
+        if target is None or not target.active:
+            refuse("destination", "notification_gap_account")
+        elif source is not None and target.id == source.id:
+            refuse("destination", "transfer_accounts")
+        elif day is not None and day < target.opened:
+            refuse("destination", "notification_rule_error_account_date")
+        if exchange:
+            received, problem = _positive(form.destination_amount)
+            if problem:
+                refuse("destination_amount", problem)
+
+    if form.occurred is None:
+        refuse(
+            "date",
+            "notification_gap_date_format" if form.date_text.strip() else "notification_gap_date",
+        )
+    elif day is None:
+        refuse("date", "incoming_date")
+    if not form.time.strip():
+        refuse("time", "notification_gap_time")
+    else:
+        try:
+            wall_timestamp(day or today, form.time)
+        except LedgerError:
+            refuse("time", "crud_time_invalid")
+
+    if not form.fee_enabled or form.kind not in {"expense", "income", "transfer"}:
+        return tuple(gaps)
+    try:
+        fee = money(form.fee or "0")
+    except LedgerError:
+        refuse("fee", "error_amount_format")
+        return tuple(gaps)
+    if not fee:
+        return tuple(gaps)
+
+    if amount is not None:
+        try:
+            if form.kind != "transfer":
+                cashflow_amounts(amount, fee, form.fee_mode, form.kind)
+            elif source is not None and target is not None and exchange:
+                if received is not None and form.fee_currency in {source.currency, target.currency}:
+                    exchange_values(
+                        amount,
+                        received,
+                        fee,
+                        source.currency,
+                        target.currency,
+                        form.fee_currency or "",
+                    )
+            elif form.fee_mode == "deducted" and fee >= amount:
+                raise LedgerError("transfer_amount")
+        except LedgerError:
+            refuse("fee", "transfer_amount" if form.kind == "transfer" else "commission_amount")
+
+    fee_category = categories.get(form.fee_category or "")
+    if fee_category is None:
+        # The journal creates the standard bank-fee category on first use.
+        if form.fee_category != BANK_FEES:
+            refuse("fee_category", "notification_gap_category")
+    elif not fee_category.id.startswith("Expenses:") or not ledger.category_active(fee_category.id):
+        refuse("fee_category", "notification_gap_category")
+    elif day is not None and day < fee_category.opened:
+        refuse("fee_category", "notification_rule_error_category_date")
+    if (
+        source is not None
+        and target is not None
+        and exchange
+        and form.fee_currency not in {source.currency, target.currency}
+    ):
+        refuse("fee_currency", "exchange_fee_invalid")
+    return tuple(gaps)
+
+
+def _positive(text: str) -> tuple[Decimal | None, str | None]:
+    """Parse a required amount into its value or the message refusing it."""
+    if not text.strip():
+        return None, "notification_gap_amount"
+    try:
+        value = money(text)
+    except LedgerError:
+        return None, "error_amount_format"
+    return (value, None) if value > ZERO else (None, "notification_gap_amount")

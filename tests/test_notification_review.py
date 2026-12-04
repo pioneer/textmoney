@@ -1,0 +1,532 @@
+import asyncio
+from collections.abc import Awaitable, Callable
+from dataclasses import replace
+from datetime import UTC, date, datetime, time
+from pathlib import Path
+from typing import cast
+from unittest.mock import MagicMock
+
+import flet as ft
+import pytest
+from form_controls import TransactionForm, change, click, click_async, transaction_form
+from popup_keyboard import PopupMenuBackScope
+
+import app.infrastructure.notification_import as notification_import
+import app.ui.finance as finance_ui
+from app.domain.ledger import BANK_FEES, EPOCH, Account, Category, Ledger, LedgerError
+from app.domain.notification_review import ReviewForm, arrival_time, review_gaps
+from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.notification_store import (
+    Evaluation,
+    IncomingNotification,
+    NotificationStore,
+)
+from app.journal import FILENAME, Journal
+from app.localization import date_input
+from app.timekeeping import local_datetime
+from app.ui.datetime_fields import DateTimeFields
+from app.ui.finance import FinanceView, NotificationReview
+from app.ui.tree_style import CategoryMenuAnchor
+
+TODAY = date(2026, 11, 23)
+ARRIVED = int(datetime(2026, 11, 20, 12, 35, tzinfo=UTC).timestamp())
+OPENED = date(2026, 1, 1)
+LEDGER = Ledger(
+    accounts=(
+        Account("Assets:Cash", "Cash", "EUR", OPENED),
+        Account("Assets:Bank", "Bank", "EUR", OPENED),
+        Account("Assets:Dollars", "Dollars", "USD", OPENED),
+    ),
+    categories=(
+        Category("Expenses:Food", "Food", OPENED),
+        Category("Income:Salary", "Salary", OPENED),
+    ),
+)
+EXPENSE = ReviewForm(
+    kind="expense",
+    currency="EUR",
+    account="Assets:Cash",
+    category="Expenses:Food",
+    amount="5",
+    destination=None,
+    destination_amount="",
+    date_text="11/20/2026",
+    occurred=date(2026, 11, 20),
+    time="12:30",
+    fee_enabled=False,
+    fee="0",
+    fee_mode="added",
+    fee_category=BANK_FEES,
+    fee_currency=None,
+)
+EXCHANGE = replace(
+    EXPENSE,
+    kind="transfer",
+    category=None,
+    destination="Assets:Dollars",
+    destination_amount="6",
+    fee_currency="EUR",
+)
+
+
+def _gaps(form: ReviewForm) -> list[tuple[str, str]]:
+    return [(gap.name, gap.message) for gap in review_gaps(form, LEDGER, today=TODAY)]
+
+
+@pytest.mark.parametrize(
+    "form",
+    [
+        EXPENSE,
+        replace(EXPENSE, kind="income", category="Income:Salary"),
+        replace(EXPENSE, kind="transfer", category=None, destination="Assets:Bank"),
+        EXCHANGE,
+        # Fees that are off, zero, or use the not yet declared standard category.
+        replace(EXPENSE, fee="nonsense", fee_category=None),
+        replace(EXPENSE, fee_enabled=True, fee="", fee_category=None),
+        replace(EXPENSE, fee_enabled=True, fee="1"),
+    ],
+)
+def test_complete_forms_have_no_gaps(form: ReviewForm) -> None:
+    assert _gaps(form) == []
+
+
+@pytest.mark.parametrize(
+    ("form", "expected"),
+    [
+        (
+            replace(EXPENSE, account=None, category=None, time=""),
+            [
+                ("account", "notification_gap_account"),
+                ("category", "notification_gap_category"),
+                ("time", "notification_gap_time"),
+            ],
+        ),
+        # A category cannot be judged before the type is chosen.
+        (replace(EXPENSE, kind="", category=None), [("kind", "notification_gap_type")]),
+        (replace(EXPENSE, currency=""), [("currency", "notification_gap_currency")]),
+        (replace(EXPENSE, currency="USD"), [("account", "notification_gap_account_currency")]),
+        (replace(EXPENSE, amount=""), [("amount", "notification_gap_amount")]),
+        (replace(EXPENSE, amount="0"), [("amount", "notification_gap_amount")]),
+        (replace(EXPENSE, amount="1.234"), [("amount", "error_amount_format")]),
+        (replace(EXPENSE, date_text="", occurred=None), [("date", "notification_gap_date")]),
+        (
+            replace(EXPENSE, date_text="20.11", occurred=None),
+            [("date", "notification_gap_date_format")],
+        ),
+        (replace(EXPENSE, occurred=date(2026, 11, 24)), [("date", "incoming_date")]),
+        (
+            replace(EXPENSE, occurred=date(2025, 12, 31)),
+            [
+                ("account", "notification_rule_error_account_date"),
+                ("category", "notification_rule_error_category_date"),
+            ],
+        ),
+        (replace(EXPENSE, time="25:00"), [("time", "crud_time_invalid")]),
+        (replace(EXPENSE, category="Income:Salary"), [("category", "notification_gap_category")]),
+        (
+            replace(EXCHANGE, destination=None),
+            [("destination", "notification_gap_account")],
+        ),
+        (
+            replace(EXCHANGE, destination="Assets:Cash", destination_amount=""),
+            [("destination", "transfer_accounts")],
+        ),
+        (
+            replace(EXCHANGE, destination_amount=""),
+            [("destination_amount", "notification_gap_amount")],
+        ),
+        (replace(EXPENSE, fee_enabled=True, fee="x"), [("fee", "error_amount_format")]),
+        (
+            replace(EXPENSE, fee_enabled=True, fee="5", fee_mode="deducted"),
+            [("fee", "commission_amount")],
+        ),
+        (
+            replace(EXPENSE, fee_enabled=True, fee="1", fee_category=None),
+            [("fee_category", "notification_gap_category")],
+        ),
+        (replace(EXCHANGE, fee_enabled=True, fee="5"), [("fee", "transfer_amount")]),
+        (
+            replace(EXCHANGE, fee_enabled=True, fee="1", fee_currency="GBP"),
+            [("fee_currency", "exchange_fee_invalid")],
+        ),
+    ],
+)
+def test_gaps_name_each_blocking_field(form: ReviewForm, expected: list[tuple[str, str]]) -> None:
+    assert _gaps(form) == expected
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {},
+        {"amount": "0"},
+        {"category": None},
+        {"account": None},
+        {"fee_enabled": True, "fee": "1"},
+        {"fee_enabled": True, "fee": "1", "fee_category": None},
+        {"fee_enabled": True, "fee": "5", "fee_mode": "deducted"},
+        {"occurred": date(2026, 11, 24)},
+        {"occurred": date(2025, 12, 31)},
+    ],
+)
+def test_gaps_agree_with_what_the_journal_refuses(tmp_path: Path, changes: dict) -> None:
+    async def scenario() -> None:
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), today=lambda: TODAY)
+        await journal.load()
+        await journal.create_account("Cash", "Cash", "EUR", "100", opened=OPENED)
+        await journal.create_category("Food", "Food", opened=OPENED)
+        form = replace(EXPENSE, **changes)
+        assert form.occurred is not None
+        gaps = review_gaps(form, journal.ledger, today=TODAY)
+        refused = False
+        try:
+            await journal.add_expense(
+                form.account or "",
+                form.category or "",
+                form.amount,
+                "",
+                form.occurred.isoformat(),
+                "",
+                f"{form.occurred.isoformat()}T{form.time}",
+                fee=form.fee if form.fee_enabled else "0",
+                fee_category=form.fee_category or "",
+                fee_mode=form.fee_mode,
+            )
+        except LedgerError:
+            refused = True
+        assert bool(gaps) is refused
+
+    asyncio.run(scenario())
+
+
+def test_arrival_time_only_stands_in_for_a_missing_time_on_the_arrival_date() -> None:
+    day = date(2026, 11, 20)
+    assert arrival_time(ARRIVED, day, None, "UTC") == "12:35"
+    assert arrival_time(ARRIVED, day, "09:00", "UTC") is None
+    assert arrival_time(ARRIVED, date(2026, 11, 19), None, "UTC") is None
+    assert arrival_time(ARRIVED, None, None, "UTC") is None
+    # The arrival date is judged in the display zone, not UTC.
+    assert arrival_time(ARRIVED, date(2026, 11, 21), None, "Pacific/Auckland") == "01:35"
+    assert arrival_time(ARRIVED, day, None, "Pacific/Auckland") is None
+
+
+def _walk(control: ft.Control):
+    yield control
+    content = getattr(control, "content", None)
+    if isinstance(content, ft.Control):
+        yield from _walk(content)
+    for child in getattr(control, "controls", None) or []:
+        yield from _walk(child)
+
+
+def _action(dialog: ft.AlertDialog, index: int = -1) -> ft.TextButton:
+    button = dialog.actions[index]
+    assert isinstance(button, ft.TextButton)
+    return button
+
+
+class Opened:
+    def __init__(self, view: FinanceView, page: MagicMock, journal: Journal, item_id: int):
+        self.view, self.page, self.journal, self.item_id = view, page, journal, item_id
+        self.dialog: ft.AlertDialog = page.show_dialog.call_args.args[0]
+
+    @property
+    def form(self) -> TransactionForm:
+        return transaction_form(self.dialog)
+
+    @property
+    def column(self) -> ft.Column:
+        content = self.dialog.content
+        assert isinstance(content, PopupMenuBackScope)
+        assert isinstance(content.content, ft.Column)
+        return content.content
+
+    def tagged[T: ft.Control](self, data: str, cls: type[T]) -> T:
+        found = next(item for item in _walk(self.column) if item.data == data)
+        assert isinstance(found, cls)
+        return found
+
+    @property
+    def summary(self) -> str | None:
+        strip = self.tagged("review_gaps", ft.Container)
+        if not strip.visible:
+            return None
+        assert isinstance(strip.content, ft.Row)
+        text = strip.content.controls[1]
+        assert isinstance(text, ft.Text)
+        return text.value
+
+    @property
+    def time_in_view(self) -> bool:
+        """The time inputs sit in the form itself rather than under Advanced."""
+        return self.form.when.time_controls in self.column.controls
+
+
+def _review(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    check: Callable[[Opened], Awaitable[None]],
+    **draft: object,
+) -> None:
+    async def scenario() -> None:
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), today=lambda: TODAY)
+        await journal.load()
+        await journal.create_account("Cash", "Cash", "EUR", "100", opened=EPOCH)
+        await journal.create_category("Food", "Food", opened=EPOCH)
+        page = MagicMock(spec=ft.Page)
+        page.platform = ft.PagePlatform.ANDROID
+        page.web = False
+        page.width = 390
+        monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+        monkeypatch.setattr(DateTimeFields, "page", property(lambda _: page))
+        monkeypatch.setattr(notification_import, "journal_identity", lambda _: "a" * 64)
+        monkeypatch.setattr(finance_ui, "journal_identity", lambda _: "a" * 64)
+        view = FinanceView()
+        view.journal = journal
+        view._refresh()
+        arrived = local_datetime(datetime.fromtimestamp(ARRIVED, UTC), view._effective_zone())
+        values: dict[str, object] = dict.fromkeys(
+            ("account", "destination", "destination_amount", "category", "payee", "description")
+        ) | {
+            "kind": "expense",
+            "amount": "5",
+            "currency": "EUR",
+            "date": "2026-11-18",
+            "time": None,
+            "errors": [],
+        }
+        values |= draft
+        if values["date"] == "arrival":
+            values["date"] = arrived.date().isoformat()
+        store = NotificationStore(tmp_path / "notifications.sqlite")
+        try:
+            store.set_mode("manual")
+            store.set_app_selected("example.app", True)
+            store.intake(
+                IncomingNotification("example.app", "key", ARRIVED, "v", "Example", "Paid"),
+                now=ARRIVED + 1,
+                source="manual",
+                evaluate=lambda _: Evaluation("pending", "Purchase", values),
+            )
+            item_id = store.items(("pending",))[0].id
+            store.bind_journal(item_id, "a" * 64)
+            review = NotificationReview(store, store.items(("pending",))[0])
+            view._transaction_dialog(journal, review=review)
+            await check(Opened(view, page, journal, item_id))
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
+
+
+def test_missing_fields_are_marked_and_clear_as_they_are_filled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def check(opened: Opened) -> None:
+        form = opened.form
+        assert form.account.error_text == "Choose an account"
+        assert form.category.error_text == "Choose a category"
+        assert form.when.clock.error == "Enter the time"
+        assert form.amount.error is None and form.when.occurred.error is None
+        assert form.description.error is None and form.payee.error is None
+        assert opened.summary == "Still to complete: Source account, Category, " + str(
+            form.when.clock.label
+        )
+        assert opened.time_in_view and not form.advanced.expanded
+
+        form.account.value = "Assets:Cash"
+        change(form.account)
+        assert form.account.error_text is None and form.category.error_text is not None
+        form.category.value = "Expenses:Food"
+        change(form.category)
+        assert form.category.error_text is None
+        form.when.clock.value = "09:15"
+        change(form.when.clock)
+        assert form.when.clock.error is None and opened.summary is None
+
+        form.amount.value = ""
+        change(form.amount)
+        assert form.amount.error == "Enter an amount above zero"
+        assert opened.summary is not None and "Amount" in opened.summary
+
+    _review(tmp_path, monkeypatch, check)
+
+
+def test_save_names_every_gap_at_once_and_writes_only_a_complete_form(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def check(opened: Opened) -> None:
+        before = len(opened.journal.ledger.transactions)
+        await click_async(_action(opened.dialog))
+        popup = opened.page.show_dialog.call_args.args[0]
+        assert popup is not opened.dialog and popup.title == "Complete these fields first"
+        assert isinstance(popup.content, ft.Column)
+        lines = [line.value for line in popup.content.controls if isinstance(line, ft.Text)]
+        assert len(lines) == 3
+        assert lines[0] == "• Source account: Choose an account"
+        assert len(opened.journal.ledger.transactions) == before
+        form = opened.form
+        click(_action(popup, 0))
+        opened.page.pop_dialog.assert_called_once_with()
+
+        form.account.value = "Assets:Cash"
+        change(form.account)
+        form.category.value = "Expenses:Food"
+        change(form.category)
+        form.when.clock.value = "09:15"
+        change(form.when.clock)
+        await click_async(_action(opened.dialog))
+        assert len(opened.journal.ledger.transactions) == before + 1
+
+    _review(tmp_path, monkeypatch, check)
+
+
+def test_missing_time_is_estimated_from_arrival_on_the_same_date(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def check(opened: Opened) -> None:
+        form = opened.form
+        arrived = local_datetime(
+            datetime.fromtimestamp(ARRIVED, UTC), opened.view._effective_zone()
+        )
+        assert form.when.clock.value == arrived.strftime("%H:%M")
+        assert form.when.clock.helper == "From the notification's arrival time"
+        assert form.when.clock.error is None
+        assert opened.time_in_view and not form.advanced.expanded
+        form.when.clock.value = "08:00"
+        change(form.when.clock)
+        assert form.when.clock.helper is None
+
+    _review(tmp_path, monkeypatch, check, date="arrival")
+
+
+def test_an_extracted_time_leaves_advanced_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def check(opened: Opened) -> None:
+        form = opened.form
+        assert form.when.clock.value == "10:00" and form.when.clock.helper is None
+        assert not opened.time_in_view and not form.advanced.expanded
+        assert opened.summary is None
+        # Clearing it inside Advanced opens that section when Save refuses.
+        form.when.clock.value = ""
+        change(form.when.clock)
+        await click_async(_action(opened.dialog))
+        assert form.advanced.expanded
+
+    _review(
+        tmp_path,
+        monkeypatch,
+        check,
+        time="10:00",
+        account="Assets:Cash",
+        category="Expenses:Food",
+    )
+
+
+@pytest.mark.parametrize(
+    "draft",
+    [{"fee": "1", "fee_mode": "added"}, {"payee": "Example shop"}],
+    ids=["fee", "payee"],
+)
+def test_values_filled_under_advanced_open_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, draft: dict[str, object]
+) -> None:
+    async def check(opened: Opened) -> None:
+        assert opened.form.advanced.expanded
+        assert not opened.tagged("fee_note", ft.Text).visible
+
+    _review(tmp_path, monkeypatch, check, time="10:00", **draft)
+
+
+def test_an_unreadable_fee_is_pointed_out_under_advanced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def check(opened: Opened) -> None:
+        assert opened.form.advanced.expanded
+        assert opened.tagged("fee_note", ft.Text).visible
+        assert opened.form.fee.error is None
+
+    _review(
+        tmp_path, monkeypatch, check, time="10:00", errors=[["fee", "Mapped value is missing."]]
+    )
+
+
+def test_an_undetected_type_is_marked_on_the_sign_selector(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def check(opened: Opened) -> None:
+        form = opened.form
+        assert form.sign.selected == []
+        assert form.sign.style is not None and form.sign.style.side is not None
+        assert form.sign_hint.value == "Choose the transaction type"
+        assert form.sign_hint.color == ft.Colors.ERROR
+        assert form.account.label == "Account"
+        assert opened.summary is not None and "Transaction type" in opened.summary
+
+        form.sign.selected = ["-"]
+        change(form.sign)
+        assert form.sign.style is not None and form.sign.style.side is None
+        assert form.sign.style.padding is not None
+        assert form.sign_hint.color is None
+        assert form.sign_hint.value != "Choose the transaction type"
+
+    _review(tmp_path, monkeypatch, check, kind=None)
+
+
+def test_picked_date_and_time_update_the_marks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def check(opened: Opened) -> None:
+        form = opened.form
+        assert form.when.occurred.error == "Enter the date"
+        row = form.when.controls[0]
+        assert isinstance(row, ft.Row)
+        calendar = row.controls[1]
+        assert isinstance(calendar, ft.IconButton) and calendar.on_click is not None
+        form.when.device_zone = "UTC"
+        cast(Callable[[], None], calendar.on_click)()
+        picker = opened.page.show_dialog.call_args.args[0]
+        picker.value = date(2026, 11, 18)
+        picker.on_change(MagicMock())
+        assert form.when.occurred.value == date_input(date(2026, 11, 18), "en")
+        assert form.when.occurred.error is None
+
+        form.when._pick_time()
+        picker = opened.page.show_dialog.call_args.args[0]
+        picker.value = time(7, 45)
+        cast(Callable[[], None], picker.on_change)()
+        assert form.when.clock.error is None
+
+    _review(tmp_path, monkeypatch, check, date=None)
+
+
+def test_ordinary_new_transaction_is_not_marked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def check(opened: Opened) -> None:
+        opened.view._transaction_dialog(opened.journal)
+        dialog = opened.page.show_dialog.call_args.args[0]
+        form = transaction_form(dialog)
+        assert form.account.error_text is None and form.category.error_text is None
+        assert form.amount.error is None and not form.advanced.expanded
+        assert isinstance(dialog.content, PopupMenuBackScope)
+        column = dialog.content.content
+        assert isinstance(column, ft.Column)
+        assert not any(item.data == "review_gaps" for item in _walk(column))
+        assert form.when.time_controls not in column.controls
+
+    _review(tmp_path, monkeypatch, check)
+
+
+def test_category_field_grows_to_fit_its_error_text() -> None:
+    dropdown = ft.Dropdown(options=[ft.DropdownOption(key="a")], expand=True)
+    anchor = CategoryMenuAnchor(dropdown)
+    closed = anchor.height
+    assert closed is not None
+    dropdown.error_text = "Choose a category"
+    anchor.before_update()
+    assert anchor.height is None
+    dropdown.error_text = None
+    anchor.before_update()
+    assert anchor.height == closed

@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.26\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-03 23:28+0200\n"
-"PO-Revision-Date: 2026-12-03 23:28+0200\n"
+"POT-Creation-Date: 2026-12-04 01:41+0200\n"
+"PO-Revision-Date: 2026-12-04 01:41+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -2525,7 +2525,46 @@ msgstr ""
 msgid "ui.notification_currency_mismatch"
 msgstr ""
 
-msgid "ui.notification_needs_attention"
+msgid "ui.notification_gap_summary"
+msgstr ""
+
+msgid "ui.notification_gap_title"
+msgstr ""
+
+msgid "ui.notification_gap_type_label"
+msgstr ""
+
+msgid "ui.notification_gap_type"
+msgstr ""
+
+msgid "ui.notification_gap_currency"
+msgstr ""
+
+msgid "ui.notification_gap_amount"
+msgstr ""
+
+msgid "ui.notification_gap_account"
+msgstr ""
+
+msgid "ui.notification_gap_account_currency"
+msgstr ""
+
+msgid "ui.notification_gap_category"
+msgstr ""
+
+msgid "ui.notification_gap_date"
+msgstr ""
+
+msgid "ui.notification_gap_date_format"
+msgstr ""
+
+msgid "ui.notification_gap_time"
+msgstr ""
+
+msgid "ui.notification_time_from_arrival"
+msgstr ""
+
+msgid "ui.notification_fee_unread"
 msgstr ""
 
 msgid "ui.notification_state_error"

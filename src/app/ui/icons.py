@@ -21,7 +21,7 @@ from app.icons import (
     normalize_generated_image,
     normalize_image,
 )
-from app.infrastructure.ai import MODELS, AIError, AIService, AISettings, Capability
+from app.infrastructure.ai import AIError, AIService, AISettings, Capability
 from app.infrastructure.icon_sources import search_icons
 from app.localization import translate
 from app.storage import StorageError
@@ -550,9 +550,8 @@ class IconPicker(ft.AlertDialog):
             return
         try:
             settings = self.ai_settings()
-            selection = await settings.selection(Capability.GENERATE)
-            models = MODELS[Capability.GENERATE]
-            model = next((item for item in models if item.id == selection), None)
+            model = await settings.selected_model(Capability.GENERATE)
+            models = settings.models(Capability.GENERATE)
             if model is not None:
                 has_key = await settings.has_key(model.provider)
                 hint = "" if has_key else "icon_ai_key_hint"

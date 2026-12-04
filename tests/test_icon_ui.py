@@ -37,6 +37,7 @@ from app.infrastructure.ai import (
     AISettings,
     Capability,
     GeneratedImage,
+    Model,
     Provider,
 )
 from app.infrastructure.icon_sources import bundled_icons
@@ -1462,6 +1463,37 @@ def test_ai_picker_requires_key_and_valid_model(
         await settings.remove_key(Provider.OPENAI)
         await picker._load_ai()
         assert not picker.ai_section.visible and "API key" in picker.ai_hint.value
+        session.page.pop_dialog()
+
+    asyncio.run(scenario())
+
+
+def test_ai_picker_uses_saved_discovered_model_after_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        session, _view, _journal = await finance_session(tmp_path, monkeypatch)
+        preferences = DesktopPreferences(tmp_path / "ai.json")
+        credentials = FakeCredentials()
+        settings = AISettings(preferences, credentials)
+        await settings.save_key(Provider.OPENAI, "test-key")
+        discovered = Model(Provider.OPENAI, "gpt-image-2.6-sunburst")
+        settings.register_models(
+            Provider.OPENAI,
+            {
+                capability: (discovered,) if capability == Capability.GENERATE else ()
+                for capability in Capability
+            },
+        )
+        await settings.select(Capability.GENERATE, discovered.id)
+
+        restarted = AISettings(preferences, credentials)
+        picker = IconPicker(session.page, "en", asset(), AsyncMock(), ai_settings=lambda: restarted)
+        show_dialog(session.page, picker)
+        assert picker.ai_load_task is not None
+        await asyncio.wrap_future(picker.ai_load_task)
+        assert picker.ai_section.visible
+        assert not picker.ai_hint.visible
         session.page.pop_dialog()
 
     asyncio.run(scenario())

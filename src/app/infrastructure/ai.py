@@ -179,6 +179,28 @@ class AISettings:
             raise AIError("ai_settings_error")
         return value
 
+    def _model_for_id(self, capability: Capability, model_id: str) -> Model | None:
+        model = next((model for model in self.models(capability) if model.id == model_id), None)
+        if model is not None:
+            return model
+        provider_name, separator, name = model_id.partition(":")
+        try:
+            provider = Provider(provider_name)
+        except ValueError:
+            return None
+        if (
+            separator
+            and name
+            and len(name) <= 256
+            and all(char.isalnum() or char in ".:_/-" for char in name)
+        ):
+            return Model(provider, name)
+        return None
+
+    async def selected_model(self, capability: Capability) -> Model | None:
+        model_id = await self.selection(capability)
+        return self._model_for_id(capability, model_id) if model_id else None
+
     async def select(self, capability: Capability, model_id: str) -> None:
         if model_id and not any(m.id == model_id for m in self.models(capability)):
             raise AIError("ai_model_unavailable")
@@ -223,21 +245,7 @@ class AISettings:
         model_id = await self.selection(capability)
         if not model_id:
             raise AIError("ai_unconfigured")
-        model = next((model for model in self.models(capability) if model.id == model_id), None)
-        if model is None:
-            provider_name, separator, name = model_id.partition(":")
-            try:
-                provider = Provider(provider_name)
-            except ValueError:
-                provider = None
-            if (
-                provider is not None
-                and separator
-                and name
-                and len(name) <= 256
-                and all(char.isalnum() or char in ".:_/-" for char in name)
-            ):
-                model = Model(provider, name)
+        model = self._model_for_id(capability, model_id)
         if model is None:
             raise AIError("ai_model_unavailable")
         try:

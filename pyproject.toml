@@ -41,6 +41,7 @@ dev = [
     "playwright>=1.56,<2",
     "telethon>=1.40,<2",
     "py-spy>=0.4.4",
+    "pytest-xdist>=3.6,<4",
 ]
 
 [tool.ruff]

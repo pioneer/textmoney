@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
@@ -592,8 +593,12 @@ class AIService:
         """Request JSON and validate locally. Validators must raise ValueError on invalid data."""
         instructions = f"{prompt}\nReturn only JSON matching this schema:\n{json.dumps(schema)}"
         text = await self.understand_image(image, media_type, instructions)
+        # Image requests use no provider JSON mode, and models often fence their JSON.
+        fenced = re.fullmatch(
+            r"```(?:json)?\s*(.*?)\s*```", text.strip(), re.DOTALL | re.IGNORECASE
+        )
         try:
-            return validate(json.loads(text))
+            return validate(json.loads(fenced[1] if fenced else text))
         except ValueError:
             raise AIError("invalid_structured_output") from None
 

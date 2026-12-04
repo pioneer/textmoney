@@ -569,3 +569,43 @@ def test_structured_response_validates_and_rejects_bad_inputs_before_network(tmp
             )
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        ('```json\n{"color": "red"}\n```', "red"),
+        ('  ```\n{"color": "red"}\n```\n', "red"),
+        ('Here it is:\n```json\n{"color": "red"}\n```', None),
+        ('```json\n{"color": "red"}\n```\n```json\n{"color": "blue"}\n```', None),
+    ],
+)
+def test_structured_image_reply_may_be_wrapped_in_one_code_fence(
+    tmp_path, reply: str, expected: str | None
+) -> None:
+    settings = AISettings(DesktopPreferences(tmp_path / "ai.json"), FakeCredentials())
+    output = BytesIO()
+    Image.new("RGB", (8, 8), "red").save(output, format="PNG")
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"content": [{"type": "text", "text": reply}]})
+
+    def color(value: object) -> str:
+        if not isinstance(value, dict) or not isinstance(value.get("color"), str):
+            raise ValueError
+        return value["color"]
+
+    async def exercise() -> None:
+        await settings.select(Capability.UNDERSTAND, "anthropic:claude-sonnet-5-5")
+        await settings.save_key(Provider.ANTHROPIC, "test-key")
+        service = AIService(settings, transport=httpx.MockTransport(handle))
+        request = service.understand_structured(
+            output.getvalue(), "image/png", "Color?", schema={}, validate=color
+        )
+        if expected is None:
+            with pytest.raises(AIError, match="invalid_structured_output"):
+                await request
+        else:
+            assert await request == expected
+
+    asyncio.run(exercise())

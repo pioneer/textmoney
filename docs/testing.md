@@ -94,6 +94,13 @@ and budgets to make the views scrollable. Check both wide and compact layouts:
 - Exercise a local midnight/month boundary: current-date balances, Home budgets
   and current-period reports must still update. Preserve an explicitly selected
   report period.
+- Scroll one page partway down, then open another from the bottom bar, More, the
+  rail, a link, Back and Forward. Each page must start at its top, including
+  Transactions opened from the notification inbox or its settings.
+- On a physical Android device, force-stop the app, then use **Import settings**
+  in the notification inbox. The settings section must appear without a pause
+  while installed apps load. Open **Apps to monitor**: icons fill in, and
+  searching and scrolling stay responsive.
 
 Linux browser checks at 390 and 1,366 pixels verified stable transaction and
 budget scroll offsets over repeated polls and budget-limit changes. Browser

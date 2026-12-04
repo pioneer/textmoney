@@ -12,8 +12,11 @@ import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.service.notification.StatusBarNotification;
+import android.util.Log;
 
 import java.nio.charset.StandardCharsets;
 import java.io.ByteArrayOutputStream;
@@ -28,6 +31,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import io.flutter.embedding.engine.plugins.FlutterPlugin;
 import io.flutter.plugin.common.MethodCall;
@@ -36,12 +41,16 @@ import io.flutter.plugin.common.MethodChannel;
 public final class NotificationBridgePlugin
         implements FlutterPlugin, MethodChannel.MethodCallHandler {
     private static final String CHANNEL = "com.pioneer.textmoney/notifications";
+    private static final String TAG = "NotificationBridge";
+    private static final int ICON_PIXELS = 96;
     private Context context;
     private MethodChannel channel;
+    private ExecutorService background;
 
     @Override
     public void onAttachedToEngine(FlutterPluginBinding binding) {
         context = binding.getApplicationContext();
+        background = Executors.newSingleThreadExecutor();
         channel = new MethodChannel(binding.getBinaryMessenger(), CHANNEL);
         channel.setMethodCallHandler(this);
     }
@@ -51,6 +60,8 @@ public final class NotificationBridgePlugin
         channel.setMethodCallHandler(null);
         channel = null;
         context = null;
+        background.shutdown();
+        background = null;
     }
 
     private boolean hasAccess() {
@@ -137,6 +148,22 @@ public final class NotificationBridgePlugin
             }
             icons.add((String) value);
         }
+        Context application = context;
+        Handler main = new Handler(Looper.getMainLooper());
+        // Reading every app's label and icon is slow enough to freeze the interface.
+        background.execute(() -> {
+            try {
+                List<Map<String, Object>> apps = launcherApps(application, icons);
+                main.post(() -> result.success(apps));
+            } catch (RuntimeException error) {
+                Log.e(TAG, "Could not list installed apps.", error);
+                main.post(() -> result.error(
+                        "apps_unavailable", "Installed apps are unavailable.", null));
+            }
+        });
+    }
+
+    private static List<Map<String, Object>> launcherApps(Context context, Set<String> icons) {
         PackageManager manager = context.getPackageManager();
         Intent launcher = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
         List<ResolveInfo> activities = manager.queryIntentActivities(launcher, 0);
@@ -150,9 +177,10 @@ public final class NotificationBridgePlugin
             app.put("name", activity.loadLabel(manager).toString());
             Drawable icon = icons.contains(id) ? activity.loadIcon(manager) : null;
             if (icon != null) {
-                Bitmap bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888);
+                Bitmap bitmap =
+                        Bitmap.createBitmap(ICON_PIXELS, ICON_PIXELS, Bitmap.Config.ARGB_8888);
                 Canvas canvas = new Canvas(bitmap);
-                icon.setBounds(0, 0, 48, 48);
+                icon.setBounds(0, 0, ICON_PIXELS, ICON_PIXELS);
                 icon.draw(canvas);
                 ByteArrayOutputStream output = new ByteArrayOutputStream();
                 if (bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
@@ -165,7 +193,7 @@ public final class NotificationBridgePlugin
             apps.add(app);
         }
         Collections.sort(apps, Comparator.comparing(app -> app.get("name").toString()));
-        result.success(apps);
+        return apps;
     }
 
     private void active(MethodCall call, MethodChannel.Result result) {

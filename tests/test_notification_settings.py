@@ -4,7 +4,7 @@ from collections.abc import Callable
 from contextlib import closing
 from datetime import date
 from pathlib import Path
-from typing import cast
+from typing import Literal, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
@@ -74,12 +74,12 @@ def test_settings_manual_setup_never_reads_notifications(tmp_path: Path) -> None
         assert panel.apps_dialog is not None and panel.apps_dialog.scrollable
         assert len(panel.app_list.controls) == 2
         row, tile, checkbox = panel.app_rows["bank.app"]
-        assert row.content is tile and tile.leading is checkbox and tile.toggle_inputs
+        assert row.content is tile and tile.trailing is checkbox and tile.toggle_inputs
         _toggle_app(panel, "bank.app", True)
         assert store.selected_apps() == ("bank.app",)
         assert panel.app_rows["bank.app"][0] is row
-        heading = panel.rules.controls[0]
-        assert isinstance(heading, ft.Text) and heading.value == "Bank"
+        _icon, name = _heading(panel)
+        assert name.value == "Bank"
         asyncio.run(panel._enable(MagicMock()))
         assert store.mode() == "manual"
         asyncio.run(panel._disable(MagicMock()))
@@ -94,12 +94,150 @@ def test_inbox_status_refresh_does_not_reload_known_app_icons(tmp_path: Path) ->
         store.set_app_selected("bank.app", True)
         panel, bridge = _panel(store)
         panel.apps = (NotificationApp("bank.app", "Bank", b"png"),)
-        panel.icon_apps = frozenset({"bank.app"})
+        panel.icons = {"bank.app": b"png"}
 
         asyncio.run(panel.load_status())
 
         bridge.status.assert_awaited_once()
         bridge.apps.assert_not_awaited()
+
+
+def _heading(panel: NotificationSettingsPanel) -> tuple[ft.Control, ft.Text]:
+    heading = panel.rules.controls[0]
+    assert isinstance(heading, ft.Row)
+    icon, name = heading.controls
+    assert isinstance(name, ft.Text)
+    return icon, name
+
+
+def _row_icon(panel: NotificationSettingsPanel, app_id: str) -> ft.Control:
+    slot = panel.app_rows[app_id][1].leading
+    assert isinstance(slot, ft.Container) and slot.content is not None
+    return slot.content
+
+
+def test_selected_and_listed_apps_show_their_android_icons(tmp_path: Path) -> None:
+    icons = {"bank.app": b"bank-png", "other.app": b"other-png"}
+    names = {"bank.app": "Bank", "other.app": "Other", "plain.app": "Plain"}
+
+    async def apps(requested: tuple[str, ...] = ()) -> tuple[NotificationApp, ...]:
+        return tuple(
+            NotificationApp(app_id, name, icons.get(app_id) if app_id in requested else None)
+            for app_id, name in names.items()
+        )
+
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        panel, bridge = _panel(store)
+        bridge.apps = AsyncMock(side_effect=apps)
+        asyncio.run(panel.load())
+        icon, _name = _heading(panel)
+        assert isinstance(icon, ft.Image) and icon.src == b"bank-png"
+
+        click(panel.choose_apps)
+        cast(MagicMock, panel.page.run_task).assert_called_once_with(panel.load_listed_icons)
+        assert isinstance(_row_icon(panel, "other.app"), ft.Icon)
+        bridge.apps.reset_mock()
+        asyncio.run(panel.load_listed_icons())
+        bridge.apps.assert_awaited_once_with(("other.app", "plain.app"))
+        shown = _row_icon(panel, "other.app")
+        assert isinstance(shown, ft.Image) and shown.src == b"other-png"
+        assert isinstance(_row_icon(panel, "bank.app"), ft.Image)
+        # An app without an icon keeps the generic mark and is not requested again.
+        assert isinstance(_row_icon(panel, "plain.app"), ft.Icon)
+        assert {app.id: app.icon for app in panel.apps} == {**icons, "plain.app": None}
+
+        cast(MagicMock, panel.page.run_task).reset_mock()
+        bridge.apps.reset_mock()
+        panel.search.value = "other"
+        assert panel.search.on_change is not None
+        cast(Callable[[ft.Event[ft.TextField]], None], panel.search.on_change)(
+            ft.Event(name="change", control=panel.search)
+        )
+        asyncio.run(panel.load_listed_icons())
+        cast(MagicMock, panel.page.run_task).assert_not_called()
+        bridge.apps.assert_not_awaited()
+        assert _row_icon(panel, "other.app") is shown
+
+        _toggle_app(panel, "other.app", True)
+        assert [
+            control.controls[0].src
+            for control in panel.rules.controls
+            if isinstance(control, ft.Row) and isinstance(control.controls[0], ft.Image)
+        ] == [b"bank-png", b"other-png"]
+
+
+def test_app_picker_reports_icon_failure_without_losing_the_list(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        panel, bridge = _panel(store)
+        asyncio.run(panel.load())
+        click(panel.choose_apps)
+        bridge.apps = AsyncMock(side_effect=NotificationBridgeError("apps_unavailable"))
+        asyncio.run(panel.load_listed_icons())
+        assert panel.app_status.visible
+        assert panel.app_status.value == "notification_settings_bridge_error"
+        assert panel.notice is None and not panel.icons_loading
+        assert len(panel.app_list.controls) == 2 and not panel.app_rows["bank.app"][2].disabled
+        assert "apps_unavailable" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("action", "enabled", "badge", "action_icon", "state", "state_icon", "state_color"),
+    [
+        (
+            "suggest",
+            True,
+            ft.Colors.TERTIARY_CONTAINER,
+            ft.Icons.POST_ADD,
+            "notification_settings_rule_enabled",
+            ft.Icons.CHECK_CIRCLE,
+            ft.Colors.PRIMARY,
+        ),
+        (
+            "ignore",
+            False,
+            ft.Colors.ERROR_CONTAINER,
+            ft.Icons.NOTIFICATIONS_OFF,
+            "notification_settings_rule_disabled",
+            ft.Icons.PAUSE_CIRCLE,
+            ft.Colors.OUTLINE,
+        ),
+    ],
+)
+def test_rule_card_color_codes_action_and_state(
+    tmp_path: Path,
+    action: Literal["suggest", "ignore"],
+    enabled: bool,
+    badge: ft.Colors,
+    action_icon: ft.IconData,
+    state: str,
+    state_icon: ft.IconData,
+    state_color: ft.Colors,
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        store.save_rule(
+            "rule",
+            Rule("Name", "bank.app", action, body=Pattern("Paid"), enabled=enabled),
+        )
+        panel, _bridge = _panel(store)
+        card = panel.rules.controls[1]
+        assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
+        title, traits = card.content.controls[:2]
+        assert isinstance(title, ft.Text) and title.weight == ft.FontWeight.BOLD
+        assert isinstance(traits, ft.Row) and traits.wrap
+        pill, status = traits.controls
+        assert isinstance(pill, ft.Container) and pill.bgcolor == badge
+        assert pill.on_click is None and isinstance(pill.content, ft.Row)
+        icon, label = pill.content.controls
+        assert isinstance(icon, ft.Icon) and icon.icon == action_icon
+        assert isinstance(label, ft.Text) and label.value == f"notification_rule_{action}"
+        assert isinstance(status, ft.Row)
+        icon, label = status.controls
+        assert isinstance(icon, ft.Icon) and icon.icon == state_icon and icon.color == state_color
+        assert isinstance(label, ft.Text) and label.value == state and label.color == state_color
 
 
 @pytest.mark.parametrize("count", [0, 1, 4])

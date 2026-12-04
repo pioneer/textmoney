@@ -46,6 +46,8 @@ def test_desktop_history_shortcuts_preserve_modal_and_history(
         session = keyboard_session(platform)
         session.page.width = 1200
         monkeypatch.setattr(FinanceView, "page", property(lambda _: session.page))
+        # This session's loop closes before a queued scroll could run.
+        monkeypatch.setattr(FinanceView, "_start_visit_at_top", lambda _: None)
         view = FinanceView()
         view.startup_complete = True
         view.desktop_navigation = True

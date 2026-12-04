@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import cast
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 import flet as ft
 import msgpack
@@ -996,6 +996,8 @@ def test_remounted_navigation_controls_dispatch_in_a_flet_session(
         session.page.platform = ft.PagePlatform.ANDROID
         msgpack.packb(session.get_page_patch(), default=encode)
         monkeypatch.setattr(FinanceView, "did_mount", lambda _: None)
+        # This session's loop closes before a queued scroll could run.
+        monkeypatch.setattr(FinanceView, "_start_visit_at_top", lambda _: None)
         view = FinanceView()
         view.startup_complete = True
         session.page.add(view)
@@ -1157,7 +1159,7 @@ def test_budget_report_opens_from_navigation_and_returns_without_losing_state(
     else:
         view.nav_rail.selected_index = 2
         view._rail_changed(MagicMock(control=view.nav_rail))
-    page.run_task.assert_called_once_with(budgets.refresh)
+    assert page.run_task.call_args_list == [call(budgets.refresh), call(view._scroll_to_top)]
     for resized_width in (width, 800, 390, 1366, 599, 600):
         page.width = resized_width
         view._apply_layout(resized_width)
@@ -1339,3 +1341,42 @@ def test_screen_clearance_updates_on_resize_and_does_not_accumulate(
             assert view.screen_host.padding == expected
             view._refresh()
             assert view.screen_host.padding == expected
+
+
+def test_every_new_visit_starts_at_the_top_of_the_shared_scroll_view(
+    navigation: tuple[FinanceView, MagicMock], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    view, page = navigation
+    page.width = 390
+    view.notification_supported = view.notification_opted_in = True
+    view.startup_complete = True
+
+    def scrolls() -> int:
+        count = page.run_task.call_args_list.count(call(view._scroll_to_top))
+        page.run_task.reset_mock()
+        return count
+
+    view._navigate("settings")
+    assert scrolls() == 1
+    click(view.bottom_buttons[1])
+    assert view.current_screen == "transactions" and scrolls() == 1
+    click(view.bottom_buttons[1])
+    assert scrolls() == 0
+    # The inbox shares the Operations screen but is a different page.
+    view._navigate("transactions", notification_inbox=True)
+    assert scrolls() == 1
+    click(view.bottom_buttons[1])
+    assert not view.notification_inbox_open and scrolls() == 1
+    assert view._back() and scrolls() == 1
+    assert view._forward() and scrolls() == 1
+
+    scroll = AsyncMock()
+    monkeypatch.setattr(view.body, "scroll_to", scroll)
+    asyncio.run(view._scroll_to_top())
+    scroll.assert_awaited_once_with(offset=0, duration=0)
+    error = MagicMock()
+    monkeypatch.setattr(view, "_error", error)
+    failure = RuntimeError("Synthetic scroll failure")
+    scroll.side_effect = failure
+    asyncio.run(view._scroll_to_top())
+    error.assert_called_once_with(failure, notify=True)

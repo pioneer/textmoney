@@ -4,11 +4,13 @@ import logging
 import sqlite3
 import time
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import date
 
 import flet as ft
 
 from app.domain.ledger import Ledger
+from app.domain.notification_rules import Rule
 from app.infrastructure.notification_import import (
     open_notification_access_settings,
     set_manual_monitoring,
@@ -25,6 +27,64 @@ from app.ui.dialogs import show_dialog
 from app.ui.notification_rules import AIStarter, NotificationRuleEditor
 
 logger = logging.getLogger(__name__)
+
+
+def _app_icon(icon: bytes | None, size: int) -> ft.Control:
+    """The app's Android launcher icon, or a generic mark when none is available."""
+    if icon is None:
+        return ft.Icon(ft.Icons.APPS, size=size, color=ft.Colors.ON_SURFACE_VARIANT)
+    return ft.Image(
+        src=icon,
+        width=size,
+        height=size,
+        border_radius=size // 5,
+        gapless_playback=True,
+        exclude_from_semantics=True,
+    )
+
+
+def _rule_traits(rule: Rule, translate: Callable[..., str]) -> ft.Row:
+    """A rule's action as a filled badge, beside its enabled state as a colored mark."""
+    if rule.action == "ignore":
+        action_icon = ft.Icons.NOTIFICATIONS_OFF
+        background, foreground = ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER
+    else:
+        action_icon = ft.Icons.POST_ADD
+        background, foreground = ft.Colors.TERTIARY_CONTAINER, ft.Colors.ON_TERTIARY_CONTAINER
+    if rule.enabled:
+        state, state_icon = "notification_settings_rule_enabled", ft.Icons.CHECK_CIRCLE
+        state_color = ft.Colors.PRIMARY
+    else:
+        state, state_icon = "notification_settings_rule_disabled", ft.Icons.PAUSE_CIRCLE
+        state_color = ft.Colors.OUTLINE
+
+    def mark(icon: ft.IconData, label: str, color: ft.ColorValue) -> ft.Row:
+        return ft.Row(
+            [
+                ft.Icon(icon, size=16, color=color),
+                ft.Text(label, size=12, weight=ft.FontWeight.W_600, color=color),
+            ],
+            tight=True,
+            spacing=4,
+        )
+
+    return ft.Row(
+        [
+            ft.Container(
+                content=mark(
+                    action_icon, translate(f"notification_rule_{rule.action}"), foreground
+                ),
+                bgcolor=background,
+                border_radius=12,
+                padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+            ),
+            mark(state_icon, translate(state), state_color),
+        ],
+        wrap=True,
+        spacing=12,
+        run_spacing=6,
+        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+    )
 
 
 class NotificationSettingsPanel:
@@ -55,7 +115,11 @@ class NotificationSettingsPanel:
         self.now = now
         self.busy = False
         self.apps: tuple[NotificationApp, ...] = ()
-        self.icon_apps: frozenset[str] = frozenset()
+        # Every app whose icon has been requested; None means Android supplied none.
+        self.icons: dict[str, bytes | None] = {}
+        self.icons_loading = False
+        self.icons_failed = False
+        self.listed_apps: tuple[str, ...] = ()
         self.access: NotificationAccess | None = None
         self.notice: str | None = None
         self.help = ft.Text()
@@ -81,7 +145,7 @@ class NotificationSettingsPanel:
         self.app_status: ft.Text
         self.app_rows: dict[str, tuple[ft.MergeSemantics, ft.ListTile, ft.Checkbox]] = {}
         self.rules_heading = ft.Text(size=18)
-        self.rules = ft.Column(spacing=8)
+        self.rules = ft.Column(spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
         self.clear = ft.TextButton(on_click=self._confirm_clear)
         self.reset = ft.TextButton(on_click=self._confirm_reset)
         self.control = ft.Column(
@@ -169,7 +233,15 @@ class NotificationSettingsPanel:
         self._render_apps(names, selected)
         controls: list[ft.Control] = []
         for app_id in sorted(selected, key=lambda value: (names[value].casefold(), value)):
-            controls.append(ft.Text(names[app_id], weight=ft.FontWeight.W_600))
+            controls.append(
+                ft.Row(
+                    [
+                        _app_icon(self.icons.get(app_id), 32),
+                        ft.Text(names[app_id], weight=ft.FontWeight.W_600, expand=True),
+                    ],
+                    spacing=10,
+                )
+            )
             for position, entry in enumerate(self.store.rules(app_id), start=1):
                 actions = ft.Row(
                     [
@@ -206,23 +278,10 @@ class NotificationSettingsPanel:
                             [
                                 ft.Text(
                                     f"{position}. {entry.rule.name}",
-                                    weight=ft.FontWeight.W_500,
+                                    weight=ft.FontWeight.BOLD,
                                     selectable=True,
                                 ),
-                                ft.Row(
-                                    [
-                                        ft.Text(self.tr(f"notification_rule_{entry.rule.action}")),
-                                        ft.Text(
-                                            self.tr(
-                                                "notification_settings_rule_enabled"
-                                                if entry.rule.enabled
-                                                else "notification_settings_rule_disabled"
-                                            )
-                                        ),
-                                    ],
-                                    wrap=True,
-                                    spacing=8,
-                                ),
+                                _rule_traits(entry.rule, self.tr),
                                 actions,
                             ],
                             spacing=8,
@@ -266,25 +325,47 @@ class NotificationSettingsPanel:
             self.render()
             self.on_changed()
 
+    async def _read_apps(self, icons: tuple[str, ...]) -> None:
+        """Read the installed apps, requesting some icons and keeping those already read."""
+        apps = await self.bridge.apps(icons)
+        found = {app.id: app.icon for app in apps}
+        self.icons.update((app_id, found.get(app_id)) for app_id in icons)
+        self.apps = tuple(replace(app, icon=self.icons.get(app.id)) for app in apps)
+
     async def load(self) -> None:
         async def action() -> None:
             self.access = await self.bridge.status()
-            selected = self.store.selected_apps()
-            self.apps = await self.bridge.apps(selected)
-            self.icon_apps = frozenset(selected)
+            await self._read_apps(self.store.selected_apps())
 
         await self._run(action)
 
     async def load_status(self) -> None:
         async def action() -> None:
             self.access = await self.bridge.status()
-            selected = set(self.store.selected_apps())
-            if selected - self.icon_apps or not self.apps:
-                selected_apps = self.store.selected_apps()
-                self.apps = await self.bridge.apps(selected_apps)
-                self.icon_apps = frozenset(selected_apps)
+            selected = self.store.selected_apps()
+            if set(selected) - self.icons.keys() or not self.apps:
+                await self._read_apps(selected)
 
         await self._run(action)
+
+    async def load_listed_icons(self) -> None:
+        """Fill in the icons of the apps the open picker lists, including later searches."""
+        if self.icons_loading:
+            return
+        self.icons_loading = True
+        try:
+            while self.apps_dialog is not None:
+                missing = tuple(app for app in self.listed_apps if app not in self.icons)
+                if not missing:
+                    break
+                await self._read_apps(missing)
+                self.render()
+        except NotificationBridgeError as exc:
+            logger.warning("Notification app icons failed (code=%s)", exc.code)
+            self.icons_failed = True
+            self.render()
+        finally:
+            self.icons_loading = False
 
     async def _refresh(self, event: ft.Event) -> None:
         await self.load()
@@ -323,6 +404,7 @@ class NotificationSettingsPanel:
             self.apps_dialog = None
             self.app_list.controls.clear()
             self.app_rows.clear()
+            self.listed_apps = ()
 
         dialog = ft.AlertDialog(
             modal=True,
@@ -334,8 +416,10 @@ class NotificationSettingsPanel:
             on_dismiss=dismissed,
         )
         self.apps_dialog = dialog
+        self.icons_failed = False
         self.render()
         show_dialog(self.page, dialog)
+        self.page.run_task(self.load_listed_icons)
 
     def _app_names(self, selected: set[str]) -> dict[str, str]:
         names = {app.id: app.name for app in self.apps}
@@ -347,18 +431,23 @@ class NotificationSettingsPanel:
         if dialog is None:
             return
         self.search.disabled = self.busy
-        self.app_status.value = self.tr(self.notice) if self.notice else ""
-        self.app_status.visible = bool(self.notice)
+        notice = self.notice or (
+            "notification_settings_bridge_error" if self.icons_failed else None
+        )
+        self.app_status.value = self.tr(notice) if notice else ""
+        self.app_status.visible = bool(notice)
         query = (self.search.value or "").strip().casefold()
         matching = [
             app_id for app_id, name in names.items() if query in f"{name} {app_id}".casefold()
         ]
+        self.listed_apps = tuple(matching[:100])
         controls: list[ft.Control] = []
-        for app_id in matching[:100]:
+        for app_id in self.listed_apps:
             if app_id not in self.app_rows:
                 checkbox = ft.Checkbox(data=app_id, on_change=self._app_changed)
                 tile = ft.ListTile(
-                    leading=checkbox,
+                    leading=ft.Container(width=36, height=36, alignment=ft.Alignment.CENTER),
+                    trailing=checkbox,
                     toggle_inputs=True,
                     content_padding=0,
                     shape=ft.RoundedRectangleBorder(radius=8),
@@ -368,6 +457,13 @@ class NotificationSettingsPanel:
             name = names[app_id]
             tile.title = name
             tile.subtitle = app_id if name != app_id else None
+            slot = tile.leading
+            assert isinstance(slot, ft.Container)
+            icon = self.icons.get(app_id)
+            # Rebuild only on change, so searching does not resend every image.
+            if slot.content is None or slot.data != icon:
+                slot.data = icon
+                slot.content = _app_icon(icon, 36)
             tile.disabled = checkbox.disabled = self.busy
             checkbox.value = app_id in selected
             controls.append(row)
@@ -382,7 +478,10 @@ class NotificationSettingsPanel:
     def _search_changed(self, event: ft.Event) -> None:
         if self.apps_dialog is not None and self.apps_dialog.open and event.control is self.search:
             selected = set(self.store.selected_apps())
+            self.icons_failed = False
             self._render_apps(self._app_names(selected), selected)
+            if any(app not in self.icons for app in self.listed_apps):
+                self.page.run_task(self.load_listed_icons)
 
     def _app_changed(self, event: ft.Event[ft.Checkbox]) -> None:
         if self.busy or self.apps_dialog is None or not self.apps_dialog.open:

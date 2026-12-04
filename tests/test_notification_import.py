@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import call as mock_call
 
 import flet as ft
 import pytest
@@ -248,10 +249,7 @@ def test_android_notification_composition_navigation_and_badge(
     scroll = AsyncMock()
     monkeypatch.setattr(view.body, "scroll_to", scroll)
     asyncio.run(view._reveal_notification_settings(MagicMock(control=view.notification_section)))
-    scroll.assert_awaited_once_with(
-        scroll_key=view.notification_section.key,
-        duration=view.reveal_duration,
-    )
+    scroll.assert_awaited_once_with(scroll_key=view.notification_section.key, duration=0)
     assert not view.notification_settings_reveal
     for label in ("nav_transactions", "notification_inbox_title", "notification_inbox_check"):
         assert view.tr(label) in view.notification_settings.help.value
@@ -262,8 +260,8 @@ def test_android_notification_composition_navigation_and_badge(
     assert view.current_screen == "transactions"
     assert not view.notification_inbox_open
     assert view.notification_import_button.content == view.tr("notification_inbox_title")
-    page.run_task.assert_called_once_with(view._scroll_notification_transactions_top)
-    asyncio.run(view._scroll_notification_transactions_top())
+    page.run_task.assert_called_once_with(view._scroll_to_top)
+    asyncio.run(view._scroll_to_top())
     scroll.assert_awaited_once_with(offset=0, duration=0)
     assert view._back() and view.current_screen == "settings"
     native.call.assert_awaited_once_with("storage_dir")
@@ -314,7 +312,10 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
         view._navigate("transactions")
         page.run_task.reset_mock()
         view._open_notification_inbox(MagicMock())
-        page.run_task.assert_called_once_with(panel.load_status)
+        assert page.run_task.call_args_list == [
+            mock_call(view._scroll_to_top),
+            mock_call(panel.load_status),
+        ]
         inbox.render()
         assert inbox.access_status.value == view.tr("notification_settings_access_unknown")
         asyncio.run(panel.load())
@@ -353,7 +354,10 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
         assert view._back()
         page.run_task.reset_mock()
         assert view._forward()
-        page.run_task.assert_called_once_with(panel.load_status)
+        assert page.run_task.call_args_list == [
+            mock_call(view._scroll_to_top),
+            mock_call(panel.load_status),
+        ]
         assert all(call.args[0] != "active" for call in native.call.await_args_list)
     finally:
         store.close()

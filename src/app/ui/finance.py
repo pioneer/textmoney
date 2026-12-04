@@ -4140,16 +4140,6 @@ class FinanceView(ft.Row):
 
     def _notification_open_transactions(self) -> None:
         self._navigate("transactions")
-        self.page.run_task(self._scroll_notification_transactions_top)
-
-    async def _scroll_notification_transactions_top(self) -> None:
-        if self.current_screen != "transactions":
-            return
-        try:
-            await self.body.scroll_to(offset=0, duration=0)
-        except Exception as exc:
-            self._error(exc, notify=True)
-            self.page.update()
 
     async def _reveal_notification_settings(
         self, event: ft.LayoutSizeChangeEvent[ft.LayoutControl]
@@ -4167,10 +4157,8 @@ class FinanceView(ft.Row):
             return
         self.notification_settings_reveal = False
         try:
-            await self.body.scroll_to(
-                scroll_key=self.notification_section.key,
-                duration=self.reveal_duration,
-            )
+            # The link opens the section itself, so jump there without an animation.
+            await self.body.scroll_to(scroll_key=self.notification_section.key, duration=0)
         except Exception as exc:
             self._error(exc, notify=True)
             self.page.update()
@@ -8553,6 +8541,7 @@ class FinanceView(ft.Row):
             self.operations.restore(visit.operations)
             self._refresh()
         self._show_screen(visit.screen)
+        self._start_visit_at_top()
         if self.notification_inbox_open and self.notification_settings is not None:
             self.page.run_task(self.notification_settings.load_status)
 
@@ -8589,6 +8578,19 @@ class FinanceView(ft.Row):
             self.operations.restore(operations)
             self._refresh()
         self._show_screen(screen)
+        self._start_visit_at_top()
+
+    def _start_visit_at_top(self) -> None:
+        # All screens share the body's scroll view, which otherwise keeps the old offset.
+        if self.page:
+            self.page.run_task(self._scroll_to_top)
+
+    async def _scroll_to_top(self) -> None:
+        try:
+            await self.body.scroll_to(offset=0, duration=0)
+        except Exception as exc:
+            self._error(exc, notify=True)
+            self.page.update()
 
     async def _navigate_after_browser_back(
         self, screen: str, operations: OperationsLocation | None = None

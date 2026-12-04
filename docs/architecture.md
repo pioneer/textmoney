@@ -427,7 +427,10 @@ Notification imports are experimental on native Android. A device-local switch
 in Settings is off by default and reveals the import settings and Transactions
 inbox when enabled. Turning it off preserves the configured sources, rules and
 queue. **Apps to monitor** opens a searchable, scrollable source picker. Choices
-apply immediately, and the rules for selected apps appear in Settings. Settings
+apply immediately, and the rules for selected apps appear in Settings. Both show
+each app's Android launcher icon; the picker requests icons for the listed apps
+after it opens. Each rule shows its action as a colored badge and its enabled
+state as a colored icon and label. Settings
 shows the connection status and offers a shortcut to Android settings when
 access needs attention. **Open Transactions** leads to the screen where users
 open the import inbox and check notifications. The inbox connects to the rule

@@ -347,6 +347,15 @@ attach the handler to the highlighted row, and bulk transaction rows attach it t
 the row's details column when **Row details** is opened, then drop it. A collapsed
 row never scrolls. Scrolling only after layout keeps the animation aimed at the
 final position; a scroll request sent with the visibility patch is a no-op.
+The inbox's **Import settings** link jumps to its section without an animation.
+
+All screens share the body's scroll view, so every new page visit, including
+Back and Forward, resets it to the top. A section reveal then runs from its
+layout event.
+
+Android's launcher-app listing and icon rendering run on a background thread in
+the notification bridge. Method-channel handlers otherwise run on the platform
+thread, which Flutter merges with the UI thread, delaying frames and scrolls.
 
 ## storage diagnostics verification
 

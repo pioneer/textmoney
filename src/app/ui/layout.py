@@ -1,6 +1,7 @@
 """Shared layouts and row feedback for primary screens."""
 
 from collections.abc import Callable
+from typing import Any
 
 import flet as ft
 
@@ -43,6 +44,17 @@ def action_toolbar(*controls: ft.Control) -> ft.Container:
         ),
         alignment=ft.Alignment.CENTER_RIGHT,
     )
+
+
+def menu_item(icon: ft.IconData, text: str | ft.Text, **options: Any) -> ft.PopupMenuItem:
+    """A menu entry whose label wraps; pass a Text to relabel it later.
+
+    Flet's own icon and string content leave the label unconstrained, so a long
+    one runs past the menu.
+    """
+    label = text if isinstance(text, ft.Text) else ft.Text(text)
+    label.expand = True
+    return ft.PopupMenuItem(content=ft.Row([ft.Icon(icon), label], spacing=12), **options)
 
 
 def settings_field(row: ft.Row) -> ft.Container:

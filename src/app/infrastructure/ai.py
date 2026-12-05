@@ -242,6 +242,11 @@ class AISettings:
         except (OSError, RuntimeError):
             raise AIError("ai_settings_error", provider=provider) from None
 
+    async def configured(self, capability: Capability) -> bool:
+        """Whether a model and its provider's key are in place, without reading the key."""
+        model = await self.selected_model(capability)
+        return model is not None and await self.has_key(model.provider)
+
     async def resolve(self, capability: Capability) -> tuple[Model, str]:
         model_id = await self.selection(capability)
         if not model_id:

@@ -34,8 +34,10 @@ from app.infrastructure.notifications_android import (
 from app.journal import Journal
 from app.localization import format_date_compact, format_epoch_compact, translate_plural
 from app.ui.dialogs import EditorDialog, show_dialog
-from app.ui.notification_cards import CardContext, CardHandlers, NotificationCards, local_moment
+from app.ui.layout import menu_item
+from app.ui.notification_cards import CardContext, CardHandlers, NotificationCards
 from app.ui.notification_discard import NotificationDiscardDialog
+from app.ui.notification_draft import local_moment
 from app.ui.notification_duplicates import NotificationDuplicateSheet
 from app.ui.notification_feedback import (
     BannerAction,
@@ -84,6 +86,7 @@ class NotificationInbox:
         on_operations: Callable[[], None] = lambda: None,
         language: Callable[[], str] = lambda: "en",
         on_ai: Callable[[QueueItem], Awaitable[None]] | None = None,
+        ai_ready: Callable[[], bool] = lambda: True,
         access: Callable[[], NotificationAccess | None] = lambda: None,
         access_failed: Callable[[], bool] = lambda: False,
         apps: Callable[[], tuple[NotificationApp, ...]] = lambda: (),
@@ -105,6 +108,7 @@ class NotificationInbox:
         self.on_operations = on_operations
         self.language = language
         self.on_ai = on_ai
+        self.ai_ready = ai_ready
         self.access = access
         self.access_failed = access_failed
         self.apps = apps
@@ -137,10 +141,19 @@ class NotificationInbox:
             alignment=ft.Alignment.CENTER,
             visible=False,
         )
-        self.settings = ft.PopupMenuItem(icon=ft.Icons.SETTINGS_OUTLINED, on_click=self._settings)
-        self.old_history = ft.PopupMenuItem(icon=ft.Icons.RESTORE, on_click=self._old_history)
-        self.re_evaluate = ft.PopupMenuItem(
-            icon=ft.Icons.MANAGE_HISTORY, on_click=self._re_evaluate
+        self.settings_label, self.old_history_label, self.re_evaluate_label = (
+            ft.Text(),
+            ft.Text(),
+            ft.Text(),
+        )
+        self.settings = menu_item(
+            ft.Icons.SETTINGS_OUTLINED, self.settings_label, on_click=self._settings
+        )
+        self.old_history = menu_item(
+            ft.Icons.RESTORE, self.old_history_label, on_click=self._old_history
+        )
+        self.re_evaluate = menu_item(
+            ft.Icons.MANAGE_HISTORY, self.re_evaluate_label, on_click=self._re_evaluate
         )
         self.menu = ft.PopupMenuButton(
             icon=ft.Icons.MORE_VERT,
@@ -303,6 +316,7 @@ class NotificationInbox:
             {app.id: app for app in self.apps()},
             frozenset(self.store.selected_apps()),
             journal.ledger if journal is not None and journal.ready else None,
+            self.ai_ready(),
         )
         rows = self._unprocessed(context) if self.tab == "unprocessed" else self._processed(context)
         controls = self._banners(has_items=bool(rows))
@@ -484,7 +498,7 @@ class NotificationInbox:
 
     def leave(self) -> None:
         """Write what waits behind Undo: the inbox is going out of view."""
-        self.snackbar.flush()
+        self.snackbar.leave()
 
     def _write_held(self, items: tuple[QueueItem, ...]) -> None:
         """Erase captured content now that Undo is no longer offered.
@@ -524,11 +538,11 @@ class NotificationInbox:
         self.progress.visible = self.busy
         self.progress.semantics_label = self.tr("notification_inbox_checking")
         self.menu.tooltip = self.tr("nav_more")
-        self.settings.content = self.tr("notification_inbox_settings")
+        self.settings_label.value = self.tr("notification_inbox_settings")
         self.settings.disabled = self.busy
-        self.old_history.content = self.tr("notification_old_title")
+        self.old_history_label.value = self.tr("notification_inbox_menu_older")
         self.old_history.disabled = self.busy or not configured
-        self.re_evaluate.content = self.tr("notification_recent_title")
+        self.re_evaluate_label.value = self.tr("notification_inbox_menu_reapply")
         self.re_evaluate.disabled = self.busy
 
     def _subtitle(self, configured: bool) -> str:

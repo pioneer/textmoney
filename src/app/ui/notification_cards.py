@@ -2,33 +2,23 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
-from decimal import Decimal, InvalidOperation
+from datetime import date
 
 import flet as ft
 
-from app.domain.ledger import Account, Ledger
+from app.domain.ledger import Ledger
 from app.domain.notification_duplicates import DuplicateMatch, notification_duplicates
 from app.infrastructure.notification_store import DAY, PENDING_AGE, QueueItem
 from app.infrastructure.notifications_android import NotificationApp
-from app.localization import format_amount, format_date_compact, format_epoch_compact
-from app.timekeeping import local_datetime
+from app.localization import format_date_compact, format_epoch_compact
+from app.ui.layout import menu_item
+from app.ui.notification_draft import draft_lines, info_line, local_moment
 from app.ui.notification_rules import describe_draft_errors
 from app.ui.notification_text import compact_notification_text
 
 # Notifications no rule turned into a transaction, and those no rule decided at all.
 _SAMPLES = ("ignored", "unmatched", "uncertain")
 _UNDECIDED = ("unmatched", "uncertain")
-_KINDS: dict[str, tuple[ft.IconData, str]] = {
-    "expense": (ft.Icons.NORTH_EAST, "kind_expense"),
-    "income": (ft.Icons.SOUTH_WEST, "kind_income"),
-    "transfer": (ft.Icons.SWAP_HORIZ, "kind_transfer"),
-}
-
-
-def local_moment(seconds: int) -> datetime:
-    """The system-local wall time of a stored instant."""
-    return local_datetime(datetime.fromtimestamp(seconds, UTC), "system")
 
 
 @dataclass(frozen=True)
@@ -52,11 +42,8 @@ class CardContext:
     apps: dict[str, NotificationApp]
     selected: frozenset[str]
     ledger: Ledger | None
-
-
-def _text(draft: dict[str, object], field: str) -> str | None:
-    value = draft.get(field)
-    return value if isinstance(value, str) and value else None
+    # AI actions appear only once AI is configured, which can happen at any time.
+    ai_ready: bool = True
 
 
 class NotificationCards:
@@ -130,6 +117,7 @@ class NotificationCards:
             )
         if (
             self.handlers.ai is not None
+            and context.ai_ready
             and item.status != "saving"
             and selected
             and (item.title is not None or item.body is not None)
@@ -142,7 +130,7 @@ class NotificationCards:
         details: list[ft.Control] = []
         if item.status == "saving":
             details.append(
-                self._line(
+                info_line(
                     ft.Icons.SYNC_PROBLEM,
                     self.tr("notification_inbox_status_saving"),
                     color=ft.Colors.ERROR,
@@ -159,9 +147,7 @@ class NotificationCards:
         if item.status != "saving":
             if item.body is None and not textless:
                 details.append(
-                    self._line(
-                        ft.Icons.INFO_OUTLINE, self.tr("notification_inbox_body_unavailable")
-                    )
+                    info_line(ft.Icons.INFO_OUTLINE, self.tr("notification_inbox_body_unavailable"))
                 )
             source = self._source(title, body, lines=4 if item.status in _UNDECIDED else 2)
             if source is not None:
@@ -345,184 +331,33 @@ class NotificationCards:
     def _menu_item(
         self, icon: ft.IconData, key: str, item: QueueItem, handler: Callable
     ) -> ft.PopupMenuItem:
-        return ft.PopupMenuItem(icon=icon, content=self.tr(key), data=item, on_click=handler)
-
-    def _line(
-        self,
-        icon: ft.IconData,
-        text: str,
-        *,
-        color: ft.ColorValue = ft.Colors.ON_SURFACE_VARIANT,
-        weight: ft.FontWeight | None = None,
-    ) -> ft.Row:
-        return ft.Row(
-            [
-                ft.Icon(icon, size=18, color=color),
-                ft.Text(text, size=12, color=color, weight=weight, expand=True),
-            ],
-            spacing=8,
-            vertical_alignment=ft.CrossAxisAlignment.START,
-        )
+        return menu_item(icon, self.tr(key), data=item, on_click=handler)
 
     def _draft(self, item: QueueItem, ledger: Ledger | None) -> list[ft.Control]:
-        """The money movement first, then only what the notification header does not say."""
         draft = item.draft or {}
-        accounts: dict[str, Account] = (
-            {account.id: account for account in ledger.accounts} if ledger else {}
-        )
-        categories = (
-            {category.id: category.name for category in ledger.categories} if ledger else {}
-        )
-
-        def account_name(identifier: str) -> str:
-            account = accounts.get(identifier)
-            return account.name if account is not None else identifier
-
-        kind = _text(draft, "kind")
-        payee, description = _text(draft, "payee"), _text(draft, "description")
-        headline: list[ft.Control] = []
-        if kind in _KINDS:
-            icon, label = _KINDS[kind]
-            headline.append(
-                ft.Container(
-                    ft.Icon(
-                        icon,
-                        size=16,
-                        color=ft.Colors.ON_SECONDARY_CONTAINER,
-                        semantics_label=self.tr(label),
-                    ),
-                    width=28,
-                    height=28,
-                    border_radius=14,
-                    alignment=ft.Alignment.CENTER,
-                    bgcolor=ft.Colors.SECONDARY_CONTAINER,
-                )
-            )
-        amount = _text(draft, "amount")
-        if amount is not None:
-            headline.append(
-                ft.Text(
-                    self._money(amount, _text(draft, "currency"), kind),
-                    size=20,
-                    weight=ft.FontWeight.W_600,
-                    color=ft.Colors.PRIMARY if kind == "income" else None,
-                )
-            )
-        subject = payee or description
-        if subject is not None:
-            headline.append(
-                ft.Text(
-                    subject,
-                    size=14,
-                    max_lines=2,
-                    expand=True,
-                    overflow=ft.TextOverflow.ELLIPSIS,
-                )
-            )
-        lines: list[ft.Control] = []
-        if headline:
-            lines.append(
-                ft.Row(headline, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER)
-            )
-        route = self._route(draft, kind, account_name, accounts, categories)
-        if route is not None:
-            lines.append(route)
-        if item.status == "pending":
-            lines.extend(
-                self._line(
+        errors = describe_draft_errors(self.tr, draft) if item.status == "pending" else []
+        return draft_lines(
+            self.tr,
+            self.language(),
+            draft,
+            ledger,
+            posted=item.posted,
+            problems=[
+                info_line(
                     ft.Icons.ERROR_OUTLINE,
                     error,
                     color=ft.Colors.ERROR,
                     weight=ft.FontWeight.W_600,
                 )
-                for error in describe_draft_errors(self.tr, draft)
-            )
-        fee = _text(draft, "fee")
-        if fee is not None and fee.strip("0."):
-            value = self._money(fee, _text(draft, "fee_currency"), None)
-            lines.append(self._line(ft.Icons.RECEIPT_LONG, f"{self.tr('transfer_fee')} {value}"))
-        if payee is not None and description is not None:
-            lines.append(self._line(ft.Icons.NOTES, description))
-        booked = self._booked(item.posted, _text(draft, "date"), _text(draft, "time"))
-        if booked is not None:
-            lines.append(self._line(ft.Icons.SCHEDULE, booked))
-        return lines
-
-    def _money(self, raw: str, currency: str | None, kind: str | None) -> str:
-        try:
-            value = Decimal(raw)
-        except InvalidOperation:
-            return f"{raw} {currency or ''}".rstrip()
-        if not value.is_finite():
-            return f"{raw} {currency or ''}".rstrip()
-        if kind == "expense":
-            value = -value
-        text = format_amount(value, self.language(), currency or "")
-        return f"+{text}" if kind == "income" and value > 0 else text
-
-    def _route(
-        self,
-        draft: dict[str, object],
-        kind: str | None,
-        account_name: Callable[[str], str],
-        accounts: dict[str, Account],
-        categories: dict[str, str],
-    ) -> ft.Row | None:
-        """Where the money moves: account, then category or destination account."""
-        source = _text(draft, "account")
-        target: str | None = None
-        if kind == "transfer":
-            identifier = _text(draft, "destination")
-            if identifier is not None:
-                target = account_name(identifier)
-            received = _text(draft, "destination_amount")
-            if received is not None:
-                account = accounts.get(identifier or "")
-                value = self._money(received, account.currency if account else None, None)
-                target = f"{target} · {value}" if target else value
-        else:
-            identifier = _text(draft, "category")
-            if identifier is not None:
-                target = categories.get(identifier, identifier)
-        if source is None and target is None:
-            return None
-        color = ft.Colors.ON_SURFACE_VARIANT
-        controls: list[ft.Control] = [
-            ft.Icon(ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED, size=18, color=color)
-        ]
-        if source is not None:
-            controls.append(ft.Text(account_name(source), size=12, color=color))
-        if target is not None:
-            controls.extend(
-                [
-                    ft.Icon(ft.Icons.ARROW_FORWARD, size=14, color=color),
-                    ft.Text(target, size=12, color=color),
-                ]
-            )
-        return ft.Row(controls, spacing=8, run_spacing=2, wrap=True)
-
-    def _booked(self, posted: int, day: str | None, clock: str | None) -> str | None:
-        """The transaction moment, only when it differs from the notification's."""
-        moment = local_moment(posted)
-        other_day = day is not None and day != moment.date().isoformat()
-        other_minute = clock is not None and clock[:5] != f"{moment:%H:%M}"
-        if not other_day and not other_minute:
-            return None
-        parts: list[str] = []
-        if day is not None:
-            try:
-                parts.append(format_date_compact(date.fromisoformat(day), self.language()))
-            except ValueError:
-                parts.append(day)
-        if clock is not None:
-            parts.append(clock)
-        return self.tr("notification_inbox_booked", date=" · ".join(parts))
+                for error in errors
+            ],
+        )
 
     def _flags(self, item: QueueItem, *, textless: bool, unselected: bool) -> list[ft.Control]:
         flags: list[ft.Control] = []
         if item.stale_rule:
             flags.append(
-                self._line(
+                info_line(
                     ft.Icons.UPDATE,
                     self.tr("notification_inbox_stale_rule"),
                     color=ft.Colors.TERTIARY,
@@ -531,7 +366,7 @@ class NotificationCards:
         # An uncertain notification is changed by definition; its own flag says more.
         if item.changed and item.status != "uncertain":
             flags.append(
-                self._line(
+                info_line(
                     ft.Icons.SYNC_PROBLEM,
                     self.tr("notification_inbox_changed_source"),
                     color=ft.Colors.TERTIARY,
@@ -539,7 +374,7 @@ class NotificationCards:
             )
         if item.status == "pending" and item.first_seen + PENDING_AGE - self.now() <= 7 * DAY:
             flags.append(
-                self._line(
+                info_line(
                     ft.Icons.HOURGLASS_BOTTOM,
                     self.tr("notification_inbox_expiring"),
                     color=ft.Colors.ERROR,
@@ -547,7 +382,7 @@ class NotificationCards:
             )
         if item.status == "uncertain":
             flags.append(
-                self._line(
+                info_line(
                     ft.Icons.WARNING_AMBER,
                     self.tr("notification_inbox_uncertain"),
                     color=ft.Colors.TERTIARY,
@@ -555,11 +390,11 @@ class NotificationCards:
             )
         if unselected:
             flags.append(
-                self._line(ft.Icons.INFO_OUTLINE, self.tr("notification_inbox_not_selected"))
+                info_line(ft.Icons.INFO_OUTLINE, self.tr("notification_inbox_not_selected"))
             )
         if textless:
             flags.append(
-                self._line(ft.Icons.INFO_OUTLINE, self.tr("notification_inbox_body_unavailable"))
+                info_line(ft.Icons.INFO_OUTLINE, self.tr("notification_inbox_body_unavailable"))
             )
         return flags
 

@@ -31,10 +31,13 @@ class AISettingsPanel:
         settings: Callable[[], AISettings],
         *,
         notification_rules: Callable[[], bool] = lambda: False,
+        on_changed: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self.tr = translate
         self.settings = settings
         self.notification_rules = notification_rules
+        # Told after every operation, since each can change what AI is able to do.
+        self.on_changed = on_changed
         self.busy = False
         self.available = False
         self.loaded = False
@@ -204,6 +207,8 @@ class AISettingsPanel:
             self.render()
             if self.control.parent is not None:
                 self.control.update()
+            if self.on_changed is not None:
+                await self.on_changed()
 
     async def _load(self, event: ft.Event) -> None:
         async def load(settings: AISettings) -> None:

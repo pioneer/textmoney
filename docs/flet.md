@@ -260,7 +260,7 @@ preferred compact dimensions fill Flutter's constraints; the native dialog
 already subtracts keyboard insets, so there is no hardcoded keyboard height.
 The shell updates in place on resize, including while a child popup is open.
 An editor first opened over another modal stays an ordinary popup, even after
-resizing. Snackbars do not make a main editor nested. Delete confirmations and
+resizing, unless it asks for `full_screen`, as an AI rule draft does. Snackbars do not make a main editor nested. Delete confirmations and
 other dialogs do not opt into this presentation.
 
 The Flet MCP documentation search had no indexed results for this layout.
@@ -349,6 +349,13 @@ row never scrolls. Scrolling only after layout keeps the animation aimed at the
 final position; a scroll request sent with the visibility patch is a no-op.
 The inbox's **Import settings** link jumps to its section without an animation.
 
+**Test rule** in the rule editor is an exception. Its targets, the test heading
+and the two pattern fields, are already laid out, but a result of unchanged size
+reports no size change, so the editor waits briefly for the new result to join
+the scroll extent and then scrolls. Each key sits on an empty box above its
+target: a rebuild of a keyed control creates a new `GlobalKey`, which would
+remount an input.
+
 All screens share the body's scroll view, so every new page visit, including
 Back and Forward, resets it to the top. A section reveal then runs from its
 layout event.
@@ -360,8 +367,9 @@ the inbox scrolls its own list below its fixed app bar and tabs.
 A `SnackBar` that has an `action` defaults to `persist=True` and then never
 closes by itself; set `persist=False` where the timeout matters. Replacing a
 snackbar and setting `open=False` both report `on_dismiss`, and pressing the
-action reports `on_action` before that dismissal. The inbox keeps its snackbars
-in `page.overlay`: on the dialog stack, `pop_dialog()` could close a snackbar in
+action reports `on_action` before that dismissal. Opening a snackbar also removes
+the one on screen, so the inbox queues a plain message while an Undo is offered.
+The inbox keeps its snackbars in `page.overlay`: on the dialog stack, `pop_dialog()` could close a snackbar in
 place of the dialog it was meant for.
 
 Android's launcher-app listing and icon rendering run on a background thread in

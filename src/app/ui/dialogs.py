@@ -21,13 +21,15 @@ class EditorDialog(ft.AlertDialog):
         compact: Callable[[], bool],
         expand_body: Callable[[], bool] = lambda: False,
         cancel_on_back: Callable[[], None] | None = None,
+        full_screen: bool = False,
     ) -> None:
         super().__init__(modal=True, title=title, content=form, actions=actions)
         self.form = form
         self._compact = compact
         self._expand_body = expand_body
         self.cancel_on_back = cancel_on_back
-        self._top_level: bool | None = None
+        # A stacked editor that continues its parent's task can claim the full layout.
+        self._top_level: bool | None = True if full_screen else None
         self._apply_layout()
 
     def before_update(self) -> None:

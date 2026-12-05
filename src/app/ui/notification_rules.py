@@ -1,5 +1,6 @@
 """Reusable, local-only editor for named notification import rules."""
 
+import asyncio
 import logging
 import sqlite3
 from collections.abc import Awaitable, Callable
@@ -19,10 +20,12 @@ from app.domain.notification_rules import (
     Value,
 )
 from app.infrastructure.notification_import import RuleTest, test_rule
-from app.infrastructure.notification_store import NotificationStore, NotificationStoreError, Outcome
+from app.infrastructure.notification_store import NotificationStore, NotificationStoreError
 from app.localization import format_epoch_compact
 from app.ui.dialogs import EditorDialog, show_dialog
 from app.ui.entity_labels import category_choices
+from app.ui.notification_draft import DraftProblem
+from app.ui.notification_rule_test import TestedForm, result_view, verdict
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +58,9 @@ _GROUPING_SEPARATORS: dict[str, str | None] = {
     "nbsp": "\u00a0",
     "narrow": "\u202f",
 }
+_SNIPPET_LENGTH = 40
+# Flet scrolls without waiting for the layout that a new result still needs.
+_LAYOUT_SECONDS = 0.15
 _DATE_FORMATS = ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y", "%m/%d/%Y")
 _DRAFT_ERROR_KEYS = {
     "Required for import.": "notification_rule_error_required",
@@ -116,20 +122,49 @@ def describe_draft_fields(translate: Translate, draft: dict[str, object] | None)
     ]
 
 
-def describe_draft_errors(translate: Translate, draft: dict[str, object] | None) -> list[str]:
+def draft_problems(
+    translate: Translate, draft: dict[str, object] | None
+) -> tuple[DraftProblem, ...]:
     errors = draft.get("errors") if draft else None
     if not isinstance(errors, (list, tuple)):
-        return []
+        return ()
     labels = dict(_MAPPING_FIELDS)
-    return [
-        f"{translate(labels.get(pair[0], 'notification_rule_mapping'))}: "
-        f"{translate(_DRAFT_ERROR_KEYS.get(message, 'notification_rule_error_other'))}"
+    return tuple(
+        DraftProblem(
+            translate(labels.get(pair[0], "notification_rule_mapping")),
+            translate(_DRAFT_ERROR_KEYS.get(message, "notification_rule_error_other")),
+            asked_at_review=message == "Required for import.",
+        )
         for pair in errors
         if isinstance(pair, (list, tuple))
         and len(pair) == 2
         and isinstance(pair[0], str)
         and isinstance((message := pair[1]), str)
-    ]
+    )
+
+
+def describe_draft_errors(translate: Translate, draft: dict[str, object] | None) -> list[str]:
+    return [f"{problem.field}: {problem.message}" for problem in draft_problems(translate, draft)]
+
+
+def _anchored(key: str, control: ft.Control) -> ft.Column:
+    """Put a scroll target above a control.
+
+    A scroll key rebuilds the widget it marks, so it marks an empty box, never an input.
+    The gap keeps an outlined field's floating label in view after scrolling there.
+    """
+    return ft.Column(
+        [ft.Container(key=ft.ScrollKey(key), height=0), control],
+        spacing=8,
+        tight=True,
+        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+    )
+
+
+def _snippet(text: str) -> str:
+    """One line that tells saved notifications apart in a dropdown."""
+    line = " ".join(text.split())
+    return line if len(line) <= _SNIPPET_LENGTH else f"{line[: _SNIPPET_LENGTH - 1].rstrip()}…"
 
 
 class NotificationRuleEditor:
@@ -137,6 +172,8 @@ class NotificationRuleEditor:
 
     Construct with a selected source app. New rules start disabled. The editor
     owns only the rule form; testing never changes the store or journal.
+    Pass `on_ai` only while AI is configured: without it no AI control appears.
+    Mark a draft that AI has just proposed with `ai_drafted`.
     """
 
     def __init__(
@@ -154,6 +191,7 @@ class NotificationRuleEditor:
         today: Callable[[], date] = date.today,
         on_saved: Callable[[Rule], None] | None = None,
         on_ai: AIStarter | None = None,
+        ai_drafted: bool = False,
         language: Callable[[], str] = lambda: "en",
     ) -> None:
         self.page = page
@@ -164,6 +202,7 @@ class NotificationRuleEditor:
         self.today = today
         self.on_saved = on_saved
         self.on_ai = on_ai
+        self.ai_drafted = ai_drafted
         self.language = language
         self.entries = store.rules(app_id)
         if draft is not None and (rule_id is not None or draft.app_id != app_id):
@@ -185,8 +224,12 @@ class NotificationRuleEditor:
             options=[],
             on_select=self._action_changed,
         )
-        self.title_pattern = ft.TextField(max_length=512, on_change=self._draft_changed)
-        self.body_pattern = ft.TextField(max_length=512, on_change=self._draft_changed)
+        self.title_pattern = ft.TextField(
+            max_length=512, error_max_lines=4, on_change=self._draft_changed
+        )
+        self.body_pattern = ft.TextField(
+            max_length=512, error_max_lines=4, on_change=self._draft_changed
+        )
         self.enabled = ft.Checkbox(value=False, on_change=self._draft_changed)
         self.priority = ft.TextField(on_change=self._draft_changed)
         self.decimal_separator = ft.Dropdown(value=".", options=[], on_select=self._draft_changed)
@@ -206,9 +249,20 @@ class NotificationRuleEditor:
                 newest_first=True,
             )
         }
-        self.sample_choice = ft.Dropdown(value="", on_select=self._sample_selected)
+        # The saved notification that the given example was taken from, if any.
+        self.origin = next(
+            (
+                key
+                for key, item in self.samples.items()
+                if (sample_title or sample_body)
+                and (item.title or "") == (sample_title or "")
+                and (item.body or "") == (sample_body or "")
+            ),
+            None,
+        )
+        self.sample_choice = ft.Dropdown(value=self.origin or "", on_select=self._sample_selected)
         self.sample_title = ft.TextField(
-            value=sample_title or "", max_length=4096, on_change=self._draft_changed
+            value=sample_title or "", max_length=4096, counter="", on_change=self._draft_changed
         )
         self.sample_body = ft.TextField(
             value=sample_body or "",
@@ -216,15 +270,24 @@ class NotificationRuleEditor:
             min_lines=2,
             max_lines=4,
             max_length=4096,
+            counter="",
             on_change=self._draft_changed,
         )
-        self.sample_result = ft.Text(selectable=True)
+        self.sample_result = ft.Column(
+            spacing=10, tight=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
+        )
         self.status = ft.Text()
-        self.details_header = ft.Text(size=18, weight=ft.FontWeight.BOLD)
-        self.mapping_header = ft.Text(size=18, weight=ft.FontWeight.BOLD)
-        self.sample_header = ft.Text(size=18, weight=ft.FontWeight.BOLD)
-        self.test_button = ft.OutlinedButton(on_click=self._test)
-        self.ai_button = ft.TextButton(on_click=self._ai, visible=on_ai is not None)
+        self.sample_header, self.details_header, self.mapping_header, self.test_header = (
+            ft.Text(size=16, weight=ft.FontWeight.W_600) for _ in range(4)
+        )
+        self.test_help = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.test_button = ft.OutlinedButton(icon=ft.Icons.FACT_CHECK, on_click=self._test)
+        # Scroll targets are looked up page-wide, and editors can be stacked.
+        suffix = uuid4().hex[:8]
+        self.test_key = f"rule-test-{suffix}"
+        self.title_key = f"rule-title-pattern-{suffix}"
+        self.body_key = f"rule-body-pattern-{suffix}"
+        self._build_ai_controls()
         self.cancel_button = ft.TextButton(on_click=self._cancel)
         self.save_button = ft.TextButton(on_click=self._save)
         self.mappings: dict[str, tuple[ft.Dropdown, ft.Dropdown]] = {}
@@ -286,20 +349,69 @@ class NotificationRuleEditor:
         self._build_form()
         self.render()
 
-    def _build_form(self) -> None:
-        rows: list[ft.Control] = [self.details_header]
-        rows.extend(
-            [
-                self.name,
-                self.source,
-                self.action,
-                self.title_pattern,
-                self.body_pattern,
-                self.enabled,
-                self.priority,
-                self.mapping_header,
-            ]
+    def _build_ai_controls(self) -> None:
+        color = ft.Colors.ON_PRIMARY_CONTAINER
+        self.ai_title = ft.Text(size=15, weight=ft.FontWeight.W_600, color=color)
+        self.ai_text = ft.Text(size=13, color=color)
+        self.ai_button = ft.FilledButton(icon=ft.Icons.AUTO_AWESOME, on_click=self._ai)
+        self.ai_callout = ft.Container(
+            ft.Column(
+                [
+                    ft.Row(
+                        [
+                            ft.Icon(ft.Icons.AUTO_AWESOME, size=24, color=color),
+                            ft.Column(
+                                [self.ai_title, self.ai_text], spacing=2, tight=True, expand=True
+                            ),
+                        ],
+                        spacing=12,
+                        vertical_alignment=ft.CrossAxisAlignment.START,
+                    ),
+                    ft.Row([self.ai_button], alignment=ft.MainAxisAlignment.END, wrap=True),
+                ],
+                spacing=10,
+                tight=True,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            ),
+            padding=14,
+            border_radius=16,
+            bgcolor=ft.Colors.PRIMARY_CONTAINER,
         )
+        self.ai_again_button = ft.OutlinedButton(icon=ft.Icons.AUTO_AWESOME, on_click=self._ai)
+        self.ai_again = ft.Row([self.ai_again_button], wrap=True)
+        note_color = ft.Colors.ON_SECONDARY_CONTAINER
+        self.drafted_text = ft.Text(size=13, color=note_color, expand=True)
+        self.drafted_note = ft.Container(
+            ft.Row(
+                [ft.Icon(ft.Icons.AUTO_AWESOME, size=20, color=note_color), self.drafted_text],
+                spacing=10,
+                vertical_alignment=ft.CrossAxisAlignment.START,
+            ),
+            padding=ft.Padding.symmetric(horizontal=12, vertical=10),
+            border_radius=12,
+            bgcolor=ft.Colors.SECONDARY_CONTAINER,
+            visible=self.ai_drafted,
+        )
+
+    def _build_form(self) -> None:
+        rows: list[ft.Control] = [
+            self.drafted_note,
+            self.sample_header,
+            self.sample_choice,
+            self.sample_title,
+            self.sample_body,
+            self.ai_callout,
+            self.ai_again,
+            self.details_header,
+            self.name,
+            self.source,
+            self.action,
+            _anchored(self.title_key, self.title_pattern),
+            _anchored(self.body_key, self.body_pattern),
+            self.enabled,
+            self.priority,
+            self.mapping_header,
+        ]
         for field, _label in _MAPPING_FIELDS:
             mode, value = self.mappings[field]
             rows.extend(
@@ -317,11 +429,8 @@ class NotificationRuleEditor:
                 self.grouping_separator,
                 self.date_format,
                 self.currency_symbols,
-                self.sample_header,
-                self.sample_choice,
-                self.sample_title,
-                self.sample_body,
-                self.ai_button,
+                _anchored(self.test_key, self.test_header),
+                self.test_help,
                 self.test_button,
                 self.sample_result,
                 self.status,
@@ -334,6 +443,8 @@ class NotificationRuleEditor:
         self.details_header.value = self.tr("notification_rule_details")
         self.mapping_header.value = self.tr("notification_rule_mapping")
         self.sample_header.value = self.tr("notification_rule_sample")
+        self.test_header.value = self.tr("notification_rule_test_title")
+        self.test_help.value = self.tr("notification_rule_test_help")
         self.name.label = self.tr("notification_rule_name")
         self.source.label = self.tr("notification_rule_source")
         self.action.label = self.tr("notification_rule_action")
@@ -384,21 +495,42 @@ class NotificationRuleEditor:
         self.currency_symbols.label = self.tr("notification_rule_currency_symbols")
         self.sample_choice.label = self.tr("notification_rule_sample_choice")
         self.sample_choice.options = [
-            ft.DropdownOption(key="", text=self.tr("notification_rule_sample_manual")),
             *(
                 ft.DropdownOption(
                     key=key,
                     text=(
-                        f"{format_epoch_compact(item.posted, self.language())} "
-                        f"— {' '.join((item.title or item.body or '').split())[:80]}"
+                        f"{format_epoch_compact(item.posted, self.language())} · "
+                        f"{_snippet(item.body or item.title or '')}"
                     ),
                 )
                 for key, item in self.samples.items()
             ),
+            ft.DropdownOption(key="", text=self.tr("notification_rule_sample_manual")),
         ]
+        choice = self.sample_choice.value
+        self.sample_choice.helper_text = self.tr(
+            "notification_rule_source_own"
+            if not choice
+            else "notification_rule_source_origin"
+            if choice == self.origin
+            else "notification_rule_source_saved"
+        )
         self.sample_title.label = self.tr("notification_rule_sample_title")
         self.sample_body.label = self.tr("notification_rule_sample_body")
-        self.ai_button.content = self.tr("notification_ai_title")
+        self.ai_title.value = self.tr("notification_rule_ai_title")
+        self.ai_text.value = self.tr("notification_rule_ai_text")
+        self.ai_button.content = self.tr("notification_rule_ai_button")
+        self.ai_again_button.content = self.tr("notification_rule_ai_again")
+        self.drafted_text.value = self.tr("notification_rule_ai_drafted")
+        # A rule that is being created from nothing gets the invitation; later a quiet button.
+        starting = (
+            self.on_ai is not None
+            and self.current is None
+            and not self.title_pattern.value
+            and not self.body_pattern.value
+        )
+        self.ai_callout.visible = starting
+        self.ai_again.visible = self.on_ai is not None and not starting
         self.test_button.content = self.tr("notification_rule_test")
         self.cancel_button.content = self.tr("crud_cancel")
         self.save_button.content = self.tr("crud_save")
@@ -512,16 +644,27 @@ class NotificationRuleEditor:
             self.sample_title.value = item.title or ""
             self.sample_body.value = item.body or ""
         self._clear_feedback()
+        self.render()
         self._update_form()
 
     def _draft_changed(self, event: ft.Event) -> None:
         self._clear_feedback()
-        if event.control in (self.title_pattern, self.body_pattern):
+        if event.control is self.title_pattern or event.control is self.body_pattern:
+            cast(ft.TextField, event.control).error = None
             self.render()
+        elif event.control is self.sample_title or event.control is self.sample_body:
+            item = self.samples.get(self.sample_choice.value or "")
+            if item is not None and (
+                (self.sample_title.value or "") != (item.title or "")
+                or (self.sample_body.value or "") != (item.body or "")
+            ):
+                # Edited text is the user's own; the saved notification stays as it was.
+                self.sample_choice.value = ""
+                self.render()
         self._update_form()
 
     def _clear_feedback(self) -> None:
-        self.sample_result.value = ""
+        self.sample_result.controls = []
         self.status.value = ""
 
     def _update_form(self) -> None:
@@ -648,83 +791,94 @@ class NotificationRuleEditor:
         self.saved_rule = rule
         return rule
 
-    def _test_description(self, result: RuleTest) -> str:
-        def outcome(evaluation: Outcome) -> str:
-            return self.tr(
-                {
-                    "pending": "notification_rule_outcome_suggest",
-                    "ignored": "notification_rule_outcome_ignore",
-                    "unmatched": "notification_rule_outcome_unmatched",
-                }[evaluation]
-            )
-
-        if result.winning_rule_id is None:
-            winner = self.tr("notification_rule_test_no_match")
-        elif result.winning_rule_id == self.rule_id:
-            winner = self.tr("notification_rule_test_wins")
-        else:
-            existing = next(
-                (
-                    entry.rule.name
-                    for entry in self.store.rules(self.app_id)
-                    if entry.id == result.winning_rule_id
-                ),
-                self.tr("notification_rule_test_other"),
-            )
-            winner = self.tr("notification_rule_test_winner", name=existing)
-        match = self.tr(
-            "notification_rule_test_candidate_match"
-            if result.proposed_matched
-            else "notification_rule_test_candidate_no_match"
-        )
-        if result.captures:
-            captures = ", ".join(f"{key}={value}" for key, value in sorted(result.captures.items()))
-        else:
-            captures = self.tr("notification_rule_test_no_captures")
-        previous = result.previous_evaluation
-        parts = [
-            self.tr("notification_rule_test_current"),
-            self.tr(
-                "notification_rule_test_outcome",
-                outcome=outcome(previous.outcome),
+    def _result(self, result: RuleTest) -> list[ft.Control]:
+        others = [entry for entry in self.entries if entry.id != self.rule_id]
+        winner = next(
+            (
+                (priority, entry.rule.name)
+                for priority, entry in enumerate(others, start=1)
+                if entry.id == result.winning_rule_id
             ),
-            previous.rule_name or self.tr("notification_no_rule"),
-        ]
-        parts.extend(describe_draft_fields(self.tr, previous.draft))
-        previous_errors = describe_draft_errors(self.tr, previous.draft)
-        if previous_errors:
-            parts.append(
-                self.tr("notification_rule_test_errors", errors="; ".join(previous_errors))
-            )
-        parts.extend(
-            [
-                self.tr("notification_rule_test_proposed"),
-                match,
-                winner,
-                self.tr(
-                    "notification_rule_test_outcome",
-                    outcome=outcome(result.evaluation.outcome),
-                ),
-                self.tr("notification_rule_test_captures", captures=captures),
-            ]
+            None,
         )
-        parts.extend(describe_draft_fields(self.tr, result.evaluation.draft))
-        messages = describe_draft_errors(self.tr, result.evaluation.draft)
-        if messages:
-            parts.append(self.tr("notification_rule_test_errors", errors="; ".join(messages)))
-        elif result.evaluation.draft is not None:
-            parts.append(self.tr("notification_rule_test_no_errors"))
-        return "\n".join(parts)
+        item = self.samples.get(self.sample_choice.value or "")
+        return result_view(
+            self.tr,
+            self.language(),
+            result,
+            TestedForm(
+                rule_id=self.rule_id,
+                rule=self.build_rule(),
+                title=self.sample_title.value or "",
+                body=self.sample_body.value or "",
+                posted=item.posted if item is not None else None,
+                ledger=self.ledger,
+                winner_name=winner[1] if winner else None,
+                winner_priority=winner[0] if winner else None,
+                problems=draft_problems(self.tr, result.evaluation.draft),
+                field_labels=_MAPPING_FIELDS,
+            ),
+            on_move=self._move_priority,
+        )
+
+    def _mark_patterns(self) -> str | None:
+        """Put each unreadable pattern's reason on its field; return the first one's anchor."""
+        first: str | None = None
+        for field, key in (
+            (self.title_pattern, self.title_key),
+            (self.body_pattern, self.body_key),
+        ):
+            if not field.value:
+                continue
+            try:
+                Pattern.parse(field.value)
+            except NotificationRuleError as exc:
+                field.error = self.tr(_RULE_ERROR_KEYS.get(str(exc), "notification_rule_invalid"))
+                first = first or key
+        return first
+
+    def _show_failure(self, title: str, state: str = "failed") -> None:
+        self.sample_result.controls = [verdict(state, "bad", ft.Icons.ERROR_OUTLINE, title)]
+
+    def _run_test(self) -> str:
+        """Show what the form would do with the example; return what to bring into view."""
+        self.title_pattern.error = self.body_pattern.error = None
+        try:
+            self.sample_result.controls = self._result(self.test_sample())
+        except NotificationRuleError as exc:
+            marked = self._mark_patterns()
+            if marked is not None:
+                self._show_failure(self.tr("notification_rule_verdict_fix"), "fix")
+                return marked
+            self._show_failure(
+                self.tr(_RULE_ERROR_KEYS.get(str(exc), "notification_rule_test_failed")), "invalid"
+            )
+        except (NotificationStoreError, ValueError):
+            self._show_failure(self.tr("notification_rule_test_failed"))
+        except sqlite3.Error:
+            logger.exception("Notification rule test storage failed")
+            self._show_failure(self.tr("notification_rule_test_failed"))
+        return self.test_key
+
+    def _move_priority(self, event: ft.Event) -> None:
+        """Only edit the form; nothing is saved until the user saves."""
+        self.priority.value = str(event.control.data)
+        self._clear_feedback()
+        self._update_form()
 
     def open(self) -> EditorDialog:
         """Show the editor with the shared adaptive and keyboard-safe dialog."""
         self.render()
+        if self.ai_drafted:
+            # The test is local and read-only, so the verdict can already be waiting.
+            self._run_test()
         self.dialog = EditorDialog(
             self.tr("notification_rule_editor"),
             self.form,
             [self.cancel_button, self.save_button],
             compact=lambda: (self.page.width or 600) <= 599,
             cancel_on_back=self._close,
+            full_screen=self.ai_drafted,
         )
         show_dialog(self.page, self.dialog)
         return self.dialog
@@ -757,6 +911,7 @@ class NotificationRuleEditor:
                 today=self.today,
                 on_saved=saved,
                 on_ai=self.on_ai,
+                ai_drafted=True,
                 language=self.language,
             ).open()
 
@@ -765,20 +920,15 @@ class NotificationRuleEditor:
         )
 
     async def _test(self, event: ft.Event) -> None:
+        target = self._run_test()
+        self._update_form()
+        if self.dialog is None:
+            return
+        await asyncio.sleep(_LAYOUT_SECONDS)
         try:
-            result = self.test_sample()
-            self.sample_result.value = self._test_description(result)
-        except NotificationRuleError as exc:
-            self.sample_result.value = self.tr(
-                _RULE_ERROR_KEYS.get(str(exc), "notification_rule_test_failed")
-            )
-        except (NotificationStoreError, ValueError):
-            self.sample_result.value = self.tr("notification_rule_test_failed")
-        except sqlite3.Error:
-            logger.exception("Notification rule test storage failed")
-            self.sample_result.value = self.tr("notification_rule_test_failed")
-        if self.sample_result.parent is not None:
-            self.sample_result.update()
+            await self.form.scroll_to(scroll_key=target, duration=200)
+        except (RuntimeError, TimeoutError):
+            logger.warning("Rule test result was not scrolled into view", exc_info=True)
 
     async def _save(self, event: ft.Event) -> None:
         try:

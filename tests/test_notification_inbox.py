@@ -14,9 +14,11 @@ import flet as ft
 import pytest
 
 import app.infrastructure.notification_store as notification_store
+import app.ui.finance as finance_ui
 import app.ui.notification_inbox as notification_inbox
-from app.domain.ledger import Account, Category, Ledger, Posting, Transaction
+from app.domain.ledger import Account, Category, Ledger, LedgerError, Posting, Transaction
 from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Value
+from app.infrastructure.ai import MODELS, AISettings, Capability
 from app.infrastructure.notification_import import CheckResult
 from app.infrastructure.notification_store import (
     Evaluation,
@@ -30,6 +32,8 @@ from app.infrastructure.notifications_android import (
     NotificationApp,
     NotificationBridgeError,
 )
+from app.infrastructure.preferences import DesktopPreferences
+from app.ui.finance import FinanceView
 from app.ui.notification_cards import CardContext, local_moment
 from app.ui.notification_duplicates import NotificationDuplicateSheet
 from app.ui.notification_feedback import check_summary
@@ -194,6 +198,20 @@ def _menu(card: ft.Control) -> list[ft.PopupMenuItem]:
         if isinstance(child, ft.PopupMenuButton)
         for item in child.items
     ]
+
+
+def _menu_entry(item: ft.PopupMenuItem) -> tuple[ft.IconData, str]:
+    """A menu entry's icon and label; the label must be able to wrap."""
+    row = item.content
+    assert isinstance(row, ft.Row)
+    icon, label = row.controls
+    assert isinstance(icon, ft.Icon) and isinstance(label, ft.Text)
+    assert label.expand is True and label.value is not None
+    return cast(ft.IconData, icon.icon), label.value
+
+
+def _menu_labels(card: ft.Control) -> list[str]:
+    return [_menu_entry(item)[1] for item in _menu(card)]
 
 
 def _actions(card: ft.Container) -> list[tuple[str, str, ft.IconData | None, bool]]:
@@ -516,7 +534,7 @@ def test_held_write_is_refused_when_the_notification_changed_meanwhile(tmp_path:
         assert store.count(("ignored",)) == 1
 
 
-def test_another_snackbar_first_writes_what_is_held(
+def test_another_offer_first_writes_what_is_held(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with closing(_configured_store(tmp_path)) as store:
@@ -536,11 +554,205 @@ def test_another_snackbar_first_writes_what_is_held(
         # The client reports the replaced snackbar as dismissed; its work is done.
         _dismiss(replaced)
         writes.assert_called_once()
+        assert inbox.snackbar.held_ids == {second.id}
 
+
+@pytest.mark.parametrize("ending", ["expired", "undone"])
+def test_a_result_waits_until_the_pending_undo_has_ended(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ending: str
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        writes = _spy_on_writes(store, monkeypatch)
+        inbox, _bridge, _review = _inbox(store)
+        _click(_buttons(_cards(inbox)[0], "notification_inbox_accept")[0])
+        offered = _snackbars(inbox)[-1]
+
+        inbox.snackbar.show("older")
+        inbox.snackbar.show("latest")
+
+        # The offer is neither replaced, closed, shortened nor written early.
+        assert _snackbars(inbox) == [offered] and offered.open
+        assert offered.duration == ft.Duration(seconds=5)
+        assert offered.action == "notification_inbox_undo"
+        assert inbox.snackbar.held_ids and not _cards(inbox)
+        writes.assert_not_called()
+
+        if ending == "undone":
+            _undo(offered)
+        else:
+            _dismiss(offered)
+
+        assert writes.call_count == (ending == "expired")
+        assert [_message(bar) for bar in _snackbars(inbox)] == ["latest"]
+        assert _snackbars(inbox)[-1].action is None
+        _dismiss(_snackbars(inbox)[-1])
+        assert not _snackbars(inbox)
+
+
+def test_a_waiting_result_is_dropped_when_the_inbox_is_left(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        writes = _spy_on_writes(store, monkeypatch)
+        inbox, _bridge, _review = _inbox(store)
+        _click(_buttons(_cards(inbox)[0], "notification_inbox_accept")[0])
+        offered = _snackbars(inbox)[-1]
         inbox.snackbar.show("synthetic")
 
-        assert writes.call_count == 2
-        assert store.count(("skipped",)) == 2
+        inbox.leave()
+        _dismiss(offered)
+
+        writes.assert_called_once()
+        assert not _snackbars(inbox)
+
+
+def _inbox_view(inbox: NotificationInbox, monkeypatch: pytest.MonkeyPatch) -> FinanceView:
+    page = MagicMock(spec=ft.Page)
+    page.platform, page.web, page.width = ft.PagePlatform.ANDROID, False, 390
+    page._dialogs = MagicMock(controls=[])
+    monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+    view = FinanceView()
+    view.language = "en"
+    view.notification_supported = view.notification_opted_in = True
+    view.notification_inbox = inbox
+    view.notification_inbox_open = True
+    view.current_screen = "transactions"
+    return view
+
+
+@pytest.mark.parametrize("backup", ["backups/synthetic", None])
+def test_a_save_in_the_inbox_is_reported_once_in_its_snackbar(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, backup: str | None
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        inbox, _bridge, _review = _inbox(store)
+        view = _inbox_view(inbox, monkeypatch)
+
+        view._saved(backup)
+
+        text = view.tr("saved_backup" if backup else "saved_new")
+        assert not view.message_status.visible
+        assert [_message(bar) for bar in _snackbars(inbox)] == [text]
+        view._refresh_labels()
+        assert not view.message_status.visible and len(_snackbars(inbox)) == 1
+        # Elsewhere the status line keeps showing it, and nothing new pops up.
+        view.current_screen = "home"
+        view._refresh_labels()
+        assert view.message_status.visible and view.message.value == text
+        view._saved(backup)
+        assert view.message_status.visible and len(_snackbars(inbox)) == 1
+
+
+def test_a_save_in_the_inbox_leaves_a_pending_undo_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        writes = _spy_on_writes(store, monkeypatch)
+        inbox, _bridge, _review = _inbox(store)
+        view = _inbox_view(inbox, monkeypatch)
+        _click(_buttons(_cards(inbox)[0], "notification_inbox_accept")[0])
+        offered = _snackbars(inbox)[-1]
+
+        view._saved("backups/synthetic")
+
+        assert _snackbars(inbox) == [offered] and offered.open
+        writes.assert_not_called()
+        _undo(offered)
+        writes.assert_not_called()
+        assert store.count(("ignored",)) == 1
+        assert [_message(bar) for bar in _snackbars(inbox)] == [view.tr("saved_backup")]
+
+
+@pytest.mark.parametrize(
+    "key", ["backups_saved_warning", "error_timeout", "notification_state_error", ""]
+)
+def test_problems_stay_visible_above_the_inbox(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, key: str
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        inbox, _bridge, _review = _inbox(store)
+        view = _inbox_view(inbox, monkeypatch)
+        if key == "backups_saved_warning":
+            view.journal = MagicMock()
+            view.journal.storage.cleanup_error = True
+            view._saved("backups/synthetic")
+        elif key:
+            view._set_message(key)
+        else:
+            view._set_error(LedgerError("crud_stale"))
+
+        assert view.message_status.visible
+        assert view.message_icon.icon == ft.Icons.ERROR_OUTLINE
+        assert not _snackbars(inbox)
+
+
+def test_ai_actions_appear_once_ai_is_configured(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    class Credentials:
+        def __init__(self) -> None:
+            self.present: set[str] = set()
+            self.failing = False
+
+        async def contains_key(self, key: str) -> bool:
+            if self.failing:
+                raise OSError("synthetic")
+            return key in self.present
+
+        async def get(self, key: str) -> str | None:
+            raise AssertionError("Availability must not read the key.")
+
+        async def set(self, key: str, value: str) -> None:
+            self.present.add(key)
+
+        async def remove(self, key: str) -> None:
+            self.present.discard(key)
+
+    async def scenario() -> None:
+        credentials = Credentials()
+        preferences = DesktopPreferences(tmp_path / "settings.json")
+        settings = AISettings(preferences, credentials)
+        model = MODELS[Capability.NOTIFICATION_RULE][0]
+        with closing(_configured_store(tmp_path)) as store:
+            _record(store, "unknown", Evaluation("unmatched"))
+            inbox, _bridge, _review = _inbox(store, on_ai=AsyncMock())
+            view = _inbox_view(inbox, monkeypatch)
+            view.preferences, view._ai_settings = preferences, settings
+            view.notification_store = store
+            inbox.ai_ready = lambda: view.notification_ai_ready
+            editors: list[finance_ui.NotificationRuleEditor] = []
+            monkeypatch.setattr(
+                finance_ui.NotificationRuleEditor, "open", lambda self: editors.append(self)
+            )
+            item = store.items(("unmatched",))[0]
+
+            async def shown() -> bool:
+                await view._refresh_notification_ai()
+                view._notification_rule_editor(item)
+                menu = _menu_labels(_card(inbox, "unknown"))
+                editor = editors[-1]
+                assert bool(menu) == editor.ai_callout.visible == view.notification_ai_ready
+                assert not editor.ai_again.visible and not editor.ai_drafted
+                return view.notification_ai_ready
+
+            inbox.render()
+            assert not await shown()
+            await settings.select(Capability.NOTIFICATION_RULE, model.id)
+            assert not await shown()
+            await settings.save_key(model.provider, "synthetic-key")
+            assert await shown()
+            view._notification_rule_editor(
+                item, draft=Rule("Draft", "bank.app", "ignore", body=Pattern("Paid"))
+            )
+            assert editors[-1].ai_drafted and editors[-1].ai_again.visible
+            credentials.failing = True
+            assert not await shown()
+            assert "availability check failed (code=ai_settings_error)" in caplog.text
+
+    asyncio.run(scenario())
 
 
 def test_leaving_writes_once_and_closes_the_offer(
@@ -1042,7 +1254,7 @@ def test_card_menu_offers_ai_only_when_it_is_available(tmp_path: Path, ai: bool)
         inbox, _bridge, _review = _inbox(store, on_ai=on_ai if ai else None)
 
         def menu(key: str) -> list[str]:
-            return [cast(str, item.content) for item in _menu(_card(inbox, key))]
+            return _menu_labels(_card(inbox, key))
 
         drafted = ["notification_inbox_ai_short"] if ai else []
         assert menu("candidate") == drafted
@@ -1062,7 +1274,7 @@ def test_card_menu_offers_ai_only_when_it_is_available(tmp_path: Path, ai: bool)
         )
         if ai:
             item = _menu(_card(inbox, "unknown"))[0]
-            assert item.icon == ft.Icons.AUTO_AWESOME
+            assert _menu_entry(item)[0] == ft.Icons.AUTO_AWESOME
             asyncio.run(inbox._ai(ft.Event(name="click", control=item)))
             on_ai.assert_awaited_once_with(_card(inbox, "unknown").data)
 
@@ -1113,7 +1325,7 @@ def test_each_card_state_offers_exactly_its_own_actions(tmp_path: Path) -> None:
         for key, (actions, menu) in expected.items():
             card = _card(inbox, key)
             assert _actions(card) == actions, key
-            assert [item.content for item in _menu(card)] == menu, key
+            assert _menu_labels(card) == menu, key
             assert card.on_click is None, key
             # Only the saving card is outlined as something that went wrong.
             assert card.border == (
@@ -2155,10 +2367,10 @@ def test_app_bar_offers_check_and_a_menu_with_the_rare_actions(
         assert inbox.check.tooltip == "notification_inbox_check"
         assert inbox.check.on_click == inbox._check
         assert inbox.menu.icon == ft.Icons.MORE_VERT and inbox.menu.tooltip == "nav_more"
-        assert [(item.icon, item.content, item.on_click) for item in inbox.menu.items] == [
+        assert [(*_menu_entry(item), item.on_click) for item in inbox.menu.items] == [
             (ft.Icons.SETTINGS_OUTLINED, "notification_inbox_settings", inbox._settings),
-            (ft.Icons.RESTORE, "notification_old_title", inbox._old_history),
-            (ft.Icons.MANAGE_HISTORY, "notification_recent_title", inbox._re_evaluate),
+            (ft.Icons.RESTORE, "notification_inbox_menu_older", inbox._old_history),
+            (ft.Icons.MANAGE_HISTORY, "notification_inbox_menu_reapply", inbox._re_evaluate),
         ]
         assert not any(item.disabled for item in (inbox.check, *inbox.menu.items))
         _click(inbox.settings)

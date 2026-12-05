@@ -3245,19 +3245,7 @@ msgstr ""
 msgid "ui.notification_rule_test"
 msgstr ""
 
-msgid "ui.notification_rule_test_no_match"
-msgstr ""
-
-msgid "ui.notification_rule_test_wins"
-msgstr ""
-
 msgid "ui.notification_rule_test_other"
-msgstr ""
-
-msgid "ui.notification_rule_test_winner"
-msgstr ""
-
-msgid "ui.notification_rule_test_outcome"
 msgstr ""
 
 msgid "ui.notification_rule_outcome_suggest"
@@ -3269,28 +3257,7 @@ msgstr ""
 msgid "ui.notification_rule_outcome_unmatched"
 msgstr ""
 
-msgid "ui.notification_rule_test_current"
-msgstr ""
-
-msgid "ui.notification_rule_test_proposed"
-msgstr ""
-
-msgid "ui.notification_rule_test_candidate_match"
-msgstr ""
-
-msgid "ui.notification_rule_test_candidate_no_match"
-msgstr ""
-
-msgid "ui.notification_rule_test_no_captures"
-msgstr ""
-
-msgid "ui.notification_rule_test_captures"
-msgstr ""
-
 msgid "ui.notification_rule_test_errors"
-msgstr ""
-
-msgid "ui.notification_rule_test_no_errors"
 msgstr ""
 
 msgid "ui.notification_rule_test_failed"
@@ -3381,6 +3348,105 @@ msgid "ui.notification_rule_conflict"
 msgstr ""
 
 msgid "ui.notification_rule_save_failed"
+msgstr ""
+
+msgid "ui.notification_inbox_menu_older"
+msgstr ""
+
+msgid "ui.notification_inbox_menu_reapply"
+msgstr ""
+
+msgid "ui.notification_rule_source_origin"
+msgstr ""
+
+msgid "ui.notification_rule_source_saved"
+msgstr ""
+
+msgid "ui.notification_rule_source_own"
+msgstr ""
+
+msgid "ui.notification_rule_ai_title"
+msgstr ""
+
+msgid "ui.notification_rule_ai_text"
+msgstr ""
+
+msgid "ui.notification_rule_ai_button"
+msgstr ""
+
+msgid "ui.notification_rule_ai_again"
+msgstr ""
+
+msgid "ui.notification_rule_ai_drafted"
+msgstr ""
+
+msgid "ui.notification_rule_test_title"
+msgstr ""
+
+msgid "ui.notification_rule_test_help"
+msgstr ""
+
+msgid "ui.notification_rule_verdict_suggest"
+msgstr ""
+
+msgid "ui.notification_rule_verdict_suggest_ok"
+msgstr ""
+
+msgid "ui.notification_rule_verdict_suggest_gaps"
+msgstr ""
+
+msgid "ui.notification_rule_verdict_ignore"
+msgstr ""
+
+msgid "ui.notification_rule_verdict_ignore_help"
+msgstr ""
+
+msgid "ui.notification_rule_verdict_other"
+msgstr ""
+
+msgid "ui.notification_rule_verdict_other_also"
+msgstr ""
+
+msgid "ui.notification_rule_verdict_other_not"
+msgstr ""
+
+msgid "ui.notification_rule_move_priority"
+msgstr ""
+
+msgid "ui.notification_rule_verdict_none"
+msgstr ""
+
+msgid "ui.notification_rule_verdict_none_hint"
+msgstr ""
+
+msgid "ui.notification_rule_title_matches"
+msgstr ""
+
+msgid "ui.notification_rule_title_differs"
+msgstr ""
+
+msgid "ui.notification_rule_text_matches"
+msgstr ""
+
+msgid "ui.notification_rule_text_differs"
+msgstr ""
+
+msgid "ui.notification_rule_verdict_fix"
+msgstr ""
+
+msgid "ui.notification_rule_test_now"
+msgstr ""
+
+msgid "ui.notification_rule_test_preview"
+msgstr ""
+
+msgid "ui.notification_rule_test_values"
+msgstr ""
+
+msgid "ui.notification_rule_test_unused"
+msgstr ""
+
+msgid "ui.notification_rule_test_required"
 msgstr ""
 
 msgid "ui.notification_inbox_short_title"

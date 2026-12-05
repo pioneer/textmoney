@@ -99,7 +99,7 @@ class NotificationSettingsPanel:
         today: Callable[[], date],
         on_changed: Callable[[], None],
         on_open_transactions: Callable[[], None],
-        on_ai: Callable[[str], AIStarter] | None = None,
+        on_ai: Callable[[str], AIStarter | None] | None = None,
         language: Callable[[], str] = lambda: "en",
         now: Callable[[], int] = lambda: int(time.time()),
     ) -> None:

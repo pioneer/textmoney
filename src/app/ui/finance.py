@@ -280,7 +280,10 @@ class FinanceView(ft.Row):
         self.preferences: ft.SharedPreferences | DesktopPreferences | None = None
         self._ai_settings: AISettings | None = None
         self.ai_panel = AISettingsPanel(
-            self.tr, self.ai_settings, notification_rules=lambda: self.notification_available
+            self.tr,
+            self.ai_settings,
+            notification_rules=lambda: self.notification_available,
+            on_changed=self._refresh_notification_ai,
         )
         self.bridge: FinanceSaf | None = None
         self.notification_store: NotificationStore | None = None
@@ -288,6 +291,7 @@ class FinanceView(ft.Row):
         self.notification_settings: NotificationSettingsPanel | None = None
         self.notification_supported = False
         self.notification_opted_in = False
+        self.notification_ai_ready = False
         self.notification_preference_failed = False
         self.notification_heading = ft.Text(size=18)
         self.notification_toggle_label = ft.Text()
@@ -922,11 +926,12 @@ class FinanceView(ft.Row):
             if self.error_message is not None
             else self.tr(self.message_key)
         )
-        if (
+        problem = (
             self.error_message is not None
             or self.message_key.startswith("error_")
-            or self.message_key == "backups_saved_warning"
-        ):
+            or self.message_key in {"backups_saved_warning", "notification_state_error"}
+        )
+        if problem:
             self.message_icon.icon = ft.Icons.ERROR_OUTLINE
             self.message_icon.color = ft.Colors.ERROR
         elif self.message_key in {
@@ -948,7 +953,10 @@ class FinanceView(ft.Row):
         else:
             self.message_icon.icon = ft.Icons.INFO_OUTLINE
             self.message_icon.color = ft.Colors.ON_SURFACE_VARIANT
-        self.message_status.visible = bool(self.message.value)
+        # The inbox has its own brief results; only what needs attention stays above it.
+        self.message_status.visible = bool(self.message.value) and (
+            problem or not self._inbox_shown()
+        )
 
     def _set_error(self, exc: Exception) -> None:
         if isinstance(exc, NotificationStoreError):
@@ -4015,7 +4023,7 @@ class FinanceView(ft.Row):
                 today=self._today,
                 on_changed=self._notification_changed,
                 on_open_transactions=self._notification_open_transactions,
-                on_ai=self._notification_ai_starter,
+                on_ai=self._notification_ai_offer,
                 language=lambda: self.language,
             )
             inbox = NotificationInbox(
@@ -4032,6 +4040,7 @@ class FinanceView(ft.Row):
                 on_operations=self._notification_open_transactions,
                 language=lambda: self.language,
                 on_ai=self._notification_ai_item,
+                ai_ready=lambda: self.notification_ai_ready,
                 access=lambda: panel.access,
                 access_failed=lambda: panel.notice == "notification_settings_bridge_error",
                 apps=lambda: panel.apps,
@@ -4055,6 +4064,8 @@ class FinanceView(ft.Row):
             self.notification_initializing = False
             self._refresh_labels()
             self.page.update()
+        if self.notification_store is not None:
+            await self._refresh_notification_ai()
         if (
             self.notification_available
             and self.notification_settings is not None
@@ -4091,6 +4102,7 @@ class FinanceView(ft.Row):
             self._error(exc, notify=True)
             return
         self._notification_changed()
+        self.page.run_task(self._refresh_notification_ai)
         if self.notification_settings is not None and (
             self.current_screen == "settings" or self.notification_inbox_open
         ):
@@ -4151,6 +4163,7 @@ class FinanceView(ft.Row):
         self.notification_inbox.apply_current_rules()
         self.notification_inbox.focus_available()
         self._navigate("transactions", notification_inbox=True)
+        self.page.run_task(self._refresh_notification_ai)
         if self.notification_settings is not None:
             self.page.run_task(self.notification_settings.load_status)
 
@@ -4255,7 +4268,8 @@ class FinanceView(ft.Row):
                 ledger=journal.ledger if journal and journal.ready else None,
                 today=self._today,
                 on_saved=saved,
-                on_ai=self._notification_ai_starter(item.app_id),
+                on_ai=self._notification_ai_offer(item.app_id),
+                ai_drafted=draft is not None,
                 language=lambda: self.language,
             ).open()
         except NotificationStoreError as exc:
@@ -4269,6 +4283,24 @@ class FinanceView(ft.Row):
             self._notification_rule_editor(item, draft=rule, sample_title=title, sample_body=body)
 
         await self._notification_ai_starter(item.app_id)(item.title, item.body, drafted)
+
+    async def _refresh_notification_ai(self) -> None:
+        """Offer AI in the rule flow only while a rule model and its key are in place."""
+        if not self.notification_available:
+            return
+        try:
+            ready = await self.ai_settings().configured(Capability.NOTIFICATION_RULE)
+        except AIError as exc:
+            logger.warning("Notification AI availability check failed (code=%s)", exc.code)
+            ready = False
+        if ready == self.notification_ai_ready:
+            return
+        self.notification_ai_ready = ready
+        if self.notification_inbox is not None:
+            self.notification_inbox.render()
+
+    def _notification_ai_offer(self, app_id: str) -> AIStarter | None:
+        return self._notification_ai_starter(app_id) if self.notification_ai_ready else None
 
     def _notification_ai_starter(self, app_id: str) -> AIStarter:
         async def start(title: str | None, body: str | None, on_draft: DraftCallback) -> None:
@@ -4344,7 +4376,12 @@ class FinanceView(ft.Row):
 
         async def configure(_: ft.Event) -> None:
             self.page.pop_dialog()
-            panel = AISettingsPanel(self.tr, self.ai_settings, notification_rules=lambda: True)
+            panel = AISettingsPanel(
+                self.tr,
+                self.ai_settings,
+                notification_rules=lambda: True,
+                on_changed=self._refresh_notification_ai,
+            )
             panel.control.expanded = True
             panel.render()
 
@@ -4694,13 +4731,12 @@ class FinanceView(ft.Row):
             logger.warning("Optional journal sibling-name scan failed (%s)", type(exc).__name__)
 
     def _saved(self, backup: str | None) -> None:
-        self._set_message(
-            "backups_saved_warning"
-            if self.journal is not None and self.journal.storage.cleanup_error
-            else "saved_backup"
-            if backup
-            else "saved_new"
-        )
+        warning = self.journal is not None and bool(self.journal.storage.cleanup_error)
+        key = "backups_saved_warning" if warning else "saved_backup" if backup else "saved_new"
+        self._set_message(key)
+        inbox = self._open_inbox() if self._inbox_shown() else None
+        if inbox is not None and not warning:
+            inbox.snackbar.show(self.tr(key))
 
     async def _backup_cleanup_changed(self, event: ft.Event[ft.Checkbox]) -> None:
         enabled = bool(event.control.value)
@@ -7068,7 +7104,8 @@ class FinanceView(ft.Row):
                     ledger=journal.ledger,
                     today=journal.today,
                     on_saved=lambda _rule: apply_review_rule(),
-                    on_ai=self._notification_ai_starter(review.item.app_id),
+                    on_ai=self._notification_ai_offer(review.item.app_id),
+                    ai_drafted=draft is not None,
                     language=lambda: self.language,
                 ).open()
             except sqlite3.Error:
@@ -7124,7 +7161,9 @@ class FinanceView(ft.Row):
                                         ),
                                     ),
                                     ft.TextButton(
-                                        self.tr("notification_ai_title"), on_click=review_ai
+                                        self.tr("notification_ai_title"),
+                                        on_click=review_ai,
+                                        visible=self.notification_ai_ready,
                                     ),
                                 ],
                                 wrap=True,

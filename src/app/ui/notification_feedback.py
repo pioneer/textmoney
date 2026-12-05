@@ -116,8 +116,9 @@ class _Held:
 class InboxSnackbar:
     """Show one message at a time and hold at most one undoable write behind it.
 
-    Held notifications are written when their snackbar closes, or earlier through
-    `flush`. Nothing is persisted before that, so a terminated app leaves them
+    Held notifications are written when their snackbar closes, when another batch is
+    held, or earlier through `flush`. A message never ends Undo: it waits for the
+    held snackbar to close. Nothing is persisted before that, so a terminated app leaves them
     unprocessed. Snackbars live in the page overlay rather than the dialog stack,
     where `pop_dialog` could close one in place of the dialog it was meant for.
     """
@@ -133,13 +134,19 @@ class InboxSnackbar:
         self.write = write
         self.held_changed = held_changed
         self._held: _Held | None = None
+        self._waiting: str | None = None
 
     @property
     def held_ids(self) -> frozenset[int]:
         return frozenset(item.id for item in self._held.items) if self._held else frozenset()
 
     def show(self, message: str) -> None:
-        self.flush(close=False)
+        """Report a result now, or after the pending Undo; the latest one wins."""
+        if self._held is not None:
+            # Opening another snackbar would remove the offered one, writing it early.
+            self._waiting = message
+            return
+        self._waiting = None
         self._open(self._bar(message))
 
     def hold(self, items: tuple[QueueItem, ...], message: str, *, undo: str) -> None:
@@ -171,6 +178,11 @@ class InboxSnackbar:
             self.page.update()
         self.write(held.items)
 
+    def leave(self) -> None:
+        """Write what is held; a message still waiting belongs to the view being left."""
+        self._waiting = None
+        self.flush()
+
     def _undo(self, held: _Held) -> None:
         # The client reports the action before the dismissal it causes. Once the
         # batch is released here, that dismissal has nothing left to write.
@@ -196,4 +208,6 @@ class InboxSnackbar:
                 break
         if self._held is not None and self._held.bar is bar:
             self.flush(close=False)
+        if self._held is None and self._waiting is not None:
+            self.show(self._waiting)
         self.page.update()

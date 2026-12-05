@@ -1,8 +1,11 @@
 import asyncio
 import sqlite3
+from collections.abc import Callable
+from contextlib import closing
 from datetime import date
 from pathlib import Path
-from unittest.mock import MagicMock
+from typing import cast
+from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
 import pytest
@@ -16,7 +19,8 @@ from app.infrastructure.notification_store import (
     NotificationStore,
     NotificationStoreError,
 )
-from app.ui.dialogs import EditorDialog
+from app.localization import translate
+from app.ui.dialogs import EditorDialog, _controls
 from app.ui.notification_rules import NotificationRuleEditor
 
 
@@ -54,6 +58,57 @@ def _fill_minimum(editor: NotificationRuleEditor) -> None:
     _set_mapping(editor, "account", "fixed", "Assets:Bank")
     _set_mapping(editor, "date", "capture", "date")
     _set_mapping(editor, "category", "fixed", "Expenses:Food")
+
+
+def _visible(root: ft.Control) -> list[str]:
+    """Every piece of text the control tree would show."""
+    texts: list[str] = []
+    for control in _controls(root):
+        if isinstance(control, ft.Text):
+            if control.value:
+                texts.append(control.value)
+            if control.spans:
+                texts.append("".join(span.text or "" for span in control.spans))
+        elif isinstance(control, ft.TextButton) and isinstance(control.content, str):
+            texts.append(control.content)
+    return texts
+
+
+def _part(editor: NotificationRuleEditor, tag: str) -> ft.Control:
+    return next(
+        control
+        for control in editor.sample_result.controls
+        if isinstance(control.data, tuple) and control.data[0] == tag
+    )
+
+
+def _parts(editor: NotificationRuleEditor) -> list[str]:
+    return [cast(tuple, control.data)[0] for control in editor.sample_result.controls]
+
+
+def _verdict(editor: NotificationRuleEditor) -> tuple[str, str, list[str]]:
+    """The state, tone and sentences of the shown verdict."""
+    shown = _part(editor, "verdict")
+    _tag, state, tone = cast(tuple, shown.data)
+    return state, tone, _visible(shown)
+
+
+def _verdict_icon(editor: NotificationRuleEditor) -> ft.IconData:
+    return next(
+        cast(ft.IconData, control.icon)
+        for control in _controls(_part(editor, "verdict"))
+        if isinstance(control, ft.Icon)
+    )
+
+
+def _problems(editor: NotificationRuleEditor) -> list[tuple[str, str]]:
+    return [
+        cast(tuple[str, str], control.data)
+        for control in _controls(_part(editor, "preview"))
+        if isinstance(control, ft.Container)
+        and isinstance(control.data, tuple)
+        and control.data[0] in ("todo", "mistake")
+    ]
 
 
 def test_ai_draft_opens_separately_and_preserves_parent(
@@ -486,7 +541,8 @@ def test_invalid_pattern_reports_actionable_feedback(tmp_path: Path) -> None:
         _fill_minimum(editor)
         editor.body_pattern.value = "Paid {bad-name}"
         asyncio.run(editor._test(MagicMock()))
-        assert editor.sample_result.value == "notification_rule_error_pattern"
+        assert _verdict(editor) == ("fix", "bad", ["notification_rule_verdict_fix"])
+        assert editor.body_pattern.error == "notification_rule_error_pattern"
         asyncio.run(editor._save(MagicMock()))
         assert editor.status.value == "notification_rule_error_pattern"
         assert store.rules("bank.app") == ()
@@ -503,7 +559,7 @@ def test_rule_editor_reports_storage_failures_and_preserves_input(
         error = sqlite3.OperationalError("storage unavailable")
         monkeypatch.setattr(editor, "test_sample", MagicMock(side_effect=error))
         asyncio.run(editor._test(MagicMock()))
-        assert editor.sample_result.value == "notification_rule_test_failed"
+        assert _verdict(editor) == ("failed", "bad", ["notification_rule_test_failed"])
         monkeypatch.setattr(editor, "save_rule", MagicMock(side_effect=error))
         asyncio.run(editor._save(MagicMock()))
         assert editor.status.value == "notification_rule_save_failed"
@@ -536,7 +592,8 @@ def test_sample_test_reports_higher_priority_winner_and_captures_without_writing
         assert result.winning_rule_id == "ignore-first"
         assert result.evaluation.outcome == "ignored"
         assert result.captures == {"amount": "8"}
-        assert "notification_rule_test_winner" in editor._test_description(result)
+        editor._run_test()
+        assert _verdict(editor)[0] == "other"
         assert store.rule_revision("bank.app") == revision
         assert [entry.id for entry in store.rules("bank.app")] == ["ignore-first"]
         assert store.items(("pending", "ignored", "unmatched")) == ()
@@ -567,11 +624,11 @@ def test_sample_test_compares_existing_and_proposed_outcomes_without_saving(
         assert result.evaluation.outcome == "pending"
         assert result.evaluation.draft is not None
         assert result.evaluation.draft["amount"] == "9"
-        description = editor._test_description(result)
-        assert "notification_rule_test_current" in description
-        assert "notification_rule_outcome_ignore" in description
-        assert "notification_rule_test_proposed" in description
-        assert "notification_rule_amount: 9" in description
+        editor._run_test()
+        assert (
+            "notification_rule_test_now {'outcome': 'notification_rule_outcome_ignore · Old'}"
+            in _visible(editor.sample_result)
+        )
         assert store.rule_revision("bank.app") == revision
     finally:
         store.close()
@@ -591,10 +648,9 @@ def test_sample_test_compares_existing_and_proposed_field_values(tmp_path: Path)
         assert result.previous_evaluation.draft["amount"] == "8"
         assert result.evaluation.draft is not None
         assert result.evaluation.draft["amount"] == "9"
-        description = editor._test_description(result)
-        assert description.index("notification_rule_amount: 8") < description.index(
-            "notification_rule_amount: 9"
-        )
+        editor._run_test()
+        # The preview describes the form, not what the saved rule does today.
+        assert "−9.00 EUR" in _visible(_part(editor, "preview"))
     finally:
         store.close()
 
@@ -621,9 +677,9 @@ def test_sample_test_reports_draft_errors_without_persisting_candidate(
         assert store.rule_revision("bank.app") == before_revision
         assert store.rules("bank.app") == ()
         assert store.items(("pending", "ignored", "unmatched")) == ()
-        description = editor._test_description(result)
-        assert "notification_rule_amount: 8" in description
-        assert "notification_rule_test_errors" in description
+        editor._run_test()
+        assert _verdict(editor)[:2] == ("gaps", "warning")
+        assert ("todo", "notification_rule_kind") in _problems(editor)
     finally:
         store.close()
 
@@ -642,3 +698,444 @@ def test_save_conflict_preserves_editor_draft(tmp_path: Path) -> None:
         assert [entry.id for entry in store.rules("bank.app")] == ["concurrent"]
     finally:
         store.close()
+
+
+_LEDGER = Ledger(
+    accounts=(
+        Account("Assets:Bank:Main", "Everyday card", "EUR", date(2020, 1, 1)),
+        Account("Assets:Bank:Travel", "Travel card", "USD", date(2020, 1, 1)),
+    ),
+    categories=(Category("Expenses:Food:Groceries", "Groceries", date(2020, 1, 1)),),
+    operating_currencies=("EUR",),
+)
+_PAID = "Card payment 245.50 EUR at GREEN GROCER. Fee 0.50 EUR. Card *4821."
+_PATTERN = "Card payment {amount} {currency} at {payee}. Fee {fee} {fee_currency}. Card {card}."
+
+
+def _english(key: str, **values: object) -> str:
+    return translate("en", key, **values)
+
+
+def _store(path: Path, *bodies: str) -> NotificationStore:
+    store = NotificationStore(path)
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    for number, body in enumerate(bodies):
+        store.intake(
+            IncomingNotification("bank.app", f"key{number}", 100 + number, "v1", "Bank", body),
+            now=200,
+            source="manual",
+            evaluate=lambda _: Evaluation("unmatched"),
+        )
+    return store
+
+
+def _synthetic(store: NotificationStore, **options) -> NotificationRuleEditor:
+    options.setdefault("ledger", _LEDGER)
+    page = MagicMock(spec=ft.Page)
+    page.platform, page.web, page.width = ft.PagePlatform.ANDROID, False, 390
+    return NotificationRuleEditor(
+        page,
+        options.pop("translate", _english),
+        store,
+        "bank.app",
+        today=lambda: date(2026, 11, 23),
+        **options,
+    )
+
+
+def _complete(editor: NotificationRuleEditor) -> None:
+    editor.name.value = "Card payments"
+    editor.body_pattern.value = _PATTERN
+    editor.sample_body.value = _PAID
+    _set_mapping(editor, "kind", "fixed", "expense")
+    for field in ("amount", "currency", "payee", "fee", "fee_currency"):
+        _set_mapping(editor, field, "capture", field)
+    _set_mapping(editor, "account", "fixed", "Assets:Bank:Main")
+    _set_mapping(editor, "category", "fixed", "Expenses:Food:Groceries")
+    _set_mapping(editor, "date", "fixed", "2026-11-20")
+    _set_mapping(editor, "fee_mode", "fixed", "added")
+    editor.render()
+
+
+def _changed(editor: NotificationRuleEditor, control: ft.TextField, value: str) -> None:
+    control.value = value
+    editor._draft_changed(ft.Event(name="change", control=control))
+
+
+def test_editor_starts_with_the_example_and_ends_with_the_test(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        controls = list(editor.form.controls)
+
+        def position(wanted: ft.Control) -> int:
+            return next(
+                index
+                for index, control in enumerate(controls)
+                if any(child is wanted for child in _controls(control))
+            )
+
+        order = [
+            editor.sample_header,
+            editor.sample_choice,
+            editor.sample_title,
+            editor.sample_body,
+            editor.ai_callout,
+            editor.details_header,
+            editor.name,
+            editor.title_pattern,
+            editor.body_pattern,
+            editor.mapping_header,
+            editor.currency_symbols,
+            editor.test_header,
+            editor.test_help,
+            editor.test_button,
+            editor.sample_result,
+        ]
+        assert [position(control) for control in order] == sorted(map(position, order))
+        assert editor.sample_header.value == "Example notification"
+        assert editor.test_header.value == "Test the rule"
+        assert editor.test_button.icon == ft.Icons.FACT_CHECK
+        assert (editor.sample_title.label, editor.sample_body.label) == ("Title", "Text")
+        assert editor.sample_title.counter == editor.sample_body.counter == ""
+        # Every mapped field is still there.
+        assert len(editor.mappings) == 14
+
+
+def test_editor_preselects_the_notification_it_was_started_from(tmp_path: Path) -> None:
+    long = "Transfer received 1200.00 EUR from J. SMITH. Available 4380.40 EUR"
+    with closing(_store(tmp_path / "n.sqlite", long, _PAID)) as store:
+        editor = _synthetic(store, sample_title="Bank", sample_body=long)
+        origin = editor.origin
+
+        assert origin is not None and editor.sample_choice.value == origin
+        assert editor.samples[origin].body == long
+        assert editor.sample_choice.helper_text == "The notification you started from"
+        snippets = [option.text or "" for option in editor.sample_choice.options]
+        assert snippets[-1] == "Your own text"
+        assert all(len(text.split(" · ", 1)[1]) <= 40 for text in snippets[:-1])
+        assert snippets[1].endswith("Transfer received 1200.00 EUR from J. S…")
+
+        other = next(key for key in editor.samples if key != origin)
+        editor.sample_choice.value = other
+        editor._sample_selected(MagicMock())
+        assert (editor.sample_title.value, editor.sample_body.value) == ("Bank", _PAID)
+        assert editor.sample_choice.helper_text == "Saved notification from this app"
+
+        _changed(editor, editor.sample_body, f"{_PAID} edited")
+        assert editor.sample_choice.value == ""
+        assert editor.sample_choice.helper_text == ("Type or paste a notification from this app")
+        assert sorted(item.body or "" for item in store.items(("unmatched",))) == sorted(
+            (long, _PAID)
+        )
+
+
+@pytest.mark.parametrize(("title", "body"), [(None, None), ("Bank", "Typed by hand")])
+def test_editor_treats_unknown_text_as_the_users_own(
+    tmp_path: Path, title: str | None, body: str | None
+) -> None:
+    with closing(_store(tmp_path / "n.sqlite", _PAID)) as store:
+        editor = _synthetic(store, sample_title=title, sample_body=body)
+        assert editor.origin is None and editor.sample_choice.value == ""
+        assert editor.sample_choice.helper_text == ("Type or paste a notification from this app")
+        assert editor.sample_body.value == (body or "")
+
+
+def test_ai_controls_stay_hidden_while_ai_is_not_offered(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        assert not editor.ai_callout.visible and not editor.ai_again.visible
+        _changed(editor, editor.body_pattern, "Paid {amount}")
+        assert not editor.ai_callout.visible and not editor.ai_again.visible
+
+
+def test_new_rule_invites_ai_until_it_has_a_pattern(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store, on_ai=AsyncMock())
+        assert editor.ai_callout.visible and not editor.ai_again.visible
+        assert editor.ai_button.content == "Fill in with AI"
+        assert editor.ai_button.icon == ft.Icons.AUTO_AWESOME
+        assert editor.ai_callout.on_click is None and not editor.ai_callout.ink
+
+        _changed(editor, editor.title_pattern, "Bank")
+        assert not editor.ai_callout.visible and editor.ai_again.visible
+        assert editor.ai_again_button.content == "Fill in again with AI"
+        _changed(editor, editor.title_pattern, "")
+        assert editor.ai_callout.visible
+
+        _fill_minimum(editor)
+        editor.save_rule()
+        existing = _synthetic(store, rule_id=editor.rule_id, on_ai=AsyncMock())
+        assert not existing.ai_callout.visible and existing.ai_again.visible
+        _changed(existing, existing.body_pattern, "")
+        assert not existing.ai_callout.visible and existing.ai_again.visible
+
+
+def test_ai_draft_opens_with_a_note_and_a_waiting_verdict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        draft = Rule("Draft", "bank.app", "ignore", body=Pattern("Paid {amount}"))
+        editor = _synthetic(
+            store, draft=draft, sample_body="Paid 5", on_ai=AsyncMock(), ai_drafted=True
+        )
+        revision = store.rule_revision("bank.app")
+        save = MagicMock()
+        monkeypatch.setattr(editor, "save_rule", save)
+        test = MagicMock(wraps=editor.test_sample)
+        monkeypatch.setattr(editor, "test_sample", test)
+
+        dialog = editor.open()
+
+        assert editor.drafted_note.visible
+        assert editor.drafted_text.value is not None
+        assert editor.drafted_text.value.startswith("Drafted by AI.")
+        assert not editor.ai_callout.visible and editor.ai_again.visible
+        test.assert_called_once_with()
+        save.assert_not_called()
+        assert _verdict(editor)[0] == "ignore"
+        assert store.rule_revision("bank.app") == revision and store.rules("bank.app") == ()
+        # It stays full screen although it is stacked on the editor that asked for it.
+        assert isinstance(dialog, EditorDialog) and dialog._top_level is True
+
+
+def test_copied_rule_is_neither_announced_as_ai_nor_tested(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        draft = Rule("Copy", "bank.app", "ignore", body=Pattern("Paid {amount}"))
+        editor = _synthetic(store, draft=draft)
+        dialog = editor.open()
+        assert not editor.drafted_note.visible
+        assert editor.sample_result.controls == []
+        assert isinstance(dialog, EditorDialog) and dialog._top_level is None
+
+
+def test_result_without_a_match_says_which_pattern_differs(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _complete(editor)
+        editor.title_pattern.value = "Bank"
+        editor.sample_title.value = "Bank"
+        editor.sample_body.value = "Transfer received"
+
+        editor._run_test()
+
+        state, tone, texts = _verdict(editor)
+        assert (state, tone, _verdict_icon(editor)) == ("none", "bad", ft.Icons.CANCEL_OUTLINED)
+        assert texts == [
+            "This rule does not match the example",
+            "Title pattern matches",
+            "Text pattern does not match",
+            "Text outside {…} must match exactly, including spaces and punctuation.",
+        ]
+        assert _parts(editor) == ["verdict", "now"]
+        assert _visible(_part(editor, "now")) == ["Now: No matching rule"]
+
+
+def test_result_for_a_winning_rule_previews_the_transaction(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _complete(editor)
+
+        editor._run_test()
+
+        state, tone, texts = _verdict(editor)
+        assert (state, tone) == ("suggest", "ok")
+        assert _verdict_icon(editor) == ft.Icons.CHECK_CIRCLE_OUTLINE
+        assert texts == [
+            "This rule will suggest a transaction",
+            "It matches and is first by priority.",
+        ]
+        assert _parts(editor) == ["verdict", "now", "preview", "captures"]
+        preview = _part(editor, "preview")
+        shown = _visible(preview)
+        assert shown[0] == "Suggested transaction"
+        assert {"GREEN GROCER", "Everyday card", "Groceries"} <= set(shown)
+        assert "Fee 0.50 EUR · Added on top of the amount" in shown
+        kinds = [c.semantics_label for c in _controls(preview) if isinstance(c, ft.Icon)]
+        assert "Expense" in kinds
+        everything = " ".join(_visible(editor.sample_result))
+        for forbidden in ("=", "..", "Assets:", "Expenses:", "expense", "added"):
+            assert forbidden not in everything.replace("Added", ""), forbidden
+        captures = _part(editor, "captures")
+        assert isinstance(captures, ft.ExpansionTile) and not captures.expanded
+        assert isinstance(captures.title, ft.Text)
+        assert captures.title.value == "Values found in the text (6)"
+        rows = {cast(tuple, row.data)[1]: _visible(row)[1:] for row in captures.controls or []}
+        assert rows["amount"] == ["245.50", "Amount"]
+        assert rows["payee"] == ["GREEN GROCER", "Payee"]
+        assert rows["card"] == ["*4821", "not used"]
+        assert store.rules("bank.app") == ()
+
+
+def test_result_separates_review_questions_from_rule_mistakes(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _complete(editor)
+        _set_mapping(editor, "account", "fixed", "Assets:Bank:Travel")
+        _set_mapping(editor, "category", "none", "")
+
+        editor._run_test()
+
+        assert _verdict(editor)[:2] == ("gaps", "warning")
+        assert _verdict_icon(editor) == ft.Icons.EDIT_NOTE
+        assert _problems(editor) == [("mistake", "Account"), ("todo", "Category")]
+        preview = _part(editor, "preview")
+        shown = _visible(preview)
+        assert "Account · Account currency does not match the extracted currency." in shown
+        assert "Category · you will choose it when reviewing" in shown
+        assert "—" in shown and ".." not in " ".join(shown)
+        colors = {
+            cast(tuple, row.data)[0]: next(
+                c.color for c in _controls(row) if isinstance(c, ft.Text)
+            )
+            for row in _controls(preview)
+            if isinstance(row, ft.Container)
+            and isinstance(row.data, tuple)
+            and row.data[0] in ("todo", "mistake")
+        }
+        assert colors == {"mistake": ft.Colors.ERROR, "todo": ft.Colors.ON_SURFACE}
+
+
+def test_result_for_an_ignore_rule_is_neutral_without_a_preview(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _complete(editor)
+        editor.action.value = "ignore"
+
+        editor._run_test()
+
+        state, tone, texts = _verdict(editor)
+        assert (state, tone) == ("ignore", "neutral")
+        assert _verdict_icon(editor) == ft.Icons.VISIBILITY_OFF_OUTLINED
+        assert texts[0] == "This rule will ignore this notification"
+        assert _parts(editor) == ["verdict", "now"]
+
+
+@pytest.mark.parametrize("matches", [True, False])
+def test_result_names_the_rule_that_comes_first(tmp_path: Path, matches: bool) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        store.save_rule(
+            "first", Rule("All cards", "bank.app", "ignore", body=Pattern("Card payment{rest}"))
+        )
+        editor = _synthetic(store)
+        _complete(editor)
+        if not matches:
+            editor.body_pattern.value = "Cash {amount}"
+        editor.priority.value = "2"
+        revision = store.rule_revision("bank.app")
+
+        editor._run_test()
+
+        state, tone, texts = _verdict(editor)
+        assert (state, tone, _verdict_icon(editor)) == ("other", "warning", ft.Icons.LOW_PRIORITY)
+        assert texts[0] == "“All cards” handles this notification"
+        assert texts[1] == (
+            "This rule matches too, but “All cards” comes first."
+            if matches
+            else "This rule does not match it."
+        )
+        assert _parts(editor) == ["verdict", "now"]
+        assert _visible(_part(editor, "now")) == ["Now: Ignore the notification · All cards"]
+        buttons = [c for c in _controls(_part(editor, "verdict")) if isinstance(c, ft.TextButton)]
+        assert [button.content for button in buttons] == (["Move to priority 1"] if matches else [])
+        if matches:
+            before = (editor.name.value, editor.body_pattern.value, editor.enabled.value)
+            assert buttons[0].on_click is not None
+            cast(Callable[[ft.Event], None], buttons[0].on_click)(
+                ft.Event(name="click", control=buttons[0])
+            )
+            assert editor.priority.value == "1"
+            assert (editor.name.value, editor.body_pattern.value, editor.enabled.value) == before
+            assert store.rule_revision("bank.app") == revision
+            editor._run_test()
+            assert _verdict(editor)[0] == "suggest"
+
+
+def test_invalid_pattern_marks_only_its_field_until_it_changes(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _complete(editor)
+        editor.title_pattern.value = "Bank"
+        editor.body_pattern.value = "Paid {amount"
+
+        target = editor._run_test()
+
+        assert target == editor.body_key
+        assert editor.title_pattern.error is None
+        assert editor.body_pattern.error is not None
+        assert editor.body_pattern.error_max_lines == 4  # the message wraps on phones
+        assert str(editor.body_pattern.error).startswith("Check the patterns")
+        state, tone, texts = _verdict(editor)
+        assert (state, tone, _verdict_icon(editor)) == ("fix", "bad", ft.Icons.ERROR_OUTLINE)
+        assert texts == ["Fix the marked fields to test the rule"]
+
+        _changed(editor, editor.name, "Renamed")
+        assert editor.body_pattern.error is not None
+        _changed(editor, editor.body_pattern, "Paid {amount}")
+        assert editor.body_pattern.error is None and editor.sample_result.controls == []
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "message"),
+    [
+        ("name", "", "Enter a rule name and at least one title or body pattern."),
+        ("priority", "9", "Enter a whole-number priority within the available rule order."),
+        ("currency_symbols", "€ EUR", "Enter unique symbol=CODE mappings with three-letter"),
+    ],
+)
+def test_other_invalid_input_is_explained_without_marking_patterns(
+    tmp_path: Path, field: str, value: str, message: str
+) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _complete(editor)
+        getattr(editor, field).value = value
+
+        target = editor._run_test()
+
+        assert target == editor.test_key
+        assert editor.title_pattern.error is None and editor.body_pattern.error is None
+        state, tone, texts = _verdict(editor)
+        assert (state, tone) == ("invalid", "bad")
+        assert texts[0].startswith(message)
+
+
+@pytest.mark.parametrize("valid", [True, False])
+def test_testing_scrolls_to_the_result_or_the_first_mistake(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, valid: bool
+) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _complete(editor)
+        if not valid:
+            editor.title_pattern.value = "{bad"
+            editor.body_pattern.value = "{bad"
+        editor.open()
+        scroll = AsyncMock()
+        monkeypatch.setattr(editor.form, "scroll_to", scroll)
+
+        asyncio.run(editor._test(MagicMock()))
+
+        target = editor.test_key if valid else editor.title_key
+        scroll.assert_awaited_once_with(scroll_key=target, duration=200)
+        assert target.startswith("rule-test-" if valid else "rule-title-pattern-")
+        keys = [c.key for c in _controls(editor.form) if isinstance(c.key, ft.ScrollKey)]
+        assert ft.ScrollKey(target) in keys
+        # A rebuilt scroll target must not take a text field's focus with it.
+        assert editor.title_pattern.key is None and editor.body_pattern.key is None
+
+
+def test_failed_scroll_is_logged_and_keeps_the_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _complete(editor)
+        editor.open()
+        monkeypatch.setattr(editor.form, "scroll_to", AsyncMock(side_effect=TimeoutError()))
+
+        asyncio.run(editor._test(MagicMock()))
+
+        assert _verdict(editor)[0] == "suggest"
+        assert "was not scrolled into view" in caplog.text
+        assert _PAID not in caplog.text

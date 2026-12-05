@@ -314,6 +314,7 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
         view._open_notification_inbox(MagicMock())
         assert page.run_task.call_args_list == [
             mock_call(view._scroll_to_top),
+            mock_call(view._refresh_notification_ai),
             mock_call(panel.load_status),
         ]
 
@@ -351,7 +352,10 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
         status[0] = {"ok": True, "value": {"access": True, "connected": False}}
         page.run_task.reset_mock()
         view._notification_lifecycle_changed(MagicMock(state=ft.AppLifecycleState.RESUME))
-        page.run_task.assert_called_once_with(panel.load_status)
+        assert page.run_task.call_args_list == [
+            mock_call(view._refresh_notification_ai),
+            mock_call(panel.load_status),
+        ]
         asyncio.run(panel.load())
         assert notices() == ["notification_settings_disconnected"]
 
@@ -423,7 +427,11 @@ def test_notification_retention_pruned_on_startup_and_resume_without_reading_not
     assert store.expired_count() == 2
     assert view.notification_import_button.badge is None
     assert view.notification_settings is not None
-    page.run_task.assert_called_once_with(view.notification_settings.load)
+    resumed = [
+        mock_call(view._refresh_notification_ai),
+        mock_call(view.notification_settings.load),
+    ]
+    assert page.run_task.call_args_list == resumed
     clock[0] -= 1
     error = MagicMock()
     monkeypatch.setattr(view, "_error", error)
@@ -435,7 +443,8 @@ def test_notification_retention_pruned_on_startup_and_resume_without_reading_not
     view._notification_lifecycle_changed(MagicMock(state=ft.AppLifecycleState.RESUME))
     assert isinstance(error.call_args.args[0], NotificationStoreError)
     assert error.call_args.kwargs == {"notify": True}
-    page.run_task.assert_called_once_with(view.notification_settings.load)
+    # A failed resume starts nothing more.
+    assert page.run_task.call_args_list == resumed
     native.call.assert_awaited_once_with("storage_dir")
     store.close()
 
@@ -1123,6 +1132,30 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
             assert all("\n\n" not in value for value in source_texts)
             source_actions = source_tile.controls[-1]
             assert isinstance(source_actions, ft.Row)
+
+            def ai_offered(actions: ft.Row) -> bool:
+                return next(
+                    control.visible
+                    for control in actions.controls
+                    if isinstance(control, ft.TextButton)
+                    and control.content == view.tr("notification_ai_title")
+                )
+
+            assert not ai_offered(source_actions)
+            view.notification_ai_ready = True
+            view._transaction_dialog(journal, review=review)
+            configured = page.show_dialog.call_args.args[0]
+            assert isinstance(configured.content, PopupMenuBackScope)
+            assert isinstance(configured.content.content, ft.Column)
+            offered = next(
+                control
+                for control in configured.content.content.controls
+                if isinstance(control, ft.ExpansionTile)
+                and control.title == view.tr("notification_source")
+            )
+            assert offered.controls is not None and isinstance(offered.controls[-1], ft.Row)
+            assert ai_offered(offered.controls[-1])
+            view.notification_ai_ready = False
             edit_button = next(
                 control
                 for control in source_actions.controls

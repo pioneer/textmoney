@@ -44,6 +44,8 @@ src/app/infrastructure/notification_rule_codec.py strict local rule serializatio
 src/app/infrastructure/notifications_android.py validated Android notification bridge
 src/app/infrastructure/notification_import.py manual checks and guarded reviewed journal saves
 src/app/ui/notification_rules.py named-rule editor and sample testing
+src/app/ui/notification_rule_test.py presentation of a rule test result
+src/app/ui/notification_draft.py how a suggested transaction reads, on cards and in rule tests
 src/app/ui/notification_settings.py source and rule settings panel
 src/app/ui/notification_inbox.py two-tab notification review queue and its actions
 src/app/ui/notification_cards.py triage sections, notification cards and processed rows
@@ -471,13 +473,16 @@ opens the duplicate choices. A notification ignored by a rule offers **Accept**,
 and two or more offer **Accept all**. Undecided ones offer **Create rule** and
 **Skip**. Accepting and skipping both erase the item's captured text and write
 nothing to the journal, so they wait behind a five-second **Undo**: the cards
-leave at once, and the queue is written only when the snackbar closes. Showing
-another snackbar, leaving the inbox, pausing the app or recording the results of
-a check writes what is waiting first. Undo never writes, and an app that ends
-before the write leaves the items unprocessed. A write refused because the
+leave at once, and the queue is written only when the snackbar closes. Accepting
+or skipping something else, re-evaluating, leaving the inbox, pausing the app or
+recording the results of a check writes what is waiting first. A result message
+never does: it waits until the Undo has ended, and only the latest one is shown.
+Undo never writes, and an app that ends before the write leaves the items
+unprocessed. A write refused because the
 notification changed, or failed in storage, returns its card with the reason.
 
-Brief results appear in a snackbar. Conditions that need attention, such as
+Brief results, including a saved review, appear in a snackbar; over the inbox the
+shared status line is kept for problems. Conditions that need attention, such as
 missing notification access, a failed check, queue capacity or expired
 suggestions, stay as banners with their actions. A manual check shows progress
 for at least a moment and then reports how many notifications are new, changed or
@@ -513,9 +518,16 @@ when source-app rules change; a warning identifies changed or unknown rule
 revisions without invalidating an open transaction review. From transaction
 review, editing the matching rule is available only while its source and
 source-app rules remain unchanged; creating a separate rule remains available.
-Rule tests compare the current result with the proposed rule and its priority
-without changing stored notifications. Cancelling an AI-generated rule draft
-preserves its parent editor; saving it returns to the originating flow. Its
+The rule editor starts from an example notification, picked from the saved ones
+or typed in. A rule test says what the proposed rule would do with it at its
+priority and how that differs from the saved rules, previewing a suggested
+transaction as its card would read. Fields the review asks for anyway are listed
+as still to do, apart from mistakes in the rule. Testing changes no stored
+notification. AI controls in the rule flow appear only while a rule-drafting
+model is selected and its provider's key is saved; checking this never reads the
+key, and nothing is sent until an AI control is pressed. An AI-generated rule
+draft opens full screen; cancelling it preserves its parent editor, and saving it
+returns to the originating flow. Its
 `saving` state blocks duplicate retries until a journal outcome is explicitly
 resolved. Device validation and the remaining feature flows are unfinished; do
 not treat this as a completed import feature.

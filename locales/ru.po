@@ -2725,7 +2725,7 @@ msgid "ui.notification_rule_editor"
 msgstr "Правило уведомления"
 
 msgid "ui.notification_rule_details"
-msgstr "Параметры правила"
+msgstr "Правило"
 
 msgid "ui.notification_rule_name"
 msgstr "Название правила"
@@ -2758,7 +2758,7 @@ msgid "ui.notification_rule_priority"
 msgstr "Приоритет (1 — наивысший)"
 
 msgid "ui.notification_rule_mapping"
-msgstr "Соответствие полей операции"
+msgstr "Поля операции"
 
 msgid "ui.notification_rule_kind"
 msgstr "Тип операции"
@@ -2797,13 +2797,13 @@ msgid "ui.notification_rule_unmapped"
 msgstr "Не задано"
 
 msgid "ui.notification_rule_fixed"
-msgstr "Фиксированное значение"
+msgstr "Постоянное"
 
 msgid "ui.notification_rule_capture"
-msgstr "Захват"
+msgstr "Из текста"
 
 msgid "ui.notification_rule_mapping_value"
-msgstr "Значение или имя захвата"
+msgstr "Значение"
 
 msgid "ui.notification_rule_decimal_separator"
 msgstr "Десятичный разделитель"
@@ -2848,13 +2848,13 @@ msgid "ui.notification_rule_currency_symbols"
 msgstr "Символы валют: одна запись символ=КОД на строку"
 
 msgid "ui.notification_rule_sample"
-msgstr "Проверка на примере (не сохраняет)"
+msgstr "Пример уведомления"
 
 msgid "ui.notification_rule_sample_choice"
-msgstr "Источник примера"
+msgstr "Источник"
 
 msgid "ui.notification_rule_sample_manual"
-msgstr "Ввести пример вручную"
+msgstr "Свой текст"
 
 msgid "ui.notification_ai_title"
 msgstr "Создать черновик правила с помощью ИИ"
@@ -3163,7 +3163,7 @@ msgid "ui.notification_inbox_body_unavailable"
 msgstr "Текст уведомления недоступен."
 
 msgid "ui.notification_recent_title"
-msgstr "Повторно проверить недавние уведомления"
+msgstr "Применить правила к недавним уведомлениям"
 
 msgid "ui.notification_recent_help"
 msgstr "Просмотрите изменения недавних уведомлений без совпадений или игнорируемых уведомлений. Имеющиеся предложения и возможные дубликаты не изменяются. Транзакции не сохраняются."
@@ -3211,7 +3211,7 @@ msgid "ui.notification_inbox_status_imported"
 msgstr "Импортировано"
 
 msgid "ui.notification_inbox_status_skipped"
-msgstr "Пропущено в TextMoney"
+msgstr "Пропущено"
 
 msgid "ui.notification_inbox_status_expired"
 msgstr "Срок истёк"
@@ -3334,28 +3334,16 @@ msgid "ui.notification_apply_failed"
 msgstr "Уведомление или правила изменились. Просмотрите изменения снова."
 
 msgid "ui.notification_rule_sample_title"
-msgstr "Заголовок примера уведомления"
+msgstr "Заголовок"
 
 msgid "ui.notification_rule_sample_body"
-msgstr "Текст примера уведомления"
+msgstr "Текст"
 
 msgid "ui.notification_rule_test"
 msgstr "Проверить правило"
 
-msgid "ui.notification_rule_test_no_match"
-msgstr "Для этого примера нет подходящего правила."
-
-msgid "ui.notification_rule_test_wins"
-msgstr "Это правило выигрывает по приоритету."
-
 msgid "ui.notification_rule_test_other"
 msgstr "другое правило"
-
-msgid "ui.notification_rule_test_winner"
-msgstr "Выигравшее правило: {name}."
-
-msgid "ui.notification_rule_test_outcome"
-msgstr "Результат примера: {outcome}."
 
 msgid "ui.notification_rule_outcome_suggest"
 msgstr "Предложить операцию для проверки"
@@ -3366,29 +3354,8 @@ msgstr "Игнорировать уведомление"
 msgid "ui.notification_rule_outcome_unmatched"
 msgstr "Нет подходящего правила"
 
-msgid "ui.notification_rule_test_current"
-msgstr "Текущие правила"
-
-msgid "ui.notification_rule_test_proposed"
-msgstr "С этим черновиком"
-
-msgid "ui.notification_rule_test_candidate_match"
-msgstr "Это правило соответствует примеру."
-
-msgid "ui.notification_rule_test_candidate_no_match"
-msgstr "Это правило не соответствует примеру."
-
-msgid "ui.notification_rule_test_no_captures"
-msgstr "нет"
-
-msgid "ui.notification_rule_test_captures"
-msgstr "Захваты: {captures}."
-
 msgid "ui.notification_rule_test_errors"
 msgstr "Предлагаемая операция требует внимания: {errors}."
-
-msgid "ui.notification_rule_test_no_errors"
-msgstr "Ошибок проверки черновика нет."
 
 msgid "ui.notification_rule_test_failed"
 msgstr "Не удалось проверить правило. Проверьте поля и приоритет."
@@ -3479,6 +3446,105 @@ msgstr "Правила изменились. Проверьте черновик
 
 msgid "ui.notification_rule_save_failed"
 msgstr "Не удалось сохранить правило. Ваши изменения остались в форме."
+
+msgid "ui.notification_inbox_menu_older"
+msgstr "Старые уведомления"
+
+msgid "ui.notification_inbox_menu_reapply"
+msgstr "Применить правила заново"
+
+msgid "ui.notification_rule_source_origin"
+msgstr "Уведомление, с которого вы начали"
+
+msgid "ui.notification_rule_source_saved"
+msgstr "Сохранённое уведомление этого приложения"
+
+msgid "ui.notification_rule_source_own"
+msgstr "Введите или вставьте уведомление из этого приложения"
+
+msgid "ui.notification_rule_ai_title"
+msgstr "ИИ может заполнить это правило"
+
+msgid "ui.notification_rule_ai_text"
+msgstr "ИИ прочитает это уведомление и предложит шаблоны и поля. Вы проверите текст перед отправкой и правило перед сохранением."
+
+msgid "ui.notification_rule_ai_button"
+msgstr "Заполнить с ИИ"
+
+msgid "ui.notification_rule_ai_again"
+msgstr "Заполнить с ИИ ещё раз"
+
+msgid "ui.notification_rule_ai_drafted"
+msgstr "Черновик создан ИИ. Просмотрите шаблоны и поля и проверьте правило."
+
+msgid "ui.notification_rule_test_title"
+msgstr "Проверка правила"
+
+msgid "ui.notification_rule_test_help"
+msgstr "Показывает, что правило сделает с примером. Ничего не импортируется."
+
+msgid "ui.notification_rule_verdict_suggest"
+msgstr "Это правило предложит операцию"
+
+msgid "ui.notification_rule_verdict_suggest_ok"
+msgstr "Оно срабатывает и первое по приоритету."
+
+msgid "ui.notification_rule_verdict_suggest_gaps"
+msgstr "Оно срабатывает, но некоторые поля требуют внимания."
+
+msgid "ui.notification_rule_verdict_ignore"
+msgstr "Это правило будет игнорировать это уведомление"
+
+msgid "ui.notification_rule_verdict_ignore_help"
+msgstr "Оно будет ждать в группе «Игнорируемые», где его можно принять."
+
+msgid "ui.notification_rule_verdict_other"
+msgstr "Это уведомление обработает «{name}»"
+
+msgid "ui.notification_rule_verdict_other_also"
+msgstr "Это правило тоже срабатывает, но «{name}» стоит выше."
+
+msgid "ui.notification_rule_verdict_other_not"
+msgstr "Это правило ему не соответствует."
+
+msgid "ui.notification_rule_move_priority"
+msgstr "Поставить приоритет {n}"
+
+msgid "ui.notification_rule_verdict_none"
+msgstr "Это правило не соответствует примеру"
+
+msgid "ui.notification_rule_verdict_none_hint"
+msgstr "Текст вне {{…}} должен совпадать точно, включая пробелы и знаки препинания."
+
+msgid "ui.notification_rule_title_matches"
+msgstr "Шаблон заголовка совпадает"
+
+msgid "ui.notification_rule_title_differs"
+msgstr "Шаблон заголовка не совпадает"
+
+msgid "ui.notification_rule_text_matches"
+msgstr "Шаблон текста совпадает"
+
+msgid "ui.notification_rule_text_differs"
+msgstr "Шаблон текста не совпадает"
+
+msgid "ui.notification_rule_verdict_fix"
+msgstr "Исправьте отмеченные поля, чтобы проверить правило"
+
+msgid "ui.notification_rule_test_now"
+msgstr "Сейчас: {outcome}"
+
+msgid "ui.notification_rule_test_preview"
+msgstr "Предложенная операция"
+
+msgid "ui.notification_rule_test_values"
+msgstr "Значения, найденные в тексте ({count})"
+
+msgid "ui.notification_rule_test_unused"
+msgstr "не используется"
+
+msgid "ui.notification_rule_test_required"
+msgstr "выберете при проверке"
 
 msgid "ui.notification_inbox_short_title"
 msgstr "Уведомления"

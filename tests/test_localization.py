@@ -96,7 +96,55 @@ def test_all_locales_have_a_nonempty_translation_for_each_ui_key() -> None:
                 date="2026-01-01",
                 interval="Monthly",
                 limit=50,
+                n=1,
             ).strip()
+
+
+_RULE_EDITOR_KEYS = (
+    "notification_inbox_menu_older",
+    "notification_inbox_menu_reapply",
+    "notification_rule_source_origin",
+    "notification_rule_source_saved",
+    "notification_rule_source_own",
+    "notification_rule_ai_title",
+    "notification_rule_ai_text",
+    "notification_rule_ai_button",
+    "notification_rule_ai_again",
+    "notification_rule_ai_drafted",
+    "notification_rule_test_title",
+    "notification_rule_test_help",
+    "notification_rule_verdict_suggest",
+    "notification_rule_verdict_suggest_ok",
+    "notification_rule_verdict_suggest_gaps",
+    "notification_rule_verdict_ignore",
+    "notification_rule_verdict_ignore_help",
+    "notification_rule_verdict_other",
+    "notification_rule_verdict_other_also",
+    "notification_rule_verdict_other_not",
+    "notification_rule_move_priority",
+    "notification_rule_verdict_none",
+    "notification_rule_verdict_none_hint",
+    "notification_rule_title_matches",
+    "notification_rule_title_differs",
+    "notification_rule_text_matches",
+    "notification_rule_text_differs",
+    "notification_rule_verdict_fix",
+    "notification_rule_test_now",
+    "notification_rule_test_preview",
+    "notification_rule_test_values",
+    "notification_rule_test_unused",
+    "notification_rule_test_required",
+)
+
+
+@pytest.mark.parametrize("language", ["en", "uk", "ru"])
+def test_rule_editor_texts_keep_braces_only_for_values_and_pattern_syntax(language: str) -> None:
+    for key in _RULE_EDITOR_KEYS:
+        text = translate(language, key, name="Synthetic", n=1, outcome="Synthetic", count=1)
+        # Only the hint shows pattern syntax, and it must survive formatting.
+        expected = 1 if key == "notification_rule_verdict_none_hint" else 0
+        assert text.count("{") == text.count("}") == expected, key
+        assert ("{…}" in text) == bool(expected), key
 
 
 @pytest.mark.parametrize(

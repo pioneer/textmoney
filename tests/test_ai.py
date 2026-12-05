@@ -609,3 +609,44 @@ def test_structured_image_reply_may_be_wrapped_in_one_code_fence(
             assert await request == expected
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("capability", list(Capability))
+def test_a_capability_is_configured_by_a_model_and_its_providers_key(
+    tmp_path, capability: Capability
+):
+    credentials = FakeCredentials()
+    credentials.get = AsyncMock(side_effect=AssertionError("the key must not be read"))
+    settings = AISettings(DesktopPreferences(tmp_path / "settings.json"), credentials)
+    model = MODELS[capability][0]
+
+    async def exercise():
+        assert not await settings.configured(capability)
+        await settings.select(capability, model.id)
+        assert not await settings.configured(capability)
+        await settings.save_key(model.provider, "test-key")
+        assert await settings.configured(capability)
+        await settings.remove_key(model.provider)
+        assert not await settings.configured(capability)
+
+    asyncio.run(exercise())
+
+
+def test_ai_settings_panel_reports_every_finished_operation(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+):
+    settings = AISettings(DesktopPreferences(tmp_path / "settings.json"), FakeCredentials())
+    changed = AsyncMock()
+    panel = AISettingsPanel(lambda key: translate("en", key), lambda: settings, on_changed=changed)
+    monkeypatch.setattr(AIService, "discover_provider_models", AsyncMock(return_value={}))
+
+    async def exercise():
+        await panel._load(ft.Event(name="load", control=panel.control))
+        assert changed.await_count == 1
+        panel.key.value = "test-key"
+        await panel._save_key(ft.Event(name="click", control=panel.save))
+        assert changed.await_count == 2
+        await panel._remove_key(ft.Event(name="click", control=panel.remove))
+        assert changed.await_count == 3
+
+    asyncio.run(exercise())

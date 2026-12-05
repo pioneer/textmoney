@@ -2718,7 +2718,7 @@ msgid "ui.notification_rule_editor"
 msgstr "Notification rule"
 
 msgid "ui.notification_rule_details"
-msgstr "Rule details"
+msgstr "Rule"
 
 msgid "ui.notification_rule_name"
 msgstr "Rule name"
@@ -2742,7 +2742,7 @@ msgid "ui.notification_rule_pattern_help"
 msgstr "Match the complete notification with literal text and {{capture_name}} values. An attached amount/currency can use {{amount}}{{currency}}. Use .* to skip a period and its following text; double braces match literal braces."
 
 msgid "ui.notification_rule_body_pattern"
-msgstr "Body pattern"
+msgstr "Text pattern"
 
 msgid "ui.notification_rule_enabled"
 msgstr "Enable this rule"
@@ -2751,7 +2751,7 @@ msgid "ui.notification_rule_priority"
 msgstr "Priority (1 is highest)"
 
 msgid "ui.notification_rule_mapping"
-msgstr "Transaction field mappings"
+msgstr "Transaction fields"
 
 msgid "ui.notification_rule_kind"
 msgstr "Transaction type"
@@ -2787,16 +2787,16 @@ msgid "ui.notification_rule_time"
 msgstr "Time"
 
 msgid "ui.notification_rule_unmapped"
-msgstr "Not mapped"
+msgstr "Not set"
 
 msgid "ui.notification_rule_fixed"
-msgstr "Fixed value"
+msgstr "Fixed"
 
 msgid "ui.notification_rule_capture"
-msgstr "Capture"
+msgstr "From text"
 
 msgid "ui.notification_rule_mapping_value"
-msgstr "Value or capture name"
+msgstr "Value"
 
 msgid "ui.notification_rule_decimal_separator"
 msgstr "Decimal separator"
@@ -2841,13 +2841,13 @@ msgid "ui.notification_rule_currency_symbols"
 msgstr "Currency symbols, one symbol=CODE per line"
 
 msgid "ui.notification_rule_sample"
-msgstr "Test with a sample (does not save)"
+msgstr "Example notification"
 
 msgid "ui.notification_rule_sample_choice"
-msgstr "Sample source"
+msgstr "Source"
 
 msgid "ui.notification_rule_sample_manual"
-msgstr "Enter a sample manually"
+msgstr "Your own text"
 
 msgid "ui.notification_ai_title"
 msgstr "Draft a rule with AI"
@@ -3156,7 +3156,7 @@ msgid "ui.notification_inbox_body_unavailable"
 msgstr "Notification body unavailable."
 
 msgid "ui.notification_recent_title"
-msgstr "Re-evaluate recent notifications"
+msgstr "Apply rules to recent notifications"
 
 msgid "ui.notification_recent_help"
 msgstr "Review changes to recent unmatched or ignored notifications. Existing suggestions and possible duplicates are not changed. No transactions are saved."
@@ -3204,7 +3204,7 @@ msgid "ui.notification_inbox_status_imported"
 msgstr "Imported"
 
 msgid "ui.notification_inbox_status_skipped"
-msgstr "Skipped in TextMoney"
+msgstr "Skipped"
 
 msgid "ui.notification_inbox_status_expired"
 msgstr "Expired"
@@ -3327,28 +3327,16 @@ msgid "ui.notification_apply_failed"
 msgstr "The notification or rules changed. Preview the changes again."
 
 msgid "ui.notification_rule_sample_title"
-msgstr "Sample notification title"
+msgstr "Title"
 
 msgid "ui.notification_rule_sample_body"
-msgstr "Sample notification body"
+msgstr "Text"
 
 msgid "ui.notification_rule_test"
 msgstr "Test rule"
 
-msgid "ui.notification_rule_test_no_match"
-msgstr "No rule wins for this sample."
-
-msgid "ui.notification_rule_test_wins"
-msgstr "This rule wins by priority."
-
 msgid "ui.notification_rule_test_other"
 msgstr "another rule"
-
-msgid "ui.notification_rule_test_winner"
-msgstr "Winning rule: {name}."
-
-msgid "ui.notification_rule_test_outcome"
-msgstr "Sample outcome: {outcome}."
 
 msgid "ui.notification_rule_outcome_suggest"
 msgstr "Suggest a transaction for review"
@@ -3359,29 +3347,8 @@ msgstr "Ignore the notification"
 msgid "ui.notification_rule_outcome_unmatched"
 msgstr "No matching rule"
 
-msgid "ui.notification_rule_test_current"
-msgstr "Current rules"
-
-msgid "ui.notification_rule_test_proposed"
-msgstr "With this draft"
-
-msgid "ui.notification_rule_test_candidate_match"
-msgstr "This rule matches the sample."
-
-msgid "ui.notification_rule_test_candidate_no_match"
-msgstr "This rule does not match the sample."
-
-msgid "ui.notification_rule_test_no_captures"
-msgstr "none"
-
-msgid "ui.notification_rule_test_captures"
-msgstr "Captures: {captures}."
-
 msgid "ui.notification_rule_test_errors"
 msgstr "Proposed transaction needs attention: {errors}."
-
-msgid "ui.notification_rule_test_no_errors"
-msgstr "No draft validation errors."
 
 msgid "ui.notification_rule_test_failed"
 msgstr "Could not test this rule. Check its fields and priority."
@@ -3472,6 +3439,105 @@ msgstr "Rules changed. Test again before saving this draft."
 
 msgid "ui.notification_rule_save_failed"
 msgstr "Could not save this rule. Your edits are still here."
+
+msgid "ui.notification_inbox_menu_older"
+msgstr "Older notifications"
+
+msgid "ui.notification_inbox_menu_reapply"
+msgstr "Apply rules again"
+
+msgid "ui.notification_rule_source_origin"
+msgstr "The notification you started from"
+
+msgid "ui.notification_rule_source_saved"
+msgstr "Saved notification from this app"
+
+msgid "ui.notification_rule_source_own"
+msgstr "Type or paste a notification from this app"
+
+msgid "ui.notification_rule_ai_title"
+msgstr "Let AI fill in this rule"
+
+msgid "ui.notification_rule_ai_text"
+msgstr "AI reads this notification and suggests patterns and fields. You review the text before sending and the rule before saving."
+
+msgid "ui.notification_rule_ai_button"
+msgstr "Fill in with AI"
+
+msgid "ui.notification_rule_ai_again"
+msgstr "Fill in again with AI"
+
+msgid "ui.notification_rule_ai_drafted"
+msgstr "Drafted by AI. Look over the patterns and fields, then test the rule."
+
+msgid "ui.notification_rule_test_title"
+msgstr "Test the rule"
+
+msgid "ui.notification_rule_test_help"
+msgstr "Shows what this rule would do with the example. Nothing is imported."
+
+msgid "ui.notification_rule_verdict_suggest"
+msgstr "This rule will suggest a transaction"
+
+msgid "ui.notification_rule_verdict_suggest_ok"
+msgstr "It matches and is first by priority."
+
+msgid "ui.notification_rule_verdict_suggest_gaps"
+msgstr "It matches, but some fields need attention."
+
+msgid "ui.notification_rule_verdict_ignore"
+msgstr "This rule will ignore this notification"
+
+msgid "ui.notification_rule_verdict_ignore_help"
+msgstr "It will wait under “Ignored by rules”, ready to accept."
+
+msgid "ui.notification_rule_verdict_other"
+msgstr "“{name}” handles this notification"
+
+msgid "ui.notification_rule_verdict_other_also"
+msgstr "This rule matches too, but “{name}” comes first."
+
+msgid "ui.notification_rule_verdict_other_not"
+msgstr "This rule does not match it."
+
+msgid "ui.notification_rule_move_priority"
+msgstr "Move to priority {n}"
+
+msgid "ui.notification_rule_verdict_none"
+msgstr "This rule does not match the example"
+
+msgid "ui.notification_rule_verdict_none_hint"
+msgstr "Text outside {{…}} must match exactly, including spaces and punctuation."
+
+msgid "ui.notification_rule_title_matches"
+msgstr "Title pattern matches"
+
+msgid "ui.notification_rule_title_differs"
+msgstr "Title pattern does not match"
+
+msgid "ui.notification_rule_text_matches"
+msgstr "Text pattern matches"
+
+msgid "ui.notification_rule_text_differs"
+msgstr "Text pattern does not match"
+
+msgid "ui.notification_rule_verdict_fix"
+msgstr "Fix the marked fields to test the rule"
+
+msgid "ui.notification_rule_test_now"
+msgstr "Now: {outcome}"
+
+msgid "ui.notification_rule_test_preview"
+msgstr "Suggested transaction"
+
+msgid "ui.notification_rule_test_values"
+msgstr "Values found in the text ({count})"
+
+msgid "ui.notification_rule_test_unused"
+msgstr "not used"
+
+msgid "ui.notification_rule_test_required"
+msgstr "you will choose it when reviewing"
 
 msgid "ui.notification_inbox_short_title"
 msgstr "Notifications"

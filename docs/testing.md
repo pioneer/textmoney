@@ -117,7 +117,13 @@ and budgets to make the views scrollable. Check both wide and compact layouts:
   inbox, or switch apps, while Undo is offered: the items are in Processed on
   return. To end the app while Undo is offered, use `adb shell am force-stop`
   with the app's package name, because opening the recent-apps screen pauses the
-  app and so writes first: the items remain unprocessed.
+  app and so writes first: the items remain unprocessed. Save a reviewed
+  suggestion while Undo is offered: Undo stays, and the saved message follows it.
+- On Android with synthetic notifications, edit a rule at 360 dp. Without a
+  rule-drafting model and key no AI control appears; after adding both they
+  appear without a restart. **Test rule** brings the result into view, an invalid
+  pattern is marked and brought into view, and an AI draft opens full screen with
+  Cancel returning to the unsaved rule.
 
 Linux browser checks at 390 and 1,366 pixels verified stable transaction and
 budget scroll offsets over repeated polls and budget-limit changes. Browser

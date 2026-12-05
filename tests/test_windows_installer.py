@@ -256,7 +256,7 @@ def test_uninstall_waits_for_descendants_with_literal_paths_and_propagates_exit_
         r"-FilePath 'C:\Runner''s temp\$stage; [test]\installed\unins000.exe' "
         "-ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART "
         r"""/LOG="C:\Runner''s temp\$stage; [test]\uninstall.log"' """
-        "-Wait -PassThru; exit $process.ExitCode",
+        "-NoNewWindow -Wait -PassThru; exit $process.ExitCode",
     )
 
 
@@ -288,13 +288,19 @@ def test_uninstall_waits_for_real_child_process_on_windows(tmp_path: Path) -> No
         f"Path({str(finished)!r}).write_text('done')\n",
         encoding="utf-8",
     )
-    parent = stage / "uninstaller.cmd"
+    parent = stage / "uninstaller.py"
     parent.write_text(
-        f'@echo off\nstart "" /b "{sys.executable}" "{child}"\nexit /b 0\n',
+        "import subprocess\nimport sys\n"
+        "subprocess.Popen([sys.executable, sys.argv[1]], stdin=subprocess.DEVNULL, "
+        "stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)\n",
         encoding="utf-8",
     )
-    windows_installer.uninstall(parent, log)
-    assert finished.read_text() == "done"
+    # Use the actual Python executable. The venv executable on Windows is
+    # itself a launcher, which would introduce a third process into this test.
+    python = Path(sys.base_prefix) / "python.exe"
+    windows_installer._run_process_tree(python, subprocess.list2cmdline([str(parent), str(child)]))
+    assert finished.read_text(encoding="utf-8") == "done"
+    assert log.read_text(encoding="utf-8") == "synthetic uninstaller log"
     log.unlink()
 
 

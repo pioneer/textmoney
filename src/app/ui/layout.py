@@ -22,15 +22,19 @@ class HoverRow(ft.Container):
         if not self._hover_enabled():
             self.bgcolor = None
 
-    def _hovered(self, event: ft.Event[ft.Container]) -> None:
+    @staticmethod
+    def _hovered(event: ft.Event[ft.Container]) -> None:
+        # The row owns this handler, so a bound method would keep discarded rows alive.
+        row = event.control
+        assert isinstance(row, HoverRow)
         color = (
             ft.Colors.with_opacity(0.04, ft.Colors.ON_SURFACE)
-            if event.data is True and self._hover_enabled()
+            if event.data is True and row._hover_enabled()
             else None
         )
-        if self.bgcolor != color:
-            self.bgcolor = color
-            self.update()
+        if row.bgcolor != color:
+            row.bgcolor = color
+            row.update()
 
 
 def action_toolbar(*controls: ft.Control) -> ft.Container:

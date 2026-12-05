@@ -115,10 +115,11 @@ def build_installer(root: Path) -> Path:
     return artifact
 
 
-def uninstall(executable: Path, log: Path) -> None:
+def _run_process_tree(executable: Path, arguments: str) -> None:
     program = str(executable).replace("'", "''")
-    arguments = f'/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="{log}"'.replace("'", "''")
-    # Inno's original process can exit before its temporary uninstaller child.
+    arguments = arguments.replace("'", "''")
+    # Start the executable directly so PowerShell can put it in the job before
+    # it starts children. Shell execution may hand back a process already running.
     run(
         "powershell",
         "-NoProfile",
@@ -126,8 +127,13 @@ def uninstall(executable: Path, log: Path) -> None:
         "-Command",
         "$ErrorActionPreference = 'Stop'; "
         f"$process = Start-Process -FilePath '{program}' -ArgumentList '{arguments}' "
-        "-Wait -PassThru; exit $process.ExitCode",
+        "-NoNewWindow -Wait -PassThru; exit $process.ExitCode",
     )
+
+
+def uninstall(executable: Path, log: Path) -> None:
+    # Inno's original process can exit before its temporary uninstaller child.
+    _run_process_tree(executable, f'/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="{log}"')
 
 
 def smoke_installer(root: Path) -> None:

@@ -640,6 +640,20 @@ def test_scroll_failure_does_not_claim_the_previous_page_was_retained(view: Fina
     asyncio.run(scenario())
 
 
+def test_cleared_operations_release_row_content_immediately(view: FinanceView) -> None:
+    assert view.journal is not None
+    view.operations.sync()
+    last = view.history.controls[-1]
+    assert isinstance(last, ft.Container) and isinstance(last.content, ft.Control)
+    old = weakref.ref(last.content)
+    del last
+
+    view.journal.ready = False
+    view.operations.sync()
+
+    assert old() is None
+
+
 def test_repeated_paging_releases_controls_and_bounds_python_memory(view: FinanceView) -> None:
     async def scenario() -> None:
         page = view.page
@@ -663,11 +677,9 @@ def test_repeated_paging_releases_controls_and_bounds_python_memory(view: Financ
                 await view.operations.move("latest")
                 page.reset_mock()
                 scroll.reset_mock()
-            gc.collect()
             retained, peak = tracemalloc.get_traced_memory()
             assert old() is None
             assert retained < 2 * 1024 * 1024
-            # Flet's discarded control cycles can await a later GC generation.
             assert peak < 12 * 1024 * 1024
             assert len(view.operations.page.transactions) <= 50
         finally:

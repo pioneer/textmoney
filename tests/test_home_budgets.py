@@ -85,7 +85,7 @@ def view(monkeypatch: pytest.MonkeyPatch) -> tuple[FinanceView, MagicMock]:
 
 
 async def load(host: FinanceView, path: Path, source: str = SOURCE) -> None:
-    (path / FILENAME).write_text(source)
+    (path / FILENAME).write_text(source, encoding="utf-8")
     journal = Journal(DesktopFolder(str(path), FILENAME), today=host._today)
     await journal.load()
     host.journal = journal

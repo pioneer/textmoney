@@ -14,13 +14,12 @@ elif [ -z "${GTK_THEME:-}" ]; then
                 _textmoney_theme="$(gsettings get org.gnome.desktop.interface gtk-theme 2>/dev/null)"; then
                 # gsettings prints a GVariant string, not an unquoted theme name.
                 case "$_textmoney_theme" in
-                    \'*\')
-                        _textmoney_theme="${_textmoney_theme:1:-1}"
-                        _textmoney_theme="${_textmoney_theme//\\\'/\'}"
-                        ;;
-                    \"*\")
-                        _textmoney_theme="${_textmoney_theme:1:-1}"
-                        _textmoney_theme="${_textmoney_theme//\\\"/\"}"
+                    \'*\'|\"*\")
+                        _textmoney_quote="${_textmoney_theme:0:1}"
+                        _textmoney_escape="\\$_textmoney_quote"
+                        _textmoney_theme="${_textmoney_theme#?}"
+                        _textmoney_theme="${_textmoney_theme%?}"
+                        _textmoney_theme="${_textmoney_theme//"$_textmoney_escape"/$_textmoney_quote}"
                         ;;
                     *) _textmoney_theme="";;
                 esac
@@ -39,4 +38,4 @@ elif [ -z "${GTK_THEME:-}" ]; then
 fi
 # With no override, GTK can still read XSettings/settings.ini on other desktops.
 # Missing themes use GTK's built-in Adwaita fallback, not a bundled theme folder.
-unset _textmoney_theme _textmoney_scheme
+unset _textmoney_theme _textmoney_scheme _textmoney_quote _textmoney_escape

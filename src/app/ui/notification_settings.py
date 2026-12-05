@@ -121,6 +121,10 @@ class NotificationSettingsPanel:
         self.icons_failed = False
         self.listed_apps: tuple[str, ...] = ()
         self.access: NotificationAccess | None = None
+        # False only until the first status/app read finishes; later reads must
+        # keep showing whatever is already known rather than flash a banner.
+        self.access_loaded = False
+        self.apps_loaded = False
         self.notice: str | None = None
         self.help = ft.Text()
         self.mode = ft.Text()
@@ -322,12 +326,17 @@ class NotificationSettingsPanel:
             self.notice = "notification_settings_store_error"
         finally:
             self.busy = False
+            self.access_loaded = True
             self.render()
             self.on_changed()
 
     async def _read_apps(self, icons: tuple[str, ...]) -> None:
         """Read the installed apps, requesting some icons and keeping those already read."""
-        apps = await self.bridge.apps(icons)
+        try:
+            apps = await self.bridge.apps(icons)
+        finally:
+            # The cards may fall back to ids only after a read has been attempted.
+            self.apps_loaded = True
         found = {app.id: app.icon for app in apps}
         self.icons.update((app_id, found.get(app_id)) for app_id in icons)
         self.apps = tuple(replace(app, icon=self.icons.get(app.id)) for app in apps)

@@ -44,6 +44,8 @@ class CardContext:
     ledger: Ledger | None
     # AI actions appear only once AI is configured, which can happen at any time.
     ai_ready: bool = True
+    # Android app names and icons arrive after the first list render.
+    apps_loaded: bool = True
 
 
 class NotificationCards:
@@ -229,7 +231,7 @@ class NotificationCards:
         status = self.tr(f"notification_inbox_status_{item.status}")
         color = ft.Colors.PRIMARY if item.status == "imported" else ft.Colors.ON_SURFACE_VARIANT
         app = context.apps.get(item.app_id)
-        source = app.name if app is not None else item.app_id
+        source = app.name if app is not None else (item.app_id if context.apps_loaded else "")
         outcome = f"{status} · {item.rule_name}" if item.rule_name else status
         return ft.Container(
             ft.Row(
@@ -299,7 +301,7 @@ class NotificationCards:
         self, item: QueueItem, context: CardContext, menu: list[ft.PopupMenuItem]
     ) -> ft.Control:
         app = context.apps.get(item.app_id)
-        source = app.name if app is not None else item.app_id
+        source = app.name if app is not None else (item.app_id if context.apps_loaded else "")
         controls: list[ft.Control] = [
             self._app_icon(app, source),
             ft.Text(

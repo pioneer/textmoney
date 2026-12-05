@@ -2469,6 +2469,23 @@ def test_failed_check_stays_as_a_banner_with_retry_and_settings(
         assert len(_snackbars(inbox)) == 1
 
 
+def test_first_access_read_in_flight_shows_no_banner(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        inbox, _bridge, _review = _inbox(store)
+        inbox.access = lambda: None
+        inbox.access_loaded = lambda: False
+
+        inbox.render()
+
+        assert _banners(inbox) == []
+        # A finished read that still has no status must stay visible and actionable.
+        inbox.access_loaded = lambda: True
+        inbox.render()
+        assert _banners(inbox) == ["notification_settings_access_unknown"]
+        settings = _banner_buttons(inbox, "notification_settings_access_unknown")
+        assert [button.on_click for button in settings] == [inbox._settings]
+
+
 @pytest.mark.parametrize(
     ("access", "failed", "banner_key"),
     [

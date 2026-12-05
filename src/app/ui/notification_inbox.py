@@ -89,7 +89,9 @@ class NotificationInbox:
         ai_ready: Callable[[], bool] = lambda: True,
         access: Callable[[], NotificationAccess | None] = lambda: None,
         access_failed: Callable[[], bool] = lambda: False,
+        access_loaded: Callable[[], bool] = lambda: True,
         apps: Callable[[], tuple[NotificationApp, ...]] = lambda: (),
+        apps_loaded: Callable[[], bool] = lambda: True,
         now: Callable[[], int] = lambda: int(time.time()),
         today: Callable[[], date] = date.today,
         minimum_check_seconds: float = MINIMUM_CHECK_SECONDS,
@@ -111,7 +113,9 @@ class NotificationInbox:
         self.ai_ready = ai_ready
         self.access = access
         self.access_failed = access_failed
+        self.access_loaded = access_loaded
         self.apps = apps
+        self.apps_loaded = apps_loaded
         self.now = now
         self.today = today
         self.tab: InboxTab = "unprocessed"
@@ -317,6 +321,7 @@ class NotificationInbox:
             frozenset(self.store.selected_apps()),
             journal.ledger if journal is not None and journal.ready else None,
             self.ai_ready(),
+            apps_loaded=self.apps_loaded(),
         )
         rows = self._unprocessed(context) if self.tab == "unprocessed" else self._processed(context)
         controls = self._banners(has_items=bool(rows))
@@ -405,6 +410,9 @@ class NotificationInbox:
             return None
         if self.access_failed():
             return "notification_settings_bridge_error"
+        # No read has finished yet, so there is no problem to report.
+        if not self.access_loaded():
+            return None
         access = self.access()
         if access is None:
             return "notification_settings_access_unknown"

@@ -340,7 +340,8 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
             return name.value
 
         inbox.render()
-        assert notices() == ["notification_settings_access_unknown"]
+        assert notices() == []
+        assert source() == ""
         asyncio.run(panel.load())
         assert notices() == ["notification_settings_access_required"]
         assert source() == "Example Bank"

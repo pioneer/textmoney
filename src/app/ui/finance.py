@@ -4043,7 +4043,9 @@ class FinanceView(ft.Row):
                 ai_ready=lambda: self.notification_ai_ready,
                 access=lambda: panel.access,
                 access_failed=lambda: panel.notice == "notification_settings_bridge_error",
+                access_loaded=lambda: panel.access_loaded,
                 apps=lambda: panel.apps,
+                apps_loaded=lambda: panel.apps_loaded,
                 today=self._today,
             )
         except NotificationBridgeError as exc:

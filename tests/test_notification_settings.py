@@ -102,6 +102,24 @@ def test_inbox_status_refresh_does_not_reload_known_app_icons(tmp_path: Path) ->
         bridge.apps.assert_not_awaited()
 
 
+def test_status_and_app_names_are_pending_only_until_the_first_read_finishes(
+    tmp_path: Path,
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        panel, bridge = _panel(store)
+        assert not panel.access_loaded and not panel.apps_loaded
+
+        asyncio.run(panel.load_status())
+
+        assert panel.access_loaded and panel.apps_loaded
+        # A later read keeps both known while it runs, so the inbox does not flash.
+        bridge.status.side_effect = NotificationBridgeError("listener_unavailable")
+        asyncio.run(panel.load_status())
+        assert panel.access_loaded and panel.apps_loaded
+        assert panel.notice == "notification_settings_bridge_error"
+
+
 def _heading(panel: NotificationSettingsPanel) -> tuple[ft.Control, ft.Text]:
     heading = panel.rules.controls[0]
     assert isinstance(heading, ft.Row)

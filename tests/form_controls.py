@@ -44,7 +44,9 @@ def click(control: ft.Button | ft.IconButton | ft.OutlinedButton | ft.TextButton
     return cast(Callable[[object], object], control.on_click)(MagicMock(control=control))
 
 
-async def click_async(control: ft.Button | ft.IconButton | ft.TextButton) -> None:
+async def click_async(
+    control: ft.Button | ft.IconButton | ft.OutlinedButton | ft.TextButton,
+) -> None:
     assert control.on_click is not None
     await cast(Callable[[object], Awaitable[None]], control.on_click)(MagicMock())
 

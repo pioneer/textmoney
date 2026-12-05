@@ -263,13 +263,67 @@ msgid "ui.icon_ai_model_hint"
 msgstr "Выберите доступную модель генерации изображений в настройках ИИ."
 
 msgid "ui.icon_ai_notice"
-msgstr "Ваше описание и инструкции приложения будут отправлены поставщику ИИ; это может быть платно."
+msgstr "Ничего не отправляется, пока вы не нажмёте кнопку ИИ. Она отправляет поставщику ИИ ваше описание, инструкции приложения и выбранное изображение; это может быть платно."
 
 msgid "ui.icon_ai_reference"
 msgstr "Иконка-образец (необязательно)"
 
 msgid "ui.icon_ai_reference_hint"
-msgstr "Отправляется поставщику только когда выбрана иконка."
+msgstr "Только по кнопке ИИ."
+
+msgid "ui.icon_ai_reference_picture"
+msgstr "Моя картинка…"
+
+msgid "ui.icon_picture_whole"
+msgstr "Всё изображение"
+
+msgid "ui.icon_picture_trimmed"
+msgstr "Без полей"
+
+msgid "ui.icon_picture_emblem"
+msgstr "Только эмблема"
+
+msgid "ui.icon_picture_cut"
+msgstr "Вырезать эмблему (ИИ)"
+
+msgid "ui.icon_picture_cut_hint"
+msgstr "Описание — необязательная подсказка для вырезания эмблемы."
+
+msgid "ui.icon_picture_cut_ready"
+msgstr "Эмблема вырезана. Проверьте выбранную иконку перед сохранением."
+
+msgid "ui.icon_picture_cut_cancel"
+msgstr "Отменить вырезание"
+
+msgid "ui.icon_picture_cut_cancelled"
+msgstr "Вырезание отменено. Выбор не изменён."
+
+msgid "ui.icon_picture_working"
+msgstr "Обработка изображения"
+
+msgid "ui.icon_picture_box"
+msgstr "ИИ не нашёл подходящую эмблему. Выбор не изменён. Попробуйте ещё раз или добавьте подсказку."
+
+msgid "ui.icon_picture_response_error"
+msgstr "Поставщик вернул некорректный ответ. Попробуйте ещё раз."
+
+msgid "ui.icon_picture_size"
+msgstr "Изображение слишком большое. Выберите файл до 10 МиБ."
+
+msgid "ui.icon_picture_dimensions"
+msgstr "Выберите изображение со сторонами от 48 до 8192 пикселей, до 40 мегапикселей, с соотношением сторон не более 10:1."
+
+msgid "ui.icon_picture_format"
+msgstr "Не удалось прочитать изображение. Выберите корректный неанимированный PNG, JPEG или WebP."
+
+msgid "ui.icon_picture_blank"
+msgstr "Это изображение полностью прозрачное."
+
+msgid "ui.icon_ai_generate_unavailable"
+msgstr "Чтобы создавать иконки, выберите в настройках ИИ модель генерации изображений с сохранённым ключом API."
+
+msgid "ui.icon_ai_understand_unavailable"
+msgstr "Чтобы вырезать эмблему, выберите в настройках ИИ модель анализа изображений с сохранённым ключом API."
 
 msgid "ui.icon_ai_reference_none"
 msgstr "Без образца"

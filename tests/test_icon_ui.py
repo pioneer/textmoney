@@ -67,8 +67,7 @@ def text_labels(root: ft.Control) -> list[str]:
 
 
 def select_reference(picker: IconPicker, key: str = "opening") -> None:
-    picker.ai_reference.value = key
-    picker._reference_changed(ft.Event(name="select", control=picker.ai_reference))
+    picker._use_reference(key)
 
 
 def images(control: ft.Control) -> list[ft.Image]:
@@ -1355,8 +1354,9 @@ def test_picker_selection_panel_tracks_draft_and_keeps_original_reference(
         assert isinstance(picker.ai_generate, ft.FilledButton)
         assert picker.ai_section.controls is not None
         assert picker.ai_section.controls[1] is picker.ai_reference_row
-        assert picker.ai_section.controls[2] is picker.ai_prompt
-        action_row = picker.ai_section.controls[3]
+        assert picker.ai_section.controls[2] is picker.picture_tiles
+        assert picker.ai_section.controls[3] is picker.ai_prompt
+        action_row = picker.ai_section.controls[4]
         assert isinstance(action_row, ft.Row) and action_row.controls[0] is picker.ai_generate
         assert any(
             isinstance(control, ft.Text) and control.value == picker.tr("icon_selected")
@@ -1791,13 +1791,14 @@ def test_ai_reference_is_opt_in_and_preserves_original_provenance(
     asyncio.run(scenario())
 
 
-def test_ai_reference_option_absent_without_existing_icon(
+def test_ai_reference_selector_is_offered_without_existing_icon(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def scenario() -> None:
         session, _view, _journal = await finance_session(tmp_path, monkeypatch)
         picker = IconPicker(session.page, "en", None, AsyncMock())
-        assert not picker.ai_reference.visible
+        assert picker.ai_reference.visible and picker.ai_reference_row.visible
+        assert [option.key for option in picker.ai_reference.options] == ["none", "picture"]
         assert picker.reference_preview is None
 
     asyncio.run(scenario())

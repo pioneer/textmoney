@@ -150,7 +150,7 @@ msgid "ui.icon_import"
 msgstr "Import image"
 
 msgid "ui.icon_ai_title"
-msgstr "Generate with AI"
+msgstr "Create with AI"
 
 msgid "ui.icon_ai_prompt"
 msgstr "Describe your icon"
@@ -177,13 +177,67 @@ msgid "ui.icon_ai_model_hint"
 msgstr "Choose an available image-generation model in AI Settings."
 
 msgid "ui.icon_ai_notice"
-msgstr "Your description and app instructions are sent to your AI provider and may incur charges."
+msgstr "Nothing is sent until you press an AI button. It sends your description, app instructions and the chosen picture to your AI provider and may incur charges."
 
 msgid "ui.icon_ai_reference"
 msgstr "Reference icon (optional)"
 
 msgid "ui.icon_ai_reference_hint"
-msgstr "Sent to the provider only when an icon is selected."
+msgstr "Sent only by an AI button."
+
+msgid "ui.icon_ai_reference_picture"
+msgstr "My picture…"
+
+msgid "ui.icon_picture_whole"
+msgstr "Whole picture"
+
+msgid "ui.icon_picture_trimmed"
+msgstr "Trimmed margins"
+
+msgid "ui.icon_picture_emblem"
+msgstr "Emblem only"
+
+msgid "ui.icon_picture_cut"
+msgstr "Cut out emblem (AI)"
+
+msgid "ui.icon_picture_cut_hint"
+msgstr "The description is an optional hint for cutting out the emblem."
+
+msgid "ui.icon_picture_cut_ready"
+msgstr "Emblem cut out. Review the selected icon before saving."
+
+msgid "ui.icon_picture_cut_cancel"
+msgstr "Cancel cut-out"
+
+msgid "ui.icon_picture_cut_cancelled"
+msgstr "Cut-out cancelled. Your selection is unchanged."
+
+msgid "ui.icon_picture_working"
+msgstr "Processing picture"
+
+msgid "ui.icon_picture_box"
+msgstr "The AI did not find a usable emblem. Your selection is unchanged. Try again or add a hint."
+
+msgid "ui.icon_picture_response_error"
+msgstr "The provider returned an invalid response. Try again."
+
+msgid "ui.icon_picture_size"
+msgstr "The picture is too large. Choose a file up to 10 MiB."
+
+msgid "ui.icon_picture_dimensions"
+msgstr "Choose a picture with sides from 48 to 8192 pixels, up to 40 megapixels, with an aspect ratio of at most 10:1."
+
+msgid "ui.icon_picture_format"
+msgstr "Cannot read this picture. Choose a valid, non-animated PNG, JPEG or WebP."
+
+msgid "ui.icon_picture_blank"
+msgstr "This picture is fully transparent."
+
+msgid "ui.icon_ai_generate_unavailable"
+msgstr "To generate, choose an image generation model with a saved API key in AI Settings."
+
+msgid "ui.icon_ai_understand_unavailable"
+msgstr "To cut out an emblem, choose an image understanding model with a saved API key in AI Settings."
 
 msgid "ui.icon_ai_reference_none"
 msgstr "No reference"

@@ -272,13 +272,67 @@ msgid "ui.icon_ai_model_hint"
 msgstr "Виберіть доступну модель генерації зображень у налаштуваннях ШІ."
 
 msgid "ui.icon_ai_notice"
-msgstr "Ваш опис та інструкції застосунку буде надіслано постачальнику ШІ; це може бути платним."
+msgstr "Нічого не надсилається, доки ви не натиснете кнопку ШІ. Вона надсилає постачальнику ШІ ваш опис, інструкції застосунку та вибране зображення; це може бути платним."
 
 msgid "ui.icon_ai_reference"
 msgstr "Іконка-зразок (необов'язково)"
 
 msgid "ui.icon_ai_reference_hint"
-msgstr "Надсилається постачальнику лише коли вибрано іконку."
+msgstr "Лише за кнопкою ШІ."
+
+msgid "ui.icon_ai_reference_picture"
+msgstr "Моя картинка…"
+
+msgid "ui.icon_picture_whole"
+msgstr "Усе зображення"
+
+msgid "ui.icon_picture_trimmed"
+msgstr "Без полів"
+
+msgid "ui.icon_picture_emblem"
+msgstr "Лише емблема"
+
+msgid "ui.icon_picture_cut"
+msgstr "Вирізати емблему (ШІ)"
+
+msgid "ui.icon_picture_cut_hint"
+msgstr "Опис — необов'язкова підказка для вирізання емблеми."
+
+msgid "ui.icon_picture_cut_ready"
+msgstr "Емблему вирізано. Перевірте вибрану іконку перед збереженням."
+
+msgid "ui.icon_picture_cut_cancel"
+msgstr "Скасувати вирізання"
+
+msgid "ui.icon_picture_cut_cancelled"
+msgstr "Вирізання скасовано. Вибір не змінено."
+
+msgid "ui.icon_picture_working"
+msgstr "Обробка зображення"
+
+msgid "ui.icon_picture_box"
+msgstr "ШІ не знайшов придатної емблеми. Вибір не змінено. Спробуйте ще раз або додайте підказку."
+
+msgid "ui.icon_picture_response_error"
+msgstr "Постачальник повернув некоректну відповідь. Спробуйте ще раз."
+
+msgid "ui.icon_picture_size"
+msgstr "Зображення завелике. Виберіть файл до 10 МіБ."
+
+msgid "ui.icon_picture_dimensions"
+msgstr "Виберіть зображення зі сторонами від 48 до 8192 пікселів, до 40 мегапікселів, зі співвідношенням сторін не більше 10:1."
+
+msgid "ui.icon_picture_format"
+msgstr "Не вдалося прочитати зображення. Виберіть коректний неанімований PNG, JPEG або WebP."
+
+msgid "ui.icon_picture_blank"
+msgstr "Це зображення повністю прозоре."
+
+msgid "ui.icon_ai_generate_unavailable"
+msgstr "Щоб створювати іконки, виберіть у налаштуваннях ШІ модель генерації зображень зі збереженим ключем API."
+
+msgid "ui.icon_ai_understand_unavailable"
+msgstr "Щоб вирізати емблему, виберіть у налаштуваннях ШІ модель аналізу зображень зі збереженим ключем API."
 
 msgid "ui.icon_ai_reference_none"
 msgstr "Без зразка"

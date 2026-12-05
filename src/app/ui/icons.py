@@ -1,4 +1,4 @@
-"""Icon catalogue, import and optional AI generation picker."""
+"""Icon catalogue, import, own pictures and optional AI icon picker."""
 
 import asyncio
 import logging
@@ -13,6 +13,15 @@ from PIL import Image
 from popup_keyboard import SearchSuggestionsKeyboard
 
 from app.domain.storage import ConflictError
+from app.icon_pictures import (
+    EMBLEM_BOX_SCHEMA,
+    MAX_SOURCE,
+    Picture,
+    cut_emblem,
+    emblem_prompt,
+    parse_emblem_box,
+    prepare_picture,
+)
 from app.icons import (
     DISPLAY_SIZE,
     MAX_INPUT,
@@ -21,7 +30,13 @@ from app.icons import (
     normalize_generated_image,
     normalize_image,
 )
-from app.infrastructure.ai import AIError, AIService, AISettings, Capability
+from app.infrastructure.ai import (
+    MAX_IMAGE_BYTES,
+    AIError,
+    AIService,
+    AISettings,
+    Capability,
+)
 from app.infrastructure.icon_sources import search_icons
 from app.localization import translate
 from app.storage import StorageError
@@ -72,6 +87,20 @@ _AI_ERRORS = {
     "invalid_provider_response": "icon_ai_response_error",
     "provider_request_failed": "icon_ai_request_error",
 }
+_CUT_ERRORS = _AI_ERRORS | {
+    "ai_unconfigured": "icon_ai_understand_unavailable",
+    "ai_model_unavailable": "icon_ai_understand_unavailable",
+    "ai_key_missing": "icon_ai_understand_unavailable",
+    "invalid_image": "icon_picture_format",
+    "invalid_structured_output": "icon_picture_box",
+    "invalid_provider_response": "icon_picture_response_error",
+}
+_PICTURE = "picture"
+_PICTURE_TILES = {
+    "whole": "icon_picture_whole",
+    "trimmed": "icon_picture_trimmed",
+    "emblem": "icon_picture_emblem",
+}
 
 
 def _log_private_failure(message: str, exc: Exception) -> None:
@@ -86,6 +115,7 @@ async def _run_icon_action(
     language: str,
     *,
     private: bool = False,
+    errors: dict[str, str] = _AI_ERRORS,
 ) -> None:
     try:
         await action()
@@ -97,7 +127,7 @@ async def _run_icon_action(
         status.value = translate(language, "icon_storage")
     except AIError as exc:
         logger.warning("AI icon operation failed (code=%s, provider=%s)", exc.code, exc.provider)
-        status.value = translate(language, _AI_ERRORS.get(exc.code, exc.code))
+        status.value = translate(language, errors.get(exc.code, exc.code))
     except Exception as exc:
         if private:
             _log_private_failure("Unexpected AI icon operation failure", exc)
@@ -334,6 +364,11 @@ class IconPicker(ft.AlertDialog):
         self.selected = current
         self.reference: IconAsset | None = None
         self.generated: IconAsset | None = None
+        self.picture: Picture | None = None
+        self.picture_assets: dict[str, IconAsset] = {}
+        self.reference_key = "none"
+        self.generate_ready = False
+        self.understand_ready = False
         self.existing_icons = tuple(existing_icons)
         self.busy = False
         self.ai_settings = ai_settings
@@ -362,7 +397,27 @@ class IconPicker(ft.AlertDialog):
             shift_enter=True,
             on_submit=self._generate,
         )
-        self.ai_generate = ft.FilledButton(self.tr("icon_ai_generate"), on_click=self._generate)
+        self.ai_generate = ft.FilledButton(
+            self.tr("icon_ai_generate"), on_click=self._generate, disabled=True
+        )
+        self.ai_cut = ft.OutlinedButton(
+            self.tr("icon_picture_cut"),
+            icon=ft.Icons.CROP,
+            on_click=self._cut_emblem,
+            disabled=True,
+            visible=False,
+        )
+        self.generate_hint = ft.Text(
+            self.tr("icon_ai_generate_unavailable"), size=12, visible=False
+        )
+        self.cut_hint = ft.Text(size=12, visible=False)
+        self.picture_tiles = ft.Row(
+            wrap=True,
+            spacing=8,
+            run_spacing=8,
+            margin=ft.Margin.symmetric(vertical=8),
+            visible=False,
+        )
         self.ai_cancel = ft.TextButton(
             self.tr("icon_ai_cancel"), on_click=self._cancel_generation, visible=False
         )
@@ -373,8 +428,15 @@ class IconPicker(ft.AlertDialog):
         self.ai_feedback = ft.Semantics(
             content=self.ai_status, live_region=True, exclude_semantics=True
         )
-        self.references: dict[str, IconAsset | None] = {"none": None}
-        reference_options = [ft.DropdownOption(key="none", text=self.tr("icon_ai_reference_none"))]
+        self.references: dict[str, IconAsset | None] = {"none": None, _PICTURE: None}
+        reference_options = [
+            ft.DropdownOption(key="none", text=self.tr("icon_ai_reference_none")),
+            ft.DropdownOption(
+                key=_PICTURE,
+                text=self.tr("icon_ai_reference_picture"),
+                leading_icon=ft.Icons.ADD_PHOTO_ALTERNATE,
+            ),
+        ]
         if current is not None:
             self.references["opening"] = current
             reference_options.append(
@@ -422,9 +484,8 @@ class IconPicker(ft.AlertDialog):
             expanded_insets=0,
             menu_height=320,
             dense=True,
-            visible=len(reference_options) > 1,
         )
-        self.ai_reference_row = ft.Row([self.ai_reference], visible=self.ai_reference.visible)
+        self.ai_reference_row = ft.Row([self.ai_reference])
         self.ai_section = ft.ExpansionTile(
             title=self.tr("icon_ai_title"),
             controls=[
@@ -433,8 +494,13 @@ class IconPicker(ft.AlertDialog):
                     padding=ft.Padding.only(bottom=8),
                 ),
                 self.ai_reference_row,
+                self.picture_tiles,
                 self.ai_prompt,
-                ft.Row([self.ai_generate, self.ai_progress, self.ai_cancel], wrap=True),
+                ft.Row(
+                    [self.ai_generate, self.ai_cut, self.ai_progress, self.ai_cancel], wrap=True
+                ),
+                self.generate_hint,
+                self.cut_hint,
                 self.ai_feedback,
             ],
             expanded_cross_axis_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -550,19 +616,17 @@ class IconPicker(ft.AlertDialog):
             return
         try:
             settings = self.ai_settings()
-            model = await settings.selected_model(Capability.GENERATE)
-            models = settings.models(Capability.GENERATE)
-            if model is not None:
-                has_key = await settings.has_key(model.provider)
-                hint = "" if has_key else "icon_ai_key_hint"
-            else:
-                has_key = any(
-                    [await settings.has_key(provider) for provider in {m.provider for m in models}]
-                )
-                hint = "icon_ai_model_hint" if has_key else "icon_ai_key_hint"
-            self.ai_section.visible = model is not None and has_key
+            generate_ready, generate_hint = await self._capability(settings, Capability.GENERATE)
+            understand_ready, _ = await self._capability(settings, Capability.UNDERSTAND)
+            self.generate_ready = generate_ready
+            self.understand_ready = understand_ready
+            self.ai_section.visible = generate_ready or understand_ready
+            self.generate_hint.visible = not generate_ready
+            hint = "" if self.ai_section.visible else generate_hint
             self.ai_hint.value = self.tr(hint) if hint else ""
             self.ai_hint.visible = bool(hint)
+            self._set_ai_enabled()
+            self._picture_controls()
         except AIError as exc:
             logger.warning("Could not load AI icon settings (code=%s)", exc.code)
             self.ai_hint.value = self.tr(exc.code)
@@ -572,6 +636,30 @@ class IconPicker(ft.AlertDialog):
             self.ai_hint.value = self.tr("ai_settings_error")
             self.ai_hint.visible = True
         self.owner.update()
+
+    async def _capability(self, settings: AISettings, capability: Capability) -> tuple[bool, str]:
+        """Report whether a capability is usable and, if not, what is missing."""
+        model = await settings.selected_model(capability)
+        if model is not None:
+            if await settings.has_key(model.provider):
+                return True, ""
+            return False, "icon_ai_key_hint"
+        providers = {item.provider for item in settings.models(capability)}
+        has_key = any([await settings.has_key(provider) for provider in providers])
+        return False, "icon_ai_model_hint" if has_key else "icon_ai_key_hint"
+
+    def _set_ai_enabled(self) -> None:
+        self.ai_generate.disabled = self.busy or not self.generate_ready
+        self.ai_cut.disabled = self.busy or not self.understand_ready
+
+    def _picture_controls(self) -> None:
+        active = self.reference_key == _PICTURE and self.picture is not None
+        self.picture_tiles.visible = active
+        self.ai_cut.visible = active
+        self.cut_hint.visible = active
+        self.cut_hint.value = self.tr(
+            "icon_picture_cut_hint" if self.understand_ready else "icon_ai_understand_unavailable"
+        )
 
     def tr(self, key: str) -> str:
         return translate(self.language, key)
@@ -596,6 +684,15 @@ class IconPicker(ft.AlertDialog):
         self.selection_license.value = asset.license if asset else ""
         self.selection_rights.visible = asset is not None and asset is self.generated
         self.remove.disabled = asset is None
+        for button in self.picture_tiles.controls:
+            assert isinstance(button, ft.OutlinedButton)
+            chosen = asset is not None and self.picture_assets.get(button.data) is asset
+            button.style = ft.ButtonStyle(
+                shape=ft.RoundedRectangleBorder(radius=12),
+                side=ft.BorderSide(2, ft.Colors.PRIMARY if chosen else ft.Colors.OUTLINE_VARIANT),
+                bgcolor=ft.Colors.SECONDARY_CONTAINER if chosen else ft.Colors.TRANSPARENT,
+                padding=8,
+            )
 
     def _show(self, assets: list[IconAsset]) -> None:
         controls: list[ft.Control] = [
@@ -629,18 +726,103 @@ class IconPicker(ft.AlertDialog):
         if not self.busy:
             await self.search.open_view()
 
-    def _reference_changed(self, event: ft.Event[ft.Dropdown]) -> None:
+    async def _reference_changed(self, event: ft.Event[ft.Dropdown]) -> None:
         if self.busy:
             return
         key = self.ai_reference.value
+        if key == _PICTURE:
+            await self._pick_picture()
+            return
         if key is None or key not in self.references:
             raise IconError("icon_ai_reference_error")
+        self._use_reference(key)
+        self.owner.update()
+
+    def _use_reference(self, key: str) -> None:
+        self.reference_key = key
+        self.ai_reference.value = key
         self.reference = self.references[key]
         self.reference_preview = (
             ft.Screenshot(icon_image(self.reference, size=32)) if self.reference else None
         )
         self.ai_reference.leading_icon = self.reference_preview
-        self.owner.update()
+        self._picture_controls()
+
+    async def _pick_picture(self) -> None:
+        previous = self.reference_key
+        chosen = False
+
+        async def pick() -> None:
+            nonlocal chosen
+            files = await ft.FilePicker().pick_files(
+                allow_multiple=False,
+                with_data=True,
+                file_type=ft.FilePickerFileType.CUSTOM,
+                allowed_extensions=["png", "jpg", "jpeg", "webp"],
+            )
+            if not files:
+                return
+            file = files[0]
+            if file.size > MAX_SOURCE:
+                raise IconError("icon_picture_size")
+            if file.bytes is None:
+                raise IconError("icon_import_failed")
+            picture = await asyncio.to_thread(
+                prepare_picture, file.bytes, upload_limit=MAX_IMAGE_BYTES
+            )
+            assets = {"whole": self._picture_asset(picture.whole)}
+            if picture.trimmed is not None:
+                assets["trimmed"] = self._picture_asset(picture.trimmed)
+            self.picture = picture
+            self.picture_assets = assets
+            self.references[_PICTURE] = assets["whole"]
+            self.picture_tiles.controls = [self._tile(key) for key in assets]
+            chosen = True
+
+        self.ai_progress.semantics_label = self.tr("icon_picture_working")
+        try:
+            await self._run(pick, private=True)
+        finally:
+            # Cancelling the file picker, or an unusable file, restores the previous choice.
+            self._use_reference(_PICTURE if chosen else previous)
+            self.owner.update()
+
+    def _picture_asset(self, data: bytes) -> IconAsset:
+        return IconAsset(
+            self.tr("icon_imported"),
+            data,
+            False,
+            self.tr("icon_imported"),
+            self.tr("icon_user_license"),
+            self.tr("icon_import_notice"),
+        )
+
+    def _tile(self, key: str) -> ft.OutlinedButton:
+        label = self.tr(_PICTURE_TILES[key])
+        return ft.OutlinedButton(
+            content=ft.Column(
+                [
+                    ft.Image(
+                        src=self.picture_assets[key].data,
+                        width=64,
+                        height=64,
+                        fit=ft.BoxFit.CONTAIN,
+                        exclude_from_semantics=True,
+                    ),
+                    ft.Text(label, size=12, text_align=ft.TextAlign.CENTER),
+                ],
+                tight=True,
+                spacing=4,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            width=96,
+            height=120,  # Equal tiles with room for a two-line label.
+            data=key,
+            on_click=self._choose_tile,
+        )
+
+    def _choose_tile(self, event: ft.Event[ft.OutlinedButton]) -> None:
+        self._select(self.picture_assets[event.control.data])
 
     def _reference_resized(self, event: ft.LayoutSizeChangeEvent[ft.LayoutControl]) -> None:
         # Native menu labels wrap only when the dropdown has an explicit width.
@@ -679,7 +861,13 @@ class IconPicker(ft.AlertDialog):
             self.owner.update()
             await self.search.open_view()
 
-    async def _run(self, action: Callable[[], Awaitable[None]], *, private: bool = False) -> None:
+    async def _run(
+        self,
+        action: Callable[[], Awaitable[None]],
+        *,
+        private: bool = False,
+        errors: dict[str, str] = _AI_ERRORS,
+    ) -> None:
         if self.busy:
             return
         self.busy = True
@@ -699,12 +887,13 @@ class IconPicker(ft.AlertDialog):
                 self.results,
                 self.remove,
                 self.ai_prompt,
-                self.ai_generate,
                 self.ai_reference,
+                self.picture_tiles,
             ):
                 control.disabled = True
+            self._set_ai_enabled()
             self.owner.update()
-            await _run_icon_action(action, status, self.language, private=private)
+            await _run_icon_action(action, status, self.language, private=private, errors=errors)
         finally:
             self.busy = False
             progress.visible = False
@@ -715,10 +904,11 @@ class IconPicker(ft.AlertDialog):
                 self.submit,
                 self.results,
                 self.ai_prompt,
-                self.ai_generate,
                 self.ai_reference,
+                self.picture_tiles,
             ):
                 control.disabled = False
+            self._set_ai_enabled()
             self._selection()
             self._feedback()
             self.owner.update()
@@ -753,11 +943,9 @@ class IconPicker(ft.AlertDialog):
 
         await self._run(pick)
 
-    async def _generate(self, event: ft.Event) -> None:
-        settings_factory = self.ai_settings
-        if (
+    def _can_start(self, button: ft.FilledButton | ft.OutlinedButton) -> bool:
+        return not (
             self.busy
-            or settings_factory is None
             or not self.open
             or not self.owner._dialogs.controls
             or self.owner._dialogs.controls[-1] is not self
@@ -765,8 +953,13 @@ class IconPicker(ft.AlertDialog):
             or self.ai_section.disabled
             or not self.ai_section.visible
             or self.ai_prompt.disabled
-            or self.ai_generate.disabled
-        ):
+            or button.disabled
+            or not button.visible
+        )
+
+    async def _generate(self, event: ft.Event) -> None:
+        settings_factory = self.ai_settings
+        if settings_factory is None or not self._can_start(self.ai_generate):
             return
         description = self.ai_prompt.value.strip()
         if not description:
@@ -783,6 +976,7 @@ class IconPicker(ft.AlertDialog):
             adapt = await settings.adapt_generated_icons()
             prompt = (_ADAPTIVE_PROMPT if adapt else "") + _ICON_PROMPT + description
             reference = self.reference
+            picture = self.picture if self.reference_key == _PICTURE else None
             attribution = self.tr("icon_ai_rights_notice")
             if reference is not None:
                 attribution += (
@@ -792,21 +986,10 @@ class IconPicker(ft.AlertDialog):
                 )
                 if len(attribution) > 32768:
                     raise IconError("icon_ai_reference_error")
-                if self.reference_preview is None:
-                    raise IconError("icon_ai_reference_error")
-                reference_data = reference.data
-                vector = reference_data.lstrip().startswith((b"<svg", b"<?xml"))
-                if vector:
-                    try:
-                        reference_data = await asyncio.wait_for(
-                            self.reference_preview.capture(pixel_ratio=3.0),
-                            timeout=_CAPTURE_TIMEOUT,
-                        )
-                    except TimeoutError as exc:
-                        raise IconError("icon_ai_reference_error") from exc
-                reference_data = await asyncio.to_thread(
-                    _validate_reference, reference_data, monochrome=vector and reference.monochrome
-                )
+                if picture is not None:
+                    reference_data = picture.upload
+                else:
+                    reference_data = await self._reference_data(reference)
                 image = await AIService(settings).generate_image(
                     _REFERENCE_PROMPT + prompt,
                     reference_image=reference_data,
@@ -835,18 +1018,8 @@ class IconPicker(ft.AlertDialog):
             self.ai_status.value = self.tr("icon_ai_ready")
             generated = True
 
-        self.generation_task = asyncio.current_task()
-        self.ai_cancel.visible = True
-        try:
-            await self._run(generate, private=True)
-        except asyncio.CancelledError:
-            self.ai_status.value = self.tr("icon_ai_cancelled")
-            self._feedback()
-            self.owner.update()
-        finally:
-            self.generation_task = None
-            self.ai_cancel.visible = False
-            self.owner.update()
+        self.ai_progress.semantics_label = self.tr("icon_ai_generating")
+        await self._run_ai(generate, "icon_ai_cancel", "icon_ai_cancelled")
         if (
             generated
             and self.open
@@ -856,6 +1029,82 @@ class IconPicker(ft.AlertDialog):
             await self.body.scroll_to(
                 scroll_key=self.selection_panel.key, duration=self.reveal_duration()
             )
+
+    async def _reference_data(self, reference: IconAsset) -> bytes:
+        """Render an existing icon as a validated PNG reference."""
+        if self.reference_preview is None:
+            raise IconError("icon_ai_reference_error")
+        data = reference.data
+        vector = data.lstrip().startswith((b"<svg", b"<?xml"))
+        if vector:
+            try:
+                data = await asyncio.wait_for(
+                    self.reference_preview.capture(pixel_ratio=3.0),
+                    timeout=_CAPTURE_TIMEOUT,
+                )
+            except TimeoutError as exc:
+                raise IconError("icon_ai_reference_error") from exc
+        return await asyncio.to_thread(
+            _validate_reference, data, monochrome=vector and reference.monochrome
+        )
+
+    async def _cut_emblem(self, event: ft.Event[ft.OutlinedButton]) -> None:
+        settings_factory = self.ai_settings
+        picture = self.picture
+        if settings_factory is None or picture is None or not self._can_start(self.ai_cut):
+            return
+        hint = self.ai_prompt.value
+
+        async def cut() -> None:
+            box = await AIService(settings_factory()).understand_structured(
+                picture.upload,
+                "image/png",
+                emblem_prompt(hint),
+                schema=EMBLEM_BOX_SCHEMA,
+                validate=parse_emblem_box,
+            )
+            data = await asyncio.to_thread(cut_emblem, picture.source, box)
+            asset = self._picture_asset(data)
+            added = "emblem" not in self.picture_assets
+            self.picture_assets["emblem"] = asset
+            if added:
+                self.picture_tiles.controls.append(self._tile("emblem"))
+            else:
+                tile = self.picture_tiles.controls[-1]
+                assert isinstance(tile, ft.OutlinedButton)
+                assert isinstance(tile.content, ft.Column)
+                image = tile.content.controls[0]
+                assert isinstance(image, ft.Image)
+                image.src = data
+            self.selected = asset
+            self.ai_status.value = self.tr("icon_picture_cut_ready")
+
+        self.ai_progress.semantics_label = self.tr("icon_picture_working")
+        await self._run_ai(
+            cut, "icon_picture_cut_cancel", "icon_picture_cut_cancelled", errors=_CUT_ERRORS
+        )
+
+    async def _run_ai(
+        self,
+        action: Callable[[], Awaitable[None]],
+        cancel_label: str,
+        cancelled: str,
+        *,
+        errors: dict[str, str] = _AI_ERRORS,
+    ) -> None:
+        self.generation_task = asyncio.current_task()
+        self.ai_cancel.content = self.tr(cancel_label)
+        self.ai_cancel.visible = True
+        try:
+            await self._run(action, private=True, errors=errors)
+        except asyncio.CancelledError:
+            self.ai_status.value = self.tr(cancelled)
+            self._feedback()
+            self.owner.update()
+        finally:
+            self.generation_task = None
+            self.ai_cancel.visible = False
+            self.owner.update()
 
     def _cancel_generation(self, event: ft.Event[ft.TextButton]) -> None:
         if self.generation_task is not None:

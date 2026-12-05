@@ -2,10 +2,10 @@
 # Stable msgids are translation keys; translate msgstr values only.
 msgid ""
 msgstr ""
-"Project-Id-Version: TextMoney 0.4.26\n"
+"Project-Id-Version: TextMoney 0.4.27\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-04 01:41+0200\n"
-"PO-Revision-Date: 2026-12-04 01:41+0200\n"
+"POT-Creation-Date: 2026-12-05 01:59+0200\n"
+"PO-Revision-Date: 2026-12-05 01:59+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -181,6 +181,60 @@ msgid "ui.icon_ai_reference"
 msgstr ""
 
 msgid "ui.icon_ai_reference_hint"
+msgstr ""
+
+msgid "ui.icon_ai_reference_picture"
+msgstr ""
+
+msgid "ui.icon_picture_whole"
+msgstr ""
+
+msgid "ui.icon_picture_trimmed"
+msgstr ""
+
+msgid "ui.icon_picture_emblem"
+msgstr ""
+
+msgid "ui.icon_picture_cut"
+msgstr ""
+
+msgid "ui.icon_picture_cut_hint"
+msgstr ""
+
+msgid "ui.icon_picture_cut_ready"
+msgstr ""
+
+msgid "ui.icon_picture_cut_cancel"
+msgstr ""
+
+msgid "ui.icon_picture_cut_cancelled"
+msgstr ""
+
+msgid "ui.icon_picture_working"
+msgstr ""
+
+msgid "ui.icon_picture_box"
+msgstr ""
+
+msgid "ui.icon_picture_response_error"
+msgstr ""
+
+msgid "ui.icon_picture_size"
+msgstr ""
+
+msgid "ui.icon_picture_dimensions"
+msgstr ""
+
+msgid "ui.icon_picture_format"
+msgstr ""
+
+msgid "ui.icon_picture_blank"
+msgstr ""
+
+msgid "ui.icon_ai_generate_unavailable"
+msgstr ""
+
+msgid "ui.icon_ai_understand_unavailable"
 msgstr ""
 
 msgid "ui.icon_ai_reference_none"

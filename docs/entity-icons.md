@@ -38,9 +38,11 @@ confirmation dialog, then Delete to confirm or Cancel to keep the icon.
 - **Import image** uses Flet's file picker with `with_data=True`, including on
   Android; imported bytes are not treated as filesystem paths. Users must have
   the rights to use their images. Importing/resizing does not change those rights.
-- **Generate with AI** is optional and appears when the selected image-generation
-  model has a saved API key. Otherwise the picker explains how to configure AI
-  Settings. Enter a description and explicitly start generation; the description
+- **Create with AI** is optional and appears when the selected image-generation
+  or image-understanding model has a saved API key. Otherwise the picker explains
+  how to configure AI Settings. Each AI button is enabled only for its own model,
+  with a hint naming what is missing. To generate, enter a description and
+  explicitly start generation; the description
   and app instructions are sent to the configured provider and may incur charges.
   Press Enter on a physical keyboard in the description field or choose
   Generate immediately below it to start generation. Progress, cancellation
@@ -56,7 +58,8 @@ confirmation dialog, then Delete to confirm or Cancel to keep the icon.
   while retaining the previous selection; no automatic paid retry is made.
   A compact **Reference icon (optional)** selector appears before the description,
   keeping the prompt, Generate and selected result together. It defaults to
-  **No reference**. Choose the icon present when the dialog opened, or an icon
+  **No reference**. Choose [your own picture](#your-own-picture), the icon present
+  when the dialog opened, or an icon
   assigned to another category/account in the same journal; choices show their
   names, codes and icons. This is also available in creation forms without an
   opening icon. Choose No reference again to disable reference use.
@@ -81,6 +84,38 @@ confirmation dialog, then Delete to confirm or Cancel to keep the icon.
   terms and your rights before using them. Reference-based results also retain
   the reference icon's source, attribution and license information for review;
   that information does not establish the generated image's license.
+
+## Your own picture
+
+Choose **My picture…** in the reference selector to open the system file picker
+(PNG, JPEG or WebP). Cancelling it, or choosing an unusable file, keeps the
+previous reference. Two candidates are computed on the device and shown as tiles:
+
+- **Whole picture** fits the entire picture, with its background, into a square.
+- **Trimmed margins** removes a uniform background reaching the edges, trims the
+  empty margins and adds a small even margin. It is omitted if nothing would remain.
+
+**Cut out emblem (AI)** asks the image-understanding model for the bounding box
+of the emblem without caption text; the description is an optional hint. The
+model returns coordinates only. The app crops the original-resolution picture,
+removes the edge background, trims and squares it, and selects a new
+**Emblem only** tile. Pressing the button again retries and replaces that tile.
+An invalid, empty or out-of-picture box reports an error and keeps the selection.
+
+Tapping a tile puts it into the selected-icon panel; nothing is saved until Save.
+These candidates keep their colors and are never theme-adapted, so a dark mark
+may be faint on the dark theme. The background is flood filled from the edges
+only: enclosed areas, such as the inside of letters, remain opaque. Background
+detection is a heuristic for uniform colors, not photographic subject removal.
+**Generate** redraws instead, sending the whole picture as the reference.
+
+Nothing is sent until an AI button is pressed. Either button then sends a PNG
+copy of the whole picture, at most 1536 pixels per side and within the AI request
+limit. The section, including these local tiles, requires at least one usable
+image model. A source picture can be up to 10 MiB, with sides from 48 to 8192
+pixels, at most 40 megapixels and an aspect ratio of at most 10:1. These limits
+apply only here; stored icons and **Import image** keep theirs. Results are
+ordinary icon assets marked as user-provided with unverified rights.
 
 Material Icons and Material Symbols are preferred for their consistent
 monochrome style at small display sizes. Simple Icons and SVG Logos are also

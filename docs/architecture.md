@@ -17,10 +17,11 @@ src/app/localization.py    gettext catalog loading, runtime language discovery a
 src/app/timekeeping.py     default clock and native date-picker timezone transport
 src/app/ui/datetime_fields.py shared manual/date-picker/time-picker controls
 src/app/ui/dialogs.py       shared desktop popup Escape/Cancel and Enter/Submit behavior
-src/app/ui/icons.py         icon catalogue, import and optional AI generation picker
+src/app/ui/icons.py         icon catalogue, import, own pictures and AI icon picker
 src/app/ui/ai_settings.py   local AI credentials and independent capability selectors
 src/app/infrastructure/ai.py provider configuration and asynchronous AI calls
 src/app/icons.py            validated icon assets and immutable sidecar assignment policy
+src/app/icon_pictures.py    local candidates and emblem crops from a user's own picture
 src/app/shared_defaults.py  journal-scoped immutable default account/commission revisions
 src/app/budget_order.py     isolated budget-order revision group using shared sidecar mechanics
 src/app/domain/budget_order.py hierarchy-preserving budget presentation ordering
@@ -130,6 +131,9 @@ An optional picker checkbox sends the existing icon as a reference for image
 editing. SVG references are rendered locally to PNG, and reference provenance
 is retained with the generated asset without asserting its resulting license.
 The image is sent only after explicit selection and generation.
+For a user's [own picture](entity-icons.md#your-own-picture), the understanding
+model returns only a bounding box, which is validated locally; cropping and
+background removal happen on the device.
 
 [Shared defaults](shared-settings.md) use a separate `textmoney-settings/`
 sidecar through the same bounded record adapters and existing SAF grant.

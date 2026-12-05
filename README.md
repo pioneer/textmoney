@@ -59,7 +59,8 @@ editing on another device.
 - **Stay within your budget.** Set spending limits by category and see how much
   of each monthly budget you’ve used, right from the home screen.
 - **Personalize icons.** Choose from the offline icon library or import an image.
-  Optional AI generation can use your description and a chosen reference icon.
+  Turn your own picture or logo into an icon, with optional AI to cut out an
+  emblem or redraw it.
   See [icons and AI](docs/entity-icons.md).
 
 Available in English, Ukrainian, and Russian.

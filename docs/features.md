@@ -42,11 +42,11 @@ and limitations; the guides are the source of truth when details change.
 
 AI is optional: tracking, reports, budgets, the bundled icon catalogue and image
 imports work without a provider or API key. The currently available AI workflow
-is **account/category icon generation**, not financial advice or automated
+is **account/category icon creation**, not financial advice or automated
 bookkeeping.
 
 - **Describe an icon:** Configure a provider API key and image-generation model
-  in **Settings → AI**, then use **Choose icon → Generate with AI**. OpenAI,
+  in **Settings → AI**, then use **Choose icon → Create with AI**. OpenAI,
   Google Gemini and xAI models are supported. Generate a candidate from your
   description, review it and choose **Save changes** to apply it.
 - **Choose a reference:** The optional reference selector defaults to
@@ -54,13 +54,18 @@ bookkeeping.
   assigned to another category/account in the same journal. Its thumbnail,
   name and code identify the source. Reference selection does not change the
   icon selected for saving.
+- **Use your own picture:** Choose **My picture…** as the reference to get
+  whole and trimmed candidates computed on the device, cut out an emblem without
+  its caption using an image-understanding model, or redraw it with generation.
+  See [your own picture](entity-icons.md#your-own-picture).
 - **Theme adaptation:** **Adapt generated icons to the theme** is on by default.
   Neutral artwork follows the light/dark theme while colored accents keep their
   colors. This is heuristic and applies only to future generations; turn it off
   to preserve the generated image's original colors.
 - **Network, privacy and cost:** Explicitly starting generation sends your
   description, app instructions and any chosen reference image to the selected
-  provider. Reference account/category names and codes are not included, and
+  provider. An emblem cut-out sends a reduced copy of your picture, app
+  instructions and any description. Reference account/category names and codes are not included, and
   the journal is not uploaded. Internet access and your own API key are required;
   provider terms and charges apply. Keys and model choices are device-local,
   not journal-shared; keys require the platform's secure storage. Saving a key

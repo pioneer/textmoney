@@ -22,6 +22,7 @@ from app.infrastructure.notification_import import RuleTest, test_rule
 from app.infrastructure.notification_store import NotificationStore, NotificationStoreError, Outcome
 from app.localization import format_epoch_compact
 from app.ui.dialogs import EditorDialog, show_dialog
+from app.ui.entity_labels import category_choices
 
 logger = logging.getLogger(__name__)
 
@@ -416,6 +417,8 @@ class NotificationRuleEditor:
         if event.control.editable:
             event.control.value = event.control.text
         self._clear_feedback()
+        if event.control is self.mappings["kind"][1]:
+            self.render()
         self._update_form()
 
     def _capture_names(self) -> tuple[str, ...]:
@@ -474,6 +477,23 @@ class NotificationRuleEditor:
                 options = [
                     ft.DropdownOption(key=currency, text=currency) for currency in currencies
                 ]
+            elif field == "category" and self.ledger is not None:
+                kind_mode, kind_value = self.mappings["kind"]
+                fixed_kind = kind_value.value if kind_mode.value == "fixed" else None
+                root = {"expense": "Expenses:", "income": "Income:"}.get(str(fixed_kind or ""))
+                options = [
+                    ft.DropdownOption(
+                        key=identifier,
+                        text=f"{label} ({identifier})" if ambiguous else label,
+                    )
+                    for identifier, label, ambiguous in category_choices(
+                        self.ledger, root=root, selected=selected_value
+                    )
+                ]
+                if selected_value and selected_value not in {option.key for option in options}:
+                    options.append(
+                        ft.DropdownOption(key=str(selected_value), text=str(selected_value))
+                    )
             else:
                 editable = True
         value.editable = editable

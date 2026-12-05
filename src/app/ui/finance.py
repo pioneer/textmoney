@@ -112,6 +112,7 @@ from app.ui.ai_settings import AISettingsPanel
 from app.ui.budgets import BudgetView
 from app.ui.datetime_fields import DateTimeFields
 from app.ui.dialogs import EditorDialog, deletion_title, show_dialog
+from app.ui.entity_labels import ambiguous_identifiers, entity_display_name
 from app.ui.home_budgets import HomeBudgets, home_heading
 from app.ui.icons import (
     IconDraft,
@@ -7884,7 +7885,7 @@ class FinanceView(ft.Row):
 
     @staticmethod
     def _entity_display_name(identifier: str, name: str) -> str:
-        return name if name and name != identifier else identifier.rsplit(":", 1)[-1]
+        return entity_display_name(identifier, name)
 
     @staticmethod
     def _selector_text(label: str, identifier: str, *, show_identifier: bool) -> ft.Text:
@@ -7905,24 +7906,7 @@ class FinanceView(ft.Row):
 
     @staticmethod
     def _ambiguous_identifiers(labels: list[tuple[str, str]]) -> set[str]:
-        """Identifiers whose name collides with another row under the same visible parent."""
-        visible = {identifier for identifier, _ in labels}
-        groups: dict[tuple[str, str], list[str]] = defaultdict(list)
-        for identifier, label in labels:
-            parts = identifier.split(":")
-            ancestor = ""
-            for length in range(len(parts) - 1, 0, -1):
-                candidate = ":".join(parts[:length])
-                if candidate in visible:
-                    ancestor = candidate
-                    break
-            groups[(ancestor, label)].append(identifier)
-        return {
-            identifier
-            for identifiers in groups.values()
-            if len(identifiers) > 1
-            for identifier in identifiers
-        }
+        return ambiguous_identifiers(labels)
 
     def _category_form_options(self, entities: list[tuple[str, str]]) -> list[ft.DropdownOption]:
         labels = [

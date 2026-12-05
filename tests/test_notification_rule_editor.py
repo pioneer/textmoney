@@ -8,7 +8,7 @@ import flet as ft
 import pytest
 from popup_keyboard import PopupMenuBackScope
 
-from app.domain.ledger import Account, Ledger
+from app.domain.ledger import Account, Category, Ledger
 from app.domain.notification_rules import NotificationRuleError, Pattern, Rule, Value
 from app.infrastructure.notification_store import (
     Evaluation,
@@ -221,6 +221,96 @@ def test_editor_offers_template_captures_and_journal_values_as_dropdowns(
         editor._mapping_mode_changed(MagicMock())
         assert not currency_value.editable
         assert [option.key for option in currency_value.options] == ["UAH", "USD", "EUR"]
+    finally:
+        store.close()
+
+
+def test_editor_offers_active_categories_and_follows_a_fixed_kind(tmp_path: Path) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    store.set_app_selected("bank.app", True)
+    ledger = Ledger(
+        accounts=(
+            Account("Assets:Cash", "Cash", "UAH", date(2020, 1, 1)),
+            Account("Assets:Bank", "Bank", "UAH", date(2020, 1, 1)),
+        ),
+        categories=(
+            Category("Expenses:Food", "Food", date(2020, 1, 1)),
+            Category("Expenses:Food:Dining", "Dining out", date(2020, 1, 1)),
+            Category("Expenses:Food:Groceries", "Groceries", date(2020, 1, 1)),
+            Category("Expenses:Old", "Old groceries", date(2020, 1, 1), active=False),
+            Category("Income:Salary", "Salary", date(2020, 1, 1)),
+            Category("Income:Salary:Bonus", "Bonus", date(2020, 1, 1)),
+        ),
+    )
+    editor = NotificationRuleEditor(
+        page=MagicMock(spec=ft.Page),
+        translate=lambda key, **values: key.format(**values),
+        store=store,
+        app_id="bank.app",
+        ledger=ledger,
+    )
+    try:
+        kind_mode, kind_value = editor.mappings["kind"]
+        category_mode, category_value = editor.mappings["category"]
+        kind_mode.value = "fixed"
+        kind_value.value = "expense"
+        category_mode.value = "fixed"
+        editor._mapping_mode_changed(MagicMock())
+
+        assert not category_value.editable
+        assert [option.key for option in category_value.options] == [
+            "Expenses:Food",
+            "Expenses:Food:Dining",
+            "Expenses:Food:Groceries",
+        ]
+        assert [option.text for option in category_value.options] == [
+            "Food",
+            "Dining out",
+            "Groceries",
+        ]
+
+        kind_value.value = "income"
+        event = MagicMock()
+        event.control = kind_value
+        editor._mapping_value_changed(event)
+        assert [option.key for option in category_value.options] == [
+            "Income:Salary",
+            "Income:Salary:Bonus",
+        ]
+
+        category_value.value = "Expenses:Old"
+        editor.render()
+        assert [option.key for option in category_value.options] == [
+            "Expenses:Old",
+            "Income:Salary",
+            "Income:Salary:Bonus",
+        ]
+        assert category_value.options[0].text == "Old groceries"
+
+        kind_value.value = "transfer"
+        category_value.value = None
+        editor._mapping_value_changed(event)
+        assert [option.key for option in category_value.options] == [
+            "Expenses:Food",
+            "Expenses:Food:Dining",
+            "Expenses:Food:Groceries",
+            "Income:Salary",
+            "Income:Salary:Bonus",
+        ]
+    finally:
+        store.close()
+
+
+def test_editor_keeps_manual_category_input_without_a_journal(tmp_path: Path) -> None:
+    store, editor = _editor(tmp_path / "notifications.sqlite")
+    try:
+        mode, value = editor.mappings["category"]
+        mode.value = "fixed"
+        value.value = "Expenses:Saved"
+        editor._mapping_mode_changed(MagicMock())
+        assert value.editable
+        assert value.options == []
+        assert value.value == "Expenses:Saved"
     finally:
         store.close()
 

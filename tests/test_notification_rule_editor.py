@@ -949,10 +949,10 @@ def test_result_for_a_winning_rule_previews_the_transaction(tmp_path: Path) -> N
         preview = _part(editor, "preview")
         shown = _visible(preview)
         assert shown[0] == "Suggested transaction"
-        assert {"GREEN GROCER", "Everyday card", "Groceries"} <= set(shown)
-        assert "Fee 0.50 EUR · Added on top of the amount" in shown
-        kinds = [c.semantics_label for c in _controls(preview) if isinstance(c, ft.Icon)]
-        assert "Expense" in kinds
+        assert {"GREEN GROCER", "Everyday card → Groceries", "−245.50 EUR"} <= set(shown)
+        assert "Fee: 0.50 EUR · Added on top of the amount" in shown
+        spoken = [c.semantics_label for c in _controls(preview) if isinstance(c, ft.Text)]
+        assert "Expense, −245.50 EUR" in spoken
         everything = " ".join(_visible(editor.sample_result))
         for forbidden in ("=", "..", "Assets:", "Expenses:", "expense", "added"):
             assert forbidden not in everything.replace("Added", ""), forbidden
@@ -983,7 +983,7 @@ def test_result_separates_review_questions_from_rule_mistakes(tmp_path: Path) ->
         shown = _visible(preview)
         assert "Account · Account currency does not match the extracted currency." in shown
         assert "Category · you will choose it when reviewing" in shown
-        assert "—" in shown and ".." not in " ".join(shown)
+        assert any(value.endswith("→ —") for value in shown) and ".." not in " ".join(shown)
         colors = {
             cast(tuple, row.data)[0]: next(
                 c.color for c in _controls(row) if isinstance(c, ft.Text)

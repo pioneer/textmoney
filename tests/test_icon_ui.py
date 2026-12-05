@@ -842,8 +842,8 @@ def test_icon_movements_keep_consistent_columns_with_or_without_inline_amount(
         movement = details.controls[-1]
         assert isinstance(movement, ft.Row) and len(movement.controls) == 2
         source, destination = movement.controls
-        assert source.expand is True
-        assert isinstance(destination, ft.Row) and destination.expand == 2
+        shares = (2, 3) if case == "narrated" else (1, 2)
+        assert isinstance(destination, ft.Row) and (source.expand, destination.expand) == shares
         arrow, target, *amounts = destination.controls
         assert isinstance(arrow, ft.Text) and arrow.value == "→"
         assert target.expand is True
@@ -900,7 +900,7 @@ def test_opening_icons_keep_title_and_account_for_assets_and_liabilities(
             arrow, target, rendered_amount = destination.controls
             labels = [child for child in walk(source) if isinstance(child, ft.Text)]
             assert len(labels) == 1 and labels[0].value == view.tr("kind_opening")
-            assert labels[0].size == 10
+            assert labels[0].size == 12
             assert not images(source)
             assert [child.value for child in walk(target) if isinstance(child, ft.Text)] == ["Bank"]
             assert not images(target)

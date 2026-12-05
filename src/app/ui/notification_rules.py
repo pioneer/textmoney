@@ -26,6 +26,7 @@ from app.ui.dialogs import EditorDialog, show_dialog
 from app.ui.entity_labels import category_choices
 from app.ui.notification_draft import DraftProblem
 from app.ui.notification_rule_test import TestedForm, result_view, verdict
+from app.ui.operation_summary import EntityIcon, no_entity_icon
 
 logger = logging.getLogger(__name__)
 
@@ -193,6 +194,7 @@ class NotificationRuleEditor:
         on_ai: AIStarter | None = None,
         ai_drafted: bool = False,
         language: Callable[[], str] = lambda: "en",
+        entity_icon: EntityIcon = no_entity_icon,
     ) -> None:
         self.page = page
         self.tr = translate
@@ -204,6 +206,7 @@ class NotificationRuleEditor:
         self.on_ai = on_ai
         self.ai_drafted = ai_drafted
         self.language = language
+        self.entity_icon = entity_icon
         self.entries = store.rules(app_id)
         if draft is not None and (rule_id is not None or draft.app_id != app_id):
             raise NotificationStoreError("Rule draft must use the selected source app.")
@@ -817,6 +820,7 @@ class NotificationRuleEditor:
                 winner_priority=winner[0] if winner else None,
                 problems=draft_problems(self.tr, result.evaluation.draft),
                 field_labels=_MAPPING_FIELDS,
+                entity_icon=self.entity_icon,
             ),
             on_move=self._move_priority,
         )

@@ -46,6 +46,7 @@ src/app/infrastructure/notification_import.py manual checks and guarded reviewed
 src/app/ui/notification_rules.py named-rule editor and sample testing
 src/app/ui/notification_rule_test.py presentation of a rule test result
 src/app/ui/notification_draft.py how a suggested transaction reads, on cards and in rule tests
+src/app/ui/operation_summary.py one money movement as both operation rows and suggestions show it
 src/app/ui/notification_settings.py source and rule settings panel
 src/app/ui/notification_inbox.py two-tab notification review queue and its actions
 src/app/ui/notification_cards.py triage sections, notification cards and processed rows

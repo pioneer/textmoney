@@ -533,7 +533,7 @@ def test_transfer_summary_is_above_details_and_accounts(
         assert summary.value == "Synthetic transfer" and summary.size == 14
         assert isinstance(amount, ft.Text)
         assert amount.value == ("4,200.00 UAH" if exchange else "100.00 UAH")
-        assert amount.size == 13
+        assert amount.size == 14
         if exchange:
             assert amount.text_align == ft.TextAlign.RIGHT
         movement = column.controls[1] if exchange else column.controls[-1]
@@ -546,7 +546,7 @@ def test_transfer_summary_is_above_details_and_accounts(
             arrow, target_label, debited = destination.controls
             assert isinstance(debited, ft.Text)
             assert debited.value == "−100.00 USD"
-            assert debited.size == 10
+            assert debited.size == 12
             assert debited.color == ft.Colors.ON_SURFACE_VARIANT
             assert debited.style == ft.TextStyle(height=1)
             assert debited.text_align == ft.TextAlign.RIGHT
@@ -558,7 +558,7 @@ def test_transfer_summary_is_above_details_and_accounts(
         else:
             assert isinstance(movement, ft.Text)
             assert movement.value == "Bank → Other bank"
-            assert movement.size == 10
+            assert movement.size == 12
         details = column.controls[2:] if exchange else column.controls[1:-1]
         assert len(details) == 1
         fee = details[-1]
@@ -730,11 +730,11 @@ def test_exchange_amounts_are_consistent_in_recent_activity_and_full_list(
             assert isinstance(received, ft.Text) and isinstance(destination, ft.Row)
             assert destination.expand == 2 and destination.spacing == 4 and not destination.wrap
             assert received.value == format_amount(Decimal("1000"), language, "EUR")
-            assert received.size == 13 and received.text_align == ft.TextAlign.RIGHT
+            assert received.size == 14 and received.text_align == ft.TextAlign.RIGHT
             debited = destination.controls[-1]
             assert isinstance(debited, ft.Text)
             assert debited.value == f"−{format_amount(Decimal('50000'), language, 'UAH')}"
-            assert debited.size == 10 and debited.color == ft.Colors.ON_SURFACE_VARIANT
+            assert debited.size == 12 and debited.color == ft.Colors.ON_SURFACE_VARIANT
             assert debited.text_align == ft.TextAlign.RIGHT
             assert debited.expand == 2
             assert debited.tooltip == debited.value

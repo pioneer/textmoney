@@ -1051,12 +1051,13 @@ def test_pending_card_is_compact_named_and_leads_with_the_signed_amount(tmp_path
             for control in controls
             if isinstance(control, ft.Text) and control.value == "−299.00 UAH"
         )
-        assert amount.size == 20 and amount.color is None
+        assert amount.size == 14 and amount.color is None
         # Names only: the ledger path would repeat what the name already says.
-        assert "Main card" in texts and "Підписки" in texts
+        assert "Main card → Підписки" in texts
         assert not any("Assets:" in value or "Expenses:" in value for value in texts)
-        assert "transfer_fee 2.50 UAH" in texts
-        assert texts.index("Video club") < texts.index("Monthly plan")
+        assert "transfer_fee: 2.50 UAH" in texts
+        # The description names the operation, as its row will; the payee follows.
+        assert texts.index("Monthly plan") < texts.index("Video club")
         rule_row = next(
             control
             for control in controls
@@ -1079,20 +1080,16 @@ def test_pending_card_is_compact_named_and_leads_with_the_signed_amount(tmp_path
 
 
 @pytest.mark.parametrize(
-    ("kind", "shown", "icon", "colored"),
+    ("kind", "shown", "route", "colored"),
     [
-        ("expense", "−12.40 EUR", ft.Icons.NORTH_EAST, False),
-        ("income", "+12.40 EUR", ft.Icons.SOUTH_WEST, True),
-        ("transfer", "12.40 EUR", ft.Icons.SWAP_HORIZ, False),
+        ("expense", "−12.40 EUR", "— → —", False),
+        ("income", "+12.40 EUR", "— → —", True),
+        ("transfer", "12.40 EUR", "— → —", False),
         (None, "12.40 EUR", None, False),
     ],
 )
-def test_pending_amount_sign_colour_and_icon_follow_the_kind(
-    tmp_path: Path,
-    kind: str | None,
-    shown: str,
-    icon: ft.IconData | None,
-    colored: bool,
+def test_pending_amount_sign_colour_and_spoken_type_follow_the_kind(
+    tmp_path: Path, kind: str | None, shown: str, route: str | None, colored: bool
 ) -> None:
     with closing(_configured_store(tmp_path)) as store:
         draft: dict[str, object] = {"kind": kind, "amount": "12.40", "currency": "EUR"}
@@ -1106,14 +1103,11 @@ def test_pending_amount_sign_colour_and_icon_follow_the_kind(
         )
         # Spending is never painted as an error; the sign carries the meaning.
         assert amount.color == (ft.Colors.PRIMARY if colored else None)
-        kinds = [
-            control
-            for control in _walk(card)
-            if isinstance(control, ft.Icon)
-            and control.icon in (ft.Icons.NORTH_EAST, ft.Icons.SOUTH_WEST, ft.Icons.SWAP_HORIZ)
-        ]
-        assert [control.icon for control in kinds] == ([icon] if icon else [])
-        assert all(control.semantics_label == f"kind_{kind}" for control in kinds)
+        # No direction arrow is drawn; a screen reader still hears the type.
+        assert amount.semantics_label == (f"kind_{kind}, {shown}" if kind else None)
+        arrows = {ft.Icons.NORTH_EAST, ft.Icons.SOUTH_WEST, ft.Icons.SWAP_HORIZ}
+        assert not arrows & set(_icons(card))
+        assert ("— → —" in _texts(card)) == (route is not None)
 
 
 def test_transfer_names_both_accounts_and_the_received_amount(tmp_path: Path) -> None:
@@ -1141,10 +1135,12 @@ def test_transfer_names_both_accounts_and_the_received_amount(tmp_path: Path) ->
         inbox.render()
         card = _cards(inbox)[0]
         texts = _texts(card)
-        assert texts.index("Main card") < texts.index("Savings pot · 215.50 USD")
-        assert ft.Icons.ARROW_FORWARD in _icons(card)
+        # An exchange leads with what arrives; what leaves ends the route line.
+        assert texts.index("215.50 USD") < texts.index("Main card") < texts.index("Savings pot")
+        assert texts[texts.index("Savings pot") + 1] == "−200.00 EUR"
+        assert "kind_transfer" in texts
         # A zero fee is not worth a line.
-        assert ft.Icons.RECEIPT_LONG not in _icons(card)
+        assert not any(value.startswith("transfer_fee") for value in texts)
 
 
 @pytest.mark.parametrize(

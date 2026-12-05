@@ -48,6 +48,7 @@ from app.ui.notification_feedback import (
 )
 from app.ui.notification_old_history import NotificationOldHistory
 from app.ui.notification_rules import describe_draft_errors, describe_draft_fields
+from app.ui.operation_summary import EntityIcon, no_entity_icon
 
 logger = logging.getLogger(__name__)
 InboxTab = Literal["unprocessed", "processed"]
@@ -95,6 +96,7 @@ class NotificationInbox:
         now: Callable[[], int] = lambda: int(time.time()),
         today: Callable[[], date] = date.today,
         minimum_check_seconds: float = MINIMUM_CHECK_SECONDS,
+        entity_icon: EntityIcon = no_entity_icon,
     ) -> None:
         self.tr = translate
         self.minimum_check_seconds = minimum_check_seconds
@@ -109,6 +111,7 @@ class NotificationInbox:
         self.on_changed = on_changed
         self.on_operations = on_operations
         self.language = language
+        self.entity_icon = entity_icon
         self.on_ai = on_ai
         self.ai_ready = ai_ready
         self.access = access
@@ -322,6 +325,7 @@ class NotificationInbox:
             journal.ledger if journal is not None and journal.ready else None,
             self.ai_ready(),
             apps_loaded=self.apps_loaded(),
+            entity_icon=self.entity_icon,
         )
         rows = self._unprocessed(context) if self.tab == "unprocessed" else self._processed(context)
         controls = self._banners(has_items=bool(rows))

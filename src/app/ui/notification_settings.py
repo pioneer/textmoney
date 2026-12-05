@@ -25,6 +25,7 @@ from app.infrastructure.notifications_android import (
 from app.localization import format_epoch_compact
 from app.ui.dialogs import show_dialog
 from app.ui.notification_rules import AIStarter, NotificationRuleEditor
+from app.ui.operation_summary import EntityIcon, no_entity_icon
 
 logger = logging.getLogger(__name__)
 
@@ -102,8 +103,10 @@ class NotificationSettingsPanel:
         on_ai: Callable[[str], AIStarter | None] | None = None,
         language: Callable[[], str] = lambda: "en",
         now: Callable[[], int] = lambda: int(time.time()),
+        entity_icon: EntityIcon = no_entity_icon,
     ) -> None:
         self.page = page
+        self.entity_icon = entity_icon
         self.tr = translate
         self.bridge = bridge
         self.store = store
@@ -536,6 +539,7 @@ class NotificationSettingsPanel:
                 on_saved=self._saved,
                 on_ai=self.on_ai(app_id) if self.on_ai is not None else None,
                 language=self.language,
+                entity_icon=self.entity_icon,
             ).open()
         except NotificationStoreError:
             logger.warning("Notification rule is unavailable")

@@ -139,6 +139,7 @@ from app.ui.notification_recovery import NotificationRecovery
 from app.ui.notification_rules import AIStarter, DraftCallback, NotificationRuleEditor
 from app.ui.notification_settings import NotificationSettingsPanel
 from app.ui.notification_text import compact_notification_text
+from app.ui.operation_summary import Route, amount_text, movement_amount, operation_row
 from app.ui.operations import OperationsLocation, OperationsView
 from app.ui.theme import (
     DARK_NAVIGATION_SURFACE,
@@ -3349,7 +3350,8 @@ class FinanceView(ft.Row):
             "reimbursement": "kind_reimbursement",
             "adjustment": "kind_adjustment",
         }.get(transaction.kind, "kind_external")
-        summary = " ".join(transaction.narration.split())
+        # A payee names an operation that has no description.
+        summary = " ".join(transaction.narration.split()) or " ".join(transaction.payee.split())
         display = (
             self.tr(kind_key) if transaction.kind == "opening" else summary or self.tr(kind_key)
         )
@@ -3427,10 +3429,6 @@ class FinanceView(ft.Row):
                 if transaction.kind == "opening"
                 else f"{source} → {target}"
             )
-        movement_icons = simple and any(
-            self.icons is not None and posting.account in self.icons.assets
-            for posting in (*outgoing, *incoming)
-        )
         leading_identifier = ""
         if simple:
             if transaction.kind in {"transfer", "opening"}:
@@ -3444,20 +3442,6 @@ class FinanceView(ft.Row):
                     ),
                     "",
                 )
-        leading_image = self._entity_icon(leading_identifier, size=25.92)
-        leading_controls: list[ft.Control] = []
-        if leading_image is not None:
-            leading_controls.append(
-                ft.Container(
-                    content=leading_image,
-                    width=40,
-                    bgcolor=ft.Colors.SECONDARY_CONTAINER,
-                    border_radius=8,
-                    margin=ft.Margin.only(right=8),
-                    alignment=ft.Alignment.CENTER,
-                )
-            )
-
         exchange_amounts = (
             (
                 format_amount(transfer.debited, self.language, transfer.source.currency),
@@ -3466,102 +3450,26 @@ class FinanceView(ft.Row):
             if transfer and transfer.exchange
             else None
         )
-        movement_row = movement_icons or exchange_amounts is not None
-
-        def movement_entity_label(identifier: str, text: str) -> ft.Control:
-            label = ft.Text(
-                text, size=10, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS
-            )
-            return (
-                label if identifier == leading_identifier else self._entity_label(identifier, label)
-            )
-
-        def movement_label(amount: ft.Control | None = None) -> ft.Control:
-            if not movement_row:
-                return ft.Text(title, size=10, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
-
-            source_cell = movement_entity_label(source_identifier, source)
-            amounts = [amount] if amount is not None else []
-            return ft.Row(
-                [
-                    source_cell,
-                    ft.Row(
-                        [
-                            ft.Text("→", size=10),
-                            movement_entity_label(target_identifier, target),
-                            *amounts,
-                        ],
-                        spacing=4,
-                        expand=2,
-                    ),
-                ],
-                spacing=4,
-                expand=True,
-            )
-
         has_summary = simple and transaction.kind != "opening" and bool(summary)
-        heading: list[ft.Control] = [
-            ft.Text(
-                summary
-                if has_summary
-                else self.tr("kind_transfer")
-                if exchange_amounts is not None
-                else title,
-                size=14 if has_summary or not simple else 10,
-                expand=True,
-                max_lines=1,
-                overflow=ft.TextOverflow.ELLIPSIS,
-            )
-        ]
         if simple:
+            direction = cashflow.kind if cashflow else transaction.kind
             movement = abs(cashflow.account.amount) if cashflow else incoming[0].amount
-            amount = ft.Text(
+            amount = amount_text(
+                self.tr,
                 exchange_amounts[1]
                 if exchange_amounts is not None
-                else format_amount(movement, self.language, incoming[0].currency),
-                size=13,
+                else movement_amount(movement, self.language, incoming[0].currency, direction),
+                direction,
             )
-            if exchange_amounts is not None:
-                amount.text_align = ft.TextAlign.RIGHT
-            heading.append(amount)
         else:
-            heading.append(ft.Text(self.tr("multiple_postings"), size=12))
-        lines: list[ft.Control] = [
-            movement_label(heading[-1])
-            if movement_icons and not has_summary and exchange_amounts is None
-            else ft.Row(
-                heading,
-                spacing=8,
-                vertical_alignment=ft.CrossAxisAlignment.BASELINE,
-            )
-        ]
+            amount = ft.Text(self.tr("multiple_postings"), size=12)
         fee_details = transfer or cashflow
-        fee_line = None
-        if fee_details and fee_details.fee:
-            fee_line = ft.Text(
-                f"{self.tr('transfer_fee')}: "
-                f"{format_amount(fee_details.fee, self.language, fee_details.fee_currency)}",
-                size=12,
-            )
-            if exchange_amounts is None:
-                lines.append(fee_line)
-        if exchange_amounts is not None:
-            debited = ft.Text(
-                f"−{exchange_amounts[0]}",
-                size=10,
-                color=ft.Colors.ON_SURFACE_VARIANT,
-                style=ft.TextStyle(height=1),
-                text_align=ft.TextAlign.RIGHT,
-                expand=2,
-                max_lines=1,
-                overflow=ft.TextOverflow.ELLIPSIS,
-                tooltip=f"−{exchange_amounts[0]}",
-            )
-            lines.append(movement_label(debited))
-            if fee_line is not None:
-                lines.append(fee_line)
-        elif has_summary:
-            lines.append(movement_label())
+        fee_text = (
+            f"{self.tr('transfer_fee')}: "
+            f"{format_amount(fee_details.fee, self.language, fee_details.fee_currency)}"
+            if fee_details and fee_details.fee
+            else None
+        )
         actions: list[ft.Control] = []
         if not read_only:
             edit = ft.IconButton(
@@ -3606,24 +3514,16 @@ class FinanceView(ft.Row):
         inline_actions = [] if self._mobile_item_actions else actions
         if compact and inline_actions:
             inline_actions = [self._item_overflow(display, inline_actions)]
-        content: ft.Control = ft.Row(
-            [
-                *leading_controls,
-                ft.Column(
-                    lines,
-                    spacing=1,
-                    expand=True,
-                    alignment=ft.MainAxisAlignment.CENTER
-                    if leading_controls
-                    else ft.MainAxisAlignment.START,
-                ),
-                *inline_actions,
-            ],
-            spacing=0,
-            intrinsic_height=bool(leading_controls),
-            vertical_alignment=ft.CrossAxisAlignment.STRETCH
-            if leading_controls
-            else ft.CrossAxisAlignment.CENTER,
+        content: ft.Control = operation_row(
+            name=summary if has_summary else "" if simple else title,
+            amount=amount,
+            route=Route(source, target, source_identifier, target_identifier) if simple else None,
+            leading=leading_identifier,
+            debited=f"−{exchange_amounts[0]}" if exchange_amounts is not None else None,
+            exchange_name=self.tr("kind_transfer"),
+            fee=fee_text,
+            entity_icon=self._entity_icon,
+            actions=inline_actions,
         )
         if self._mobile_item_actions and not read_only:
             content = self._item_menu(content, display, actions)
@@ -4025,6 +3925,7 @@ class FinanceView(ft.Row):
                 on_open_transactions=self._notification_open_transactions,
                 on_ai=self._notification_ai_offer,
                 language=lambda: self.language,
+                entity_icon=self._entity_icon,
             )
             inbox = NotificationInbox(
                 self.tr,
@@ -4039,6 +3940,7 @@ class FinanceView(ft.Row):
                 on_changed=self._notification_changed,
                 on_operations=self._notification_open_transactions,
                 language=lambda: self.language,
+                entity_icon=self._entity_icon,
                 on_ai=self._notification_ai_item,
                 ai_ready=lambda: self.notification_ai_ready,
                 access=lambda: panel.access,
@@ -4273,6 +4175,7 @@ class FinanceView(ft.Row):
                 on_ai=self._notification_ai_offer(item.app_id),
                 ai_drafted=draft is not None,
                 language=lambda: self.language,
+                entity_icon=self._entity_icon,
             ).open()
         except NotificationStoreError as exc:
             self._error(exc, notify=True)
@@ -7109,6 +7012,7 @@ class FinanceView(ft.Row):
                     on_ai=self._notification_ai_offer(review.item.app_id),
                     ai_drafted=draft is not None,
                     language=lambda: self.language,
+                    entity_icon=self._entity_icon,
                 ).open()
             except sqlite3.Error:
                 logger.exception("Notification rule lookup storage failed")

@@ -183,7 +183,7 @@ def expense() -> Transaction:
 def test_compact_transaction_has_one_amount_movement_and_icon_actions() -> None:
     view = FinanceView()
     row = view._transaction_card(expense(), {"Assets:Cash": "Wallet", "Expenses:Food": "Food"})
-    assert texts(row) == ["Private long description", "10.00 UAH", "Wallet → Food"]
+    assert texts(row) == ["Private long description", "−10.00 UAH", "Wallet → Food"]
     assert isinstance(row, ft.Container)
     assert isinstance(row.content, ft.Row)
     actions = row.content.controls[1:]
@@ -220,10 +220,10 @@ def test_transaction_rows_use_tighter_typography_without_smaller_touch_targets(
     heading, movement = column.controls
     assert isinstance(heading, ft.Row)
     description, amount = heading.controls
-    assert isinstance(movement, ft.Text) and movement.size == 10
+    assert isinstance(movement, ft.Text) and movement.size == 12
     assert movement.max_lines == 1 and movement.overflow == ft.TextOverflow.ELLIPSIS
-    assert isinstance(amount, ft.Text) and amount.size == 13
-    assert amount.value == "10.00 UAH" and amount.max_lines is None
+    assert isinstance(amount, ft.Text) and amount.size == 14
+    assert amount.value == "−10.00 UAH" and amount.max_lines is None
     assert isinstance(description, ft.Text) and description.size == 14
     actions = row.content.controls[1:]
     assert len(actions) == (1 if compact else 2)
@@ -277,7 +277,8 @@ def test_transaction_description_preview_is_bounded_without_changing_saved_text(
 
 @pytest.mark.parametrize("narration", ["", " \n "])
 def test_blank_transaction_description_does_not_add_an_empty_preview(narration: str) -> None:
-    row = FinanceView()._transaction_card(replace(expense(), narration=narration), {})
+    transaction = replace(expense(), narration=narration, payee="")
+    row = FinanceView()._transaction_card(transaction, {})
     assert isinstance(row, ft.Container) and isinstance(row.content, ft.Row)
     column = row.content.controls[0]
     assert isinstance(column, ft.Column)

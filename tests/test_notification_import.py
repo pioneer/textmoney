@@ -101,6 +101,9 @@ def test_experimental_notification_import_is_an_opt_in(
         assert panel is not None and store is not None
         try:
             assert view.notification_details.controls == [panel.control]
+            # Suggested operations and rule previews draw the operation rows' artwork.
+            assert view.notification_inbox is not None
+            assert view.notification_inbox.entity_icon == panel.entity_icon == view._entity_icon
             assert store.mode() == "off"
             store.set_app_selected("bank.app", True)
             view._navigate("transactions")

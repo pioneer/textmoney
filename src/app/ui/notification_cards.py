@@ -15,6 +15,7 @@ from app.ui.layout import menu_item
 from app.ui.notification_draft import draft_lines, info_line, local_moment
 from app.ui.notification_rules import describe_draft_errors
 from app.ui.notification_text import compact_notification_text
+from app.ui.operation_summary import EntityIcon, no_entity_icon
 
 # Notifications no rule turned into a transaction, and those no rule decided at all.
 _SAMPLES = ("ignored", "unmatched", "uncertain")
@@ -46,6 +47,8 @@ class CardContext:
     ai_ready: bool = True
     # Android app names and icons arrive after the first list render.
     apps_loaded: bool = True
+    # The artwork assigned to accounts and categories, as operation rows show it.
+    entity_icon: EntityIcon = no_entity_icon
 
 
 class NotificationCards:
@@ -140,7 +143,7 @@ class NotificationCards:
                 )
             )
         if item.status in ("pending", "saving") and item.draft is not None:
-            details.extend(self._draft(item, context.ledger))
+            details.extend(self._draft(item, context))
         details.extend(self._flags(item, textless=textless, unselected=unselected))
         if item.status == "pending" and context.ledger is not None:
             duplicates = notification_duplicates(context.ledger, item.draft)
@@ -335,15 +338,16 @@ class NotificationCards:
     ) -> ft.PopupMenuItem:
         return menu_item(icon, self.tr(key), data=item, on_click=handler)
 
-    def _draft(self, item: QueueItem, ledger: Ledger | None) -> list[ft.Control]:
+    def _draft(self, item: QueueItem, context: CardContext) -> list[ft.Control]:
         draft = item.draft or {}
         errors = describe_draft_errors(self.tr, draft) if item.status == "pending" else []
         return draft_lines(
             self.tr,
             self.language(),
             draft,
-            ledger,
+            context.ledger,
             posted=item.posted,
+            entity_icon=context.entity_icon,
             problems=[
                 info_line(
                     ft.Icons.ERROR_OUTLINE,

@@ -14,6 +14,7 @@ from app.domain.notification_rules import Pattern, Rule
 from app.infrastructure.notification_import import RuleTest
 from app.infrastructure.notification_store import Evaluation, Outcome
 from app.ui.notification_draft import DraftProblem, draft_lines
+from app.ui.operation_summary import EntityIcon, no_entity_icon
 
 Tone = Literal["ok", "warning", "neutral", "bad"]
 _TONES: dict[Tone, tuple[ft.ColorValue, ft.ColorValue]] = {
@@ -46,6 +47,7 @@ class TestedForm:
     problems: tuple[DraftProblem, ...]
     # Translation keys of the transaction fields, in form order.
     field_labels: tuple[tuple[str, str], ...]
+    entity_icon: EntityIcon = no_entity_icon
 
 
 def verdict(
@@ -230,6 +232,7 @@ def _preview(
         posted=form.posted,
         problems=[_problem(translate, problem) for problem in form.problems],
         complete=True,
+        entity_icon=form.entity_icon,
     )
     heading = ft.Text(
         translate("notification_rule_test_preview"),

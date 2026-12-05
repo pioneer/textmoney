@@ -8,14 +8,19 @@ from decimal import Decimal, InvalidOperation
 import flet as ft
 
 from app.domain.ledger import Account, Ledger
-from app.localization import format_amount, format_date_compact
+from app.localization import format_date_compact
 from app.timekeeping import local_datetime
+from app.ui.entity_labels import entity_display_name
+from app.ui.operation_summary import (
+    EntityIcon,
+    Route,
+    amount_text,
+    movement_amount,
+    no_entity_icon,
+    operation_row,
+)
 
-_KINDS: dict[str, tuple[ft.IconData, str]] = {
-    "expense": (ft.Icons.NORTH_EAST, "kind_expense"),
-    "income": (ft.Icons.SOUTH_WEST, "kind_income"),
-    "transfer": (ft.Icons.SWAP_HORIZ, "kind_transfer"),
-}
+_KINDS = ("expense", "income", "transfer")
 _FEE_MODES = ("added", "deducted")
 _UNKNOWN = "—"
 
@@ -66,80 +71,95 @@ def draft_lines(
     posted: int | None = None,
     problems: Sequence[ft.Control] = (),
     complete: bool = False,
+    entity_icon: EntityIcon = no_entity_icon,
 ) -> list[ft.Control]:
-    """The money movement first, then only what its notification does not already say.
+    """The operation as its row will read, then what a decision about it also needs.
 
     `posted` is the notification's time, so a booking time that repeats it stays
-    hidden. `problems` follow the route. A `complete` description also marks a
-    missing side of the route and says how a fee is charged.
+    hidden. `problems` follow the operation. A `complete` description marks a route
+    even for an unknown type and says how a fee is charged.
     """
     accounts: dict[str, Account] = (
         {account.id: account for account in ledger.accounts} if ledger else {}
     )
     categories = {category.id: category.name for category in ledger.categories} if ledger else {}
+    names = {**{key: account.name for key, account in accounts.items()}, **categories}
 
-    def account_name(identifier: str) -> str:
-        account = accounts.get(identifier)
-        return account.name if account is not None else identifier
+    def label(identifier: str) -> str:
+        return (
+            entity_display_name(identifier, names[identifier])
+            if identifier in names
+            else identifier
+        )
 
     kind = _text(draft, "kind")
     payee, description = _text(draft, "payee"), _text(draft, "description")
-    headline: list[ft.Control] = []
-    if kind in _KINDS:
-        icon, label = _KINDS[kind]
-        headline.append(
-            ft.Container(
-                ft.Icon(
-                    icon,
-                    size=16,
-                    color=ft.Colors.ON_SECONDARY_CONTAINER,
-                    semantics_label=translate(label),
-                ),
-                width=28,
-                height=28,
-                border_radius=14,
-                alignment=ft.Alignment.CENTER,
-                bgcolor=ft.Colors.SECONDARY_CONTAINER,
-            )
+    account = _text(draft, "account") or ""
+    other = _text(draft, "destination" if kind == "transfer" else "category") or ""
+    amount, currency = _text(draft, "amount"), _text(draft, "currency")
+    received = _text(draft, "destination_amount") if kind == "transfer" else None
+    source_account, target_account = accounts.get(account), accounts.get(other)
+    paid_in = currency or (source_account.currency if source_account else None)
+    exchange = (
+        received is not None
+        and target_account is not None
+        and paid_in is not None
+        and target_account.currency != paid_in
+    )
+
+    value = _UNKNOWN
+    debited: str | None = None
+    if exchange:
+        assert received is not None and target_account is not None
+        value = _money(language, received, target_account.currency, None)
+        if amount is not None:
+            debited = f"−{_money(language, amount, currency, None)}"
+    elif amount is not None:
+        value = _money(language, amount, currency, kind)
+
+    source = label(account) if account else None
+    target = label(other) if other else None
+    if received is not None and not exchange:
+        extra = _money(
+            language, received, target_account.currency if target_account else None, None
         )
-    amount = _text(draft, "amount")
-    if amount is not None:
-        headline.append(
-            ft.Text(
-                _money(language, amount, _text(draft, "currency"), kind),
-                size=20,
-                weight=ft.FontWeight.W_600,
-                color=ft.Colors.PRIMARY if kind == "income" else None,
-            )
-        )
-    subject = payee or description
-    if subject is not None:
-        headline.append(
-            ft.Text(
-                subject,
-                size=14,
-                max_lines=2,
-                expand=True,
-                overflow=ft.TextOverflow.ELLIPSIS,
-            )
-        )
-    lines: list[ft.Control] = []
-    if headline:
-        lines.append(ft.Row(headline, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER))
-    route = _route(language, draft, kind, account_name, accounts, categories, complete=complete)
-    if route is not None:
-        lines.append(route)
-    lines.extend(problems)
+        target = f"{target} · {extra}" if target else extra
+    source_id, target_id = account, other
+    # Income flows from its category into the account, as its row will show it.
+    if kind == "income":
+        source, target, source_id, target_id = target, source, other, account
+    route: Route | None = None
+    if complete or kind in _KINDS or source is not None or target is not None:
+        # Both ends of a known type are marked, so a missing one cannot go unnoticed.
+        if complete or kind in _KINDS:
+            target = target or _UNKNOWN
+        route = Route(source or _UNKNOWN, target, source_id, target_id)
+
     fee = _text(draft, "fee")
+    fee_line: str | None = None
     if fee is not None and fee.strip("0."):
-        value = _money(language, fee, _text(draft, "fee_currency"), None)
-        text = f"{translate('transfer_fee')} {value}"
+        charged = _money(language, fee, _text(draft, "fee_currency"), None)
+        fee_line = f"{translate('transfer_fee')}: {charged}"
         mode = _text(draft, "fee_mode")
         if complete and mode in _FEE_MODES:
-            text = f"{text} · {translate(f'transfer_{mode}')}"
-        lines.append(info_line(ft.Icons.RECEIPT_LONG, text))
+            fee_line = f"{fee_line} · {translate(f'transfer_{mode}')}"
+
+    lines: list[ft.Control] = [
+        operation_row(
+            name=description or payee or "",
+            amount=amount_text(translate, value, kind),
+            route=route,
+            leading=other if kind in _KINDS else "",
+            debited=debited,
+            exchange_name=translate("kind_transfer"),
+            fee=fee_line,
+            entity_icon=entity_icon,
+            max_lines=2,
+        )
+    ]
+    lines.extend(problems)
     if payee is not None and description is not None:
-        lines.append(info_line(ft.Icons.NOTES, description))
+        lines.append(info_line(ft.Icons.PERSON_OUTLINE, payee))
     booked = _booked(translate, language, posted, _text(draft, "date"), _text(draft, "time"))
     if booked is not None:
         lines.append(info_line(ft.Icons.SCHEDULE, booked))
@@ -153,57 +173,7 @@ def _money(language: str, raw: str, currency: str | None, kind: str | None) -> s
         return f"{raw} {currency or ''}".rstrip()
     if not value.is_finite():
         return f"{raw} {currency or ''}".rstrip()
-    if kind == "expense":
-        value = -value
-    text = format_amount(value, language, currency or "")
-    return f"+{text}" if kind == "income" and value > 0 else text
-
-
-def _route(
-    language: str,
-    draft: dict[str, object],
-    kind: str | None,
-    account_name: Callable[[str], str],
-    accounts: dict[str, Account],
-    categories: dict[str, str],
-    *,
-    complete: bool,
-) -> ft.Row | None:
-    """Where the money moves: account, then category or destination account."""
-    source = _text(draft, "account")
-    target: str | None = None
-    if kind == "transfer":
-        identifier = _text(draft, "destination")
-        if identifier is not None:
-            target = account_name(identifier)
-        received = _text(draft, "destination_amount")
-        if received is not None:
-            account = accounts.get(identifier or "")
-            value = _money(language, received, account.currency if account else None, None)
-            target = f"{target} · {value}" if target else value
-    else:
-        identifier = _text(draft, "category")
-        if identifier is not None:
-            target = categories.get(identifier, identifier)
-    if source is None and target is None and not complete:
-        return None
-    color = ft.Colors.ON_SURFACE_VARIANT
-    controls: list[ft.Control] = [
-        ft.Icon(ft.Icons.ACCOUNT_BALANCE_WALLET_OUTLINED, size=18, color=color)
-    ]
-    shown = account_name(source) if source is not None else _UNKNOWN if complete else None
-    if shown is not None:
-        controls.append(ft.Text(shown, size=12, color=color))
-    if target is None and complete:
-        target = _UNKNOWN
-    if target is not None:
-        controls.extend(
-            [
-                ft.Icon(ft.Icons.ARROW_FORWARD, size=14, color=color),
-                ft.Text(target, size=12, color=color),
-            ]
-        )
-    return ft.Row(controls, spacing=8, run_spacing=2, wrap=True)
+    return movement_amount(value, language, currency or "", kind)
 
 
 def _booked(

@@ -1,5 +1,6 @@
 """Explicit notification checking and review queue presentation."""
 
+import asyncio
 import logging
 import sqlite3
 import time
@@ -12,14 +13,13 @@ import flet as ft
 from app.domain.ledger import LedgerError
 from app.domain.notification_duplicates import DuplicateMatch, notification_duplicates
 from app.infrastructure.notification_import import (
+    CheckResult,
     RecentRulePreview,
     check_notifications,
     journal_identity,
     preview_recent_re_evaluation,
 )
 from app.infrastructure.notification_store import (
-    DAY,
-    PENDING_AGE,
     NotificationCapacityError,
     NotificationStore,
     NotificationStoreError,
@@ -32,21 +32,38 @@ from app.infrastructure.notifications_android import (
     NotificationBridgeError,
 )
 from app.journal import Journal
-from app.localization import format_epoch_compact
+from app.localization import format_date_compact, format_epoch_compact, translate_plural
 from app.ui.dialogs import EditorDialog, show_dialog
-from app.ui.notification_discard import NotificationDiscardDialog, review_label_key
+from app.ui.notification_cards import CardContext, CardHandlers, NotificationCards, local_moment
+from app.ui.notification_discard import NotificationDiscardDialog
 from app.ui.notification_duplicates import NotificationDuplicateSheet
+from app.ui.notification_feedback import (
+    BannerAction,
+    InboxSnackbar,
+    banner,
+    check_summary,
+    empty_state,
+)
 from app.ui.notification_old_history import NotificationOldHistory
 from app.ui.notification_rules import describe_draft_errors, describe_draft_fields
-from app.ui.notification_text import compact_notification_text
 
 logger = logging.getLogger(__name__)
 InboxTab = Literal["unprocessed", "processed"]
+MAX_INBOX_WIDTH = 720
+# Reading the device can take milliseconds, too briefly to show that a check ran.
+MINIMUM_CHECK_SECONDS = 0.8
+_CHECK_FAILURES = frozenset({"notification_inbox_access_error", "notification_inbox_check_error"})
 _TAB_IDS: tuple[InboxTab, ...] = ("unprocessed", "processed")
-# Groups are listed in order, so newer samples never bury suggestions awaiting review.
-_TAB_STATUS_GROUPS: dict[InboxTab, tuple[tuple[str, ...], ...]] = {
-    "unprocessed": (("pending", "saving"), ("unmatched", "ignored", "uncertain")),
-    "processed": (("imported", "skipped", "expired", "cleared"),),
+# Triage order: unresolved saves, money movements, noise to confirm, then the undecided.
+_SECTIONS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("notification_inbox_section_attention", ("saving",)),
+    ("notification_inbox_section_suggested", ("pending",)),
+    ("notification_inbox_section_ignored", ("ignored",)),
+    ("notification_inbox_status_unmatched", ("unmatched", "uncertain")),
+)
+_TAB_STATUSES: dict[InboxTab, tuple[str, ...]] = {
+    "unprocessed": tuple(status for _, statuses in _SECTIONS for status in statuses),
+    "processed": ("imported", "skipped", "expired", "cleared"),
 }
 
 
@@ -72,8 +89,10 @@ class NotificationInbox:
         apps: Callable[[], tuple[NotificationApp, ...]] = lambda: (),
         now: Callable[[], int] = lambda: int(time.time()),
         today: Callable[[], date] = date.today,
+        minimum_check_seconds: float = MINIMUM_CHECK_SECONDS,
     ) -> None:
         self.tr = translate
+        self.minimum_check_seconds = minimum_check_seconds
         self.bridge = bridge
         self.store = store
         self.page = page
@@ -93,36 +112,126 @@ class NotificationInbox:
         self.today = today
         self.tab: InboxTab = "unprocessed"
         self.busy = False
-        self.notice: str | None = None
-        self.title = ft.Text(size=20, weight=ft.FontWeight.W_600)
-        self.operations = ft.TextButton(icon=ft.Icons.ARROW_BACK, on_click=self._operations)
-        self.status = ft.Text(selectable=True)
-        self.access_status = ft.Text(selectable=True)
-        self.check = ft.Button(on_click=self._check)
-        self.settings = ft.TextButton(on_click=self._settings)
-        self.old_history = ft.TextButton(on_click=self._old_history)
-        self.re_evaluate = ft.TextButton(on_click=self._re_evaluate)
-        self.tab_items: dict[InboxTab, ft.Tab] = {tab: ft.Tab() for tab in _TAB_IDS}
-        self.tab_bar = ft.TabBar(tabs=list(self.tab_items.values()), scrollable=True)
+        # A condition that stays on screen until a later operation replaces it.
+        self.failure: str | None = None
+        self.title = ft.Text(
+            size=18,
+            weight=ft.FontWeight.W_600,
+            max_lines=1,
+            overflow=ft.TextOverflow.ELLIPSIS,
+        )
+        self.subtitle = ft.Text(
+            size=12,
+            color=ft.Colors.ON_SURFACE_VARIANT,
+            max_lines=1,
+            overflow=ft.TextOverflow.ELLIPSIS,
+        )
+        self.operations = ft.IconButton(ft.Icons.ARROW_BACK, on_click=self._operations)
+        self.snackbar = InboxSnackbar(page, write=self._write_held, held_changed=self._held_changed)
+        self.check = ft.IconButton(ft.Icons.REFRESH, on_click=self._check)
+        # Takes the check button's place, so the app bar never shifts while busy.
+        self.spinner = ft.Container(
+            ft.ProgressRing(width=24, height=24, stroke_width=3),
+            width=48,
+            height=48,
+            alignment=ft.Alignment.CENTER,
+            visible=False,
+        )
+        self.settings = ft.PopupMenuItem(icon=ft.Icons.SETTINGS_OUTLINED, on_click=self._settings)
+        self.old_history = ft.PopupMenuItem(icon=ft.Icons.RESTORE, on_click=self._old_history)
+        self.re_evaluate = ft.PopupMenuItem(
+            icon=ft.Icons.MANAGE_HISTORY, on_click=self._re_evaluate
+        )
+        self.menu = ft.PopupMenuButton(
+            icon=ft.Icons.MORE_VERT,
+            menu_position=ft.PopupMenuPosition.UNDER,
+            items=[self.settings, self.old_history, self.re_evaluate],
+        )
+        self.app_bar = ft.Container(
+            ft.Row(
+                [
+                    self.operations,
+                    ft.Column(
+                        [self.title, self.subtitle],
+                        spacing=0,
+                        expand=True,
+                        alignment=ft.MainAxisAlignment.CENTER,
+                    ),
+                    self.check,
+                    self.spinner,
+                    self.menu,
+                ],
+                spacing=0,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            height=64,
+        )
+        self.tab_labels: dict[InboxTab, ft.Text] = {
+            tab: ft.Text(max_lines=1, overflow=ft.TextOverflow.ELLIPSIS) for tab in _TAB_IDS
+        }
+        self.tab_counts: dict[InboxTab, ft.Container] = {
+            tab: ft.Container(
+                ft.Text(size=11, weight=ft.FontWeight.W_700),
+                padding=ft.Padding.symmetric(horizontal=6, vertical=1),
+                border_radius=9,
+            )
+            for tab in _TAB_IDS
+        }
+        self.tab_items: dict[InboxTab, ft.Tab] = {
+            tab: ft.Tab(
+                label=ft.Row(
+                    [
+                        ft.Container(self.tab_labels[tab], expand=True, expand_loose=True),
+                        self.tab_counts[tab],
+                    ],
+                    spacing=6,
+                    alignment=ft.MainAxisAlignment.CENTER,
+                )
+            )
+            for tab in _TAB_IDS
+        }
+        self.tab_bar = ft.TabBar(
+            tabs=list(self.tab_items.values()),
+            scrollable=False,
+            # The default side padding truncates longer labels on a 360 dp screen.
+            label_padding=ft.Padding.symmetric(horizontal=4),
+        )
         self.tabs = ft.Tabs(
             length=len(_TAB_IDS),
             selected_index=0,
             content=self.tab_bar,
             on_change=self._select_tab,
         )
-        self.content = ft.Column(spacing=6)
-        self.control = ft.Column(
-            [
-                ft.Row(
-                    [self.operations, self.title], vertical_alignment=ft.CrossAxisAlignment.CENTER
+        self.progress = ft.ProgressBar(bar_height=4, visible=False)
+        self.content = ft.ListView(expand=True, padding=ft.Padding.only(top=4, bottom=24))
+        self.cards = NotificationCards(
+            lambda key, **values: self.tr(key, **values),
+            CardHandlers(
+                review=self._review,
+                skip_suggestion=self._skip_suggestion,
+                skip=self._skip,
+                accept=self._accept,
+                rules=self._rules,
+                ai=self._ai if on_ai is not None else None,
+                recover=self._recover,
+                show_duplicates=self._show_duplicates,
+            ),
+            language=lambda: self.language(),
+            now=lambda: self.now(),
+        )
+        # Only the list scrolls. Wide screens keep the same column, centred.
+        # An aligning container fills its parent's width, which a column would not.
+        self.control = ft.Container(
+            ft.Container(
+                ft.Column(
+                    [self.app_bar, self.tabs, self.progress, self.content],
+                    spacing=0,
+                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                 ),
-                ft.Row([self.check, self.settings, self.old_history, self.re_evaluate], wrap=True),
-                self.status,
-                self.access_status,
-                self.tabs,
-                self.content,
-            ],
-            spacing=8,
+                max_width=MAX_INBOX_WIDTH,
+            ),
+            alignment=ft.Alignment.TOP_CENTER,
+            expand=True,
         )
         self.render()
 
@@ -134,9 +243,18 @@ class NotificationInbox:
             self.tab = "unprocessed"
 
     def _tab_count(self, tab: InboxTab) -> int:
-        return sum(self.store.count(statuses) for statuses in _TAB_STATUS_GROUPS[tab])
+        if tab == "unprocessed" and self.snackbar.held_ids:
+            return len(self._visible(_TAB_STATUSES[tab]))
+        return self.store.count(_TAB_STATUSES[tab])
 
-    def apply_current_rules(self) -> None:
+    def _visible(self, statuses: tuple[str, ...]) -> tuple[QueueItem, ...]:
+        """Newest first, without notifications that are waiting behind Undo."""
+        held = self.snackbar.held_ids
+        return tuple(
+            item for item in self.store.items(statuses, newest_first=True) if item.id not in held
+        )
+
+    def apply_current_rules(self, *, announce: bool = True) -> None:
         if not self.store.count(("unmatched", "ignored")):
             return
         try:
@@ -149,6 +267,10 @@ class NotificationInbox:
                 today=journal.today() if ready and journal else self.today(),
                 journal_id=journal_identity(journal) if ready and journal else None,
             )
+            # A held notification is already on its way out; leave it as it was shown.
+            previews = tuple(
+                entry for entry in previews if entry.item.id not in self.snackbar.held_ids
+            )
             if not previews:
                 return
             self.store.apply_recent_evaluations(
@@ -160,539 +282,304 @@ class NotificationInbox:
             )
         except NotificationCapacityError:
             logger.warning("Current-rule application exceeded pending capacity")
-            self.notice = "notification_inbox_capacity"
+            self.failure = "notification_inbox_capacity"
         except (LedgerError, NotificationStoreError, ValueError):
             logger.warning("Current-rule application was refused")
-            self.notice = "notification_recent_failed"
+            self.failure = "notification_recent_failed"
         except sqlite3.Error:
             logger.exception("Current-rule application storage failed")
-            self.notice = "notification_recent_failed"
+            self.failure = "notification_recent_failed"
         else:
-            self.notice = "notification_recent_applied"
             self.focus_available()
+            if announce:
+                self._succeeded("notification_recent_applied")
             self.on_changed()
 
     def render(self) -> None:
-        self.title.value = self.tr("notification_inbox_title")
-        self.operations.content = self.tr("nav_transactions")
-        self.check.content = self.tr("notification_inbox_check")
-        self.check.disabled = (
-            self.busy or self.store.mode() == "off" or not self.store.selected_apps()
-        )
-        self.settings.content = self.tr("notification_inbox_settings")
-        self.settings.disabled = self.busy
-        self.old_history.content = self.tr("notification_old_title")
-        self.old_history.disabled = self.check.disabled
-        self.re_evaluate.content = self.tr("notification_recent_title")
-        self.re_evaluate.disabled = self.busy
-        for tab, tab_control in self.tab_items.items():
-            label = self.tr(f"notification_inbox_tab_{tab}")
-            count = self._tab_count(tab)
-            tab_control.label = f"{label} ({count})" if count else label
-        self.tabs.selected_index = _TAB_IDS.index(self.tab)
-        if self.notice:
-            self.status.value = self.tr(self.notice)
-        elif self.store.mode() == "off" or not self.store.selected_apps():
-            self.status.value = self.tr("notification_inbox_setup")
-        else:
-            self.status.value = ""
-        access = self.access()
-        access_key = None
-        if self.store.mode() != "off" and self.store.selected_apps():
-            if self.access_failed():
-                access_key = "notification_settings_bridge_error"
-            elif access is None:
-                access_key = "notification_settings_access_unknown"
-            elif not access.granted:
-                access_key = "notification_settings_access_required"
-            elif not access.connected:
-                access_key = "notification_settings_disconnected"
-        self.access_status.value = self.tr(access_key) if access_key else ""
-        items = tuple(
-            item
-            for statuses in _TAB_STATUS_GROUPS[self.tab]
-            for item in self.store.items(statuses, newest_first=True)
-        )
-        controls: list[ft.Control] = []
-        expired = self.store.expired_count()
-        if self.tab == "unprocessed" and expired:
-            controls.append(
-                ft.Row(
-                    [
-                        ft.Text(self.tr("notification_inbox_expired", count=expired)),
-                        ft.TextButton(
-                            self.tr("notification_inbox_acknowledge_expired"),
-                            data=expired,
-                            disabled=self.busy,
-                            on_click=self._acknowledge_expired,
-                        ),
-                    ],
-                    wrap=True,
-                )
-            )
-        selected = set(self.store.selected_apps())
-        apps = {app.id: app for app in self.apps()}
+        self._render_app_bar()
+        self._render_tabs()
         journal = self.journal()
-        ledger = journal.ledger if journal is not None and journal.ready else None
-        account_names = {account.id: account.name for account in ledger.accounts} if ledger else {}
-        category_names = (
-            {category.id: category.name for category in ledger.categories} if ledger else {}
+        context = CardContext(
+            {app.id: app for app in self.apps()},
+            frozenset(self.store.selected_apps()),
+            journal.ledger if journal is not None and journal.ready else None,
         )
-        for item in items:
-            app = apps.get(item.app_id)
-            name = app.name if app is not None else None
-            source = name or item.app_id
-            status = self.tr(
-                "notification_inbox_match_caught"
-                if item.status == "pending"
-                else f"notification_inbox_status_{item.status}"
-            )
-            app_identity: list[ft.Control] = []
-            if app is not None and app.icon is not None:
-                app_identity.append(
-                    ft.Image(
-                        src=app.icon,
-                        width=24,
-                        height=24,
-                        border_radius=5,
-                        semantics_label=source,
-                    )
-                )
-            else:
-                app_identity.append(
-                    ft.Icon(ft.Icons.APPS, size=20, color=ft.Colors.ON_SURFACE_VARIANT)
-                )
-            app_identity.extend(
-                [
-                    ft.Text(
-                        source,
-                        size=15,
-                        weight=ft.FontWeight.W_600,
-                        max_lines=1,
-                        expand=True,
-                        overflow=ft.TextOverflow.ELLIPSIS,
-                    ),
-                    ft.Text(
-                        format_epoch_compact(item.posted, self.language()),
-                        size=11,
-                        color=ft.Colors.ON_SURFACE_VARIANT,
-                    ),
-                ]
-            )
-            header: list[ft.Control] = [
-                ft.Row(
-                    app_identity,
-                    spacing=8,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                )
-            ]
-            header.append(self._status_chip(status, item.status))
-            details: list[ft.Control] = [
-                *header,
-            ]
-            duplicates = (
-                notification_duplicates(ledger, item.draft)
-                if ledger is not None and item.status == "pending"
-                else ()
-            )
-            if duplicates:
-                details.append(self._duplicate_indicator(item, duplicates))
-            if item.rule_name:
-                details.append(
-                    ft.Row(
-                        [
-                            ft.Text(
-                                self.tr("notification_inbox_rule_label"),
-                                size=12,
-                                color=ft.Colors.ON_SURFACE_VARIANT,
-                            ),
-                            ft.Text(
-                                item.rule_name,
-                                size=12,
-                                weight=ft.FontWeight.W_600,
-                                max_lines=1,
-                                overflow=ft.TextOverflow.ELLIPSIS,
-                            ),
-                        ],
-                        wrap=True,
-                        spacing=4,
-                    )
-                )
-            if item.stale_rule:
-                details.append(
-                    ft.Text(
-                        self.tr("notification_inbox_stale_rule"),
-                        size=11,
-                        color=ft.Colors.ERROR,
-                    )
-                )
-            if item.changed:
-                details.append(
-                    ft.Text(
-                        self.tr("notification_inbox_changed_source"),
-                        size=11,
-                        color=ft.Colors.ERROR,
-                    )
-                )
-            if item.status == "pending" and item.first_seen + PENDING_AGE - self.now() <= 7 * DAY:
-                details.append(
-                    ft.Text(
-                        self.tr("notification_inbox_expiring"),
-                        size=11,
-                        color=ft.Colors.ERROR,
-                    )
-                )
-            # Selection comes from the surrounding SelectionArea: Flet's selectable
-            # text always occupies max_lines, which leaves empty lines in the card.
-            source_content: list[ft.Control] = []
-            title = compact_notification_text(item.title)
-            body = compact_notification_text(item.body)
-            if title:
-                source_content.append(
-                    ft.Text(
-                        title,
-                        size=13,
-                        weight=ft.FontWeight.W_600,
-                        max_lines=2,
-                        overflow=ft.TextOverflow.ELLIPSIS,
-                    )
-                )
-            if body:
-                source_content.append(
-                    ft.Text(
-                        body,
-                        size=13,
-                        max_lines=4,
-                        overflow=ft.TextOverflow.ELLIPSIS,
-                    )
-                )
-            elif item.status in ("pending", "unmatched", "ignored", "uncertain"):
-                source_content.append(
-                    ft.Text(self.tr("notification_inbox_body_unavailable"), size=12)
-                )
-            if source_content:
-                details.append(
-                    ft.Container(
-                        content=ft.SelectionArea(
-                            content=ft.Column(source_content, spacing=0, tight=True)
-                        ),
-                        padding=10,
-                        bgcolor=ft.Colors.SURFACE_DIM,
-                        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-                        border_radius=8,
-                    )
-                )
-            errors: list[str] = []
-            if item.status == "pending":
-                details.extend(
-                    ft.Text(
-                        value,
-                        size=12,
-                        selectable=True,
-                    )
-                    for value in self._draft_fields(item.draft, account_names, category_names)
-                )
-                errors = describe_draft_errors(self.tr, item.draft)
-                if errors:
-                    details.append(self._needs_input(item, errors))
-            ai = (
-                self._action(
-                    ft.Icons.AUTO_AWESOME,
-                    self.tr("notification_ai_title"),
-                    item,
-                    self._ai,
-                )
-                if self.on_ai is not None
-                and item.status in ("pending", "unmatched", "ignored", "uncertain")
-                and item.app_id in selected
-                and (item.title is not None or item.body is not None)
-                else None
-            )
-            if item.status == "pending":
-                details.extend(self._suggestion_actions(item, errors, ai))
-            else:
-                actions: list[ft.Control] = []
-                if item.status == "saving":
-                    actions = [
-                        self._action(
-                            ft.Icons.HISTORY,
-                            self.tr("notification_inbox_recover"),
-                            item,
-                            self._recover,
-                        )
-                    ]
-                elif item.status in ("unmatched", "ignored", "uncertain") and (
-                    item.title is not None or item.body is not None
-                ):
-                    actions = [
-                        self._action(
-                            ft.Icons.ADD_CIRCLE_OUTLINE,
-                            self.tr("notification_inbox_rule"),
-                            item,
-                            self._rules,
-                            disabled=item.app_id not in selected,
-                        )
-                    ]
-                if actions:
-                    if ai is not None:
-                        actions.append(ai)
-                    details.append(
-                        ft.Row(
-                            actions,
-                            alignment=ft.MainAxisAlignment.END,
-                            wrap=True,
-                            spacing=0,
-                        )
-                    )
-                if item.status in ("unmatched", "ignored", "uncertain"):
-                    details.append(
-                        ft.OutlinedButton(
-                            self.tr("notification_inbox_mark_processed"),
-                            icon=ft.Icons.TASK_ALT,
-                            data=item,
-                            on_click=self._mark_processed,
-                        )
-                    )
-            card = ft.Container(
-                content=ft.Column(details, spacing=2),
-                padding=12,
-                border_radius=12,
-                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-            )
-            self._style_card(card, item.status)
-            controls.append(card)
-        if not items:
-            key = (
-                "notification_inbox_waiting"
-                if self.tab == "unprocessed" and self.store.mode() == "background"
-                else f"notification_inbox_empty_{self.tab}"
-            )
-            controls.append(ft.Text(self.tr(key)))
+        rows = self._unprocessed(context) if self.tab == "unprocessed" else self._processed(context)
+        controls = self._banners(has_items=bool(rows))
+        controls.extend(rows)
+        if not rows:
+            controls.append(self._empty())
         self.content.controls = controls
         if self.control.parent is not None:
             self.control.update()
 
-    def _status_chip(self, label: str, status: str) -> ft.Container:
-        colors = self._status_colors(status)
-        return ft.Container(
-            content=ft.Text(
-                label,
-                size=11,
-                weight=ft.FontWeight.W_600,
-                max_lines=2,
-                overflow=ft.TextOverflow.ELLIPSIS,
-                color=colors[1],
-            ),
-            padding=ft.Padding.symmetric(horizontal=8, vertical=4),
-            bgcolor=colors[0],
-            border_radius=12,
-        )
-
-    @staticmethod
-    def _status_colors(status: str) -> tuple[ft.ColorValue, ft.ColorValue]:
-        if status in ("pending", "imported"):
-            return ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER
-        if status == "unmatched":
-            return ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER
-        if status == "uncertain":
-            return ft.Colors.TERTIARY_CONTAINER, ft.Colors.ON_TERTIARY_CONTAINER
-        if status == "saving":
-            return ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER
-        return ft.Colors.SURFACE_CONTAINER_HIGH, ft.Colors.ON_SURFACE_VARIANT
-
-    @staticmethod
-    def _style_card(card: ft.Container, status: str) -> None:
-        if status in ("pending", "imported"):
-            card.bgcolor = ft.Colors.SURFACE
-            card.border = ft.Border.all(1, ft.Colors.PRIMARY)
-        elif status == "unmatched":
-            card.bgcolor = ft.Colors.SURFACE
-            card.border = ft.Border.all(1, ft.Colors.ERROR)
-        elif status == "uncertain":
-            card.bgcolor = ft.Colors.SURFACE
-            card.border = ft.Border.all(1, ft.Colors.TERTIARY)
-        elif status == "saving":
-            card.bgcolor = ft.Colors.ERROR_CONTAINER
-            card.border = ft.Border.all(1, ft.Colors.ERROR)
+    def _empty(self) -> ft.Container:
+        action: ft.Control | None = None
+        if self.tab == "processed":
+            icon = ft.Icons.HISTORY
+            title, message = (
+                "notification_inbox_processed_title",
+                "notification_inbox_empty_processed",
+            )
+        elif not self._configured():
+            icon = ft.Icons.NOTIFICATIONS_OFF
+            title, message = "notification_inbox_setup_title", "notification_inbox_setup"
+            action = ft.FilledButton(
+                self.tr("notification_inbox_settings"),
+                icon=ft.Icons.SETTINGS_OUTLINED,
+                on_click=self._settings,
+                disabled=self.busy,
+            )
+        elif self.store.mode() == "background":
+            icon = ft.Icons.NOTIFICATIONS_ACTIVE
+            title, message = "notification_inbox_caught_up", "notification_inbox_waiting"
         else:
-            card.bgcolor = ft.Colors.SURFACE_DIM
-            card.border = ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
-
-    def _duplicate_indicator(
-        self, item: QueueItem, matches: tuple[DuplicateMatch, ...]
-    ) -> ft.Container:
-        return ft.Container(
-            content=ft.Row(
-                [
-                    ft.Icon(
-                        ft.Icons.WARNING_AMBER,
-                        size=20,
-                        color=ft.Colors.ON_TERTIARY_CONTAINER,
-                    ),
-                    ft.Text(
-                        self.tr("notification_duplicate_possible"),
-                        weight=ft.FontWeight.W_600,
-                        expand=True,
-                    ),
-                    ft.Icon(
-                        ft.Icons.CHEVRON_RIGHT,
-                        size=18,
-                        color=ft.Colors.ON_TERTIARY_CONTAINER,
-                    ),
-                ],
-                spacing=8,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
-            data=(item, matches),
-            on_click=self._show_duplicates,
-            ink=True,
-            padding=ft.Padding.symmetric(horizontal=10, vertical=8),
-            border_radius=8,
-            bgcolor=ft.Colors.TERTIARY_CONTAINER,
-            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-        )
-
-    def _needs_input(self, item: QueueItem, errors: list[str]) -> ft.Container:
-        return ft.Container(
-            content=ft.Row(
-                [
-                    ft.Icon(ft.Icons.WARNING_AMBER, size=20, color=ft.Colors.ON_ERROR_CONTAINER),
-                    ft.Column(
-                        [
-                            ft.Text(
-                                self.tr("notification_inbox_needs_input"),
-                                weight=ft.FontWeight.W_600,
-                                color=ft.Colors.ON_ERROR_CONTAINER,
-                            ),
-                            *(
-                                ft.Text(error, size=12, color=ft.Colors.ON_ERROR_CONTAINER)
-                                for error in errors
-                            ),
-                        ],
-                        spacing=2,
-                        tight=True,
-                        expand=True,
-                    ),
-                    ft.Icon(ft.Icons.CHEVRON_RIGHT, size=18, color=ft.Colors.ON_ERROR_CONTAINER),
-                ],
-                spacing=8,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            ),
-            data=item,
-            on_click=self._review,
-            ink=True,
-            margin=ft.Margin.only(top=6),
-            padding=ft.Padding.symmetric(horizontal=10, vertical=8),
-            border_radius=8,
-            bgcolor=ft.Colors.ERROR_CONTAINER,
-            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-        )
-
-    def _suggestion_actions(
-        self, item: QueueItem, errors: list[str], ai: ft.IconButton | None
-    ) -> list[ft.Control]:
-        """Lead with review; leaving a suggestion unsaved stays deliberately quiet."""
-        primary: list[ft.Control] = [
-            ft.FilledButton(
-                self.tr(review_label_key(errors)),
-                icon=ft.Icons.FACT_CHECK,
-                data=item,
-                on_click=self._review,
-                expand=True,
+            icon = ft.Icons.DONE_ALL
+            title, message = "notification_inbox_caught_up", "notification_inbox_empty_unprocessed"
+            action = ft.FilledTonalButton(
+                self.tr("notification_inbox_check"),
+                icon=ft.Icons.REFRESH,
+                on_click=self._check,
+                disabled=self.busy,
             )
-        ]
-        if ai is not None:
-            primary.append(ai)
-        return [
-            ft.Container(content=ft.Row(primary, spacing=4), padding=ft.Padding.only(top=6)),
-            ft.Row(
-                [
-                    ft.TextButton(
-                        self.tr("notification_inbox_mark_processed"),
-                        style=ft.ButtonStyle(color=ft.Colors.ON_SURFACE_VARIANT),
-                        data=item,
-                        on_click=self._mark_processed,
-                    )
-                ],
-                alignment=ft.MainAxisAlignment.CENTER,
-            ),
-        ]
+        return empty_state(message, icon, self.tr(title), self.tr(message), action)
 
-    def _action(
-        self,
-        icon: ft.IconData,
-        tooltip: str,
-        item: QueueItem,
-        on_click: Callable,
-        *,
-        disabled: bool = False,
-    ) -> ft.IconButton:
-        return ft.IconButton(
-            icon=icon,
-            tooltip=tooltip,
-            data=item,
-            on_click=on_click,
-            disabled=disabled,
-            icon_size=20,
-            padding=8,
-            visual_density=ft.VisualDensity.COMPACT,
-            size_constraints=ft.BoxConstraints(min_width=40, min_height=40),
-        )
-
-    def _draft_fields(
-        self,
-        draft: dict[str, object] | None,
-        account_names: dict[str, str],
-        category_names: dict[str, str],
-    ) -> list[str]:
-        if draft is None:
-            return []
-        result: list[str] = []
-        amount = draft.get("amount")
-        currency = draft.get("currency")
-        if isinstance(amount, str) and amount:
-            value = f"{amount} {currency}" if isinstance(currency, str) and currency else amount
-            result.append(f"{self.tr('notification_rule_amount')}: {value}")
-        destination_amount = draft.get("destination_amount")
-        if isinstance(destination_amount, str) and destination_amount:
-            result.append(
-                f"{self.tr('notification_rule_destination_amount')}: {destination_amount}"
-            )
-        fee = draft.get("fee")
-        fee_currency = draft.get("fee_currency")
-        if isinstance(fee, str) and fee and fee != "0":
-            value = f"{fee} {fee_currency}" if isinstance(fee_currency, str) else fee
-            result.append(f"{self.tr('transfer_fee')}: {value}")
-        labels = {
-            "payee": "notification_rule_payee",
-            "description": "notification_rule_description",
-            "date": "notification_rule_date",
-            "time": "notification_rule_time",
-        }
-        for field, names, label in (
-            ("account", account_names, "notification_rule_account"),
-            ("destination", account_names, "notification_rule_destination"),
-            ("category", category_names, "notification_rule_category"),
-        ):
-            identifier = draft.get(field)
-            if not isinstance(identifier, str) or not identifier:
+    def _unprocessed(self, context: CardContext) -> list[ft.Control]:
+        rows: list[ft.Control] = []
+        for title, statuses in _SECTIONS:
+            items = self._visible(statuses)
+            if not items:
                 continue
-            display = names.get(identifier)
-            value = f"{display} ({identifier})" if display and display != identifier else identifier
-            result.append(f"{self.tr(label)}: {value}")
-        result.extend(
-            f"{self.tr(label)}: {draft[field]}"
-            for field, label in labels.items()
-            if isinstance(draft.get(field), str) and draft[field]
+            # Only an ignore rule's own matches can be confirmed together.
+            action = (
+                ft.TextButton(
+                    self.tr("notification_inbox_accept_all", count=len(items)),
+                    icon=ft.Icons.DONE_ALL,
+                    data=items,
+                    on_click=self._accept_all,
+                )
+                if statuses == ("ignored",) and len(items) >= 2
+                else None
+            )
+            rows.append(self.cards.section(title, len(items), action))
+            rows.extend(self.cards.card(item, context) for item in items)
+        return rows
+
+    def _processed(self, context: CardContext) -> list[ft.Control]:
+        return self.cards.processed_rows(self._visible(_TAB_STATUSES["processed"]), context)
+
+    def _render_tabs(self) -> None:
+        self.tabs.selected_index = _TAB_IDS.index(self.tab)
+        for tab in _TAB_IDS:
+            self.tab_labels[tab].value = self.tr(f"notification_inbox_tab_{tab}")
+            count = self._tab_count(tab)
+            pill = self.tab_counts[tab]
+            selected = tab == self.tab
+            pill.visible = bool(count)
+            pill.bgcolor = ft.Colors.PRIMARY if selected else ft.Colors.SECONDARY_CONTAINER
+            assert isinstance(pill.content, ft.Text)
+            pill.content.value = str(count)
+            pill.content.color = (
+                ft.Colors.ON_PRIMARY if selected else ft.Colors.ON_SECONDARY_CONTAINER
+            )
+
+    def _configured(self) -> bool:
+        return self.store.mode() != "off" and bool(self.store.selected_apps())
+
+    def _access_problem(self) -> str | None:
+        if not self._configured():
+            return None
+        if self.access_failed():
+            return "notification_settings_bridge_error"
+        access = self.access()
+        if access is None:
+            return "notification_settings_access_unknown"
+        if not access.granted:
+            return "notification_settings_access_required"
+        if not access.connected:
+            return "notification_settings_disconnected"
+        return None
+
+    def _banners(self, *, has_items: bool) -> list[ft.Control]:
+        """Persistent conditions, each with the actions that can resolve it."""
+        banners: list[ft.Control] = []
+        problem = self._access_problem()
+        if problem is not None:
+            banners.append(
+                banner(
+                    problem,
+                    self.tr(problem),
+                    ft.Icons.NOTIFICATIONS_OFF,
+                    "error",
+                    [(self.tr("nav_settings"), self._settings, None)],
+                    disabled=self.busy,
+                )
+            )
+        elif has_items and not self._configured():
+            banners.append(
+                banner(
+                    "notification_inbox_setup",
+                    self.tr("notification_inbox_setup"),
+                    ft.Icons.NOTIFICATIONS_OFF,
+                    "info",
+                    [(self.tr("nav_settings"), self._settings, None)],
+                    disabled=self.busy,
+                )
+            )
+        if self.failure is not None:
+            banners.append(self._failure_banner())
+        expired = self.store.expired_count()
+        if self.tab == "unprocessed" and expired:
+            banners.append(
+                banner(
+                    "notification_inbox_expired",
+                    self.tr("notification_inbox_expired", count=expired),
+                    ft.Icons.HOURGLASS_DISABLED,
+                    "warning",
+                    [
+                        (
+                            self.tr("notification_inbox_acknowledge_expired"),
+                            self._acknowledge_expired,
+                            expired,
+                        )
+                    ],
+                    disabled=self.busy,
+                )
+            )
+        return banners
+
+    def _failure_banner(self) -> ft.Container:
+        key = self.failure
+        assert key is not None
+        capacity = key == "notification_inbox_capacity"
+        actions: list[BannerAction] = []
+        if key in _CHECK_FAILURES or key == "notification_recent_failed":
+            actions.append((self.tr("nav_settings"), self._settings, None))
+        if key in _CHECK_FAILURES:
+            actions.append((self.tr("notification_inbox_retry"), self._check, None))
+        return banner(
+            key,
+            self.tr(key),
+            ft.Icons.WARNING_AMBER if capacity else ft.Icons.ERROR_OUTLINE,
+            "warning" if capacity else "error",
+            actions,
+            disabled=self.busy,
         )
-        return result
+
+    def _succeeded(self, key: str, **values: object) -> None:
+        """A completed operation clears the last failure and reports briefly."""
+        self.failure = None
+        self.snackbar.show(self.tr(key, **values))
+
+    def _storage_failed(self) -> None:
+        """Report a failed write even when the queue cannot be read back."""
+        self.failure = "notification_inbox_storage_error"
+        try:
+            self.render()
+        except sqlite3.Error:
+            logger.exception("Notification inbox could not be redrawn")
+            self.content.controls.insert(0, self._failure_banner())
+            if self.control.parent is not None:
+                self.control.update()
+
+    def leave(self) -> None:
+        """Write what waits behind Undo: the inbox is going out of view."""
+        self.snackbar.flush()
+
+    def _write_held(self, items: tuple[QueueItem, ...]) -> None:
+        """Erase captured content now that Undo is no longer offered.
+
+        A refused or failed write leaves its notification in the store, so the
+        card returns beside the reason.
+        """
+        storage_failed = False
+        for item in items:
+            try:
+                self.store.skip(item.id, snapshot=item.review_snapshot)
+            except NotificationStoreError:
+                logger.warning("Processing a held notification was refused")
+                self.failure = "notification_inbox_changed"
+            except sqlite3.Error:
+                logger.exception("Processing a held notification failed in storage")
+                storage_failed = True
+        if storage_failed:
+            self._storage_failed()
+            return
+        self.render()
+        self.on_changed()
+
+    def _held_changed(self) -> None:
+        self.render()
+        self.on_changed()
+
+    def _render_app_bar(self) -> None:
+        configured = self._configured()
+        self.title.value = self.tr("notification_inbox_short_title")
+        self.subtitle.value = self._subtitle(configured)
+        self.operations.tooltip = self.tr("nav_transactions")
+        self.check.tooltip = self.tr("notification_inbox_check")
+        self.check.disabled = self.busy or not configured
+        self.check.visible = not self.busy
+        self.spinner.visible = self.busy
+        self.progress.visible = self.busy
+        self.progress.semantics_label = self.tr("notification_inbox_checking")
+        self.menu.tooltip = self.tr("nav_more")
+        self.settings.content = self.tr("notification_inbox_settings")
+        self.settings.disabled = self.busy
+        self.old_history.content = self.tr("notification_old_title")
+        self.old_history.disabled = self.busy or not configured
+        self.re_evaluate.content = self.tr("notification_recent_title")
+        self.re_evaluate.disabled = self.busy
+
+    def _subtitle(self, configured: bool) -> str:
+        if self.busy:
+            return self.tr("notification_inbox_checking")
+        if self.failure in _CHECK_FAILURES:
+            return self.tr("notification_inbox_check_failed")
+        if not configured:
+            return self.tr("notification_inbox_not_set_up")
+        checked = self.store.last_checked()
+        if checked is None:
+            return self.tr(
+                "notification_inbox_background_on"
+                if self.store.mode() == "background"
+                else "notification_inbox_never_checked"
+            )
+        moment = local_moment(checked)
+        clock = f"{moment:%H:%M}"
+        age = (local_moment(self.now()).date() - moment.date()).days
+        if age == 0:
+            return self.tr("notification_inbox_checked_today", time=clock)
+        if age == 1:
+            return self.tr("notification_inbox_checked_yesterday", time=clock)
+        return self.tr(
+            "notification_inbox_checked_on",
+            date=format_date_compact(moment.date(), self.language()),
+            time=clock,
+        )
 
     async def _check(self, event: ft.Event) -> None:
         if self.busy:
             return
         self.busy = True
-        self.notice = None
+        self.failure = None
         self.render()
+        result: CheckResult | None = None
+        started = time.monotonic()
+        try:
+            result = await self._run_check()
+            remaining = self.minimum_check_seconds - (time.monotonic() - started)
+            await asyncio.sleep(max(0.0, remaining))
+        finally:
+            self.busy = False
+            self.render()
+            self.on_changed()
+        if result is not None:
+            self.snackbar.show(check_summary(self.language(), result))
+
+    async def _run_check(self) -> CheckResult | None:
+        """Check once, turning each expected failure into its persistent notice."""
+        result: CheckResult | None = None
         try:
             journal = self.journal()
             ready = journal is not None and journal.ready
@@ -703,31 +590,27 @@ class NotificationInbox:
                 now=self.now(),
                 today=journal.today() if ready and journal else self.today(),
                 journal_id=journal_identity(journal) if ready and journal else None,
+                # Recording could change a held notification and spoil its write.
+                before_intake=self.snackbar.flush,
             )
-            self.notice = (
-                "notification_inbox_capacity" if result.capacity else "notification_inbox_checked"
-            )
-            self.apply_current_rules()
+            self.apply_current_rules(announce=False)
+            if result.capacity and self.failure is None:
+                self.failure = "notification_inbox_capacity"
             self.focus_available()
         except NotificationBridgeError as exc:
             logger.warning("Notification check failed (code=%s)", exc.code)
-            self.notice = "notification_inbox_access_error"
+            self.failure = "notification_inbox_access_error"
         except (NotificationStoreError, ValueError):
             logger.warning("Notification check was refused")
-            self.notice = "notification_inbox_check_error"
+            self.failure = "notification_inbox_check_error"
         except sqlite3.Error:
             logger.exception("Notification check storage failed")
-            self.notice = "notification_inbox_check_error"
-        finally:
-            self.busy = False
-            self.render()
-            self.on_changed()
+            self.failure = "notification_inbox_check_error"
+        return result
 
-    def _mark_processed(self, event: ft.Event) -> None:
+    def _skip_suggestion(self, event: ft.Event) -> None:
+        """Leaving a money movement unsaved is confirmed, never merely undoable."""
         item: QueueItem = event.control.data
-        if item.status != "pending":
-            self._discard(item)
-            return
         duplicates = self._duplicates(item)
         if duplicates:
             self._open_duplicate_sheet(item, duplicates)
@@ -746,28 +629,52 @@ class NotificationInbox:
             self.store.skip(item.id, snapshot=item.review_snapshot)
         except NotificationStoreError:
             logger.warning("Marking a notification processed was refused")
-            self.notice = "notification_inbox_changed"
+            self.failure = "notification_inbox_changed"
         except sqlite3.Error:
             logger.exception("Marking a notification processed failed in storage")
-            self.notice = "notification_inbox_storage_error"
-            self.status.value = self.tr(self.notice)
-            if self.status.parent is not None:
-                self.status.update()
+            self._storage_failed()
             return
         else:
-            self.notice = "notification_inbox_marked_processed"
+            self._succeeded("notification_inbox_marked_processed")
         self.render()
         self.on_changed()
+
+    def _accept(self, event: ft.Event) -> None:
+        self._hold((event.control.data,), self.tr("notification_inbox_accepted"))
+
+    def _accept_all(self, event: ft.Event) -> None:
+        items: tuple[QueueItem, ...] = event.control.data
+        message = translate_plural(
+            self.language(),
+            "notification_inbox_accepted_count",
+            "notification_inbox_accepted_count.plural",
+            len(items),
+        )
+        self._hold(items, message)
+
+    def _skip(self, event: ft.Event) -> None:
+        self._hold((event.control.data,), self.tr("notification_inbox_skipped"))
+
+    def _hold(self, items: tuple[QueueItem, ...], message: str) -> None:
+        """Take notifications off the list now; they are written after Undo expires."""
+        self.failure = None
+        self.snackbar.hold(items, message, undo=self.tr("notification_inbox_undo"))
 
     def _select_tab(self, event: ft.Event[ft.Tabs]) -> None:
         self.tab = _TAB_IDS[event.control.selected_index]
         self.render()
+        # Both tabs share one list; a new tab starts at its top.
+        if self.content.parent is not None:
+            self.page.run_task(self._scroll_to_top)
+
+    async def _scroll_to_top(self) -> None:
+        await self.content.scroll_to(offset=0, duration=0)
 
     async def _old_history(self, event: ft.Event) -> None:
         if self.busy:
             return
         self.busy = True
-        self.notice = None
+        self.failure = None
         self.render()
         try:
             selected = self.store.selected_apps()
@@ -776,7 +683,7 @@ class NotificationInbox:
             visible = await self.bridge.active(selected)
             candidates = self.store.old_recovery_candidates(visible, now=self.now())
             if not candidates:
-                self.notice = "notification_old_empty"
+                self._succeeded("notification_old_empty")
             else:
                 NotificationOldHistory(
                     self.page,
@@ -789,26 +696,29 @@ class NotificationInbox:
                 ).open()
         except NotificationBridgeError as exc:
             logger.warning("Old notification lookup failed (code=%s)", exc.code)
-            self.notice = "notification_inbox_access_error"
+            self.failure = "notification_inbox_access_error"
         except NotificationStoreError:
             logger.warning("Old notification lookup was refused")
-            self.notice = "notification_inbox_check_error"
+            self.failure = "notification_inbox_check_error"
         except sqlite3.Error:
             logger.exception("Old notification lookup storage failed")
-            self.notice = "notification_inbox_check_error"
+            self.failure = "notification_inbox_check_error"
         finally:
             self.busy = False
             self.render()
 
     def _old_recovered(self) -> None:
         self.tab = "unprocessed"
-        self.notice = "notification_old_recovered"
+        self._succeeded("notification_old_recovered")
         self.render()
         self.on_changed()
 
     def _re_evaluate(self, event: ft.Event) -> None:
         if self.busy:
             return
+        self.failure = None
+        # The preview must not offer to revive a notification that is on its way out.
+        self.snackbar.flush()
         try:
             journal = self.journal()
             ready = journal is not None and journal.ready
@@ -822,7 +732,7 @@ class NotificationInbox:
                 journal_id=journal_id,
             )
             if not previews:
-                self.notice = "notification_recent_empty"
+                self.snackbar.show(self.tr("notification_recent_empty"))
                 self.render()
                 return
             NotificationRecentPreview(
@@ -840,15 +750,15 @@ class NotificationInbox:
             ).open()
         except (NotificationStoreError, ValueError):
             logger.warning("Recent notification preview was refused")
-            self.notice = "notification_recent_failed"
+            self.failure = "notification_recent_failed"
             self.render()
         except sqlite3.Error:
             logger.exception("Recent notification preview storage failed")
-            self.notice = "notification_recent_failed"
+            self.failure = "notification_recent_failed"
             self.render()
 
     def _recent_applied(self) -> None:
-        self.notice = "notification_recent_applied"
+        self._succeeded("notification_recent_applied")
         self.render()
         self.on_changed()
 
@@ -898,18 +808,18 @@ class NotificationInbox:
         ).open()
 
     def _duplicate_changed(self) -> None:
-        self.notice = "notification_inbox_marked_processed"
+        self._succeeded("notification_inbox_marked_processed")
         self.render()
         self.on_changed()
 
-    def _rules(self, event: ft.Event[ft.TextButton]) -> None:
+    def _rules(self, event: ft.Event) -> None:
         self.on_rules(event.control.data)
 
-    async def _ai(self, event: ft.Event[ft.TextButton]) -> None:
+    async def _ai(self, event: ft.Event) -> None:
         if self.on_ai is not None:
             await self.on_ai(event.control.data)
 
-    def _recover(self, event: ft.Event[ft.TextButton]) -> None:
+    def _recover(self, event: ft.Event) -> None:
         self.on_recovery(event.control.data)
 
     def _acknowledge_expired(self, event: ft.Event[ft.TextButton]) -> None:
@@ -917,16 +827,13 @@ class NotificationInbox:
             self.store.acknowledge_expired(event.control.data)
         except NotificationStoreError:
             logger.warning("Expired notification acknowledgement was refused")
-            self.notice = "notification_inbox_expired_changed"
+            self.failure = "notification_inbox_expired_changed"
         except sqlite3.Error:
             logger.exception("Expired notification acknowledgement storage failed")
-            self.notice = "notification_inbox_storage_error"
-            self.status.value = self.tr(self.notice)
-            if self.status.parent is not None:
-                self.status.update()
+            self._storage_failed()
             return
         else:
-            self.notice = None
+            self.failure = None
         self.render()
         self.on_changed()
 

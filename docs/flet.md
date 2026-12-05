@@ -352,6 +352,17 @@ The inbox's **Import settings** link jumps to its section without an animation.
 All screens share the body's scroll view, so every new page visit, including
 Back and Forward, resets it to the top. A section reveal then runs from its
 layout event.
+The import inbox is the exception: the body does not scroll while it is open, and
+the inbox scrolls its own list below its fixed app bar and tabs.
+
+## Snackbars with an action
+
+A `SnackBar` that has an `action` defaults to `persist=True` and then never
+closes by itself; set `persist=False` where the timeout matters. Replacing a
+snackbar and setting `open=False` both report `on_dismiss`, and pressing the
+action reports `on_action` before that dismissal. The inbox keeps its snackbars
+in `page.overlay`: on the dialog stack, `pop_dialog()` could close a snackbar in
+place of the dialog it was meant for.
 
 Android's launcher-app listing and icon rendering run on a background thread in
 the notification bridge. Method-channel handlers otherwise run on the platform

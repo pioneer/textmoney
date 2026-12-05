@@ -43,6 +43,7 @@ from app.infrastructure.notification_store import (
     IncomingNotification,
     NotificationStore,
     NotificationStoreError,
+    QueueItem,
 )
 from app.infrastructure.notifications_android import AndroidNotifications, NotificationBridgeError
 from app.infrastructure.preferences import DesktopPreferences
@@ -231,10 +232,9 @@ def test_android_notification_composition_navigation_and_badge(
     view._open_notification_inbox(MagicMock())
     assert view.notification_inbox_open
     assert view.current_screen == "transactions"
-    inbox_control, add_button_space = view.transactions_screen.controls
-    assert inbox_control is view.notification_inbox.control
-    # The floating add button must never trap the last card underneath it.
-    assert isinstance(add_button_space, ft.Container) and add_button_space.height == 96
+    assert view.transactions_screen.controls == [view.notification_inbox.control]
+    # No floating add button can trap the last card underneath it.
+    assert page.floating_action_button is None
     assert transactions is view.bottom_buttons[1]
     assert view._back()
     assert not view.notification_inbox_open
@@ -316,19 +316,36 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
             mock_call(view._scroll_to_top),
             mock_call(panel.load_status),
         ]
+
+        def notices() -> list[str]:
+            return [
+                control.data
+                for control in inbox.content.controls
+                if isinstance(control, ft.Container) and isinstance(control.data, str)
+            ]
+
+        def source() -> str | None:
+            """The app name heading the first card."""
+            card = next(
+                control
+                for control in inbox.content.controls
+                if isinstance(control, ft.Container) and isinstance(control.data, QueueItem)
+            )
+            assert isinstance(card.content, ft.Column)
+            header = card.content.controls[0]
+            assert isinstance(header, ft.Container) and isinstance(header.content, ft.Row)
+            name = header.content.controls[1]
+            assert isinstance(name, ft.Text)
+            return name.value
+
         inbox.render()
-        assert inbox.access_status.value == view.tr("notification_settings_access_unknown")
+        assert notices() == ["notification_settings_access_unknown"]
         asyncio.run(panel.load())
-        assert inbox.access_status.value == view.tr("notification_settings_access_required")
-        card = inbox.content.controls[0]
-        assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
-        heading = card.content.controls[0]
-        assert isinstance(heading, ft.Row)
-        source = heading.controls[1]
-        assert isinstance(source, ft.Text) and source.value == "Example Bank"
+        assert notices() == ["notification_settings_access_required"]
+        assert source() == "Example Bank"
         store.set_mode("off")
         inbox.render()
-        assert inbox.access_status.value == ""
+        assert notices() == ["notification_inbox_setup"]
         store.set_mode("manual")
 
         status[0] = {"ok": True, "value": {"access": True, "connected": False}}
@@ -336,21 +353,16 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
         view._notification_lifecycle_changed(MagicMock(state=ft.AppLifecycleState.RESUME))
         page.run_task.assert_called_once_with(panel.load_status)
         asyncio.run(panel.load())
-        assert inbox.access_status.value == view.tr("notification_settings_disconnected")
+        assert notices() == ["notification_settings_disconnected"]
 
         status[0] = {"ok": False, "error": "listener_unavailable"}
         asyncio.run(panel.load())
-        assert inbox.access_status.value == view.tr("notification_settings_bridge_error")
+        assert notices() == ["notification_settings_bridge_error"]
         status[0] = {"ok": True, "value": {"access": True, "connected": True}}
         apps[0] = []
         asyncio.run(panel.load())
-        assert inbox.access_status.value == ""
-        card = inbox.content.controls[0]
-        assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
-        heading = card.content.controls[0]
-        assert isinstance(heading, ft.Row)
-        source = heading.controls[1]
-        assert isinstance(source, ft.Text) and source.value == "bank.app"
+        assert notices() == []
+        assert source() == "bank.app"
         assert view._back()
         page.run_task.reset_mock()
         assert view._forward()

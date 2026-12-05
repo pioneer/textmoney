@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.27\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-05 01:59+0200\n"
-"PO-Revision-Date: 2026-12-05 01:59+0200\n"
+"POT-Creation-Date: 2026-12-05 05:00+0200\n"
+"PO-Revision-Date: 2026-12-05 05:00+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3095,9 +3095,6 @@ msgstr ""
 msgid "ui.notification_inbox_status_pending"
 msgstr ""
 
-msgid "ui.notification_inbox_match_caught"
-msgstr ""
-
 msgid "ui.notification_inbox_rule_label"
 msgstr ""
 
@@ -3128,16 +3125,10 @@ msgstr ""
 msgid "ui.notification_inbox_review"
 msgstr ""
 
-msgid "ui.notification_inbox_mark_processed"
-msgstr ""
-
 msgid "ui.notification_inbox_marked_processed"
 msgstr ""
 
 msgid "ui.notification_inbox_complete"
-msgstr ""
-
-msgid "ui.notification_inbox_needs_input"
 msgstr ""
 
 msgid "ui.notification_discard_title"
@@ -3161,9 +3152,6 @@ msgstr ""
 msgid "ui.notification_discard_confirm"
 msgstr ""
 
-msgid "ui.notification_inbox_recover"
-msgstr ""
-
 msgid "ui.notification_inbox_rule"
 msgstr ""
 
@@ -3171,9 +3159,6 @@ msgid "ui.notification_edit_matching_rule"
 msgstr ""
 
 msgid "ui.notification_inbox_capacity"
-msgstr ""
-
-msgid "ui.notification_inbox_checked"
 msgstr ""
 
 msgid "ui.notification_inbox_access_error"
@@ -3397,4 +3382,127 @@ msgstr ""
 
 msgid "ui.notification_rule_save_failed"
 msgstr ""
+
+msgid "ui.notification_inbox_short_title"
+msgstr ""
+
+msgid "ui.notification_inbox_checking"
+msgstr ""
+
+msgid "ui.notification_inbox_checked_today"
+msgstr ""
+
+msgid "ui.notification_inbox_checked_yesterday"
+msgstr ""
+
+msgid "ui.notification_inbox_checked_on"
+msgstr ""
+
+msgid "ui.notification_inbox_never_checked"
+msgstr ""
+
+msgid "ui.notification_inbox_check_failed"
+msgstr ""
+
+msgid "ui.notification_inbox_not_set_up"
+msgstr ""
+
+msgid "ui.notification_inbox_background_on"
+msgstr ""
+
+msgid "ui.notification_inbox_section_attention"
+msgstr ""
+
+msgid "ui.notification_inbox_section_suggested"
+msgstr ""
+
+msgid "ui.notification_inbox_section_ignored"
+msgstr ""
+
+msgid "ui.notification_inbox_accept"
+msgstr ""
+
+msgid "ui.notification_inbox_accept_all"
+msgstr ""
+
+msgid "ui.notification_inbox_skip"
+msgstr ""
+
+msgid "ui.notification_inbox_review_short"
+msgstr ""
+
+msgid "ui.notification_inbox_complete_short"
+msgstr ""
+
+msgid "ui.notification_inbox_recover_short"
+msgstr ""
+
+msgid "ui.notification_inbox_ai_short"
+msgstr ""
+
+msgid "ui.notification_inbox_accepted"
+msgstr ""
+
+msgid "ui.notification_inbox_skipped"
+msgstr ""
+
+msgid "ui.notification_inbox_undo"
+msgstr ""
+
+msgid "ui.notification_inbox_retry"
+msgstr ""
+
+msgid "ui.notification_inbox_caught_up"
+msgstr ""
+
+msgid "ui.notification_inbox_setup_title"
+msgstr ""
+
+msgid "ui.notification_inbox_processed_title"
+msgstr ""
+
+msgid "ui.notification_inbox_not_selected"
+msgstr ""
+
+msgid "ui.notification_inbox_uncertain"
+msgstr ""
+
+msgid "ui.notification_inbox_booked"
+msgstr ""
+
+msgid "ui.notification_inbox_today"
+msgstr ""
+
+msgid "ui.notification_inbox_yesterday"
+msgstr ""
+
+msgid "ui.notification_inbox_yesterday_at"
+msgstr ""
+
+msgid "ui.notification_inbox_no_new"
+msgstr ""
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_accepted_count"
+msgid_plural "ui.notification_inbox_accepted_count.plural"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_new_count"
+msgid_plural "ui.notification_inbox_new_count.plural"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_changed_count"
+msgid_plural "ui.notification_inbox_changed_count.plural"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_capacity_count"
+msgid_plural "ui.notification_inbox_capacity_count.plural"
+msgstr[0] ""
+msgstr[1] ""
 

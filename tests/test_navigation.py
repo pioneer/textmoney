@@ -1343,6 +1343,75 @@ def test_screen_clearance_updates_on_resize_and_does_not_accumulate(
             assert view.screen_host.padding == expected
 
 
+@pytest.mark.parametrize("width", [360, 800, 1366])
+def test_open_inbox_owns_the_screen_and_hides_adding_operations(
+    navigation: tuple[FinanceView, MagicMock], width: int
+) -> None:
+    view, page = navigation
+    page.width = width
+    view.notification_supported = view.notification_opted_in = True
+    view.startup_complete = True
+    inbox = view.notification_inbox = MagicMock(control=ft.Column(expand=True))
+    inbox.pending_count.return_value = 0
+    view._navigate("transactions")
+    header = view.body.controls[0]
+    operations_fab = page.floating_action_button
+    assert header is view.screen_header and header.visible
+    assert view.body.scroll == ft.ScrollMode.AUTO and not view.transactions_screen.expand
+
+    view._navigate("transactions", notification_inbox=True)
+    view._apply_layout(width)
+    view._refresh()
+    assert view.transactions_screen.controls == [inbox.control]
+    # Only the inbox's own list scrolls, under its fixed app bar and tabs.
+    assert view.body.scroll is None and view.transactions_screen.expand
+    assert not header.visible
+    assert page.floating_action_button is None
+
+    view._navigate("transactions")
+    assert header.visible and view.body.scroll == ft.ScrollMode.AUTO
+    assert not view.transactions_screen.expand
+    assert page.floating_action_button is operations_fab
+
+
+def test_leaving_the_inbox_or_pausing_writes_what_waits_behind_undo(
+    navigation: tuple[FinanceView, MagicMock],
+) -> None:
+    view, page = navigation
+    view.notification_supported = view.notification_opted_in = True
+    view.startup_complete = True
+    inbox = view.notification_inbox = MagicMock(control=ft.Column(expand=True))
+    inbox.pending_count.return_value = 0
+
+    view._navigate("transactions", notification_inbox=True)
+    view._refresh()
+    view._apply_layout(page.width)
+    inbox.leave.assert_not_called()
+    # A transient focus loss, such as a permission prompt, keeps Undo available.
+    for state in (ft.AppLifecycleState.INACTIVE, ft.AppLifecycleState.SHOW):
+        view._notification_lifecycle_changed(MagicMock(state=state))
+    inbox.leave.assert_not_called()
+    for state in (
+        ft.AppLifecycleState.HIDE,
+        ft.AppLifecycleState.PAUSE,
+        ft.AppLifecycleState.DETACH,
+    ):
+        inbox.leave.reset_mock()
+        view._notification_lifecycle_changed(MagicMock(state=state))
+        inbox.leave.assert_called_once_with()
+
+    for leave in (
+        lambda: view._navigate("settings"),
+        lambda: view._navigate("transactions"),
+        view._back,
+    ):
+        view._navigate("transactions", notification_inbox=True)
+        inbox.leave.reset_mock()
+        leave()
+        assert not view._inbox_shown()
+        inbox.leave.assert_called()
+
+
 def test_every_new_visit_starts_at_the_top_of_the_shared_scroll_view(
     navigation: tuple[FinanceView, MagicMock], monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -3192,9 +3192,6 @@ msgstr "Недавние уведомления проверены повтор�
 msgid "ui.notification_inbox_status_pending"
 msgstr "Готово к проверке"
 
-msgid "ui.notification_inbox_match_caught"
-msgstr "Обработано правилом"
-
 msgid "ui.notification_inbox_rule_label"
 msgstr "Правило:"
 
@@ -3225,17 +3222,11 @@ msgstr "Сохранённое содержимое очищено"
 msgid "ui.notification_inbox_review"
 msgstr "Проверить транзакцию"
 
-msgid "ui.notification_inbox_mark_processed"
-msgstr "Отметить как обработанное"
-
 msgid "ui.notification_inbox_marked_processed"
 msgstr "Уведомление отмечено как обработанное."
 
 msgid "ui.notification_inbox_complete"
 msgstr "Дополнить транзакцию"
-
-msgid "ui.notification_inbox_needs_input"
-msgstr "Дополните перед сохранением"
 
 msgid "ui.notification_discard_title"
 msgstr "Не сохранять эту транзакцию?"
@@ -3258,9 +3249,6 @@ msgstr "Сохранённый текст уведомления и чернов
 msgid "ui.notification_discard_confirm"
 msgstr "Отметить без сохранения"
 
-msgid "ui.notification_inbox_recover"
-msgstr "Проверить результат сохранения"
-
 msgid "ui.notification_inbox_rule"
 msgstr "Создать правило"
 
@@ -3269,9 +3257,6 @@ msgstr "Изменить подходящее правило"
 
 msgid "ui.notification_inbox_capacity"
 msgstr "Слишком много предложений ожидают проверки. Проверьте или пропустите часть из них перед повторной проверкой уведомлений."
-
-msgid "ui.notification_inbox_checked"
-msgstr "Проверка уведомлений завершена."
 
 msgid "ui.notification_inbox_access_error"
 msgstr "Не удалось прочитать уведомления. Проверьте доступ Android и состояние службы в настройках импорта."
@@ -3494,3 +3479,130 @@ msgstr "Правила изменились. Проверьте черновик
 
 msgid "ui.notification_rule_save_failed"
 msgstr "Не удалось сохранить правило. Ваши изменения остались в форме."
+
+msgid "ui.notification_inbox_short_title"
+msgstr "Уведомления"
+
+msgid "ui.notification_inbox_checking"
+msgstr "Проверка уведомлений…"
+
+msgid "ui.notification_inbox_checked_today"
+msgstr "Проверено сегодня {time}"
+
+msgid "ui.notification_inbox_checked_yesterday"
+msgstr "Проверено вчера {time}"
+
+msgid "ui.notification_inbox_checked_on"
+msgstr "Проверено {date} {time}"
+
+msgid "ui.notification_inbox_never_checked"
+msgstr "Ещё не проверялось"
+
+msgid "ui.notification_inbox_check_failed"
+msgstr "Последняя проверка не удалась"
+
+msgid "ui.notification_inbox_not_set_up"
+msgstr "Не настроено"
+
+msgid "ui.notification_inbox_background_on"
+msgstr "Фоновая проверка включена"
+
+msgid "ui.notification_inbox_section_attention"
+msgstr "Требует внимания"
+
+msgid "ui.notification_inbox_section_suggested"
+msgstr "Предложенные операции"
+
+msgid "ui.notification_inbox_section_ignored"
+msgstr "Игнорируемые"
+
+msgid "ui.notification_inbox_accept"
+msgstr "Принять"
+
+msgid "ui.notification_inbox_accept_all"
+msgstr "Принять все ({count})"
+
+msgid "ui.notification_inbox_skip"
+msgstr "Пропустить"
+
+msgid "ui.notification_inbox_review_short"
+msgstr "Проверить"
+
+msgid "ui.notification_inbox_complete_short"
+msgstr "Дополнить"
+
+msgid "ui.notification_inbox_recover_short"
+msgstr "Проверить сохранение"
+
+msgid "ui.notification_inbox_ai_short"
+msgstr "Правило с помощью ИИ"
+
+msgid "ui.notification_inbox_accepted"
+msgstr "Принято · перенесено в обработанные"
+
+msgid "ui.notification_inbox_skipped"
+msgstr "Пропущено · перенесено в обработанные"
+
+msgid "ui.notification_inbox_undo"
+msgstr "Отменить"
+
+msgid "ui.notification_inbox_retry"
+msgstr "Повторить"
+
+msgid "ui.notification_inbox_caught_up"
+msgstr "Всё разобрано"
+
+msgid "ui.notification_inbox_setup_title"
+msgstr "Импорт не настроен"
+
+msgid "ui.notification_inbox_processed_title"
+msgstr "Пока ничего не обработано"
+
+msgid "ui.notification_inbox_not_selected"
+msgstr "Приложение-источник не выбрано для импорта"
+
+msgid "ui.notification_inbox_uncertain"
+msgstr "Возможный дубликат уведомления"
+
+msgid "ui.notification_inbox_booked"
+msgstr "Дата операции: {date}"
+
+msgid "ui.notification_inbox_today"
+msgstr "Сегодня"
+
+msgid "ui.notification_inbox_yesterday"
+msgstr "Вчера"
+
+msgid "ui.notification_inbox_yesterday_at"
+msgstr "Вчера {time}"
+
+msgid "ui.notification_inbox_no_new"
+msgstr "Новых уведомлений нет."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_accepted_count"
+msgid_plural "ui.notification_inbox_accepted_count.plural"
+msgstr[0] "Принято {count} уведомление"
+msgstr[1] "Принято {count} уведомления"
+msgstr[2] "Принято {count} уведомлений"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_new_count"
+msgid_plural "ui.notification_inbox_new_count.plural"
+msgstr[0] "Импортировано {count} новое уведомление."
+msgstr[1] "Импортировано {count} новых уведомления."
+msgstr[2] "Импортировано {count} новых уведомлений."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_changed_count"
+msgid_plural "ui.notification_inbox_changed_count.plural"
+msgstr[0] "Изменилось {count} уведомление."
+msgstr[1] "Изменились {count} уведомления."
+msgstr[2] "Изменилось {count} уведомлений."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_capacity_count"
+msgid_plural "ui.notification_inbox_capacity_count.plural"
+msgstr[0] "Не добавлено {count} уведомление: очередь проверки заполнена."
+msgstr[1] "Не добавлены {count} уведомления: очередь проверки заполнена."
+msgstr[2] "Не добавлено {count} уведомлений: очередь проверки заполнена."

@@ -109,6 +109,15 @@ and budgets to make the views scrollable. Check both wide and compact layouts:
   in the notification inbox. The settings section must appear without a pause
   while installed apps load. Open **Apps to monitor**: icons fill in, and
   searching and scrolling stay responsive.
+- On Android with synthetic notifications, scroll the inbox at 360 dp: the app
+  bar and tabs stay put, no add-operation button covers it, and the last card
+  clears the navigation bar. **Check now** shows progress and then the counts.
+  **Accept**, **Accept all** and **Skip** offer **Undo** for about five seconds
+  and the snackbar then closes by itself. After Undo the cards return. Leave the
+  inbox, or switch apps, while Undo is offered: the items are in Processed on
+  return. To end the app while Undo is offered, use `adb shell am force-stop`
+  with the app's package name, because opening the recent-apps screen pauses the
+  app and so writes first: the items remain unprocessed.
 
 Linux browser checks at 390 and 1,366 pixels verified stable transaction and
 budget scroll offsets over repeated polls and budget-limit changes. Browser

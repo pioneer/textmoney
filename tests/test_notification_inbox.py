@@ -1,7 +1,9 @@
 import asyncio
+import inspect
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from contextlib import closing
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -15,42 +17,54 @@ import app.infrastructure.notification_store as notification_store
 import app.ui.notification_inbox as notification_inbox
 from app.domain.ledger import Account, Category, Ledger, Posting, Transaction
 from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Value
+from app.infrastructure.notification_import import CheckResult
 from app.infrastructure.notification_store import (
     Evaluation,
     IncomingNotification,
     NotificationStore,
+    QueueItem,
 )
 from app.infrastructure.notifications_android import (
     AndroidNotifications,
+    NotificationAccess,
     NotificationApp,
     NotificationBridgeError,
 )
-from app.localization import format_epoch_compact
+from app.ui.notification_cards import CardContext, local_moment
 from app.ui.notification_duplicates import NotificationDuplicateSheet
+from app.ui.notification_feedback import check_summary
 from app.ui.notification_inbox import NotificationInbox, NotificationRecentPreview
 from app.ui.notification_old_history import NotificationOldHistory
 
 
-def _inbox(store: NotificationStore) -> tuple[NotificationInbox, MagicMock, MagicMock]:
+def _inbox(
+    store: NotificationStore, *, on_ai: Callable[[QueueItem], Awaitable[None]] | None = None
+) -> tuple[NotificationInbox, MagicMock, MagicMock]:
     bridge = MagicMock(spec=AndroidNotifications)
     bridge.active = AsyncMock(
         return_value=(IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid 5 EUR"),)
     )
     review = MagicMock()
+    page = MagicMock()
+    page.overlay = []
     inbox = NotificationInbox(
         lambda key, **values: key,
         bridge,
         store,
-        page=MagicMock(),
+        page=page,
         journal=lambda: None,
         on_review=review,
         on_rules=lambda item: None,
         on_recovery=lambda item: None,
         on_settings=lambda: None,
         on_changed=lambda: None,
+        on_ai=on_ai,
+        minimum_check_seconds=0,
         now=lambda: 101,
         today=lambda: date(2026, 11, 23),
     )
+    inbox.access = lambda: NotificationAccess(True, True)
+    inbox.render()
     return inbox, bridge, review
 
 
@@ -59,7 +73,7 @@ def _walk(control: ft.Control):
     if isinstance(control, ft.Container | ft.SelectionArea):
         if control.content is not None:
             yield from _walk(control.content)
-    elif isinstance(control, ft.Column | ft.Row):
+    elif isinstance(control, ft.Column | ft.Row | ft.ListView):
         for child in control.controls:
             yield from _walk(child)
 
@@ -75,12 +89,130 @@ def _buttons(
     ]
 
 
-def _processed_buttons(control: ft.Control) -> list[ft.Button | ft.TextButton | ft.OutlinedButton]:
-    return _buttons(control, "notification_inbox_mark_processed")
+def _banners(inbox: NotificationInbox) -> list[str]:
+    return [
+        control.data
+        for control in inbox.content.controls
+        if isinstance(control, ft.Container) and isinstance(control.data, str)
+    ]
 
 
-def _click(control: ft.Button | ft.TextButton | ft.OutlinedButton | ft.Container) -> None:
-    handler = control.on_click
+def _banner(inbox: NotificationInbox, key: str) -> ft.Container:
+    return next(
+        control
+        for control in inbox.content.controls
+        if isinstance(control, ft.Container) and control.data == key
+    )
+
+
+def _banner_buttons(inbox: NotificationInbox, key: str) -> list[ft.TextButton]:
+    return [child for child in _walk(_banner(inbox, key)) if isinstance(child, ft.TextButton)]
+
+
+def _snackbars(inbox: NotificationInbox) -> list[ft.SnackBar]:
+    return [control for control in inbox.page.overlay if isinstance(control, ft.SnackBar)]
+
+
+def _message(bar: ft.SnackBar) -> str:
+    assert isinstance(bar.content, ft.Text) and bar.content.value is not None
+    return bar.content.value
+
+
+def _dismiss(bar: ft.SnackBar) -> None:
+    """What the client reports once a snackbar has closed, for whatever reason."""
+    bar.open = False
+    handler = bar.on_dismiss
+    assert handler is not None
+    cast(Callable[[], None], handler)()
+
+
+def _tab(inbox: NotificationInbox, tab: notification_inbox.InboxTab) -> tuple[str, str | None]:
+    """A tab's label and the count in its pill, if the pill is shown."""
+    pill = inbox.tab_counts[tab]
+    assert isinstance(pill.content, ft.Text)
+    label = inbox.tab_labels[tab].value
+    assert label is not None
+    return label, pill.content.value if pill.visible else None
+
+
+def _tagged(control: ft.Control, tag: str) -> bool:
+    return isinstance(control.data, tuple) and control.data[0] == tag
+
+
+def _sections(inbox: NotificationInbox) -> list[tuple[str, int]]:
+    """Each section heading's title key and count, in screen order."""
+    result: list[tuple[str, int]] = []
+    for control in inbox.content.controls:
+        if isinstance(control, ft.Container) and _tagged(control, "section"):
+            _title, count = [child.value for child in _walk(control) if isinstance(child, ft.Text)]
+            result.append((cast(tuple, control.data)[1], int(count or 0)))
+    return result
+
+
+def _accept_all(inbox: NotificationInbox) -> list[ft.TextButton]:
+    return [
+        child
+        for control in inbox.content.controls
+        for child in _walk(control)
+        if isinstance(child, ft.TextButton) and child.icon == ft.Icons.DONE_ALL
+    ]
+
+
+def _skip_buttons(control: ft.Control) -> list[ft.Button | ft.TextButton | ft.OutlinedButton]:
+    return _buttons(control, "notification_inbox_skip")
+
+
+def _cards(inbox: NotificationInbox) -> list[ft.Container]:
+    """Notification cards and processed rows, in screen order."""
+    return [
+        control
+        for control in inbox.content.controls
+        if isinstance(control, ft.Container) and isinstance(control.data, QueueItem)
+    ]
+
+
+def _card(inbox: NotificationInbox, key: str) -> ft.Container:
+    return next(card for card in _cards(inbox) if cast(QueueItem, card.data).key == key)
+
+
+def _texts(control: ft.Control) -> list[str]:
+    return [
+        child.value
+        for child in _walk(control)
+        if isinstance(child, ft.Text) and child.value is not None
+    ]
+
+
+def _icons(control: ft.Control) -> list[ft.IconData]:
+    return [cast(ft.IconData, child.icon) for child in _walk(control) if isinstance(child, ft.Icon)]
+
+
+def _menu(card: ft.Control) -> list[ft.PopupMenuItem]:
+    return [
+        item
+        for child in _walk(card)
+        if isinstance(child, ft.PopupMenuButton)
+        for item in child.items
+    ]
+
+
+def _actions(card: ft.Container) -> list[tuple[str, str, ft.IconData | None, bool]]:
+    """Label, button type, icon and disabled state of each button in a card's action row."""
+    assert isinstance(card.content, ft.Column)
+    return [
+        (
+            cast(str, button.content),
+            type(button).__name__,
+            cast(ft.IconData | None, button.icon),
+            button.disabled,
+        )
+        for button in _walk(card.content.controls[-1])
+        if isinstance(button, ft.Button | ft.TextButton | ft.OutlinedButton)
+    ]
+
+
+def _click(control: ft.BaseControl) -> None:
+    handler = getattr(control, "on_click", None)
     assert handler is not None
     cast(Callable[[ft.Event], object], handler)(ft.Event(name="click", control=control))
 
@@ -100,14 +232,464 @@ def _dialog_texts(dialog: ft.AlertDialog) -> list[str]:
     return [control.value for control in _walk(dialog.content) if isinstance(control, ft.Text)]
 
 
-def _needs_input(control: ft.Control) -> list[ft.Container]:
-    return [
-        child
-        for child in _walk(control)
-        if isinstance(child, ft.Container)
-        and child.bgcolor == ft.Colors.ERROR_CONTAINER
-        and child.on_click is not None
-    ]
+def test_only_the_list_scrolls_below_the_fixed_app_bar_and_tabs(tmp_path: Path) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    try:
+        inbox, _bridge, _review = _inbox(store)
+        outer = inbox.control
+        # The outer container fills the screen; the column inside it is bounded and centred.
+        assert outer.expand and outer.alignment == ft.Alignment.TOP_CENTER
+        frame = outer.content
+        assert isinstance(frame, ft.Container) and isinstance(frame.content, ft.Column)
+        assert frame.max_width == notification_inbox.MAX_INBOX_WIDTH
+        assert frame.content.controls == [
+            inbox.app_bar,
+            inbox.tabs,
+            inbox.progress,
+            inbox.content,
+        ]
+        assert isinstance(inbox.content, ft.ListView) and inbox.content.expand
+        assert not frame.content.scroll and not inbox.tab_bar.scrollable
+    finally:
+        store.close()
+
+
+def _record(store: NotificationStore, key: str, evaluation: Evaluation, *, now: int = 100) -> None:
+    store.intake(
+        IncomingNotification("bank.app", key, 100, "v1", "Bank", key),
+        now=now,
+        source="manual",
+        evaluate=lambda _: evaluation,
+    )
+
+
+def _record_uncertain(store: NotificationStore, key: str, *, now: int = 100) -> None:
+    """A reused notification key with a new post time cannot be told from a repeat."""
+    intake = IncomingNotification("bank.app", key, 99, "v1", "Bank", key)
+    store.intake(intake, now=now - 1, source="manual", evaluate=lambda _: Evaluation("unmatched"))
+    store.skip(next(item for item in store.items(("unmatched",)) if item.key == key).id)
+    _record(store, key, Evaluation("unmatched"), now=now)
+    assert any(item.key == key for item in store.items(("uncertain",)))
+
+
+def test_sections_follow_triage_order_with_their_counts(tmp_path: Path) -> None:
+    store = _configured_store(tmp_path)
+    try:
+        _record(
+            store, "unresolved", Evaluation("pending", "Purchase", draft={"amount": "7"}), now=100
+        )
+        _record(
+            store, "purchase", Evaluation("pending", "Purchase", draft={"amount": "5"}), now=101
+        )
+        _record(store, "unknown", Evaluation("unmatched"), now=102)
+        _record_uncertain(store, "maybe", now=111)
+        _record(store, "noise", Evaluation("ignored", "Promotions"), now=112)
+        unresolved = next(item for item in store.items(("pending",)) if item.key == "unresolved")
+        store.bind_journal(unresolved.id, "a" * 64)
+        store.begin_import(unresolved.id, journal_id="a" * 64)
+        inbox, _bridge, _review = _inbox(store)
+        assert _sections(inbox) == [
+            ("notification_inbox_section_attention", 1),
+            ("notification_inbox_section_suggested", 1),
+            ("notification_inbox_section_ignored", 1),
+            ("notification_inbox_status_unmatched", 2),
+        ]
+        texts = [
+            child.value
+            for control in inbox.content.controls
+            for child in _walk(control)
+            if isinstance(child, ft.Text)
+            and child.value in {"unknown", "maybe", "noise", "purchase"}
+        ]
+        # Unmatched and uncertain share a section, newest first.
+        assert texts == ["purchase", "noise", "maybe", "unknown"]
+        assert _tab(inbox, "unprocessed") == ("notification_inbox_tab_unprocessed", "5")
+    finally:
+        store.close()
+
+
+@pytest.mark.parametrize("ignored", [0, 1, 2, 5])
+def test_accept_all_appears_only_from_two_ignored_notifications(
+    tmp_path: Path, ignored: int
+) -> None:
+    store = _configured_store(tmp_path)
+    try:
+        _record_uncertain(store, "maybe")
+        _record(store, "unknown", Evaluation("unmatched"))
+        for number in range(ignored):
+            _record(store, f"noise {number}", Evaluation("ignored", "Promotions"))
+        inbox, _bridge, _review = _inbox(store)
+        titles = [title for title, _count in _sections(inbox)]
+        assert ("notification_inbox_section_ignored" in titles) == bool(ignored)
+        buttons = _accept_all(inbox)
+        assert len(buttons) == (1 if ignored >= 2 else 0)
+        if buttons:
+            assert buttons[0].content == "notification_inbox_accept_all"
+            assert sorted(item.key for item in buttons[0].data) == [
+                f"noise {number}" for number in range(ignored)
+            ]
+    finally:
+        store.close()
+
+
+def _spy_on_writes(store: NotificationStore, monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    writes = MagicMock(wraps=store.skip)
+    monkeypatch.setattr(store, "skip", writes)
+    return writes
+
+
+def _undo(bar: ft.SnackBar) -> None:
+    """What the client reports when Undo is pressed: the action, then the dismissal."""
+    handler = bar.on_action
+    assert handler is not None
+    cast(Callable[[], None], handler)()
+    _dismiss(bar)
+
+
+def _keys(inbox: NotificationInbox) -> list[str]:
+    return [cast(QueueItem, card.data).key for card in _cards(inbox)]
+
+
+@pytest.mark.parametrize(
+    ("evaluation", "button", "message"),
+    [
+        (Evaluation("ignored", "Promotions"), "accept", "notification_inbox_accepted"),
+        (Evaluation("unmatched"), "skip", "notification_inbox_skipped"),
+    ],
+)
+def test_accepted_or_skipped_sample_leaves_at_once_and_is_written_after_undo_expires(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    evaluation: Evaluation,
+    button: str,
+    message: str,
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", evaluation)
+        writes = _spy_on_writes(store, monkeypatch)
+        inbox, _bridge, _review = _inbox(store)
+        changed = MagicMock()
+        inbox.on_changed = changed
+        item = _cards(inbox)[0].data
+
+        _click(_buttons(_cards(inbox)[0], f"notification_inbox_{button}")[0])
+
+        assert not _cards(inbox)
+        assert _tab(inbox, "unprocessed") == ("notification_inbox_tab_unprocessed", None)
+        changed.assert_called_once_with()
+        writes.assert_not_called()
+        assert store.count((item.status,)) == 1
+        bar = _snackbars(inbox)[-1]
+        assert _message(bar) == message and bar.open
+        assert bar.action == "notification_inbox_undo"
+        # Without this, Flutter keeps a snackbar that has an action open for good.
+        assert bar.persist is False
+        assert bar.duration == ft.Duration(seconds=5)
+
+        _dismiss(bar)
+
+        writes.assert_called_once_with(item.id, snapshot=item.review_snapshot)
+        assert store.count(("skipped",)) == 1
+        assert not _cards(inbox) and not _banners(inbox) and not _snackbars(inbox)
+        _dismiss(bar)
+        writes.assert_called_once()
+
+
+def test_nothing_is_written_if_the_app_ends_while_undo_is_offered(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        inbox, _bridge, _review = _inbox(store)
+        _click(_buttons(_cards(inbox)[0], "notification_inbox_accept")[0])
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as reopened:
+        assert [item.body for item in reopened.items(("ignored",))] == ["noise"]
+        assert reopened.count(("skipped",)) == 0
+
+
+@pytest.mark.parametrize("batch", [False, True])
+def test_undo_restores_cards_and_never_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, batch: bool
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        for number in range(3):
+            _record(store, f"noise {number}", Evaluation("ignored", "Promotions"))
+        writes = _spy_on_writes(store, monkeypatch)
+        inbox, _bridge, _review = _inbox(store)
+        before = _keys(inbox)
+        _click(
+            _accept_all(inbox)[0]
+            if batch
+            else _buttons(_cards(inbox)[0], "notification_inbox_accept")[0]
+        )
+        bar = _snackbars(inbox)[-1]
+
+        _undo(bar)
+
+        assert _keys(inbox) == before
+        assert _tab(inbox, "unprocessed") == ("notification_inbox_tab_unprocessed", "3")
+        assert not inbox.snackbar.held_ids and not _snackbars(inbox)
+        # Nothing that happens afterwards may remember the abandoned write.
+        _dismiss(bar)
+        inbox.snackbar.show("synthetic")
+        inbox.leave()
+        writes.assert_not_called()
+        assert store.count(("ignored",)) == 3
+
+
+def test_accept_all_holds_the_batch_behind_one_undo_and_writes_each_item(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        for number in range(3):
+            _record(store, f"noise {number}", Evaluation("ignored", "Promotions"))
+        _record(store, "unknown", Evaluation("unmatched"))
+        writes = _spy_on_writes(store, monkeypatch)
+        inbox, _bridge, _review = _inbox(store)
+        items = _accept_all(inbox)[0].data
+
+        _click(_accept_all(inbox)[0])
+
+        assert _keys(inbox) == ["unknown"]
+        assert [title for title, _count in _sections(inbox)] == [
+            "notification_inbox_status_unmatched"
+        ]
+        assert len(_snackbars(inbox)) == 1
+        assert _message(_snackbars(inbox)[0]) == "3 notifications accepted"
+        writes.assert_not_called()
+        _dismiss(_snackbars(inbox)[0])
+        assert sorted(
+            (call.args[0], call.kwargs["snapshot"]) for call in writes.call_args_list
+        ) == (sorted((item.id, item.review_snapshot) for item in items))
+        assert store.count(("skipped",)) == 3 and store.count(("unmatched",)) == 1
+
+
+@pytest.mark.parametrize(
+    ("error", "banner_key"),
+    [
+        (notification_store.NotificationStoreError("changed"), "notification_inbox_changed"),
+        (sqlite3.OperationalError("unavailable"), "notification_inbox_storage_error"),
+    ],
+)
+def test_failed_held_write_brings_the_card_back_with_the_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, error: Exception, banner_key: str
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        for number in range(3):
+            _record(store, f"noise {number}", Evaluation("ignored", "Promotions"))
+        skip = store.skip
+
+        def failing(item_id: int, *, snapshot: str | None = None) -> None:
+            if next(i for i in store.items(("ignored",)) if i.id == item_id).key == "noise 1":
+                raise error
+            skip(item_id, snapshot=snapshot)
+
+        writes = MagicMock(side_effect=failing)
+        monkeypatch.setattr(store, "skip", writes)
+        inbox, _bridge, _review = _inbox(store)
+
+        _click(_accept_all(inbox)[0])
+        _dismiss(_snackbars(inbox)[-1])
+
+        # One failure neither stops the rest of the batch nor hides its own card.
+        assert writes.call_count == 3
+        assert store.count(("skipped",)) == 2
+        assert _keys(inbox) == ["noise 1"]
+        assert _banners(inbox) == [banner_key]
+        assert not inbox.snackbar.held_ids
+
+
+def test_held_write_is_refused_when_the_notification_changed_meanwhile(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        inbox, _bridge, _review = _inbox(store)
+        _click(_buttons(_cards(inbox)[0], "notification_inbox_accept")[0])
+        store.intake(
+            IncomingNotification("bank.app", "noise", 100, "v2", "Bank", "new text"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation("ignored", "Promotions"),
+        )
+
+        _dismiss(_snackbars(inbox)[-1])
+
+        assert _banners(inbox) == ["notification_inbox_changed"]
+        assert "new text" in _texts(_cards(inbox)[0])
+        assert store.count(("ignored",)) == 1
+
+
+def test_another_snackbar_first_writes_what_is_held(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "first", Evaluation("ignored", "Promotions"))
+        _record(store, "second", Evaluation("ignored", "Promotions"))
+        writes = _spy_on_writes(store, monkeypatch)
+        inbox, _bridge, _review = _inbox(store)
+        first, second = (_card(inbox, key).data for key in ("first", "second"))
+
+        _click(_buttons(_card(inbox, "first"), "notification_inbox_accept")[0])
+        replaced = _snackbars(inbox)[-1]
+        _click(_buttons(_card(inbox, "second"), "notification_inbox_accept")[0])
+
+        writes.assert_called_once_with(first.id, snapshot=first.review_snapshot)
+        assert inbox.snackbar.held_ids == {second.id}
+        assert not _cards(inbox)
+        # The client reports the replaced snackbar as dismissed; its work is done.
+        _dismiss(replaced)
+        writes.assert_called_once()
+
+        inbox.snackbar.show("synthetic")
+
+        assert writes.call_count == 2
+        assert store.count(("skipped",)) == 2
+
+
+def test_leaving_writes_once_and_closes_the_offer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        writes = _spy_on_writes(store, monkeypatch)
+        inbox, _bridge, _review = _inbox(store)
+        _click(_buttons(_cards(inbox)[0], "notification_inbox_accept")[0])
+        bar = _snackbars(inbox)[-1]
+
+        inbox.leave()
+
+        assert not bar.open
+        writes.assert_called_once()
+        _undo(bar)
+        inbox.leave()
+        writes.assert_called_once()
+        assert store.count(("skipped",)) == 1
+
+
+def test_repeated_clicks_hold_a_notification_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        writes = _spy_on_writes(store, monkeypatch)
+        inbox, _bridge, _review = _inbox(store)
+        button = _buttons(_cards(inbox)[0], "notification_inbox_accept")[0]
+
+        _click(button)
+        _click(button)
+
+        assert len(_snackbars(inbox)) == 1
+        writes.assert_not_called()
+        _dismiss(_snackbars(inbox)[0])
+        writes.assert_called_once()
+        assert not _banners(inbox)
+
+
+def test_rendering_and_rule_application_leave_a_held_notification_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        _record(store, "unknown", Evaluation("unmatched"))
+        writes = _spy_on_writes(store, monkeypatch)
+        inbox, _bridge, _review = _inbox(store)
+        _click(_buttons(_card(inbox, "noise"), "notification_inbox_accept")[0])
+        # With no matching rule any more, re-evaluation would otherwise revive the card.
+        inbox.apply_current_rules(announce=False)
+        inbox.render()
+        for index in (1, 0):
+            inbox._select_tab(MagicMock(control=MagicMock(selected_index=index)))
+
+        assert _keys(inbox) == ["unknown"]
+        assert _tab(inbox, "unprocessed") == ("notification_inbox_tab_unprocessed", "1")
+        writes.assert_not_called()
+        assert [item.rule_name for item in store.items(("ignored",))] == ["Promotions"]
+        _dismiss(_snackbars(inbox)[-1])
+        writes.assert_called_once()
+
+
+def test_re_evaluation_preview_writes_the_held_notification_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        writes = _spy_on_writes(store, monkeypatch)
+        inbox, _bridge, _review = _inbox(store)
+        opened = MagicMock()
+        monkeypatch.setattr(NotificationRecentPreview, "open", opened)
+        _click(_buttons(_cards(inbox)[0], "notification_inbox_accept")[0])
+
+        inbox._re_evaluate(MagicMock())
+
+        writes.assert_called_once()
+        opened.assert_not_called()
+        assert store.count(("skipped",)) == 1
+        assert _message(_snackbars(inbox)[-1]) == "notification_recent_empty"
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_check_during_undo_writes_first_and_never_revives_the_card(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, version: str
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        writes = _spy_on_writes(store, monkeypatch)
+        inbox, bridge, _review = _inbox(store)
+
+        async def visible(selected: object) -> tuple[IncomingNotification, ...]:
+            # Undo stays on offer while the device is still being read.
+            writes.assert_not_called()
+            inbox.render()
+            assert not _cards(inbox)
+            return (IncomingNotification("bank.app", "noise", 100, version, "Bank", "noise"),)
+
+        bridge.active.side_effect = visible
+        _click(_buttons(_cards(inbox)[0], "notification_inbox_accept")[0])
+        offered = _snackbars(inbox)[-1]
+
+        asyncio.run(inbox._check(MagicMock()))
+
+        writes.assert_called_once()
+        assert not _cards(inbox) and not _banners(inbox)
+        assert store.count(("skipped",)) == 1
+        assert store.count(("ignored", "unmatched", "uncertain")) == 0
+        _dismiss(offered)
+        writes.assert_called_once()
+
+
+def test_failed_check_keeps_undo_on_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        writes = _spy_on_writes(store, monkeypatch)
+        inbox, bridge, _review = _inbox(store)
+        bridge.active.side_effect = NotificationBridgeError("access_required")
+        _click(_buttons(_cards(inbox)[0], "notification_inbox_accept")[0])
+
+        asyncio.run(inbox._check(MagicMock()))
+
+        writes.assert_not_called()
+        assert not _cards(inbox)
+        assert _banners(inbox) == ["notification_inbox_access_error"]
+        _undo(_snackbars(inbox)[-1])
+        assert _keys(inbox) == ["noise"]
+        writes.assert_not_called()
+
+
+def test_refusal_while_checking_stays_visible_after_the_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        monkeypatch.setattr(
+            store,
+            "skip",
+            MagicMock(side_effect=notification_store.NotificationStoreError("changed")),
+        )
+        inbox, bridge, _review = _inbox(store)
+        bridge.active.return_value = ()
+        _click(_buttons(_cards(inbox)[0], "notification_inbox_accept")[0])
+
+        asyncio.run(inbox._check(MagicMock()))
+
+        assert _banners(inbox) == ["notification_inbox_changed"]
+        assert _keys(inbox) == ["noise"]
 
 
 def test_inbox_only_checks_on_command_and_counts_pending(tmp_path: Path) -> None:
@@ -161,15 +743,13 @@ def test_inbox_check_surfaces_unmatched_notifications_as_unprocessed(tmp_path: P
         assert inbox.tab == "unprocessed"
         assert list(inbox.tab_items) == ["unprocessed", "processed"]
         assert inbox.tabs.length == 2
-        assert inbox.tab_items["unprocessed"].label == "notification_inbox_tab_unprocessed (1)"
-        assert inbox.tab_items["processed"].label == "notification_inbox_tab_processed"
+        assert _tab(inbox, "unprocessed") == ("notification_inbox_tab_unprocessed", "1")
+        assert _tab(inbox, "processed") == ("notification_inbox_tab_processed", None)
         assert inbox.tabs.selected_index == 0
         assert store.count(("unmatched",)) == 1
-        assert len(inbox.content.controls) == 1
-        card = inbox.content.controls[0]
-        assert isinstance(card, ft.Container)
+        card = _cards(inbox)[0]
         assert card.border is not None and card.border_radius == 12
-        assert card.bgcolor == ft.Colors.SURFACE
+        assert card.bgcolor == ft.Colors.SURFACE and card.on_click is None
     finally:
         store.close()
 
@@ -209,26 +789,26 @@ def test_opening_or_checking_applies_new_rules_to_retained_notifications(
         store.close()
 
 
-def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> None:
-    store = NotificationStore(tmp_path / "notifications.sqlite")
-    try:
-        store.set_mode("manual")
-        store.set_app_selected("bank.app", True)
+def test_pending_card_is_compact_named_and_leads_with_the_signed_amount(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
         store.intake(
-            IncomingNotification("bank.app", "key", 100, "v1", " UKRSIB online ", " Paid 299 UAH "),
+            IncomingNotification("bank.app", "key", 100, "v1", " Example Bank ", " Paid 299 "),
             now=101,
             source="manual",
             evaluate=lambda _: Evaluation(
                 "pending",
                 rule_name="Card purchase",
                 draft={
+                    "kind": "expense",
                     "amount": "299.00",
                     "currency": "UAH",
                     "fee": "2.50",
                     "fee_currency": "UAH",
                     "fee_mode": "added",
-                    "account": "Assets:Bank:UKRSIB:UAH",
+                    "account": "Assets:Bank:Main",
                     "category": "Expenses:Subscriptions",
+                    "payee": "Video club",
+                    "description": "Monthly plan",
                 },
             ),
         )
@@ -236,36 +816,35 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
         journal = MagicMock()
         journal.ready = True
         journal.ledger = Ledger(
-            accounts=(
-                Account(
-                    "Assets:Bank:UKRSIB:UAH",
-                    "Monobank UAH",
-                    "UAH",
-                    date(2020, 1, 1),
-                ),
-            ),
+            accounts=(Account("Assets:Bank:Main", "Main card", "UAH", date(2020, 1, 1)),),
             categories=(Category("Expenses:Subscriptions", "Підписки", date(2020, 1, 1)),),
         )
         inbox.journal = lambda: journal
         inbox.apps = lambda: (
-            NotificationApp(
-                "bank.app",
-                "UKRSIB online",
-                b"\x89PNG\r\n\x1a\nimage",
-            ),
+            NotificationApp("bank.app", "Example Bank", b"\x89PNG\r\n\x1a\nimage"),
         )
         inbox.render()
 
-        card = inbox.content.controls[0]
-        assert isinstance(card, ft.Container)
-        assert card.border is not None and card.border_radius == 12
+        card = _cards(inbox)[0]
+        assert card.border is not None and card.border_radius == 12 and card.on_click is None
         controls = list(_walk(card))
         app_images = [control for control in controls if isinstance(control, ft.Image)]
         assert len(app_images) == 1 and app_images[0].width == 24
-        texts = [control.value for control in controls if isinstance(control, ft.Text)]
-        assert " UKRSIB online " not in texts
-        assert " Paid 299 UAH " not in texts
-        assert "UKRSIB online" in texts and "Paid 299 UAH" in texts
+        texts = _texts(card)
+        assert " Example Bank " not in texts and " Paid 299 " not in texts
+        # The header already names the app, so a title repeating it is left out.
+        assert texts.count("Example Bank") == 1 and "Paid 299" in texts
+        amount = next(
+            control
+            for control in controls
+            if isinstance(control, ft.Text) and control.value == "−299.00 UAH"
+        )
+        assert amount.size == 20 and amount.color is None
+        # Names only: the ledger path would repeat what the name already says.
+        assert "Main card" in texts and "Підписки" in texts
+        assert not any("Assets:" in value or "Expenses:" in value for value in texts)
+        assert "transfer_fee 2.50 UAH" in texts
+        assert texts.index("Video club") < texts.index("Monthly plan")
         rule_row = next(
             control
             for control in controls
@@ -275,54 +854,384 @@ def test_inbox_card_is_compact_named_and_actions_match_state(tmp_path: Path) -> 
                 for child in control.controls
             )
         )
-        rule_name = rule_row.controls[1]
-        assert isinstance(rule_name, ft.Text) and rule_name.weight == ft.FontWeight.W_600
-        source_surface = next(
-            control
-            for control in controls
-            if isinstance(control, ft.Container) and control.bgcolor == ft.Colors.SURFACE_DIM
-        )
-        assert isinstance(source_surface.content, ft.SelectionArea)
-        assert isinstance(source_surface.content.content, ft.Column)
-        assert source_surface.content.content.spacing == 0
-        assert "notification_inbox_match_caught" in texts
-        assert any("Monobank UAH (Assets:Bank:UKRSIB:UAH)" in value for value in texts)
-        assert any("Підписки (Expenses:Subscriptions)" in value for value in texts)
-        assert any("notification_rule_amount: 299.00 UAH" in value for value in texts)
-        assert any("transfer_fee: 2.50 UAH" in value for value in texts)
+        rule_name = rule_row.controls[2]
+        assert isinstance(rule_name, ft.Text) and rule_name.value == "Card purchase"
+        assert rule_name.weight == ft.FontWeight.W_600
+        source = next(control for control in controls if isinstance(control, ft.SelectionArea))
+        assert _texts(source) == ["Paid 299"]
         assert not any(isinstance(control, ft.IconButton) for control in controls)
-        primary = _buttons(card, "notification_inbox_review")
-        assert len(primary) == 1 and isinstance(primary[0], ft.FilledButton)
-        assert len(_processed_buttons(card)) == 1
-
-        store.apply_evaluation(
-            store.items(("pending",))[0].id,
-            store.items(("pending",))[0].snapshot,
-            Evaluation("unmatched"),
-        )
-        inbox.render()
-        unmatched_card = inbox.content.controls[0]
-        assert isinstance(unmatched_card, ft.Container)
-        assert unmatched_card.bgcolor == ft.Colors.SURFACE
-        assert inbox._status_colors("unmatched") == (
-            ft.Colors.ERROR_CONTAINER,
-            ft.Colors.ON_ERROR_CONTAINER,
-        )
-        unmatched_actions = [
-            control for control in _walk(unmatched_card) if isinstance(control, ft.IconButton)
+        assert _actions(card) == [
+            ("notification_inbox_skip", "TextButton", None, False),
+            ("notification_inbox_review_short", "FilledButton", ft.Icons.FACT_CHECK, False),
         ]
-        assert [action.tooltip for action in unmatched_actions] == ["notification_inbox_rule"]
-        assert all(
-            action.size_constraints is not None
-            and action.size_constraints.min_width == 40
-            and action.size_constraints.min_height == 40
-            for action in unmatched_actions
+
+
+@pytest.mark.parametrize(
+    ("kind", "shown", "icon", "colored"),
+    [
+        ("expense", "−12.40 EUR", ft.Icons.NORTH_EAST, False),
+        ("income", "+12.40 EUR", ft.Icons.SOUTH_WEST, True),
+        ("transfer", "12.40 EUR", ft.Icons.SWAP_HORIZ, False),
+        (None, "12.40 EUR", None, False),
+    ],
+)
+def test_pending_amount_sign_colour_and_icon_follow_the_kind(
+    tmp_path: Path,
+    kind: str | None,
+    shown: str,
+    icon: ft.IconData | None,
+    colored: bool,
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        draft: dict[str, object] = {"kind": kind, "amount": "12.40", "currency": "EUR"}
+        _record(store, "movement", Evaluation("pending", "Rule", draft))
+        inbox, _bridge, _review = _inbox(store)
+        card = _cards(inbox)[0]
+        amount = next(
+            control
+            for control in _walk(card)
+            if isinstance(control, ft.Text) and control.value == shown
         )
-        ignored = ft.Container()
-        inbox._style_card(ignored, "ignored")
-        assert ignored.bgcolor == ft.Colors.SURFACE_DIM
-    finally:
-        store.close()
+        # Spending is never painted as an error; the sign carries the meaning.
+        assert amount.color == (ft.Colors.PRIMARY if colored else None)
+        kinds = [
+            control
+            for control in _walk(card)
+            if isinstance(control, ft.Icon)
+            and control.icon in (ft.Icons.NORTH_EAST, ft.Icons.SOUTH_WEST, ft.Icons.SWAP_HORIZ)
+        ]
+        assert [control.icon for control in kinds] == ([icon] if icon else [])
+        assert all(control.semantics_label == f"kind_{kind}" for control in kinds)
+
+
+def test_transfer_names_both_accounts_and_the_received_amount(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        draft: dict[str, object] = {
+            "kind": "transfer",
+            "amount": "200",
+            "currency": "EUR",
+            "account": "Assets:Main",
+            "destination": "Assets:Savings",
+            "destination_amount": "215.50",
+            "fee": "0.00",
+            "fee_currency": "EUR",
+        }
+        _record(store, "transfer", Evaluation("pending", "Savings", draft))
+        inbox, _bridge, _review = _inbox(store)
+        journal = MagicMock(ready=True)
+        journal.ledger = Ledger(
+            accounts=(
+                Account("Assets:Main", "Main card", "EUR", date(2020, 1, 1)),
+                Account("Assets:Savings", "Savings pot", "USD", date(2020, 1, 1)),
+            )
+        )
+        inbox.journal = lambda: journal
+        inbox.render()
+        card = _cards(inbox)[0]
+        texts = _texts(card)
+        assert texts.index("Main card") < texts.index("Savings pot · 215.50 USD")
+        assert ft.Icons.ARROW_FORWARD in _icons(card)
+        # A zero fee is not worth a line.
+        assert ft.Icons.RECEIPT_LONG not in _icons(card)
+
+
+@pytest.mark.parametrize(
+    ("draft", "booked"),
+    [
+        ({}, None),
+        ({"date": "same", "time": "same"}, None),
+        ({"date": "same"}, None),
+        ({"date": "2020-03-04", "time": "same"}, "03/04/2020 · same"),
+        ({"date": "same", "time": "23:58:30"}, "same · 23:58:30"),
+        ({"date": "2020-03-04"}, "03/04/2020"),
+    ],
+)
+def test_booked_line_appears_only_when_the_day_or_minute_differs(
+    tmp_path: Path, draft: dict[str, str], booked: str | None
+) -> None:
+    moment = local_moment(100)
+    same = {"date": moment.date().isoformat(), "time": f"{moment:%H:%M}"}
+    values: dict[str, object] = {
+        key: same[key] if value == "same" else value for key, value in draft.items()
+    }
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "dated", Evaluation("pending", "Rule", {"amount": "5", **values}))
+        inbox, _bridge, _review = _inbox(store)
+        inbox.tr = lambda key, **kwargs: f"{key}|{kwargs['date']}" if "date" in kwargs else key
+        inbox.render()
+        lines = [v for v in _texts(_cards(inbox)[0]) if v.startswith("notification_inbox_booked")]
+        if booked is None:
+            assert not lines
+            assert ft.Icons.SCHEDULE not in _icons(_cards(inbox)[0])
+            return
+        expected = booked.replace("same · ", f"{moment:%m/%d/%Y} · ").replace(
+            " · same", f" · {moment:%H:%M}"
+        )
+        assert lines == [f"notification_inbox_booked|{expected}"]
+
+
+@pytest.mark.parametrize("errors", [[], [["category", "unknown"]]])
+def test_suggestion_shows_missing_fields_inline_and_leads_to_completing_them(
+    tmp_path: Path, errors: list[list[str]]
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        draft: dict[str, object] = {"amount": "5", "errors": errors}
+        _record(store, "candidate", Evaluation("pending", "Rule", draft))
+        inbox, _bridge, review = _inbox(store)
+        card = _cards(inbox)[0]
+        missing = [
+            control
+            for control in _walk(card)
+            if isinstance(control, ft.Text)
+            and "notification_rule_category" in (control.value or "")
+        ]
+        assert len(missing) == len(errors)
+        assert all(control.color == ft.Colors.ERROR for control in missing)
+        assert (ft.Icons.ERROR_OUTLINE in _icons(card)) == bool(errors)
+        # The former red banner is gone: nothing but buttons and menus is tappable.
+        assert not [
+            control
+            for control in _walk(card)
+            if isinstance(control, ft.Container)
+            and (control.on_click is not None or control.bgcolor == ft.Colors.ERROR_CONTAINER)
+        ]
+        label = "notification_inbox_complete_short" if errors else "notification_inbox_review_short"
+        icon = ft.Icons.EDIT_NOTE if errors else ft.Icons.FACT_CHECK
+        assert _actions(card)[-1] == (label, "FilledButton", icon, False)
+        _click(_buttons(card, label)[0])
+        review.assert_called_once_with(card.data)
+
+
+def test_skipping_a_suggestion_asks_before_anything_is_written(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "candidate", Evaluation("pending", "Rule", {"amount": "5", "errors": []}))
+        inbox, _bridge, review = _inbox(store)
+        _click(_skip_buttons(_cards(inbox)[0])[0])
+        discard = _shown_discard_dialog(inbox)[1]
+        assert store.count(("pending",)) == 1 and not inbox.snackbar.held_ids
+        _click(discard)
+        assert store.count(("skipped",)) == 1
+        assert _message(_snackbars(inbox)[-1]) == "notification_inbox_marked_processed"
+        assert _snackbars(inbox)[-1].action is None
+        review.assert_not_called()
+
+
+def test_suggestion_flags_explain_what_changed_and_what_expires(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "candidate", Evaluation("pending", "Rule", {"amount": "5"}))
+        inbox, _bridge, _review = _inbox(store)
+        card = _cards(inbox)[0]
+        assert "notification_inbox_expiring" not in _texts(card)
+        inbox.now = lambda: 100 + notification_store.PENDING_AGE - notification_store.DAY
+        store.save_rule("new", Rule("New", "bank.app", "ignore", body=Pattern("nothing")))
+        inbox.render()
+        card = _cards(inbox)[0]
+        texts = _texts(card)
+        assert "notification_inbox_stale_rule" in texts
+        assert "notification_inbox_expiring" in texts
+        assert {ft.Icons.UPDATE, ft.Icons.HOURGLASS_BOTTOM} <= set(_icons(card))
+
+
+@pytest.mark.parametrize("ai", [True, False])
+def test_card_menu_offers_ai_only_when_it_is_available(tmp_path: Path, ai: bool) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "candidate", Evaluation("pending", "Rule", {"amount": "5"}))
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        _record(store, "unknown", Evaluation("unmatched"))
+        on_ai = AsyncMock()
+        inbox, _bridge, _review = _inbox(store, on_ai=on_ai if ai else None)
+
+        def menu(key: str) -> list[str]:
+            return [cast(str, item.content) for item in _menu(_card(inbox, key))]
+
+        drafted = ["notification_inbox_ai_short"] if ai else []
+        assert menu("candidate") == drafted
+        assert menu("unknown") == drafted
+        assert menu("noise") == ["notification_inbox_rule", *drafted]
+        buttons = [
+            control
+            for control in _walk(_card(inbox, "noise"))
+            if isinstance(control, ft.PopupMenuButton)
+        ]
+        assert len(buttons) == 1 and buttons[0].icon == ft.Icons.MORE_VERT
+        assert buttons[0].tooltip == "item_actions"
+        # A header with nothing to offer shows no menu at all.
+        assert (
+            bool([c for c in _walk(_card(inbox, "candidate")) if isinstance(c, ft.PopupMenuButton)])
+            == ai
+        )
+        if ai:
+            item = _menu(_card(inbox, "unknown"))[0]
+            assert item.icon == ft.Icons.AUTO_AWESOME
+            asyncio.run(inbox._ai(ft.Event(name="click", control=item)))
+            on_ai.assert_awaited_once_with(_card(inbox, "unknown").data)
+
+
+def _every_card_state(store: NotificationStore) -> None:
+    """One notification for each row of the design's card state table that keeps its text."""
+    suggestion = Evaluation(
+        "pending", "Purchase", draft={"amount": "5", "errors": []}, journal_id="a" * 64
+    )
+    _record(store, "saving", suggestion, now=100)
+    _record(store, "suggested", suggestion, now=100)
+    _record(store, "declined", Evaluation("ignored", "Declined"), now=100)
+    _record(store, "other", Evaluation("unmatched"), now=100)
+    _record_uncertain(store, "maybe", now=101)
+    saving = next(item for item in store.items(("pending",)) if item.key == "saving")
+    store.begin_import(saving.id, journal_id="a" * 64)
+
+
+def test_each_card_state_offers_exactly_its_own_actions(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _every_card_state(store)
+        rules, recover = MagicMock(), MagicMock()
+        inbox, _bridge, review = _inbox(store, on_ai=AsyncMock())
+        inbox.on_rules, inbox.on_recovery = rules, recover
+        skip = ("notification_inbox_skip", "TextButton", None, False)
+        create = ("notification_inbox_rule", "FilledTonalButton", ft.Icons.POST_ADD, False)
+        ai = "notification_inbox_ai_short"
+        expected = {
+            "saving": (
+                [("notification_inbox_recover_short", "FilledButton", ft.Icons.HISTORY, False)],
+                [],
+            ),
+            "suggested": (
+                [
+                    skip,
+                    ("notification_inbox_review_short", "FilledButton", ft.Icons.FACT_CHECK, False),
+                ],
+                [ai],
+            ),
+            "declined": (
+                [("notification_inbox_accept", "FilledTonalButton", ft.Icons.DONE, False)],
+                ["notification_inbox_rule", ai],
+            ),
+            "other": ([skip, create], [ai]),
+            "maybe": ([skip, create], [ai]),
+        }
+        assert sorted(card.data.key for card in _cards(inbox)) == sorted(expected)
+        for key, (actions, menu) in expected.items():
+            card = _card(inbox, key)
+            assert _actions(card) == actions, key
+            assert [item.content for item in _menu(card)] == menu, key
+            assert card.on_click is None, key
+            # Only the saving card is outlined as something that went wrong.
+            assert card.border == (
+                ft.Border.all(2, ft.Colors.ERROR)
+                if key == "saving"
+                else ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
+            ), key
+            assert card.bgcolor == ft.Colors.SURFACE
+        assert "notification_inbox_status_saving" in _texts(_card(inbox, "saving"))
+        assert ft.Icons.SYNC_PROBLEM in _icons(_card(inbox, "saving"))
+        assert "notification_inbox_uncertain" in _texts(_card(inbox, "maybe"))
+        assert "notification_inbox_changed_source" not in _texts(_card(inbox, "maybe"))
+        declined = _card(inbox, "declined")
+        assert "Declined" in _texts(declined)
+        assert "notification_inbox_rule_label" not in _texts(declined)
+        assert ft.Icons.VISIBILITY_OFF_OUTLINED in _icons(declined)
+
+        def lines(key: str) -> int | None:
+            area = next(c for c in _walk(_card(inbox, key)) if isinstance(c, ft.SelectionArea))
+            return next(
+                c for c in _walk(area) if isinstance(c, ft.Text) and c.value == key
+            ).max_lines
+
+        assert [lines(key) for key in ("suggested", "declined", "other")] == [2, 2, 4]
+        _click(_buttons(_card(inbox, "saving"), "notification_inbox_recover_short")[0])
+        recover.assert_called_once_with(_card(inbox, "saving").data)
+        _click(_buttons(_card(inbox, "other"), "notification_inbox_rule")[0])
+        _click(_menu(_card(inbox, "declined"))[0])
+        assert [call.args[0].key for call in rules.call_args_list] == ["other", "declined"]
+        review.assert_not_called()
+
+
+def test_unselected_app_and_missing_text_leave_only_skipping(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "declined", Evaluation("ignored", "Declined"))
+        inbox, _bridge, _review = _inbox(store, on_ai=AsyncMock())
+        item = store.items(("ignored",))[0]
+        context = CardContext({}, frozenset(), None)
+        # Deselecting an app erases its text, so these states are built by hand.
+        unselected = inbox.cards.card(item, context)
+        assert _actions(unselected) == [
+            ("notification_inbox_skip", "TextButton", None, False),
+            ("notification_inbox_rule", "FilledTonalButton", ft.Icons.POST_ADD, True),
+        ]
+        assert "notification_inbox_not_selected" in _texts(unselected)
+        textless = inbox.cards.card(
+            replace(item, title=None, body=None), CardContext({}, frozenset({"bank.app"}), None)
+        )
+        assert _actions(textless) == [("notification_inbox_skip", "TextButton", None, False)]
+        assert "notification_inbox_body_unavailable" in _texts(textless)
+        for card in (unselected, textless):
+            assert not _menu(card)
+            assert ft.Icons.INFO_OUTLINE in _icons(card)
+        titled = inbox.cards.card(
+            replace(item, body=None), CardContext({}, frozenset({"bank.app"}), None)
+        )
+        assert "notification_inbox_body_unavailable" in _texts(titled)
+        assert _actions(titled)[0][0] == "notification_inbox_accept"
+
+
+@pytest.mark.parametrize(
+    ("status", "icon"),
+    [
+        ("imported", ft.Icons.TASK_ALT),
+        ("skipped", ft.Icons.REMOVE_DONE),
+        ("expired", ft.Icons.HOURGLASS_DISABLED),
+        ("cleared", ft.Icons.DELETE_SWEEP_OUTLINED),
+    ],
+)
+def test_processed_row_is_a_read_only_record(
+    tmp_path: Path, status: str, icon: ft.IconData
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "done", Evaluation("ignored", "Declined"))
+        inbox, _bridge, _review = _inbox(store)
+        item = replace(store.items(("ignored",))[0], status=status, title=None, body=None)
+        header, row = inbox.cards.processed_rows((item,), CardContext({}, frozenset(), None))
+        assert isinstance(header, ft.Container) and isinstance(row, ft.Container)
+        for control in [row, *_walk(row)]:
+            assert getattr(control, "on_click", None) is None
+            assert not getattr(control, "ink", False)
+        assert not [c for c in _walk(row) if isinstance(c, ft.Button | ft.PopupMenuButton)]
+        mark = next(c for c in _walk(row) if isinstance(c, ft.Icon) and c.icon == icon)
+        assert mark.semantics_label == f"notification_inbox_status_{status}"
+        assert f"notification_inbox_status_{status} · Declined" in _texts(row)
+        assert "bank.app" in _texts(row) and f"{local_moment(100):%H:%M}" in _texts(row)
+        assert row.border == ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT))
+
+
+def test_processed_rows_are_grouped_by_the_notification_day(tmp_path: Path) -> None:
+    day = notification_store.DAY
+    now = 40 * day + 12 * 3600
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "done", Evaluation("ignored", "Declined"))
+        inbox, _bridge, _review = _inbox(store)
+        inbox.now = lambda: now
+        item = replace(store.items(("ignored",))[0], status="skipped", rule_name=None)
+        posted = (now - 5 * day, now, now - day, now - 60)
+        items = tuple(replace(item, id=index, posted=value) for index, value in enumerate(posted))
+        rows = inbox.cards.processed_rows(items, CardContext({}, frozenset(), None))
+        labels = [
+            _texts(row)[0]
+            for row in rows
+            if isinstance(row, ft.Container) and isinstance(row.data, tuple)
+        ]
+        older = local_moment(now - 5 * day).date()
+        assert labels == [
+            "notification_inbox_today",
+            "notification_inbox_yesterday",
+            f"{older:%m/%d/%Y}",
+        ]
+        ids = [
+            row.data.id
+            for row in rows
+            if isinstance(row, ft.Container) and isinstance(row.data, QueueItem)
+        ]
+        assert ids == [1, 3, 2, 0]
+        assert "notification_inbox_status_skipped" in _texts(rows[1])
 
 
 def test_inbox_card_drops_blank_lines_from_notification_text(tmp_path: Path) -> None:
@@ -345,9 +1254,7 @@ def test_inbox_card_drops_blank_lines_from_notification_text(tmp_path: Path) -> 
         )
         inbox, _bridge, _review = _inbox(store)
 
-        card = inbox.content.controls[0]
-        assert isinstance(card, ft.Container)
-        texts = [control.value for control in _walk(card) if isinstance(control, ft.Text)]
+        texts = _texts(_cards(inbox)[0])
         assert "UKRSIB online\nPurchase done" in texts
         assert "Dovidka 729\nSuma 299 UAH" in texts
         assert all("\n\n" not in value for value in texts if isinstance(value, str))
@@ -370,44 +1277,13 @@ def test_inbox_card_source_text_reserves_no_empty_lines_and_stays_selectable(
         inbox, _bridge, _review = _inbox(store)
 
         area = next(
-            control
-            for control in _walk(inbox.content.controls[0])
-            if isinstance(control, ft.SelectionArea)
+            control for control in _walk(_cards(inbox)[0]) if isinstance(control, ft.SelectionArea)
         )
         texts = [control for control in _walk(area) if isinstance(control, ft.Text)]
 
-        assert [(text.value, text.max_lines) for text in texts] == [("Bank", 2), ("Paid", 4)]
+        assert [(text.value, text.max_lines) for text in texts] == [("Bank", 1), ("Paid", 4)]
         # Flet's selectable text always occupies max_lines, drawing empty lines in the card.
         assert not any(text.selectable for text in texts)
-
-
-def test_caught_pending_offers_mark_processed_even_with_draft_errors(
-    tmp_path: Path,
-) -> None:
-    store = NotificationStore(tmp_path / "notifications.sqlite")
-    try:
-        store.set_mode("manual")
-        store.set_app_selected("bank.app", True)
-        store.intake(
-            IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid 5 EUR"),
-            now=101,
-            source="manual",
-            evaluate=lambda _: Evaluation(
-                "pending",
-                rule_name="Card purchase",
-                draft={"amount": "5.00", "currency": "EUR", "errors": [["category", "unknown"]]},
-            ),
-        )
-        inbox, _bridge, _review = _inbox(store)
-        inbox.render()
-
-        card = inbox.content.controls[0]
-        assert isinstance(card, ft.Container)
-        texts = [control.value for control in _walk(card) if isinstance(control, ft.Text)]
-        assert any("notification_rule_category" in value for value in texts)
-        assert len(_processed_buttons(card)) == 1
-    finally:
-        store.close()
 
 
 def test_inbox_has_operations_back_action(tmp_path: Path) -> None:
@@ -416,13 +1292,10 @@ def test_inbox_has_operations_back_action(tmp_path: Path) -> None:
         inbox, _bridge, _review = _inbox(store)
         operations = MagicMock()
         inbox.on_operations = operations
-        handler = inbox.operations.on_click
-        assert handler is not None
-        cast(Callable[[ft.Event], object], handler)(
-            ft.Event(name="click", control=inbox.operations)
-        )
+        _click(inbox.operations)
         operations.assert_called_once_with()
-        assert inbox.operations.content == "nav_transactions"
+        assert inbox.operations.icon == ft.Icons.ARROW_BACK
+        assert inbox.operations.tooltip == "nav_transactions"
     finally:
         store.close()
 
@@ -472,8 +1345,7 @@ def test_pending_duplicate_row_opens_sheet_before_review(
         inbox, _bridge, _review = _inbox(store)
         inbox.journal = lambda: journal
         inbox.render()
-        card = inbox.content.controls[0]
-        assert isinstance(card, ft.Container)
+        card = _cards(inbox)[0]
         content = list(_walk(card))
         duplicate_rows = [
             control
@@ -487,16 +1359,19 @@ def test_pending_duplicate_row_opens_sheet_before_review(
             "open",
             opened,
         )
-        _click(_buttons(card, "notification_inbox_review")[0])
+        row = duplicate_rows[0]
+        assert row.ink and row.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
+        assert ft.Icons.CONTENT_COPY in _icons(row) and ft.Icons.CHEVRON_RIGHT in _icons(row)
+        _click(_buttons(card, "notification_inbox_review_short")[0])
         opened.assert_called_once()
-        _click(_processed_buttons(card)[0])
+        _click(_skip_buttons(card)[0])
         assert opened.call_count == 2
         _review.assert_not_called()
         cast(MagicMock, inbox.page).show_dialog.assert_not_called()
         assert store.count(("pending",)) == 1
 
         inbox._duplicate_changed()
-        assert inbox.notice == "notification_inbox_marked_processed"
+        assert _message(_snackbars(inbox)[-1]) == "notification_inbox_marked_processed"
     finally:
         store.close()
 
@@ -630,10 +1505,10 @@ def test_inbox_reports_access_failure_and_stale_skip(tmp_path: Path) -> None:
         asyncio.run(inbox._check(MagicMock()))
         inbox._discard(event.control.data)
         assert inbox.pending_count() == 1
-        assert inbox.status.value == "notification_inbox_changed"
+        assert _banners(inbox) == ["notification_inbox_changed"]
         bridge.active.side_effect = NotificationBridgeError("access_required")
         asyncio.run(inbox._check(MagicMock()))
-        assert inbox.status.value == "notification_inbox_access_error"
+        assert _banners(inbox) == ["notification_inbox_access_error"]
         assert store.last_checked() == 101
     finally:
         store.close()
@@ -655,7 +1530,7 @@ def test_caught_notification_can_be_marked_processed(tmp_path: Path) -> None:
         )
         inbox, _bridge, review = _inbox(store)
 
-        _click(_processed_buttons(inbox.content)[0])
+        _click(_skip_buttons(inbox.content)[0])
 
         assert store.count(("pending",)) == 1
         dialog, discard = _shown_discard_dialog(inbox)
@@ -671,7 +1546,7 @@ def test_caught_notification_can_be_marked_processed(tmp_path: Path) -> None:
 
         assert store.count(("pending",)) == 0
         assert store.count(("skipped",)) == 1
-        assert inbox.notice == "notification_inbox_marked_processed"
+        assert _message(_snackbars(inbox)[-1]) == "notification_inbox_marked_processed"
         review.assert_not_called()
 
 
@@ -688,38 +1563,6 @@ def _incomplete_suggestion(store: NotificationStore, version: str = "v1") -> Non
     )
 
 
-def test_incomplete_suggestion_leads_to_completing_it(tmp_path: Path) -> None:
-    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
-        store.set_mode("manual")
-        store.set_app_selected("bank.app", True)
-        _incomplete_suggestion(store)
-        inbox, _bridge, review = _inbox(store)
-        item = store.items(("pending",))[0]
-        card = inbox.content.controls[0]
-
-        warnings = _needs_input(card)
-        assert len(warnings) == 1
-        warning = warnings[0]
-        assert warning.ink and warning.border_radius == 8
-        assert warning.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
-        texts = [control.value for control in _walk(warning) if isinstance(control, ft.Text)]
-        assert texts == [
-            "notification_inbox_needs_input",
-            "notification_rule_category: notification_rule_error_required",
-        ]
-        primary = _buttons(card, "notification_inbox_complete")
-        assert len(primary) == 1 and isinstance(primary[0], ft.FilledButton)
-        assert not _buttons(card, "notification_inbox_review")
-        quiet = _processed_buttons(card)[0]
-        assert isinstance(quiet, ft.TextButton) and quiet.icon is None
-
-        _click(warning)
-        _click(primary[0])
-
-        assert [call.args[0].id for call in review.call_args_list] == [item.id, item.id]
-        assert store.count(("pending",)) == 1
-
-
 @pytest.mark.parametrize("choice", ["cancel", "review", "discard"])
 def test_marking_incomplete_suggestion_processed_asks_first(tmp_path: Path, choice: str) -> None:
     with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
@@ -731,7 +1574,7 @@ def test_marking_incomplete_suggestion_processed_asks_first(tmp_path: Path, choi
         inbox.render()
         page = cast(MagicMock, inbox.page)
 
-        _click(_processed_buttons(inbox.content)[0])
+        _click(_skip_buttons(inbox.content)[0])
 
         assert store.count(("pending",)) == 1
         dialog, discard = _shown_discard_dialog(inbox)
@@ -766,7 +1609,7 @@ def test_confirming_a_changed_suggestion_keeps_it(tmp_path: Path) -> None:
         store.set_app_selected("bank.app", True)
         _incomplete_suggestion(store)
         inbox, _bridge, _review = _inbox(store)
-        _click(_processed_buttons(inbox.content)[0])
+        _click(_skip_buttons(inbox.content)[0])
         _dialog, discard = _shown_discard_dialog(inbox)
         _incomplete_suggestion(store, "v2")
 
@@ -774,76 +1617,7 @@ def test_confirming_a_changed_suggestion_keeps_it(tmp_path: Path) -> None:
 
         assert store.count(("pending",)) == 1
         assert store.count(("skipped",)) == 0
-        assert inbox.status.value == "notification_inbox_changed"
-
-
-@pytest.mark.parametrize("retained_content", [True, False])
-def test_unprocessed_cards_have_a_labelled_mark_processed_button(
-    tmp_path: Path, retained_content: bool
-) -> None:
-    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
-        store.set_mode("manual")
-        store.set_app_selected("bank.app", True)
-        suggestion = Evaluation(
-            "pending", "Purchase", draft={"amount": "5", "errors": []}, journal_id="a" * 64
-        )
-        for key, posted, evaluation in (
-            ("saving", 100, suggestion),
-            ("suggested", 100, suggestion),
-            ("declined", 100, Evaluation("ignored", "Declined")),
-            ("other", 100, Evaluation("unmatched")),
-            ("other", 101, Evaluation("unmatched")),  # reused key: possible duplicate
-        ):
-            store.intake(
-                IncomingNotification("bank.app", key, posted, f"v{posted}", "Bank", key),
-                now=101,
-                source="manual",
-                evaluate=lambda _, result=evaluation: result,
-            )
-        saving = next(item for item in store.items(("pending",)) if item.key == "saving")
-        store.begin_import(saving.id, journal_id="a" * 64)
-        if not retained_content:
-            store.set_app_selected("bank.app", False)
-            store.set_app_selected("bank.app", True)
-        inbox, _bridge, review = _inbox(store)
-
-        # Samples that lost their text have nothing left to review: already processed.
-        markable = 4 if retained_content else 1
-        assert len(inbox.content.controls) == markable + 1
-        for remaining in range(markable, 0, -1):
-            buttons = _processed_buttons(inbox.content)
-            assert len(buttons) == remaining
-            button = buttons[0]
-            suggested = button.data.status == "pending"
-            assert isinstance(button, ft.TextButton if suggested else ft.OutlinedButton)
-            assert button.icon == (None if suggested else ft.Icons.TASK_ALT)
-            assert button.visible and not button.disabled
-            assert button.on_click == inbox._mark_processed
-            cast(MagicMock, inbox.page).show_dialog.reset_mock()
-
-            _click(button)
-
-            # Only a suggestion has a transaction to lose, so only it asks first.
-            if suggested:
-                _click(_shown_discard_dialog(inbox)[1])
-            else:
-                cast(MagicMock, inbox.page).show_dialog.assert_not_called()
-            assert inbox.tab == "unprocessed"
-            assert inbox.notice == "notification_inbox_marked_processed"
-        assert not _processed_buttons(inbox.content)
-
-        assert [item.key for item in store.items(("saving",))] == ["saving"]
-        assert store.count(("pending", "unmatched", "ignored", "uncertain")) == 0
-        assert store.count(("skipped",)) == markable
-        assert store.count(("cleared",)) == 4 - markable
-        inbox.tab = "processed"
-        inbox.render()
-        assert len(inbox.content.controls) == 4
-        assert not _processed_buttons(inbox.content)
-        for card in inbox.content.controls:
-            assert isinstance(card, ft.Container)
-            assert card.bgcolor == ft.Colors.SURFACE_DIM
-        review.assert_not_called()
+        assert _banners(inbox) == ["notification_inbox_changed"]
 
 
 def test_unprocessed_tab_lists_suggestions_above_newer_samples(tmp_path: Path) -> None:
@@ -877,41 +1651,150 @@ def test_unprocessed_tab_lists_suggestions_above_newer_samples(tmp_path: Path) -
             ]
 
         assert bodies() == ["newer suggestion", "older suggestion", "newer sample", "older sample"]
-        assert inbox.tab_items["unprocessed"].label == "notification_inbox_tab_unprocessed (4)"
-        assert inbox.tab_items["processed"].label == "notification_inbox_tab_processed (1)"
+        assert _tab(inbox, "unprocessed") == ("notification_inbox_tab_unprocessed", "4")
+        assert _tab(inbox, "processed") == ("notification_inbox_tab_processed", "1")
         assert inbox.pending_count() == 2
 
         inbox._select_tab(MagicMock(control=MagicMock(selected_index=1)))
 
         assert inbox.tab == "processed"
-        assert len(inbox.content.controls) == 1
+        assert [card.data.key for card in _cards(inbox)] == ["done"]
+
+
+def _empty(inbox: NotificationInbox) -> tuple[ft.IconData, list[str], ft.Button | None]:
+    """The only control of an empty tab: its icon, title and line, and its next step."""
+    (control,) = inbox.content.controls
+    assert isinstance(control, ft.Container) and _tagged(control, "empty")
+    assert control.on_click is None
+    icon = next(child for child in _walk(control) if isinstance(child, ft.Icon))
+    assert icon.size == 48
+    buttons = [child for child in _walk(control) if isinstance(child, ft.Button)]
+    assert len(buttons) <= 1
+    return cast(ft.IconData, icon.icon), _texts(control), buttons[0] if buttons else None
 
 
 @pytest.mark.parametrize(
-    ("mode", "expected"),
+    ("mode", "apps", "icon", "texts", "button"),
     [
-        ("manual", "notification_inbox_empty_unprocessed"),
-        ("background", "notification_inbox_waiting"),
+        (
+            "manual",
+            True,
+            ft.Icons.DONE_ALL,
+            ["notification_inbox_caught_up", "notification_inbox_empty_unprocessed"],
+            ("notification_inbox_check", "FilledTonalButton", ft.Icons.REFRESH),
+        ),
+        (
+            "background",
+            True,
+            ft.Icons.NOTIFICATIONS_ACTIVE,
+            ["notification_inbox_caught_up", "notification_inbox_waiting"],
+            None,
+        ),
+        (
+            "off",
+            True,
+            ft.Icons.NOTIFICATIONS_OFF,
+            ["notification_inbox_setup_title", "notification_inbox_setup"],
+            ("notification_inbox_settings", "FilledButton", ft.Icons.SETTINGS_OUTLINED),
+        ),
+        (
+            "manual",
+            False,
+            ft.Icons.NOTIFICATIONS_OFF,
+            ["notification_inbox_setup_title", "notification_inbox_setup"],
+            ("notification_inbox_settings", "FilledButton", ft.Icons.SETTINGS_OUTLINED),
+        ),
     ],
 )
-def test_empty_tabs_explain_themselves_and_keep_the_selection(
-    tmp_path: Path, mode: notification_store.Mode, expected: str
+def test_empty_tabs_explain_themselves_and_offer_the_next_step(
+    tmp_path: Path,
+    mode: notification_store.Mode,
+    apps: bool,
+    icon: ft.IconData,
+    texts: list[str],
+    button: tuple[str, str, ft.IconData] | None,
 ) -> None:
     with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
         store.set_mode(mode)
-        inbox, _bridge, _review = _inbox(store)
+        if apps:
+            store.set_app_selected("bank.app", True)
+        inbox, bridge, _review = _inbox(store)
+        bridge.active.return_value = ()
+        settings = MagicMock()
+        inbox.on_settings = settings
 
-        def message() -> object:
-            control = inbox.content.controls[0]
-            assert isinstance(control, ft.Text)
-            return control.value
+        shown, lines, action = _empty(inbox)
 
-        assert message() == expected
+        assert (shown, lines) == (icon, texts)
+        if button is None:
+            assert action is None
+        else:
+            assert action is not None and not action.disabled
+            assert (action.content, type(action).__name__, action.icon) == button
+            if button[0] == "notification_inbox_check":
+                assert action.on_click == inbox._check
+            else:
+                _click(action)
+                settings.assert_called_once_with()
         inbox.tab = "processed"
         inbox.focus_available()
         inbox.render()
         assert inbox.tab == "processed"
-        assert message() == "notification_inbox_empty_processed"
+        assert _empty(inbox) == (
+            ft.Icons.HISTORY,
+            ["notification_inbox_processed_title", "notification_inbox_empty_processed"],
+            None,
+        )
+
+
+@pytest.mark.parametrize("outcome", ["success", "failure"])
+def test_manual_check_shows_progress_until_it_finishes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "unknown", Evaluation("unmatched"))
+        inbox, bridge, _review = _inbox(store)
+        assert not inbox.progress.visible and not inbox.spinner.visible
+        seen: list[str] = []
+
+        def progressing(moment: str) -> None:
+            assert inbox.progress.visible and inbox.progress.value is None
+            assert inbox.spinner.visible and not inbox.check.visible
+            assert inbox.subtitle.value == "notification_inbox_checking"
+            # Cards stay usable while the device is read.
+            assert not _skip_buttons(_cards(inbox)[0])[0].disabled
+            assert not _snackbars(inbox)
+            seen.append(moment)
+
+        async def visible(selected: object) -> tuple[IncomingNotification, ...]:
+            progressing("reading")
+            if outcome == "failure":
+                raise NotificationBridgeError("access_required")
+            return ()
+
+        waits: list[float] = []
+
+        async def wait(seconds: float) -> None:
+            progressing("lingering")
+            waits.append(seconds)
+
+        bridge.active.side_effect = visible
+        monkeypatch.setattr(notification_inbox.asyncio, "sleep", wait)
+        inbox.minimum_check_seconds = 30
+
+        asyncio.run(inbox._check(MagicMock()))
+
+        # Progress outlasts a check that would otherwise only flicker.
+        assert seen == ["reading", "lingering"]
+        assert len(waits) == 1 and 29 < waits[0] <= 30
+        assert not inbox.progress.visible and not inbox.spinner.visible and inbox.check.visible
+        assert bool(_snackbars(inbox)) == (outcome == "success")
+
+
+def test_progress_has_a_visible_minimum_duration_by_default() -> None:
+    parameters = inspect.signature(NotificationInbox).parameters
+    assert parameters["minimum_check_seconds"].default == notification_inbox.MINIMUM_CHECK_SECONDS
+    assert notification_inbox.MINIMUM_CHECK_SECONDS >= 0.5
 
 
 def test_mark_processed_reports_storage_failure_without_removing_candidate(
@@ -934,7 +1817,8 @@ def test_mark_processed_reports_storage_failure_without_removing_candidate(
             store, "skip", MagicMock(side_effect=sqlite3.OperationalError("storage unavailable"))
         )
         inbox._discard(event.control.data)
-        assert inbox.status.value == "notification_inbox_storage_error"
+        assert _banners(inbox) == ["notification_inbox_storage_error"]
+        assert len(_cards(inbox)) == 1
         assert store.count(("pending",)) == 1
     finally:
         store.close()
@@ -955,10 +1839,8 @@ def test_expiry_notice_can_be_acknowledged_without_clearing_new_expiries(
         )
         store.prune(101 + 30 * notification_store.DAY)
         inbox, _bridge, _review = _inbox(store)
-        row = inbox.content.controls[0]
-        assert isinstance(row, ft.Row)
-        button = row.controls[1]
-        assert isinstance(button, ft.TextButton) and button.data == 1
+        button = _banner_buttons(inbox, "notification_inbox_expired")[0]
+        assert button.data == 1
         event = MagicMock()
         event.control = button
         store.intake(
@@ -972,11 +1854,12 @@ def test_expiry_notice_can_be_acknowledged_without_clearing_new_expiries(
         store.prune(101 + 60 * notification_store.DAY)
         inbox._acknowledge_expired(event)
         assert store.expired_count() == 2
-        assert inbox.status.value == "notification_inbox_expired_changed"
-        row = inbox.content.controls[0]
-        assert isinstance(row, ft.Row)
-        button = row.controls[1]
-        assert isinstance(button, ft.TextButton) and button.data == 2
+        assert _banners(inbox) == [
+            "notification_inbox_expired_changed",
+            "notification_inbox_expired",
+        ]
+        button = _banner_buttons(inbox, "notification_inbox_expired")[0]
+        assert button.data == 2
         event.control = button
         monkeypatch.setattr(
             store,
@@ -985,11 +1868,11 @@ def test_expiry_notice_can_be_acknowledged_without_clearing_new_expiries(
         )
         inbox._acknowledge_expired(event)
         assert store.expired_count() == 2
-        assert inbox.status.value == "notification_inbox_storage_error"
+        assert "notification_inbox_storage_error" in _banners(inbox)
         monkeypatch.undo()
         inbox._acknowledge_expired(event)
         assert store.expired_count() == 0
-        assert not any(isinstance(control, ft.Row) for control in inbox.content.controls)
+        assert _banners(inbox) == []
     finally:
         store.close()
 
@@ -1016,28 +1899,16 @@ def test_inbox_shows_notification_time_mapped_fields_and_validation_errors(tmp_p
         inbox, _bridge, _review = _inbox(store)
         inbox.tr = lambda key, **values: f"{key} {values}" if values else key
         inbox.render()
-        card = inbox.content.controls[0]
-        assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
-        text = [control.value for control in _walk(card) if isinstance(control, ft.Text)]
+        text = _texts(_cards(inbox)[0])
         assert "notification_inbox_rule_label" in text
-        assert "notification_inbox_match_caught" in text
         assert "Purchase" in text
-        assert format_epoch_compact(100, "en") in text
+        assert f"{local_moment(100):%H:%M}" in text
         assert "notification_inbox_title_unavailable" not in text
-        assert "Paid 5 EUR" in text
-        assert "notification_rule_amount: 5 EUR" in text
-        assert "notification_rule_currency: EUR" not in text
-        assert any(
-            "notification_rule_error_required" in value for value in text if isinstance(value, str)
-        )
+        assert "Paid 5 EUR" in text and "5.00 EUR" in text
+        assert any("notification_rule_error_required" in value for value in text)
         store.save_rule("new", Rule("New", "bank.app", "ignore", body=Pattern("Paid")))
         inbox.render()
-        card = inbox.content.controls[0]
-        assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
-        assert any(
-            isinstance(control, ft.Text) and control.value == "notification_inbox_stale_rule"
-            for control in card.content.controls
-        )
+        assert "notification_inbox_stale_rule" in _texts(_cards(inbox)[0])
     finally:
         store.close()
 
@@ -1084,7 +1955,7 @@ def test_recent_re_evaluation_requires_preview_and_confirmation(
         assert next(item for item in store.items(("pending",)) if item.key == "pending").draft == {
             "amount": "6"
         }
-        assert inbox.notice == "notification_recent_applied"
+        assert _message(_snackbars(inbox)[-1]) == "notification_recent_applied"
     finally:
         store.close()
 
@@ -1168,7 +2039,7 @@ def test_inbox_shows_large_queues_without_pagination(tmp_path: Path) -> None:
             )
         inbox, _bridge, _review = _inbox(store)
         assert inbox.pending_count() == 21
-        assert len(inbox.content.controls) == 21
+        assert len(_cards(inbox)) == 21
     finally:
         store.close()
 
@@ -1209,7 +2080,7 @@ def test_old_history_checks_only_on_request_and_recovers_one_selected_item(
         asyncio.run(view._confirm(MagicMock()))
         assert store.count(("uncertain",)) == 1
         assert inbox.tab == "unprocessed"
-        assert inbox.notice == "notification_old_recovered"
+        assert _message(_snackbars(inbox)[-1]) == "notification_old_recovered"
         asyncio.run(inbox._old_history(MagicMock()))
         assert len(opened) == 2
         remaining = opened[1]
@@ -1222,7 +2093,7 @@ def test_old_history_checks_only_on_request_and_recovers_one_selected_item(
         asyncio.run(remaining._confirm(MagicMock()))
         assert store.count(("uncertain",)) == 2
         asyncio.run(inbox._old_history(MagicMock()))
-        assert inbox.notice == "notification_old_empty"
+        assert _message(_snackbars(inbox)[-1]) == "notification_old_empty"
     finally:
         store.close()
 
@@ -1260,3 +2131,229 @@ def test_old_history_requires_fresh_source_selection_and_pages_results(tmp_path:
         assert store.count(("uncertain",)) == 0
     finally:
         store.close()
+
+
+def _configured_store(
+    tmp_path: Path, mode: notification_store.Mode = "manual"
+) -> NotificationStore:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    store.set_mode(mode)
+    store.set_app_selected("bank.app", True)
+    return store
+
+
+def test_app_bar_offers_check_and_a_menu_with_the_rare_actions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        inbox, bridge, _review = _inbox(store)
+        settings = MagicMock()
+        inbox.on_settings = settings
+
+        assert inbox.title.value == "notification_inbox_short_title"
+        assert inbox.check.icon == ft.Icons.REFRESH
+        assert inbox.check.tooltip == "notification_inbox_check"
+        assert inbox.check.on_click == inbox._check
+        assert inbox.menu.icon == ft.Icons.MORE_VERT and inbox.menu.tooltip == "nav_more"
+        assert [(item.icon, item.content, item.on_click) for item in inbox.menu.items] == [
+            (ft.Icons.SETTINGS_OUTLINED, "notification_inbox_settings", inbox._settings),
+            (ft.Icons.RESTORE, "notification_old_title", inbox._old_history),
+            (ft.Icons.MANAGE_HISTORY, "notification_recent_title", inbox._re_evaluate),
+        ]
+        assert not any(item.disabled for item in (inbox.check, *inbox.menu.items))
+        _click(inbox.settings)
+        settings.assert_called_once_with()
+
+
+@pytest.mark.parametrize(("mode", "selected"), [("off", True), ("manual", False)])
+def test_app_bar_disables_reading_actions_until_import_is_set_up(
+    tmp_path: Path, mode: notification_store.Mode, selected: bool
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode(mode)
+        if selected:
+            store.set_app_selected("bank.app", True)
+        inbox, _bridge, _review = _inbox(store)
+
+        assert inbox.check.disabled and inbox.old_history.disabled
+        assert not inbox.settings.disabled and not inbox.re_evaluate.disabled
+        assert inbox.subtitle.value == "notification_inbox_not_set_up"
+
+
+def test_app_bar_shows_a_spinner_and_disables_actions_while_busy(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        inbox, bridge, _review = _inbox(store)
+        seen: list[tuple[object, ...]] = []
+
+        async def active(selected: tuple[str, ...]) -> tuple[IncomingNotification, ...]:
+            seen.append(
+                (
+                    inbox.spinner.visible,
+                    inbox.check.visible,
+                    inbox.subtitle.value,
+                    [item.disabled for item in inbox.menu.items],
+                )
+            )
+            return ()
+
+        bridge.active = AsyncMock(side_effect=active)
+        asyncio.run(inbox._check(MagicMock()))
+
+        assert seen == [(True, False, "notification_inbox_checking", [True, True, True])]
+        assert not inbox.spinner.visible and inbox.check.visible
+
+
+@pytest.mark.parametrize(
+    ("age", "key"),
+    [
+        (0, "notification_inbox_checked_today"),
+        (1, "notification_inbox_checked_yesterday"),
+        (9, "notification_inbox_checked_on"),
+    ],
+)
+def test_app_bar_subtitle_tells_when_the_last_check_ran(tmp_path: Path, age: int, key: str) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        inbox, _bridge, _review = _inbox(store)
+        assert inbox.subtitle.value == "notification_inbox_never_checked"
+        checked = 40 * notification_store.DAY
+        store.record_check(checked, store.selected_apps())
+        inbox.now = lambda: checked + age * notification_store.DAY
+        inbox.tr = lambda name, **values: f"{name} {sorted(values)}"
+
+        inbox.render()
+
+        assert inbox.subtitle.value.startswith(f"{key} ")
+
+
+@pytest.mark.parametrize(
+    ("error", "banner_key"),
+    [
+        (NotificationBridgeError("access_required"), "notification_inbox_access_error"),
+        (ValueError("refused"), "notification_inbox_check_error"),
+        (sqlite3.OperationalError("unavailable"), "notification_inbox_check_error"),
+    ],
+)
+def test_failed_check_stays_as_a_banner_with_retry_and_settings(
+    tmp_path: Path, error: Exception, banner_key: str
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        inbox, bridge, _review = _inbox(store)
+        bridge.active.side_effect = error
+
+        asyncio.run(inbox._check(MagicMock()))
+
+        assert _banners(inbox) == [banner_key]
+        assert not _snackbars(inbox)
+        assert inbox.subtitle.value == "notification_inbox_check_failed"
+        settings, retry = _banner_buttons(inbox, banner_key)
+        assert (settings.content, retry.content) == ("nav_settings", "notification_inbox_retry")
+        assert settings.on_click == inbox._settings and retry.on_click == inbox._check
+        bridge.active.side_effect = None
+        bridge.active.return_value = ()
+
+        asyncio.run(inbox._check(MagicMock()))
+
+        assert not _banners(inbox)
+        assert len(_snackbars(inbox)) == 1
+
+
+@pytest.mark.parametrize(
+    ("access", "failed", "banner_key"),
+    [
+        (None, True, "notification_settings_bridge_error"),
+        (None, False, "notification_settings_access_unknown"),
+        (NotificationAccess(False, False), False, "notification_settings_access_required"),
+        (NotificationAccess(True, False), False, "notification_settings_disconnected"),
+        (NotificationAccess(True, True), False, None),
+    ],
+)
+def test_missing_access_is_a_banner_leading_to_settings(
+    tmp_path: Path, access: NotificationAccess | None, failed: bool, banner_key: str | None
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        inbox, _bridge, _review = _inbox(store)
+        inbox.access = lambda: access
+        inbox.access_failed = lambda: failed
+
+        inbox.render()
+
+        assert _banners(inbox) == ([banner_key] if banner_key else [])
+        if banner_key:
+            assert [button.on_click for button in _banner_buttons(inbox, banner_key)] == [
+                inbox._settings
+            ]
+
+
+@pytest.mark.parametrize(
+    ("language", "result", "expected"),
+    [
+        ("en", CheckResult(), "No new notifications."),
+        ("en", CheckResult(recorded=1), "1 new notification imported."),
+        (
+            "en",
+            CheckResult(recorded=2, updated=1, changed=1, duplicates=4, capacity=1),
+            "2 new notifications imported. 2 notifications changed. "
+            "1 notification not added: the review queue is full.",
+        ),
+        ("ru", CheckResult(), "Новых уведомлений нет."),
+        ("ru", CheckResult(recorded=21), "Импортировано 21 новое уведомление."),
+        (
+            "ru",
+            CheckResult(recorded=2, changed=5, capacity=22),
+            "Импортировано 2 новых уведомления. Изменилось 5 уведомлений. "
+            "Не добавлены 22 уведомления: очередь проверки заполнена.",
+        ),
+        (
+            "ru",
+            CheckResult(recorded=11, updated=1),
+            "Импортировано 11 новых уведомлений. Изменилось 1 уведомление.",
+        ),
+        ("uk", CheckResult(duplicates=3, excluded=2), "Нових сповіщень немає."),
+        ("uk", CheckResult(recorded=1), "Імпортовано 1 нове сповіщення."),
+        (
+            "uk",
+            CheckResult(recorded=3, changed=2, capacity=5),
+            "Імпортовано 3 нові сповіщення. Змінилися 2 сповіщення. "
+            "Не додано 5 сповіщень: черга перевірки заповнена.",
+        ),
+        ("uk", CheckResult(recorded=12), "Імпортовано 12 нових сповіщень."),
+        (
+            "uk",
+            CheckResult(changed=1, capacity=1),
+            "Нових сповіщень немає. Змінилося 1 сповіщення. "
+            "Не додано 1 сповіщення: черга перевірки заповнена.",
+        ),
+    ],
+)
+def test_check_summary_is_worded_and_pluralised_in_each_language(
+    language: str, result: CheckResult, expected: str
+) -> None:
+    assert check_summary(language, result) == expected
+
+
+def test_completed_check_reports_its_counts_and_keeps_a_capacity_banner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        store.save_rule("purchase", Rule("Purchase", "bank.app", "suggest", body=Pattern("Paid")))
+        inbox, bridge, _review = _inbox(store)
+        inbox.language = lambda: "en"
+        bridge.active.return_value = (
+            IncomingNotification("bank.app", "first", 100, "v1", "Bank", "Paid"),
+            IncomingNotification("bank.app", "second", 100, "v1", "Bank", "Paid"),
+        )
+        monkeypatch.setattr(notification_store, "MAX_PENDING", 1)
+
+        asyncio.run(inbox._check(MagicMock()))
+
+        assert _message(_snackbars(inbox)[-1]) == (
+            "1 new notification imported. 1 notification not added: the review queue is full."
+        )
+        assert _banners(inbox) == ["notification_inbox_capacity"]
+        assert not _banner_buttons(inbox, "notification_inbox_capacity")
+        bridge.active.return_value = ()
+
+        asyncio.run(inbox._check(MagicMock()))
+
+        assert _message(_snackbars(inbox)[-1]) == "No new notifications."
+        assert not _banners(inbox)

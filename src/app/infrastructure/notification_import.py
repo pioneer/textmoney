@@ -392,14 +392,20 @@ async def check_notifications(
     now: int,
     today: date,
     journal_id: str | None = None,
+    before_intake: Callable[[], None] = lambda: None,
 ) -> CheckResult:
-    """Perform one explicit check; never write to the user's financial journal."""
+    """Perform one explicit check; never write to the user's financial journal.
+
+    `before_intake` runs once the visible notifications are read and before the
+    first one is recorded, so a caller can settle writes it is still holding.
+    """
     if store.mode() == "off":
         raise ValueError("Enable notification checking before checking.")
     selected = store.selected_apps()
     if not selected:
         raise ValueError("Select at least one source app before checking.")
     notifications = await bridge.active(selected)
+    before_intake()
     rules = {app_id: tuple(entry.rule for entry in store.rules(app_id)) for app_id in selected}
 
     def evaluate(item: IncomingNotification) -> Evaluation:

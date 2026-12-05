@@ -786,21 +786,22 @@ class FinanceView(ft.Row):
             padding=0,
             elevation=0,
         )
+        self.screen_header = ft.Container(
+            padding=ft.Padding.symmetric(horizontal=20, vertical=16),
+            content=ft.Row(
+                [
+                    self.navigation_back,
+                    self.navigation_forward,
+                    self.header_titles,
+                ],
+            ),
+        )
         self.body = ft.Column(
             expand=True,
             spacing=0,
             scroll=ft.ScrollMode.AUTO,
             controls=[
-                ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=20, vertical=16),
-                    content=ft.Row(
-                        [
-                            self.navigation_back,
-                            self.navigation_forward,
-                            self.header_titles,
-                        ],
-                    ),
-                ),
+                self.screen_header,
                 ft.Container(
                     padding=ft.Padding.symmetric(horizontal=20, vertical=8),
                     content=ft.Column(
@@ -1405,17 +1406,11 @@ class FinanceView(ft.Row):
             self.transactions_screen.controls.insert(
                 0, action_toolbar(self.notification_import_button)
             )
-        if (
-            self.notification_available
-            and self.notification_inbox_open
-            and self.notification_inbox is not None
-        ):
-            self.notification_inbox.render()
-            # Leave room to scroll the last card clear of the floating add button.
-            self.transactions_screen.controls = [
-                self.notification_inbox.control,
-                ft.Container(height=96),
-            ]
+        inbox = self._open_inbox()
+        if inbox is not None:
+            inbox.render()
+            self.transactions_screen.controls = [inbox.control]
+        self.transactions_screen.expand = inbox is not None
         self.accounts_panel_content.controls = [
             action_toolbar(self.account_save),
             self.account_list,
@@ -1558,6 +1553,15 @@ class FinanceView(ft.Row):
         }
         self.screen_host.content = screens[self.current_screen]
 
+    def _open_inbox(self) -> NotificationInbox | None:
+        """The notification inbox, while it stands in for the Transactions screen."""
+        if self.notification_available and self.notification_inbox_open:
+            return self.notification_inbox
+        return None
+
+    def _inbox_shown(self) -> bool:
+        return self.current_screen == "transactions" and self._open_inbox() is not None
+
     def _selected_index(self) -> int | None:
         if self.screen_class != ScreenClass.COMPACT:
             return RAIL_DESTINATIONS.index(self.current_screen)
@@ -1632,6 +1636,13 @@ class FinanceView(ft.Row):
         self.home_budgets.sync()
         self._build_home_layout()
         self._update_transaction_separators()
+        # The inbox has its own app bar and scrolling list, which need the whole height.
+        inbox_shown = self._inbox_shown()
+        self.screen_header.visible = not inbox_shown
+        self.body.scroll = None if inbox_shown else ft.ScrollMode.AUTO
+        frame = self.body.controls[-1]
+        assert isinstance(frame, ft.Container)
+        frame.padding = self._screen_padding()
         self.screen_host.padding = (
             ft.Padding.only(bottom=96)
             if (self.current_screen in {"home", "budgets"} or secondary)
@@ -1642,7 +1653,9 @@ class FinanceView(ft.Row):
             self.fab_label.value = self.tr("add_transaction")
             self._set_fab_ready(bool(self.journal and self.journal.ready))
             self.page.floating_action_button = (
-                None if self.screen_class == ScreenClass.COMPACT and secondary else self.fab
+                None
+                if inbox_shown or (self.screen_class == ScreenClass.COMPACT and secondary)
+                else self.fab
             )
 
     def _build_home_layout(self) -> None:
@@ -4053,6 +4066,15 @@ class FinanceView(ft.Row):
         await self._initialize_notifications()
 
     def _notification_lifecycle_changed(self, event: ft.AppLifecycleStateChangeEvent) -> None:
+        if event.state in {
+            ft.AppLifecycleState.HIDE,
+            ft.AppLifecycleState.PAUSE,
+            ft.AppLifecycleState.DETACH,
+        }:
+            # A suspended app may never see the Undo snackbar close.
+            if self.notification_inbox is not None:
+                self.notification_inbox.leave()
+            return
         if (
             event.state != ft.AppLifecycleState.RESUME
             or not self.notification_available
@@ -8479,10 +8501,15 @@ class FinanceView(ft.Row):
         assert isinstance(screen, str)
         self._navigate(screen)
 
+    def _screen_padding(self) -> ft.Padding:
+        if self._inbox_shown():
+            return ft.Padding.symmetric(horizontal=12)
+        return ft.Padding.symmetric(horizontal=20, vertical=12)
+
     def _screen_frame(self) -> ft.Container:
         return ft.Container(
             expand=True,
-            padding=ft.Padding.symmetric(horizontal=20, vertical=12),
+            padding=self._screen_padding(),
             content=self.screen_host,
         )
 
@@ -8505,6 +8532,8 @@ class FinanceView(ft.Row):
                 self.page.run_task(self.notification_settings.load)
         if self.page:
             self.page.update()
+        if self.notification_inbox is not None and not self._inbox_shown():
+            self.notification_inbox.leave()
 
     @property
     def screen_history(self) -> list[str]:
@@ -8570,6 +8599,9 @@ class FinanceView(ft.Row):
             self.page.run_task(self._scroll_to_top)
 
     async def _scroll_to_top(self) -> None:
+        # The inbox replaces the shared scroll view with its own list.
+        if self._inbox_shown():
+            return
         try:
             await self.body.scroll_to(offset=0, duration=0)
         except Exception as exc:

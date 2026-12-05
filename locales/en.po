@@ -3185,9 +3185,6 @@ msgstr "Recent notifications re-evaluated. Review any new suggestions before sav
 msgid "ui.notification_inbox_status_pending"
 msgstr "Ready for review"
 
-msgid "ui.notification_inbox_match_caught"
-msgstr "Matched by rule"
-
 msgid "ui.notification_inbox_rule_label"
 msgstr "Rule:"
 
@@ -3218,17 +3215,11 @@ msgstr "Captured content cleared"
 msgid "ui.notification_inbox_review"
 msgstr "Review transaction"
 
-msgid "ui.notification_inbox_mark_processed"
-msgstr "Mark as processed"
-
 msgid "ui.notification_inbox_marked_processed"
 msgstr "The notification was marked as processed."
 
 msgid "ui.notification_inbox_complete"
 msgstr "Complete transaction"
-
-msgid "ui.notification_inbox_needs_input"
-msgstr "Complete before saving"
 
 msgid "ui.notification_discard_title"
 msgstr "Don't save this transaction?"
@@ -3251,9 +3242,6 @@ msgstr "The captured notification text and draft will be erased. This cannot be 
 msgid "ui.notification_discard_confirm"
 msgstr "Mark without saving"
 
-msgid "ui.notification_inbox_recover"
-msgstr "Review save outcome"
-
 msgid "ui.notification_inbox_rule"
 msgstr "Create rule"
 
@@ -3262,9 +3250,6 @@ msgstr "Edit matching rule"
 
 msgid "ui.notification_inbox_capacity"
 msgstr "Too many suggestions await review. Review or skip some before checking again."
-
-msgid "ui.notification_inbox_checked"
-msgstr "Notification check complete."
 
 msgid "ui.notification_inbox_access_error"
 msgstr "Could not read notifications. Check Android access and listener status in import settings."
@@ -3487,3 +3472,126 @@ msgstr "Rules changed. Test again before saving this draft."
 
 msgid "ui.notification_rule_save_failed"
 msgstr "Could not save this rule. Your edits are still here."
+
+msgid "ui.notification_inbox_short_title"
+msgstr "Notifications"
+
+msgid "ui.notification_inbox_checking"
+msgstr "Checking notifications…"
+
+msgid "ui.notification_inbox_checked_today"
+msgstr "Checked today {time}"
+
+msgid "ui.notification_inbox_checked_yesterday"
+msgstr "Checked yesterday {time}"
+
+msgid "ui.notification_inbox_checked_on"
+msgstr "Checked {date} {time}"
+
+msgid "ui.notification_inbox_never_checked"
+msgstr "Not checked yet"
+
+msgid "ui.notification_inbox_check_failed"
+msgstr "Last check failed"
+
+msgid "ui.notification_inbox_not_set_up"
+msgstr "Not set up"
+
+msgid "ui.notification_inbox_background_on"
+msgstr "Background checking on"
+
+msgid "ui.notification_inbox_section_attention"
+msgstr "Needs attention"
+
+msgid "ui.notification_inbox_section_suggested"
+msgstr "Suggested transactions"
+
+msgid "ui.notification_inbox_section_ignored"
+msgstr "Ignored by rules"
+
+msgid "ui.notification_inbox_accept"
+msgstr "Accept"
+
+msgid "ui.notification_inbox_accept_all"
+msgstr "Accept all ({count})"
+
+msgid "ui.notification_inbox_skip"
+msgstr "Skip"
+
+msgid "ui.notification_inbox_review_short"
+msgstr "Review"
+
+msgid "ui.notification_inbox_complete_short"
+msgstr "Complete"
+
+msgid "ui.notification_inbox_recover_short"
+msgstr "Review save"
+
+msgid "ui.notification_inbox_ai_short"
+msgstr "Draft rule with AI"
+
+msgid "ui.notification_inbox_accepted"
+msgstr "Accepted · moved to Processed"
+
+msgid "ui.notification_inbox_skipped"
+msgstr "Skipped · moved to Processed"
+
+msgid "ui.notification_inbox_undo"
+msgstr "Undo"
+
+msgid "ui.notification_inbox_retry"
+msgstr "Retry"
+
+msgid "ui.notification_inbox_caught_up"
+msgstr "All caught up"
+
+msgid "ui.notification_inbox_setup_title"
+msgstr "Import is not set up"
+
+msgid "ui.notification_inbox_processed_title"
+msgstr "Nothing processed yet"
+
+msgid "ui.notification_inbox_not_selected"
+msgstr "Source app is not selected for import"
+
+msgid "ui.notification_inbox_uncertain"
+msgstr "Possible duplicate notification"
+
+msgid "ui.notification_inbox_booked"
+msgstr "Booked {date}"
+
+msgid "ui.notification_inbox_today"
+msgstr "Today"
+
+msgid "ui.notification_inbox_yesterday"
+msgstr "Yesterday"
+
+msgid "ui.notification_inbox_yesterday_at"
+msgstr "Yesterday {time}"
+
+msgid "ui.notification_inbox_no_new"
+msgstr "No new notifications."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_accepted_count"
+msgid_plural "ui.notification_inbox_accepted_count.plural"
+msgstr[0] "{count} notification accepted"
+msgstr[1] "{count} notifications accepted"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_new_count"
+msgid_plural "ui.notification_inbox_new_count.plural"
+msgstr[0] "{count} new notification imported."
+msgstr[1] "{count} new notifications imported."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_changed_count"
+msgid_plural "ui.notification_inbox_changed_count.plural"
+msgstr[0] "{count} notification changed."
+msgstr[1] "{count} notifications changed."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_capacity_count"
+msgid_plural "ui.notification_inbox_capacity_count.plural"
+msgstr[0] "{count} notification not added: the review queue is full."
+msgstr[1] "{count} notifications not added: the review queue is full."

@@ -45,7 +45,9 @@ src/app/infrastructure/notifications_android.py validated Android notification b
 src/app/infrastructure/notification_import.py manual checks and guarded reviewed journal saves
 src/app/ui/notification_rules.py named-rule editor and sample testing
 src/app/ui/notification_settings.py source and rule settings panel
-src/app/ui/notification_inbox.py two-tab notification review queue
+src/app/ui/notification_inbox.py two-tab notification review queue and its actions
+src/app/ui/notification_cards.py triage sections, notification cards and processed rows
+src/app/ui/notification_feedback.py inbox banners, empty states, results and undoable writes
 src/app/ui/notification_marks.py review-form error states and remaining-field summary
 src/app/ui/notification_old_history.py explicit old-notification recovery
 src/app/ui/notification_recovery.py uncertain-save review
@@ -440,26 +442,46 @@ access needs attention. **Open Transactions** leads to the screen where users
 open the import inbox and check notifications. The inbox connects to the rule
 editor, optional AI consent and reviewed journal saves.
 
-The inbox has two tabs. **Not processed** lists suggestions awaiting review and
-unresolved saves first, then unmatched, ignored and possible-duplicate
-notifications, each group newest first. The navigation badge counts only the
-first group. An item moves to **Processed** after a verified import, or when the
-user chooses **Mark as processed** or confirms it is already entered. A
-suggestion left unreviewed for 30 days also expires into Processed, and clearing
-captured content moves pending suggestions there. Every Not processed card except
-an unresolved save offers **Mark as processed**, which erases that item's
-captured text and draft and writes nothing to the journal. Otherwise, unmatched,
-ignored and possible-duplicate notifications stay there so rules or a manual
-review can still use them. Pruning removes their text after seven days, or beyond
-the 200 newest samples, and their record after 90 days. A sample left without
-text, including by deselecting its app or clearing captured content, moves to
-Processed. A notification that arrives with neither a title nor a body, such as
-the summary Android adds over bundled notifications, is not recorded.
+The inbox has its own fixed app bar and tabs above the only scrolling list;
+while it is open the shared page header and the add-operation button are hidden,
+and wide screens keep the same column, centred. The app bar returns to
+Transactions, states when notifications were last checked, runs **Check now** and
+holds settings, old-notification recovery and re-evaluation in its menu.
 
-Suggestion cards lead with reviewing the transaction and list any fields still to
-complete in a tappable warning. Marking a suggestion processed first asks for
+The inbox has two tabs. **Not processed** groups notifications in triage order,
+each group newest first: unresolved saves, suggested transactions, those ignored
+by a rule, and those no rule decided (unmatched and possible duplicates). The
+navigation badge counts only the first two. An item moves to **Processed** after
+a verified import, or when the user accepts or skips it or confirms it is already
+entered. A suggestion left unreviewed for 30 days also expires into Processed,
+and clearing captured content moves pending suggestions there. Processed rows are
+read-only records grouped by the day the notification was posted. Otherwise,
+unmatched, ignored and possible-duplicate notifications stay unprocessed so rules
+or a manual review can still use them. Pruning removes their text after seven
+days, or beyond the 200 newest samples, and their record after 90 days. A sample
+left without text, including by deselecting its app or clearing captured content,
+moves to Processed. A notification that arrives with neither a title nor a body,
+such as the summary Android adds over bundled notifications, is not recorded.
+
+Cards are not tappable; every action is a labelled control. A suggestion leads
+with its signed amount, lists any fields still to complete inline and offers
+**Review** or **Complete** beside **Skip**. Skipping a suggestion asks for
 confirmation and offers review instead; with a possible journal duplicate it
-opens the duplicate choices. Other notifications are marked in one tap.
+opens the duplicate choices. A notification ignored by a rule offers **Accept**,
+and two or more offer **Accept all**. Undecided ones offer **Create rule** and
+**Skip**. Accepting and skipping both erase the item's captured text and write
+nothing to the journal, so they wait behind a five-second **Undo**: the cards
+leave at once, and the queue is written only when the snackbar closes. Showing
+another snackbar, leaving the inbox, pausing the app or recording the results of
+a check writes what is waiting first. Undo never writes, and an app that ends
+before the write leaves the items unprocessed. A write refused because the
+notification changed, or failed in storage, returns its card with the reason.
+
+Brief results appear in a snackbar. Conditions that need attention, such as
+missing notification access, a failed check, queue capacity or expired
+suggestions, stay as banners with their actions. A manual check shows progress
+for at least a moment and then reports how many notifications are new, changed or
+left out for lack of space.
 
 The review form marks each field the journal would refuse with an error and a
 short instruction, summarises them above the form, and updates both as the

@@ -659,7 +659,8 @@ def test_readonly_transaction_opens_details_instead_of_hiding_its_postings(
         assert code.value == view.tr("transaction_code", identifier=event.control.data)
         assert code.selectable and code.size == 12
         assert "Wallet: −10.00 UAH" in texts(dialog.content)
-        assert any("Equity:Opening-Balances" in text for text in texts(dialog.content))
+        assert any(text.startswith("Opening-Balances:") for text in texts(dialog.content))
+        assert not any("Equity:Opening-Balances" in text for text in texts(dialog.content))
         assert len(dialog.actions) == 1
         assert view.journal.source == original
 

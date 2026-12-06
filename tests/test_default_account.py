@@ -172,12 +172,14 @@ def test_default_does_not_replace_account_in_existing_transaction(
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("show_codes", [True, False])
 @pytest.mark.parametrize("identifier", ["Assets:Missing", "Assets:Hidden", "Assets:Unlabeled"])
 def test_unavailable_default_has_notice_and_no_fallback_to_another_account(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, identifier: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, identifier: str, show_codes: bool
 ) -> None:
     async def scenario() -> None:
         view, page, _ = await setup(tmp_path, monkeypatch)
+        view.show_codes = show_codes
         view.default_account_id = identifier
         view.default_account_journal = None
         view._refresh()
@@ -188,7 +190,10 @@ def test_unavailable_default_has_notice_and_no_fallback_to_another_account(
         if identifier == "Assets:Hidden":
             assert view.default_account.options[-1].text == "Hidden account (USD) (unavailable)"
         else:
-            assert view.default_account.options[-1].text == f"{identifier} (unavailable)"
+            shown = identifier.rsplit(":", 1)[-1]
+            assert view.default_account.options[-1].text == (
+                f"{shown} ({identifier}) (unavailable)" if show_codes else f"{shown} (unavailable)"
+            )
         view._new_transaction(MagicMock())
         assert transaction_form(page.show_dialog.call_args.args[0]).account.value is None
         view.default_account.value = ""

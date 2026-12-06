@@ -202,6 +202,27 @@ msgstr "Посмотреть операции"
 msgid "ui.home_view_accounts"
 msgstr "Посмотреть счета"
 
+msgid "ui.show_codes_setting"
+msgstr "Показывать коды счетов и категорий"
+
+msgid "ui.show_codes_help"
+msgstr "Показывает служебные коды рядом с названиями в списках, выборе и правилах. При создании и редактировании счёта или категории код виден всегда. Настройка сохраняется вместе с папкой журнала."
+
+msgid "ui.root_assets"
+msgstr "Активы"
+
+msgid "ui.root_liabilities"
+msgstr "Обязательства"
+
+msgid "ui.root_equity"
+msgstr "Капитал"
+
+msgid "ui.root_income"
+msgstr "Доходы"
+
+msgid "ui.root_expenses"
+msgstr "Расходы"
+
 msgid "ui.home_budgets_show"
 msgstr "Показывать бюджеты на главной"
 

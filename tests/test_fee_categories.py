@@ -245,11 +245,13 @@ def test_inline_fee_category_explains_when_all_permitted_branches_are_inactive(
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("show_codes", [True, False])
 def test_fee_selector_disambiguates_duplicate_names_without_exposing_checklist_codes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, show_codes: bool
 ) -> None:
     async def scenario() -> None:
         view, _, journal = await setup(tmp_path, monkeypatch, restricted=False)
+        view.show_codes = show_codes
         await journal.create_category("Fees:Card-Other", "Card")
         view.fee_branches_draft = (BRANCH,)
         view._render_fee_settings()
@@ -259,10 +261,11 @@ def test_fee_selector_disambiguates_duplicate_names_without_exposing_checklist_c
             for option in view.default_fee.options
             if option.key in {"Expenses:Fees:Card", "Expenses:Fees:Card-Other"}
         ]
-        assert [option.text for option in duplicates] == [
-            "  Card (Expenses:Fees:Card)",
-            "  Card (Expenses:Fees:Card-Other)",
-        ]
+        assert [option.text for option in duplicates] == (
+            ["  Card (Expenses:Fees:Card)", "  Card (Expenses:Fees:Card-Other)"]
+            if show_codes
+            else ["  Card (#1)", "  Card (#2)"]
+        )
         for option in duplicates:
             label = category_content(option).content
             assert isinstance(label, ft.Text) and label.spans
@@ -278,24 +281,30 @@ def test_fee_selector_disambiguates_duplicate_names_without_exposing_checklist_c
     asyncio.run(scenario())
 
 
-def test_unavailable_fee_choice_uses_name_when_known_and_code_only_when_missing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("show_codes", [True, False])
+def test_unavailable_fee_choice_uses_name_when_known_and_code_only_when_enabled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, show_codes: bool
 ) -> None:
     async def scenario() -> None:
         view, _, journal = await setup(tmp_path, monkeypatch, restricted=False)
+        view.show_codes = show_codes
         await journal.create_category("Old-Fee", "Old fee")
         await journal.edit_category("Expenses:Old-Fee", "Old fee", False, journal.source)
         view.fee_branches_draft = ("Expenses",)
         view.default_fee.value = "Expenses:Old-Fee"
         view._render_fee_settings()
         option = next(item for item in view.default_fee.options if item.key == "Expenses:Old-Fee")
-        assert option.text == "Old fee (unavailable)"
+        assert option.text == (
+            "Old fee (unavailable) (Expenses:Old-Fee)" if show_codes else "Old fee (unavailable)"
+        )
         assert option.content is not None
 
         view.default_fee.value = "Expenses:Missing"
         view._render_fee_settings()
         option = next(item for item in view.default_fee.options if item.key == "Expenses:Missing")
-        assert option.text == "Expenses:Missing (unavailable)"
+        assert option.text == (
+            "Missing (Expenses:Missing) (unavailable)" if show_codes else "Missing (unavailable)"
+        )
 
     asyncio.run(scenario())
 

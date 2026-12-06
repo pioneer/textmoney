@@ -13,6 +13,7 @@ from app.infrastructure.notification_store import (
     QueueItem,
 )
 from app.localization import format_date_compact
+from app.ui.entity_labels import entity_display_name
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +63,7 @@ class NotificationDuplicateSheet:
         ]
         for match in self.matches:
             transaction = match.transaction
-            account = self.account_names.get(match.account, match.account)
+            account = entity_display_name(match.account, self.account_names.get(match.account, ""))
             occurred = format_date_compact(transaction.date, self.language())
             clock = (
                 match.transaction_time.strftime("%H:%M")

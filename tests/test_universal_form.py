@@ -78,8 +78,8 @@ def test_transaction_selectors_hide_unique_codes_and_disambiguate_duplicate_name
 
         assert [(option.key, option.text) for option in form.account.options] == [
             ("Assets:Bank", "Bank (UAH)"),
-            ("Assets:Cash", "Cash (UAH) (Assets:Cash)"),
-            ("Assets:Cash-Other", "Cash (UAH) (Assets:Cash-Other)"),
+            ("Assets:Cash", "Cash (UAH) (#1)"),
+            ("Assets:Cash-Other", "Cash (UAH) (#2)"),
             ("Assets:Dollar", "Dollar (USD)"),
         ]
         cash_options = [
@@ -100,8 +100,8 @@ def test_transaction_selectors_hide_unique_codes_and_disambiguate_duplicate_name
             if option.key in {"Expenses:Food", "Expenses:Food-Other"}
         ]
         assert [(option.key, option.text) for option in food_options] == [
-            ("Expenses:Food", "Food (Expenses:Food)"),
-            ("Expenses:Food-Other", "Food (Expenses:Food-Other)"),
+            ("Expenses:Food", "Food (#1)"),
+            ("Expenses:Food-Other", "Food (#2)"),
         ]
         for option in food_options:
             content = category_content(option)
@@ -114,6 +114,52 @@ def test_transaction_selectors_hide_unique_codes_and_disambiguate_duplicate_name
         assert unique.text == "Travel"
         content = category_content(unique).content
         assert isinstance(content, ft.Text) and not content.spans
+
+    asyncio.run(scenario())
+
+
+def test_transaction_selectors_show_every_code_when_enabled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        journal = await seeded(tmp_path)
+        await journal.create_account("Cash-Other", "Cash", "UAH")
+        await journal.create_category("Travel", "Travel")
+        view, page = ui(journal, monkeypatch)
+        view.show_codes = True
+        view._new_transaction(MagicMock())
+        form = transaction_form(page.show_dialog.call_args.args[0])
+
+        assert [(option.key, option.text) for option in form.account.options] == [
+            ("Assets:Bank", "Bank (UAH) (Assets:Bank)"),
+            ("Assets:Cash", "Cash (UAH) (Assets:Cash)"),
+            ("Assets:Cash-Other", "Cash (UAH) (Assets:Cash-Other)"),
+            ("Assets:Dollar", "Dollar (USD) (Assets:Dollar)"),
+        ]
+        travel = next(option for option in form.category.options if option.key == "Expenses:Travel")
+        assert travel.text == "Travel (Expenses:Travel)"
+
+    asyncio.run(scenario())
+
+
+def test_transaction_selectors_tell_same_named_accounts_apart_by_hierarchy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        journal = await seeded(tmp_path)
+        await journal.create_account("Wallet:Card", "Card", "UAH")
+        await journal.create_account("Bank:Card", "Card", "UAH")
+        view, page = ui(journal, monkeypatch)
+        view._new_transaction(MagicMock())
+        form = transaction_form(page.show_dialog.call_args.args[0])
+
+        card = [
+            option.text or ""
+            for option in form.account.options
+            if (option.key or "").endswith(":Card")
+        ]
+        assert card == ["Card (UAH) (Bank)", "Card (UAH) (Wallet)"]
+        assert not any(":" in (option.text or "") for option in form.account.options)
 
     asyncio.run(scenario())
 

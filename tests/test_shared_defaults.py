@@ -459,3 +459,84 @@ def test_change_during_review_refuses_stale_acknowledgement(
         assert view.default_account.value == "Assets:Bank" and view.journal and view.journal.ready
 
     asyncio.run(scenario())
+
+
+def test_show_codes_is_a_shared_boolean_independent_of_other_groups(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        a, b = store_at(tmp_path), store_at(tmp_path)
+        await a.save("show_codes", True, ())
+        await b.load()
+        assert b.values == {"show_codes": True}
+        await b.save("account", "Assets:Cash", ())
+        await b.save("show_codes", False, b.heads["show_codes"])
+        await a.load()
+        assert a.values == {"show_codes": False, "account": "Assets:Cash"}
+        assert not (tmp_path / FILENAME).exists()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("value", ["yes", 1, None, [True]])
+def test_invalid_show_codes_records_are_refused(tmp_path: Path, value: object) -> None:
+    async def scenario() -> None:
+        name, data = record({"show_codes": {"parents": [], "value": value}})
+        directory = tmp_path / "textmoney-settings"
+        directory.mkdir()
+        (directory / name).write_bytes(data)
+        with pytest.raises(SharedDefaultsError, match="shared_settings_invalid"):
+            await store_at(tmp_path).load()
+
+    asyncio.run(scenario())
+
+
+def test_show_codes_switch_publishes_for_other_devices_and_reverts_on_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        (tmp_path / FILENAME).write_text(SOURCE)
+        view, _ = await view_at(tmp_path, monkeypatch)
+        assert view.show_codes is False and view.show_codes_toggle.value is False
+        view.show_codes_toggle.value = True
+        await view._show_codes_changed(MagicMock(control=view.show_codes_toggle))
+        assert view.show_codes is True and view.error_message is None
+        other, _ = await view_at(tmp_path, monkeypatch)
+        assert other.show_codes is True and other.show_codes_toggle.value is True
+
+        other.show_codes_toggle.value = False
+        await other._show_codes_changed(MagicMock(control=other.show_codes_toggle))
+        view.next_icon_poll = 0
+        await view._poll_journal()
+        assert view.show_codes is False and view.show_codes_toggle.value is False
+        assert (tmp_path / FILENAME).read_text() == SOURCE
+
+        async def refuse(*_args: object) -> None:
+            raise OSError("synthetic failure")
+
+        assert view.shared_defaults is not None
+        monkeypatch.setattr(view.shared_defaults.files, "create_record", refuse)
+        view.show_codes_toggle.value = True
+        await view._show_codes_changed(MagicMock(control=view.show_codes_toggle))
+        assert view.show_codes is False and view.show_codes_toggle.value is False
+        assert view.error_message == "shared_settings_write_uncertain"
+
+    asyncio.run(scenario())
+
+
+def test_conflicting_show_codes_stay_hidden_until_the_user_chooses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        (tmp_path / FILENAME).write_text(SOURCE)
+        directory = tmp_path / "textmoney-settings"
+        directory.mkdir()
+        for value in (True, False):
+            name, data = record({"show_codes": {"parents": [], "value": value}})
+            (directory / name).write_bytes(data)
+        view, _ = await view_at(tmp_path, monkeypatch)
+        assert view.show_codes is False
+        view.show_codes_toggle.value = True
+        await view._show_codes_changed(MagicMock(control=view.show_codes_toggle))
+        assert view.show_codes is True
+        assert view.shared_defaults is not None and not view.shared_defaults.conflicts
+
+    asyncio.run(scenario())

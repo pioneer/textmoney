@@ -117,6 +117,27 @@ msgstr "View transactions"
 msgid "ui.home_view_accounts"
 msgstr "View accounts"
 
+msgid "ui.show_codes_setting"
+msgstr "Show account and category codes"
+
+msgid "ui.show_codes_help"
+msgstr "Shows the internal codes next to names in lists, selectors and rule choices. Creating and editing an account or category always shows its code. The setting is saved with the journal folder."
+
+msgid "ui.root_assets"
+msgstr "Assets"
+
+msgid "ui.root_liabilities"
+msgstr "Liabilities"
+
+msgid "ui.root_equity"
+msgstr "Equity"
+
+msgid "ui.root_income"
+msgstr "Income"
+
+msgid "ui.root_expenses"
+msgstr "Expenses"
+
 msgid "ui.home_budgets_show"
 msgstr "Show budgets on Home"
 

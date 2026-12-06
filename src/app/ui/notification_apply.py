@@ -16,6 +16,7 @@ from app.infrastructure.notification_store import (
 )
 from app.localization import format_date_compact
 from app.ui.dialogs import EditorDialog, show_dialog
+from app.ui.entity_labels import entity_display_name
 from app.ui.notification_rules import describe_draft_errors
 
 logger = logging.getLogger(__name__)
@@ -58,9 +59,11 @@ class NotificationRuleApplication:
         current_fields: Mapping[str, str | None] | None,
         on_applied: Callable[[int, str], None],
         language: Callable[[], str] = lambda: "en",
+        show_codes: Callable[[], bool] = lambda: False,
     ) -> None:
         self.page = page
         self.tr = translate
+        self.show_codes = show_codes
         self.store = store
         self.on_applied = on_applied
         self.language = language
@@ -218,8 +221,8 @@ class NotificationRuleApplication:
             identifier = values.get(field)
             if not identifier:
                 return None
-            name = names.get(identifier)
-            return f"{name} ({identifier})" if name and name != identifier else identifier
+            display = entity_display_name(identifier, names.get(identifier, ""))
+            return f"{display} ({identifier})" if self.show_codes() else display
 
         rows: list[str] = []
         kind = values.get("kind")

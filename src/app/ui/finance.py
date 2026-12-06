@@ -5,7 +5,7 @@ import re
 import sqlite3
 import time
 from collections import Counter, defaultdict
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from concurrent.futures import Future
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
@@ -112,7 +112,12 @@ from app.ui.ai_settings import AISettingsPanel
 from app.ui.budgets import BudgetView
 from app.ui.datetime_fields import DateTimeFields
 from app.ui.dialogs import EditorDialog, deletion_title, show_dialog
-from app.ui.entity_labels import ambiguous_identifiers, entity_display_name
+from app.ui.entity_labels import (
+    ambiguous_identifiers,
+    choice_suffixes,
+    entity_display_name,
+    ledger_names,
+)
 from app.ui.home_budgets import HomeBudgets, home_heading
 from app.ui.icon_samples import IconReference
 from app.ui.icons import (
@@ -343,6 +348,7 @@ class FinanceView(ft.Row):
         self.timezone_name = "system"
         self.auto_backup_cleanup = True
         self.show_home_budgets = True
+        self.show_codes = False
         self.default_account_id: str | None = None
         self.default_account_original: str | None = None
         self.shared_defaults: SharedDefaults | None = None
@@ -424,6 +430,11 @@ class FinanceView(ft.Row):
         self.home_budgets_toggle = ft.Switch(
             label=self.home_budgets_label, value=True, on_change=self._home_budgets_changed
         )
+        self.show_codes_label = ft.Text()
+        self.show_codes_toggle = ft.Switch(
+            label=self.show_codes_label, value=False, on_change=self._show_codes_changed
+        )
+        self.show_codes_help = ft.Text(size=12)
         self.backup_clean_button = ft.Button(on_click=self._preview_backup_cleanup)
         self.default_fee_source = ""
         self.default_fee_original: str | None = None
@@ -1495,6 +1506,8 @@ class FinanceView(ft.Row):
                         ft.Text(self.tr("shared_settings_help"), size=12),
                         self.shared_details,
                         self.shared_review,
+                        self.show_codes_toggle,
+                        self.show_codes_help,
                         settings_field(ft.Row([self.default_account])),
                         ft.Text(self.tr("default_account_help"), size=12),
                         action_toolbar(self.default_account_save),
@@ -1549,6 +1562,10 @@ class FinanceView(ft.Row):
         self.backup_cleanup.value = self.auto_backup_cleanup
         self.home_budgets_label.value = self.tr("home_budgets_show")
         self.home_budgets_toggle.value = self.show_home_budgets
+        self.show_codes_label.value = self.tr("show_codes_setting")
+        self.show_codes_help.value = self.tr("show_codes_help")
+        self.show_codes_toggle.value = self.show_codes
+        self.show_codes_toggle.disabled = not folder_ready
         self.backup_clean_button.content = self.tr("backups_clean")
         self.backup_clean_button.disabled = not folder_ready
         screens = {
@@ -1746,6 +1763,7 @@ class FinanceView(ft.Row):
             self.icon_revision,
             self.default_account_id,
             self.fee_preferences,
+            self.show_codes,
         )
 
     def _refresh(self) -> None:
@@ -2429,6 +2447,8 @@ class FinanceView(ft.Row):
             labels: list[ft.Control] = [
                 ft.Text(title, size=14, weight=ft.FontWeight.W_600 if root else None)
             ]
+            if item and self.show_codes:
+                labels.append(self._code_caption(identifier))
             if item and not item.active:
                 labels.append(ft.Text(self.tr("crud_inactive_label"), size=12))
             actions = self._entity_actions(item) if item else []
@@ -2685,6 +2705,8 @@ class FinanceView(ft.Row):
         lines: list[ft.Control] = [
             ft.Text(self._entity_display_name(item.id, item.name), size=14),
         ]
+        if self.show_codes:
+            lines.append(self._code_caption(item.id))
         if not item.active:
             lines.append(ft.Text(self.tr("crud_inactive_label")))
         if isinstance(item, Account) and balance is not None:
@@ -2912,11 +2934,13 @@ class FinanceView(ft.Row):
                 str(exc) if isinstance(exc, SharedDefaultsError) else "shared_settings_storage"
             )
             if not store.loaded:
+                self.show_codes = False
                 self.default_account_id = None
                 await journal.set_default_fee_category(None, journal.source)
             self._shared_defaults_labels()
             return
         self.shared_defaults_error = None
+        self.show_codes = store.values.get("show_codes") is True
         account = store.values.get("account")
         self.default_account_id = account if isinstance(account, str) else None
         commission = store.values.get("commission")
@@ -2971,7 +2995,7 @@ class FinanceView(ft.Row):
                             choice if isinstance(choice, str) else self.tr("default_account_none")
                         )
                 lines.append(f"{self.tr(label)}: {' / '.join(formatted)}")
-            if self.legacy_defaults_invalid and set(store.heads) != {"account", "commission"}:
+            if self.legacy_defaults_invalid and not {"account", "commission"} <= set(store.heads):
                 lines.append(self.tr("shared_settings_legacy_invalid"))
         key = self.shared_defaults_error
         if key is None and store is not None and store.conflicts:
@@ -3923,6 +3947,7 @@ class FinanceView(ft.Row):
                 on_ai=self._notification_ai_offer,
                 language=lambda: self.language,
                 entity_icon=self._entity_icon,
+                show_codes=lambda: self.show_codes,
             )
             inbox = NotificationInbox(
                 self.tr,
@@ -4148,6 +4173,7 @@ class FinanceView(ft.Row):
                     journal_id=journal_identity(journal) if journal and journal.ready else None,
                     current_fields=None,
                     on_applied=lambda _id, _outcome: self._notification_changed(),
+                    show_codes=lambda: self.show_codes,
                 ).open()
             except (NotificationStoreError, ValueError) as exc:
                 self._error(exc, notify=True)
@@ -4173,6 +4199,7 @@ class FinanceView(ft.Row):
                 ai_drafted=draft is not None,
                 language=lambda: self.language,
                 entity_icon=self._entity_icon,
+                show_codes=lambda: self.show_codes,
             ).open()
         except NotificationStoreError as exc:
             self._error(exc, notify=True)
@@ -4413,6 +4440,7 @@ class FinanceView(ft.Row):
                 self.backup_clean_button,
                 self.backup_cleanup,
                 self.home_budgets_toggle,
+                self.show_codes_toggle,
             ]:
                 control.disabled = True
             self.page.update()
@@ -4428,6 +4456,7 @@ class FinanceView(ft.Row):
                     self.reload_button,
                     self.backup_cleanup,
                     self.home_budgets_toggle,
+                    self.show_codes_toggle,
                 ]:
                     control.disabled = False
                 self._refresh()
@@ -4670,6 +4699,22 @@ class FinanceView(ft.Row):
                     raise PreferencesError(self.tr("home_budgets_setting_failed"))
             except (PreferencesError, OSError, TimeoutError):
                 self.show_home_budgets = previous
+                raise
+
+        await self._action(save)
+
+    async def _show_codes_changed(self, event: ft.Event[ft.Switch]) -> None:
+        enabled = bool(event.control.value)
+
+        async def save() -> None:
+            try:
+                await self._load_shared_defaults()
+                store = self._require_shared_defaults()
+                await self._save_shared_default(
+                    "show_codes", enabled, store.heads.get("show_codes", ())
+                )
+            except Exception:
+                self.show_codes_toggle.value = self.show_codes
                 raise
 
         await self._action(save)
@@ -4956,8 +5001,11 @@ class FinanceView(ft.Row):
                 )
 
                 def posting_details(posting: Posting) -> str:
+                    account = self._entity_display_name(
+                        posting.account, names.get(posting.account, "")
+                    )
                     description = (
-                        f"{names.get(posting.account, posting.account)}: "
+                        f"{account}: "
                         f"{format_amount(posting.amount, self.language, posting.currency)}"
                     )
                     if posting.unit_price is not None and posting.price_currency is not None:
@@ -6977,6 +7025,7 @@ class FinanceView(ft.Row):
                     current_fields=current_fields,
                     on_applied=applied,
                     language=lambda: self.language,
+                    show_codes=lambda: self.show_codes,
                 ).open()
             except (NotificationStoreError, ValueError) as exc:
                 self._error(exc, notify=True)
@@ -7010,6 +7059,7 @@ class FinanceView(ft.Row):
                     ai_drafted=draft is not None,
                     language=lambda: self.language,
                     entity_icon=self._entity_icon,
+                    show_codes=lambda: self.show_codes,
                 ).open()
             except sqlite3.Error:
                 logger.exception("Notification rule lookup storage failed")
@@ -7851,21 +7901,42 @@ class FinanceView(ft.Row):
     def _entity_display_name(identifier: str, name: str) -> str:
         return entity_display_name(identifier, name)
 
+    def _with_code(self, identifier: str, label: str) -> str:
+        return f"{label} ({identifier})" if self.show_codes else label
+
     @staticmethod
-    def _selector_text(label: str, identifier: str, *, show_identifier: bool) -> ft.Text:
+    def _code_caption(identifier: str) -> ft.Text:
+        return ft.Text(identifier, size=12, color=ft.Colors.OUTLINE)
+
+    @staticmethod
+    def _selector_text(label: str, suffix: str | None) -> ft.Text:
         return ft.Text(
             label,
             max_lines=2,
             spans=(
                 [
                     ft.TextSpan(
-                        f" ({identifier})",
+                        f" ({suffix})",
                         style=ft.TextStyle(size=12, color=ft.Colors.OUTLINE),
                     )
                 ]
-                if show_identifier
+                if suffix
                 else None
             ),
+        )
+
+    def _choice_suffixes(
+        self,
+        labels: dict[str, str],
+        ambiguous: Collection[str] = (),
+        names: dict[str, str] | None = None,
+    ) -> dict[str, str]:
+        """Selector suffixes: every code when shown, else hierarchy for colliding names."""
+        if names is None:
+            ledger = self.journal.ledger if self.journal is not None else None
+            names = ledger_names(ledger) if ledger is not None else {}
+        return choice_suffixes(
+            labels, labels, names, self.tr, show_codes=self.show_codes, ambiguous=ambiguous
         )
 
     @staticmethod
@@ -7878,22 +7949,20 @@ class FinanceView(ft.Row):
             for identifier, name in entities
         ]
         ambiguous = self._ambiguous_identifiers(labels)
+        suffixes = self._choice_suffixes(dict(labels), ambiguous)
         return [
-            self._category_option(identifier, label, show_identifier=identifier in ambiguous)
+            self._category_option(identifier, label, suffix=suffixes.get(identifier))
             for identifier, label in labels
         ]
 
     def _category_option(
-        self, identifier: str, label: str, *, show_identifier: bool = False
+        self, identifier: str, label: str, *, suffix: str | None = None
     ) -> ft.DropdownOption:
         return ft.DropdownOption(
             key=identifier,
-            text=f"{label} ({identifier})" if show_identifier else label,
+            text=f"{label} ({suffix})" if suffix else label,
             content=ft.Container(
-                self._entity_label(
-                    identifier,
-                    self._selector_text(label, identifier, show_identifier=show_identifier),
-                ),
+                self._entity_label(identifier, self._selector_text(label, suffix)),
                 padding=ft.Padding.only(left=16 * (identifier.count(":") - 1)),
             ),
         )
@@ -7917,13 +7986,17 @@ class FinanceView(ft.Row):
             for account in sorted(accounts, key=lambda account: account.id.split(":"))
         ]
         duplicates = Counter(label for _, label in labels)
+        suffixes = self._choice_suffixes(
+            {account.id: label for account, label in labels},
+            {account.id for account, label in labels if duplicates[label] > 1},
+        )
         return [
             ft.DropdownOption(
                 key=account.id,
-                text=(f"{label} ({account.id})" if duplicates[label] > 1 else label),
+                text=(f"{label} ({suffixes[account.id]})" if account.id in suffixes else label),
                 content=(
-                    self._selector_text(label, account.id, show_identifier=True)
-                    if duplicates[label] > 1
+                    self._selector_text(label, suffixes[account.id])
+                    if account.id in suffixes
                     else None
                 ),
                 leading_icon=(
@@ -7936,10 +8009,10 @@ class FinanceView(ft.Row):
         ]
 
     def _category_dropdown_option(
-        self, item: Category, *, show_identifier: bool = False
+        self, item: Category, *, suffix: str | None = None
     ) -> ft.DropdownOption:
         name = self._entity_display_name(item.id, item.name)
-        label = f"{name} ({item.id})" if show_identifier else name
+        label = f"{name} ({suffix})" if suffix else name
         return ft.DropdownOption(
             key=item.id,
             text=label,
@@ -7958,9 +8031,18 @@ class FinanceView(ft.Row):
             for item in sorted(categories, key=lambda item: item.id.split(":"))
             if item.active and item.id.startswith(f"{root}:")
         ]
+        labels = {item.id: self._entity_display_name(item.id, item.name) for item in items}
+        suffixes = self._choice_suffixes(
+            labels,
+            self._ambiguous_identifiers(list(labels.items())),
+            {item.id: self._entity_display_name(item.id, item.name) for item in categories},
+        )
         options.extend(
             self._category_option_lines(
-                [self._category_dropdown_option(item, show_identifier=True) for item in items],
+                [
+                    self._category_dropdown_option(item, suffix=suffixes.get(item.id))
+                    for item in items
+                ],
                 fit_content=True,
             )
         )
@@ -8107,7 +8189,7 @@ class FinanceView(ft.Row):
                 if unavailable is not None
                 and unavailable.name
                 and unavailable.name != unavailable.id
-                else selected
+                else self._with_code(selected, self._entity_display_name(selected, ""))
             )
             options.append(
                 ft.DropdownOption(
@@ -8204,7 +8286,7 @@ class FinanceView(ft.Row):
                     if category is not None and category.name and category.name != identifier
                     else items[identifier]
                     if identifier == BANK_FEES
-                    else identifier
+                    else self._with_code(identifier, self._entity_display_name(identifier, ""))
                 )
                 label = self._category_label(
                     identifier,
@@ -8219,19 +8301,23 @@ class FinanceView(ft.Row):
         ambiguous = self._ambiguous_identifiers(
             [(identifier, label.strip()) for identifier, label in labels]
         )
+        suffixes = self._choice_suffixes(
+            {identifier: label.strip() for identifier, label in labels},
+            ambiguous,
+            {
+                **ledger_names(journal.ledger),
+                **{identifier: label.strip() for identifier, label in labels},
+            },
+        )
         return self._category_option_lines(
             [
                 ft.DropdownOption(
                     key=identifier,
-                    text=f"{label} ({identifier})" if identifier in ambiguous else label,
+                    text=f"{label} ({suffixes[identifier]})" if identifier in suffixes else label,
                     content=ft.Container(
                         self._entity_label(
                             identifier,
-                            self._selector_text(
-                                label.strip(),
-                                identifier,
-                                show_identifier=identifier in ambiguous,
-                            ),
+                            self._selector_text(label.strip(), suffixes.get(identifier)),
                         ),
                         padding=ft.Padding.only(left=16 * (identifier.count(":") - 1)),
                     ),
@@ -8298,7 +8384,9 @@ class FinanceView(ft.Row):
             label = (
                 unavailable.name
                 if unavailable is not None and unavailable.name != unavailable.id
-                else self.default_fee.value
+                else self._with_code(
+                    self.default_fee.value, self._entity_display_name(self.default_fee.value, "")
+                )
             )
             options.append(
                 ft.DropdownOption(

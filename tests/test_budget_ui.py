@@ -720,8 +720,8 @@ def test_budget_category_codes_only_disambiguate_duplicate_options(
             if option.key in {"Expenses:Food", "Expenses:Food-Other"}
         ]
         assert [option.text for option in duplicate_form_options] == [
-            "Groceries (Expenses:Food)",
-            "Groceries (Expenses:Food-Other)",
+            "Groceries (#1)",
+            "Groceries (#2)",
         ]
         for option in duplicate_form_options:
             label = category_content(option).content
@@ -740,8 +740,8 @@ def test_budget_category_codes_only_disambiguate_duplicate_options(
             if option.key in {"Expenses:Food", "Expenses:Food-Other"}
         ]
         assert [option.text for option in duplicate_filter_options] == [
-            "Groceries (Expenses:Food)",
-            "Groceries (Expenses:Food-Other)",
+            "Groceries (#1)",
+            "Groceries (#2)",
         ]
         await host.budgets._select_category("Expenses:Food")
         chip = host.budgets.active_filters.controls[0]

@@ -19,6 +19,7 @@ src/app/ui/datetime_fields.py shared manual/date-picker/time-picker controls
 src/app/ui/dialogs.py       shared desktop popup Escape/Cancel and Enter/Submit behavior
 src/app/ui/icons.py         icon catalogue, import, own pictures and AI icon picker
 src/app/ui/icon_samples.py  AI sample chooser: category and account trees with search
+src/app/ui/entity_labels.py  display names and code-free disambiguation of selector entries
 src/app/ui/ai_settings.py   local AI credentials and independent capability selectors
 src/app/infrastructure/ai.py provider configuration and asynchronous AI calls
 src/app/icons.py            validated icon assets and immutable sidecar assignment policy
@@ -149,6 +150,9 @@ Saves explicitly publish, reject stale drafts, and can resolve reviewed conflict
 Local legacy choices are draft seeds only; new forms use journal-scoped shared
 values, while open forms retain their choices. Sidecar failures never disable
 valid financial journal access. No settings are written into Beancount.
+A third shared group, `show_codes`, controls whether account/category codes appear outside
+the create/edit forms; names are formatted only through `app/ui/entity_labels.py`
+(see [shared settings](shared-settings.md#showing-codes)).
 
 GNU gettext PO files in `locales/` are the editable translation source;
 Invoke compiles them to packaged MO catalogs in `src/app/locale/`. Runtime

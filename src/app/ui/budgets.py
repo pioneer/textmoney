@@ -1015,7 +1015,7 @@ class BudgetView(ft.Column):
                 if self.host._mobile_item_actions:
                     content = self.host._item_menu(
                         tile,
-                        names.get(account, account),
+                        self.host._entity_display_name(account, names.get(account, "")),
                         card_actions.controls,
                         bgcolor=ft.Colors.SECONDARY_CONTAINER if highlighted else None,
                     )
@@ -1167,7 +1167,7 @@ class BudgetView(ft.Column):
         )
         self.host._show_category_transactions(
             row.account,
-            names.get(row.account, row.account),
+            self.host._entity_display_name(row.account, names.get(row.account, "")),
             transactions,
             names,
             scope=OperationScope(

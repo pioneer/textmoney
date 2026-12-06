@@ -43,6 +43,7 @@ def _view(
     *,
     current_fields: dict[str, str | None] | None = None,
     ledger: Ledger | None = None,
+    show_codes: bool = False,
 ) -> tuple[NotificationRuleApplication, MagicMock]:
     callback = MagicMock()
     view = NotificationRuleApplication(
@@ -55,11 +56,15 @@ def _view(
         journal_id=None,
         current_fields=current_fields,
         on_applied=callback,
+        show_codes=lambda: show_codes,
     )
     return view, callback
 
 
-def test_rule_application_groups_and_humanizes_detected_fields(tmp_path: Path) -> None:
+@pytest.mark.parametrize("show_codes", [False, True])
+def test_rule_application_groups_and_humanizes_detected_fields(
+    tmp_path: Path, show_codes: bool
+) -> None:
     with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
         store.set_mode("manual")
         store.set_app_selected("bank.app", True)
@@ -85,15 +90,17 @@ def test_rule_application_groups_and_humanizes_detected_fields(tmp_path: Path) -
             accounts=(Account("Assets:Bank:UAH", "Monobank UAH", "UAH", date(2020, 1, 1)),),
             categories=(Category("Expenses:Subscriptions", "Підписки", date(2020, 1, 1)),),
         )
-        view, _callback = _view(store, item, ledger=ledger)
+        view, _callback = _view(store, item, ledger=ledger, show_codes=show_codes)
         texts = [control.value for control in _walk(view.form) if isinstance(control, ft.Text)]
 
         assert any((value or "").startswith("notification_apply_rule_section") for value in texts)
         assert "Card purchase" in texts
         assert any((value or "").startswith("notification_apply_fields_section") for value in texts)
         assert any("kind_expense" in (value or "") for value in texts)
-        assert any("Monobank UAH (Assets:Bank:UAH)" in (value or "") for value in texts)
-        assert any("Підписки (Expenses:Subscriptions)" in (value or "") for value in texts)
+        assert any("Monobank UAH" in (value or "") for value in texts)
+        assert any("Підписки" in (value or "") for value in texts)
+        assert any("Assets:Bank:UAH" in (value or "") for value in texts) is show_codes
+        assert any("Expenses:Subscriptions" in (value or "") for value in texts) is show_codes
         assert "notification_apply_empty" not in texts
 
 

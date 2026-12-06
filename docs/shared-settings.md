@@ -38,6 +38,32 @@ with an arbitrary account/category. New forms leave that default unselected.
 A later journal reload can make the reference available again. This covers
 journal and settings arriving in either order.
 
+## Showing codes
+
+Account and category codes (for example `Expenses:Food`) are hidden by default;
+the app shows display names. **Show account and category codes** in Settings
+publishes one boolean to the shared `show_codes` group in `textmoney-settings/`,
+so the choice follows the journal folder to other devices. It is saved when
+toggled, with the same stale-save, conflict and write-uncertainty rules as the
+other groups; a conflicting history is treated as off until the switch is used.
+
+- Creating and editing an account or category always shows the code (the editable
+  code field, or the code heading of the edit dialog), whatever the setting.
+- With the setting on, codes follow display names in lists, selectors, rule
+  choices and the rule-application summary. With it off they appear nowhere else.
+- Items with identical display names stay distinguishable without codes: a
+  selector adds the nearest parent display names that tell them apart, widening
+  the path as needed, and numbers (`#1`, `#2`) items that are identical all the
+  way up. Parents that are not declared use their last code segment.
+- Accounts and categories declared outside the app, or referenced but not
+  declared, appear under their name or the last segment of their code.
+- Selector filtering matches the option text, so codes are searchable only while
+  they are shown; no list or search matches hidden codes.
+- Formatting lives in `app/ui/entity_labels.py`; new selectors should use it
+  instead of printing identifiers.
+
+The journal, account names, other stored data and AI requests are unaffected.
+
 ## Conflicts and failures
 
 Each group has immutable revision ancestry, not timestamp-based last-writer-wins.
@@ -80,7 +106,8 @@ Files are SHA-256-addressed UTF-8 JSON revisions:
 ```
 
 An account clear writes `null`. A commission value is
-`{"branches": ["Expenses"], "default": "Expenses:Bank-Fees"}`.
+`{"branches": ["Expenses"], "default": "Expenses:Bank-Fees"}`. `show_codes` is
+`true` or `false`.
 Parents are the prior filenames for that same group. Codes are private journal
 references: sidecars are not encrypted, and values are never logged.
 No settings metadata or additional directives are added to Beancount.

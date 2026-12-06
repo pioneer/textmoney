@@ -211,6 +211,27 @@ msgstr "Показано {limit} найновіших збігів. Відкри
 msgid "ui.home_view_accounts"
 msgstr "Переглянути рахунки"
 
+msgid "ui.show_codes_setting"
+msgstr "Показувати коди рахунків і категорій"
+
+msgid "ui.show_codes_help"
+msgstr "Показує службові коди поруч з назвами у списках, виборі та правилах. Під час створення й редагування рахунку чи категорії код видно завжди. Налаштування зберігається разом із папкою журналу."
+
+msgid "ui.root_assets"
+msgstr "Активи"
+
+msgid "ui.root_liabilities"
+msgstr "Зобов’язання"
+
+msgid "ui.root_equity"
+msgstr "Капітал"
+
+msgid "ui.root_income"
+msgstr "Доходи"
+
+msgid "ui.root_expenses"
+msgstr "Витрати"
+
 msgid "ui.home_budgets_show"
 msgstr "Показувати бюджети на головній"
 

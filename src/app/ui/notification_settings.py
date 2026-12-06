@@ -104,9 +104,11 @@ class NotificationSettingsPanel:
         language: Callable[[], str] = lambda: "en",
         now: Callable[[], int] = lambda: int(time.time()),
         entity_icon: EntityIcon = no_entity_icon,
+        show_codes: Callable[[], bool] = lambda: False,
     ) -> None:
         self.page = page
         self.entity_icon = entity_icon
+        self.show_codes = show_codes
         self.tr = translate
         self.bridge = bridge
         self.store = store
@@ -540,6 +542,7 @@ class NotificationSettingsPanel:
                 on_ai=self.on_ai(app_id) if self.on_ai is not None else None,
                 language=self.language,
                 entity_icon=self.entity_icon,
+                show_codes=self.show_codes,
             ).open()
         except NotificationStoreError:
             logger.warning("Notification rule is unavailable")

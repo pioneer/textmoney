@@ -15,7 +15,7 @@ from app.storage import StorageError
 MAX_RECORD = 64 * 1024
 MAX_RECORDS = 4096
 MAX_TOTAL = 4 * 1024 * 1024
-DefaultValue = str | None | FeePreferences | tuple[str, ...]
+DefaultValue = str | None | bool | FeePreferences | tuple[str, ...]
 
 
 class SharedDefaultsError(PreferencesError):
@@ -47,6 +47,10 @@ def _value(group: str, value: object) -> DefaultValue:
         return parse_default_account(value)
     if group == "commission":
         return FeePreferences.parse(json.dumps(value))
+    if group == "show_codes":
+        if not isinstance(value, bool):
+            raise SharedDefaultsError("shared_settings_invalid")
+        return value
     if group == "budget_order":
         if (
             not isinstance(value, (list, tuple))
@@ -82,7 +86,7 @@ def _heads(versions: Mapping[str, tuple[tuple[str, ...], DefaultValue]]) -> tupl
 
 
 class SharedDefaults:
-    groups = frozenset({"account", "commission"})
+    groups = frozenset({"account", "commission", "show_codes"})
 
     def __init__(self, files: DefaultsFiles) -> None:
         self.files = files

@@ -486,17 +486,19 @@ def test_expansion_state_survives_refresh_language_resize_and_accounting_is_unch
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("show_codes", [True, False])
 @pytest.mark.parametrize("language", ["en", "uk", "ru"])
 @pytest.mark.parametrize("width", [390, 1366])
 @pytest.mark.parametrize("root", ["Expenses", "Income"])
 @pytest.mark.parametrize("inline", [False, True])
-def test_parent_selectors_show_all_codes_when_modifying_categories(
+def test_parent_selectors_follow_the_code_setting_when_modifying_categories(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     language: str,
     width: int,
     root: str,
     inline: bool,
+    show_codes: bool,
 ) -> None:
     async def scenario() -> None:
         source = ""
@@ -520,6 +522,7 @@ def test_parent_selectors_show_all_codes_when_modifying_categories(
         monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
         view = FinanceView()
         view.journal, view.language = journal, language
+        view.show_codes = show_codes
         view._refresh()
         transaction = None
         if inline:
@@ -561,13 +564,26 @@ def test_parent_selectors_show_all_codes_when_modifying_categories(
             assert parent.menu_style and parent.menu_style.alignment
             assert parent.menu_style.alignment.y < 0
         assert not name.value
+        expected = (
+            {
+                f"{root}:Food": f"Food ({root}:Food)",
+                f"{root}:Food:Shops": f"Shops ({root}:Food:Shops)",
+                f"{root}:Food:Shops:Market": f"Market ({root}:Food:Shops:Market)",
+                f"{root}:Food-Other": f"Food ({root}:Food-Other)",
+                f"{root}:Hidden:Child": f"Child ({root}:Hidden:Child)",
+            }
+            if show_codes
+            else {
+                f"{root}:Food": "Food (#1)",
+                f"{root}:Food:Shops": "Shops",
+                f"{root}:Food:Shops:Market": "Market",
+                f"{root}:Food-Other": "Food (#2)",
+                f"{root}:Hidden:Child": "Child",
+            }
+        )
         assert [(option.key, option.text) for option in parent.options] == [
             ("", view.tr("category_parent_none")),
-            (f"{root}:Food", f"Food ({root}:Food)"),
-            (f"{root}:Food:Shops", f"Shops ({root}:Food:Shops)"),
-            (f"{root}:Food:Shops:Market", f"Market ({root}:Food:Shops:Market)"),
-            (f"{root}:Food-Other", f"Food ({root}:Food-Other)"),
-            (f"{root}:Hidden:Child", f"Child ({root}:Hidden:Child)"),
+            *expected.items(),
         ]
         for option, depth in zip(parent.options[1:], [0, 1, 2, 0, 1], strict=True):
             content = category_content(option)
@@ -581,7 +597,7 @@ def test_parent_selectors_show_all_codes_when_modifying_categories(
         parent.value = f"{root}:Food:Shops"
         change(parent)
         selected = next(option for option in parent.options if option.key == parent.value)
-        assert selected.text == f"Shops ({root}:Food:Shops)"
+        assert selected.text == expected[f"{root}:Food:Shops"]
         name.value = "Synthetic child"
         change(name)
         assert code.value and code.value.startswith(f"{parent.value}:")

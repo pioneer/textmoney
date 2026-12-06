@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import sqlite3
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import date
@@ -22,7 +23,12 @@ from app.domain.notification_rules import (
 from app.infrastructure.notification_import import RuleTest, test_rule
 from app.infrastructure.notification_store import NotificationStore, NotificationStoreError
 from app.ui.dialogs import EditorDialog, show_dialog
-from app.ui.entity_labels import category_choices
+from app.ui.entity_labels import (
+    category_choices,
+    choice_suffixes,
+    entity_display_name,
+    ledger_names,
+)
 from app.ui.notification_draft import DraftProblem
 from app.ui.notification_rule_test import TestedForm, result_view, verdict
 from app.ui.notification_samples import (
@@ -199,9 +205,11 @@ class NotificationRuleEditor:
         ai_drafted: bool = False,
         language: Callable[[], str] = lambda: "en",
         entity_icon: EntityIcon = no_entity_icon,
+        show_codes: Callable[[], bool] = lambda: False,
     ) -> None:
         self.page = page
         self.tr = translate
+        self.show_codes = show_codes
         self.store = store
         self.app_id = app_id
         self.ledger = ledger
@@ -567,6 +575,12 @@ class NotificationRuleEditor:
             names.extend(parsed.capture_names)
         return tuple(dict.fromkeys(names))
 
+    def _suffixes(self, labels: dict[str, str], ambiguous: set[str]) -> dict[str, str]:
+        names = ledger_names(self.ledger) if self.ledger is not None else {}
+        return choice_suffixes(
+            labels, labels, names, self.tr, show_codes=self.show_codes(), ambiguous=ambiguous
+        )
+
     def _mapping_options(self, field: str, mode: ft.Dropdown, value: ft.Dropdown) -> None:
         selected_mode = cast(str, mode.value or "none")
         selected_value = value.value
@@ -592,14 +606,22 @@ class NotificationRuleEditor:
                     (account for account in self.ledger.accounts if account.active),
                     key=lambda account: account.id.split(":"),
                 )
+                labels = {
+                    account.id: entity_display_name(account.id, account.name)
+                    for account in accounts
+                }
+                counts = Counter(labels.values())
+                suffixes = self._suffixes(
+                    labels, {key for key, label in labels.items() if counts[label] > 1}
+                )
                 options = [
                     ft.DropdownOption(
-                        key=account.id,
-                        text=f"{account.name} ({account.id})"
-                        if account.name != account.id
-                        else account.id,
+                        key=identifier,
+                        text=f"{label} ({suffixes[identifier]})"
+                        if identifier in suffixes
+                        else label,
                     )
-                    for account in accounts
+                    for identifier, label in labels.items()
                 ]
             elif field in ("currency", "fee_currency") and self.ledger is not None:
                 currencies = dict.fromkeys(
@@ -615,24 +637,34 @@ class NotificationRuleEditor:
                 kind_mode, kind_value = self.mappings["kind"]
                 fixed_kind = kind_value.value if kind_mode.value == "fixed" else None
                 root = {"expense": "Expenses:", "income": "Income:"}.get(str(fixed_kind or ""))
+                choices = category_choices(self.ledger, root=root, selected=selected_value)
+                labels = {identifier: label for identifier, label, _ in choices}
+                suffixes = self._suffixes(
+                    labels, {identifier for identifier, _, ambiguous in choices if ambiguous}
+                )
                 options = [
                     ft.DropdownOption(
                         key=identifier,
-                        text=f"{label} ({identifier})" if ambiguous else label,
+                        text=f"{label} ({suffixes[identifier]})"
+                        if identifier in suffixes
+                        else label,
                     )
-                    for identifier, label, ambiguous in category_choices(
-                        self.ledger, root=root, selected=selected_value
-                    )
+                    for identifier, label in labels.items()
                 ]
                 if selected_value and selected_value not in {option.key for option in options}:
                     options.append(
-                        ft.DropdownOption(key=str(selected_value), text=str(selected_value))
+                        ft.DropdownOption(
+                            key=str(selected_value),
+                            text=entity_display_name(str(selected_value), ""),
+                        )
                     )
             else:
                 editable = True
         value.editable = editable
         if selected_value and selected_value not in {option.key for option in options} and options:
             label = f"{{{selected_value}}}" if selected_mode == "capture" else str(selected_value)
+            if selected_mode != "capture" and field in ("account", "destination", "category"):
+                label = entity_display_name(str(selected_value), "")
             options.append(ft.DropdownOption(key=str(selected_value), text=label))
         value.options = options
         if editable:
@@ -916,6 +948,7 @@ class NotificationRuleEditor:
                 on_ai=self.on_ai,
                 ai_drafted=True,
                 language=self.language,
+                show_codes=self.show_codes,
             ).open()
 
         await self.on_ai(

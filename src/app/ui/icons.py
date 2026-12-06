@@ -40,7 +40,7 @@ from app.infrastructure.ai import (
 from app.infrastructure.icon_sources import search_icons
 from app.localization import translate
 from app.storage import StorageError
-from app.ui.dialogs import deletion_title, show_dialog
+from app.ui.dialogs import EditorDialog, deletion_title, show_dialog
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +71,9 @@ _ADAPTIVE_PROMPT = (
     "structural shapes.\n"
 )
 _CAPTURE_TIMEOUT = 10
+# Taller than any phone viewport, so Flutter scrolls the description to the top
+# instead of only clearing the keyboard, which would leave the button behind it.
+_PROMPT_REVEAL = 2000
 
 _AI_ERRORS = {
     "ai_unconfigured": "icon_ai_model_hint",
@@ -342,7 +345,7 @@ class IconRemovalDialog(ft.AlertDialog):
             self.owner.pop_dialog()
 
 
-class IconPicker(ft.AlertDialog):
+class IconPicker(EditorDialog):
     def __init__(
         self,
         page: ft.Page,
@@ -361,6 +364,7 @@ class IconPicker(ft.AlertDialog):
         self.language = language
         self.persist = save
         self.reveal_duration = reveal_duration
+        self.opening = current
         self.selected = current
         self.reference: IconAsset | None = None
         self.generated: IconAsset | None = None
@@ -396,9 +400,14 @@ class IconPicker(ft.AlertDialog):
             max_lines=1,
             shift_enter=True,
             on_submit=self._generate,
+            # Keeps the floating label clear of the reference field's helper text.
+            margin=ft.Margin.only(top=12),
         )
         self.ai_generate = ft.FilledButton(
-            self.tr("icon_ai_generate"), on_click=self._generate, disabled=True
+            self.tr("icon_ai_generate"),
+            icon=ft.Icons.AUTO_AWESOME,
+            on_click=self._generate,
+            disabled=True,
         )
         self.ai_cut = ft.OutlinedButton(
             self.tr("icon_picture_cut"),
@@ -519,7 +528,7 @@ class IconPicker(ft.AlertDialog):
         self.feedback = ft.Semantics(content=self.status, live_region=True, exclude_semantics=True)
         self.progress = ft.ProgressRing(visible=False, width=20, height=20)
         self.cancel = ft.TextButton(self.tr("crud_cancel"), on_click=self._cancel)
-        self.submit = ft.TextButton(self.tr("crud_save"), on_click=self._save)
+        self.submit = ft.TextButton(self.tr("icon_save"), on_click=self._save)
         self.selection_panel = ft.Container(
             content=ft.Column(
                 [
@@ -592,14 +601,45 @@ class IconPicker(ft.AlertDialog):
             tight=True,
             spacing=8,
         )
+        # The picker continues its parent's task, so it is full screen on phones
+        # even when it is stacked on an editor.
         super().__init__(
-            modal=True,
-            title=self.tr("icon_choose"),
-            content=self.body,
-            actions=[self.cancel, self.submit],
+            self.tr("icon_choose"),
+            self.body,
+            [self.cancel, self.submit],
+            compact=lambda: (page.width or 600) <= 599,
+            full_screen=True,
+            width=420,
         )
         self._selection()
         self._show(search_icons("", self.existing_icons))
+
+    def _apply_layout(self, width: float | None = None) -> None:
+        super()._apply_layout(width)
+        # The top padding leaves room for the floating label above the cursor.
+        self.ai_prompt.scroll_padding = (
+            ft.Padding.only(left=20, top=28, right=20, bottom=_PROMPT_REVEAL)
+            if self._compact()
+            else 20
+        )
+        self._emphasize()
+
+    def _emphasize(self) -> None:
+        """On a phone, give an unsaved choice's save action the strongest button."""
+        unsaved = self._compact() and not self.busy and self.selected != self.opening
+        self.submit.style = (
+            ft.ButtonStyle(bgcolor=ft.Colors.PRIMARY, color=ft.Colors.ON_PRIMARY)
+            if unsaved
+            else None
+        )
+        self.ai_generate.style = (
+            ft.ButtonStyle(
+                bgcolor=ft.Colors.SECONDARY_CONTAINER, color=ft.Colors.ON_SECONDARY_CONTAINER
+            )
+            # An explicit colour would also paint over the disabled state.
+            if unsaved and self.generate_ready
+            else None
+        )
 
     def did_mount(self) -> None:
         if self.ai_settings is not None:
@@ -651,6 +691,7 @@ class IconPicker(ft.AlertDialog):
     def _set_ai_enabled(self) -> None:
         self.ai_generate.disabled = self.busy or not self.generate_ready
         self.ai_cut.disabled = self.busy or not self.understand_ready
+        self._emphasize()
 
     def _picture_controls(self) -> None:
         active = self.reference_key == _PICTURE and self.picture is not None
@@ -684,6 +725,7 @@ class IconPicker(ft.AlertDialog):
         self.selection_license.value = asset.license if asset else ""
         self.selection_rights.visible = asset is not None and asset is self.generated
         self.remove.disabled = asset is None
+        self._emphasize()
         for button in self.picture_tiles.controls:
             assert isinstance(button, ft.OutlinedButton)
             chosen = asset is not None and self.picture_assets.get(button.data) is asset

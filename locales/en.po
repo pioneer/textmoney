@@ -156,7 +156,7 @@ msgid "ui.icon_ai_prompt"
 msgstr "Describe your icon"
 
 msgid "ui.icon_ai_generate"
-msgstr "Generate"
+msgstr "Generate icon"
 
 msgid "ui.icon_ai_generate_again"
 msgstr "Generate again"
@@ -165,7 +165,7 @@ msgid "ui.icon_ai_generating"
 msgstr "Generating icon"
 
 msgid "ui.icon_ai_ready"
-msgstr "Generated. Review the selected icon before saving."
+msgstr "Generated. Check the selected icon, then press “Save icon”."
 
 msgid "ui.icon_ai_cancel"
 msgstr "Cancel generation"
@@ -204,7 +204,7 @@ msgid "ui.icon_picture_cut_hint"
 msgstr "The description is an optional hint for cutting out the emblem."
 
 msgid "ui.icon_picture_cut_ready"
-msgstr "Emblem cut out. Review the selected icon before saving."
+msgstr "Emblem cut out. Check the selected icon, then press “Save icon”."
 
 msgid "ui.icon_picture_cut_cancel"
 msgstr "Cancel cut-out"
@@ -286,6 +286,9 @@ msgstr "The provider could not complete the request. Check your AI configuration
 
 msgid "ui.icon_remove"
 msgstr "Remove icon"
+
+msgid "ui.icon_save"
+msgstr "Save icon"
 
 msgid "ui.icon_remove_confirm"
 msgstr "Remove this icon?"

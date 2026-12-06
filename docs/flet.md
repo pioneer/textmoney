@@ -260,8 +260,18 @@ preferred compact dimensions fill Flutter's constraints; the native dialog
 already subtracts keyboard insets, so there is no hardcoded keyboard height.
 The shell updates in place on resize, including while a child popup is open.
 An editor first opened over another modal stays an ordinary popup, even after
-resizing, unless it asks for `full_screen`, as an AI rule draft does. Snackbars do not make a main editor nested. Delete confirmations and
-other dialogs do not opt into this presentation.
+resizing, unless it asks for `full_screen`, as an AI rule draft and the icon
+picker do. The picker also keeps its own 420-pixel wide-layout body. Snackbars
+do not make a main editor nested. Delete confirmations and other dialogs do not
+opt into this presentation.
+
+Above the keyboard, Flutter reveals only a focused field's cursor plus its
+`scroll_padding`, so a button below the field can stay hidden. A fixed padding
+sized to that button is not enough: the dialog's animated inset trails the
+keyboard. At phone widths the icon description therefore uses a bottom padding
+taller than the viewport, which scrolls the field to the top of the body. This
+relies on the keyboard reporting its inset progressively; if it appears in one
+frame, the first typed character completes the scroll.
 
 The Flet MCP documentation search had no indexed results for this layout.
 The implementation was verified against the pinned Flet 1.1.2 Dart client and

@@ -86,8 +86,10 @@ async def opened(
     *capabilities: Capability,
     current: IconAsset | None = None,
     persist: AsyncMock | None = None,
+    width: int | None = None,
 ) -> tuple[Session, IconPicker]:
     session, _view, _journal = await finance_session(tmp_path, monkeypatch)
+    session.page.width = width
     settings = AISettings(DesktopPreferences(tmp_path / "ai.json"), FakeCredentials())
     for capability in capabilities:
         provider, model = (
@@ -127,8 +129,9 @@ def tile_border(button: ft.OutlinedButton) -> object:
     return side.color
 
 
+@pytest.mark.parametrize("width", [390, 1200])
 def test_own_picture_offers_local_tiles_that_are_saved_only_explicitly(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, width: int
 ) -> None:
     async def scenario() -> None:
         provided = Provided(monkeypatch)
@@ -141,7 +144,9 @@ def test_own_picture_offers_local_tiles_that_are_saved_only_explicitly(
             Capability.GENERATE,
             current=original,
             persist=persist,
+            width=width,
         )
+        assert picker.inset_padding == (0 if width == 390 else None)
         data = large_picture()
         assert MAX_INPUT < len(data) <= MAX_SOURCE
         dialog = offer(monkeypatch, chosen_file(data))
@@ -167,6 +172,7 @@ def test_own_picture_offers_local_tiles_that_are_saved_only_explicitly(
         assert picker.selected.license == picker.tr("icon_user_license")
         assert picker.selected.adaptive_layers is None and not picker.selected.monochrome
         assert not picker.selection_rights.visible
+        assert (picker.submit.style is not None) == (width == 390)
         click(tiles(picker)["whole"])
         selected = picker.selected
         assert selected is not None and selected is picker.picture_assets["whole"]
@@ -235,14 +241,15 @@ def test_unusable_picture_keeps_the_previous_choice_and_selection(
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("width", [390, 1200])
 def test_emblem_cut_out_adds_selects_and_retries_a_tile(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, width: int
 ) -> None:
     async def scenario() -> None:
         provided = Provided(monkeypatch, f"```json\n{box(*MARK_BOX)}\n```", box(380, 400, 920, 600))
         persist = AsyncMock()
         session, picker = await opened(
-            tmp_path, monkeypatch, Capability.UNDERSTAND, persist=persist
+            tmp_path, monkeypatch, Capability.UNDERSTAND, persist=persist, width=width
         )
         offer(monkeypatch, chosen_file(encode(logo())))
         await select(session, picker, "picture")
@@ -258,6 +265,9 @@ def test_emblem_cut_out_adds_selects_and_retries_a_tile(
         assert first.adaptive_layers is None and colors(first.data) == {RED[:3]}
         emblem = tiles(picker)["emblem"]
         assert tile_border(emblem) == ft.Colors.PRIMARY
+        assert (picker.submit.style is not None) == (width == 390)
+        # Generation has no model here, so its disabled button keeps the theme colours.
+        assert picker.ai_generate.disabled and picker.ai_generate.style is None
         assert picker.ai_status.value == picker.tr("icon_picture_cut_ready")
         assert picker.ai_feedback.label == picker.ai_status.value
 
@@ -442,7 +452,7 @@ def test_ai_buttons_follow_their_own_capability(
 
 @pytest.mark.parametrize("language", ["en", "uk", "ru"])
 def test_own_picture_texts_exist_in_every_language(language: str) -> None:
-    picker = IconPicker(MagicMock(spec=ft.Page), language, None, AsyncMock())
+    picker = IconPicker(MagicMock(spec=ft.Page, width=None), language, None, AsyncMock())
     option = next(option for option in picker.ai_reference.options if option.key == "picture")
     assert option.text and picker.ai_cut.content and picker.generate_hint.value
     for key in (*icon_ui._PICTURE_TILES.values(), *icon_ui._CUT_ERRORS.values()):

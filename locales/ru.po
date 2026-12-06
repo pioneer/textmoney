@@ -242,16 +242,16 @@ msgid "ui.icon_ai_prompt"
 msgstr "Опишите иконку"
 
 msgid "ui.icon_ai_generate"
-msgstr "Создать"
+msgstr "Сгенерировать иконку"
 
 msgid "ui.icon_ai_generate_again"
-msgstr "Создать снова"
+msgstr "Сгенерировать снова"
 
 msgid "ui.icon_ai_generating"
 msgstr "Создание иконки"
 
 msgid "ui.icon_ai_ready"
-msgstr "Создано. Проверьте выбранную иконку перед сохранением."
+msgstr "Создано. Проверьте выбранную иконку и нажмите «Сохранить иконку»."
 
 msgid "ui.icon_ai_cancel"
 msgstr "Отменить создание"
@@ -290,7 +290,7 @@ msgid "ui.icon_picture_cut_hint"
 msgstr "Описание — необязательная подсказка для вырезания эмблемы."
 
 msgid "ui.icon_picture_cut_ready"
-msgstr "Эмблема вырезана. Проверьте выбранную иконку перед сохранением."
+msgstr "Эмблема вырезана. Проверьте выбранную иконку и нажмите «Сохранить иконку»."
 
 msgid "ui.icon_picture_cut_cancel"
 msgstr "Отменить вырезание"
@@ -372,6 +372,9 @@ msgstr "Поставщик не смог выполнить запрос. Про
 
 msgid "ui.icon_remove"
 msgstr "Убрать иконку"
+
+msgid "ui.icon_save"
+msgstr "Сохранить иконку"
 
 msgid "ui.icon_remove_confirm"
 msgstr "Убрать эту иконку?"

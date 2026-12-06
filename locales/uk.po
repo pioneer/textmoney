@@ -251,16 +251,16 @@ msgid "ui.icon_ai_prompt"
 msgstr "Опишіть іконку"
 
 msgid "ui.icon_ai_generate"
-msgstr "Створити"
+msgstr "Згенерувати іконку"
 
 msgid "ui.icon_ai_generate_again"
-msgstr "Створити знову"
+msgstr "Згенерувати знову"
 
 msgid "ui.icon_ai_generating"
 msgstr "Створення іконки"
 
 msgid "ui.icon_ai_ready"
-msgstr "Створено. Перевірте вибрану іконку перед збереженням."
+msgstr "Створено. Перевірте вибрану іконку та натисніть «Зберегти іконку»."
 
 msgid "ui.icon_ai_cancel"
 msgstr "Скасувати створення"
@@ -299,7 +299,7 @@ msgid "ui.icon_picture_cut_hint"
 msgstr "Опис — необов'язкова підказка для вирізання емблеми."
 
 msgid "ui.icon_picture_cut_ready"
-msgstr "Емблему вирізано. Перевірте вибрану іконку перед збереженням."
+msgstr "Емблему вирізано. Перевірте вибрану іконку та натисніть «Зберегти іконку»."
 
 msgid "ui.icon_picture_cut_cancel"
 msgstr "Скасувати вирізання"
@@ -381,6 +381,9 @@ msgstr "Постачальник не зміг виконати запит. Пе
 
 msgid "ui.icon_remove"
 msgstr "Прибрати іконку"
+
+msgid "ui.icon_save"
+msgstr "Зберегти іконку"
 
 msgid "ui.icon_remove_confirm"
 msgstr "Прибрати цю іконку?"

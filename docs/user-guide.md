@@ -323,7 +323,7 @@ Translation maintenance is documented in [localization](localization.md).
 Open **Settings → AI**. Choose a provider, enter and save its API key, then
 choose an image-generation model from that provider. Open an account or category's
 **Choose icon** picker and expand **Create with AI**. Describe the icon and
-choose **Generate**; review the result and choose **Save changes** to apply it.
+choose **Generate icon**; review the result and choose **Save icon** to apply it.
 The **Reference icon (optional)** selector defaults to **No reference**. Choose
 the icon present when this dialog opened, or an icon from another category/account
 in the same journal, to request a modification based on it. Choices show an icon,

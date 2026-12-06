@@ -22,11 +22,13 @@ class EditorDialog(ft.AlertDialog):
         expand_body: Callable[[], bool] = lambda: False,
         cancel_on_back: Callable[[], None] | None = None,
         full_screen: bool = False,
+        width: float = 360,
     ) -> None:
         super().__init__(modal=True, title=title, content=form, actions=actions)
         self.form = form
         self._compact = compact
         self._expand_body = expand_body
+        self._width = width
         self.cancel_on_back = cancel_on_back
         # A stacked editor that continues its parent's task can claim the full layout.
         self._top_level: bool | None = True if full_screen else None
@@ -52,7 +54,7 @@ class EditorDialog(ft.AlertDialog):
         self.form.scroll = ft.ScrollMode.AUTO if main else None
         # Flutter clamps these preferred dimensions to the safe area minus the
         # keyboard, title and actions. No keyboard-height calculation is needed.
-        self.form.width = width if compact else 360
+        self.form.width = width if compact else self._width
         self.form.height = float("inf") if compact else None
         # Keep the client's constraint wrapper mounted across the width boundary
         # so text-field focus, selection and local edits survive resizing.

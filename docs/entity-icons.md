@@ -9,9 +9,13 @@ entered are identified as such.
 Icons are optional. In a creation form, the picker saves only a draft and shows
 a preview; the assignment is written only after creating the account/category.
 Canceling the picker keeps the previous draft; canceling creation discards it.
+At phone widths (up to 599 logical pixels) the picker is full screen, also when
+opened over a creation or Edit dialog, with Cancel and **Save icon** below the
+scrolling body. Wider layouts keep the 420-pixel popup. System Back closes an
+open reference menu or search view first, then cancels only the picker.
 The picker groups the current draft under **Selected icon — will be saved**,
-including its source/license and Remove icon. Select a candidate, then Save;
-Remove icon also requires Save.
+including its source/license and Remove icon. Select a candidate, then Save icon;
+Remove icon also requires Save icon.
 An Edit dialog shows the current icon and updates its preview when the picker
 saves a replacement or removal; icon changes are saved independently of edits
 to the entity's other fields. Both forms show a **Choose icon** heading above
@@ -45,10 +49,14 @@ confirmation dialog, then Delete to confirm or Cancel to keep the icon.
   explicitly start generation; the description
   and app instructions are sent to the configured provider and may incur charges.
   Press Enter on a physical keyboard in the description field or choose
-  Generate immediately below it to start generation. Progress, cancellation
+  **Generate icon** immediately below it to start generation. Progress, cancellation
   and errors appear beside this action; a successful result replaces the draft
-  in the selected-icon panel and is not saved until Save. Generate again replaces
-  that draft only after another successful request.
+  in the selected-icon panel and is not saved until Save icon. Generate again
+  replaces that draft only after another successful request.
+  At phone widths, focusing the description scrolls it to the top so that
+  Generate stays above the on-screen keyboard. Once the selected icon differs
+  from the one the picker opened with, **Save icon** becomes the filled button
+  and Generate takes a quieter tone.
   **Settings → AI → Adapt generated icons to the theme** is on by default.
   It applies to future generations, not imports or existing assignments. Neutral
   shapes follow the theme foreground while colored accents remain fixed.

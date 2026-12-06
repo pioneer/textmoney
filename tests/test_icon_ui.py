@@ -20,7 +20,7 @@ from form_controls import (
     transaction_form,
 )
 from PIL import Image, ImageDraw
-from popup_keyboard import SearchSuggestionsKeyboard
+from popup_keyboard import PopupMenuBackScope, SearchSuggestionsKeyboard
 from test_ai import FakeCredentials
 from test_daily_summary import walk
 from test_dialog_keyboard import finance_session, press
@@ -105,7 +105,7 @@ def test_new_generated_icon_scales_and_themes_without_changing_existing(
         bounds = rendered.getchannel("A").getbbox()
         assert bounds is not None
         assert 78 <= max(bounds[2] - bounds[0], bounds[3] - bounds[1]) <= 82
-    picker = IconPicker(MagicMock(spec=ft.Page), "en", saved, AsyncMock())
+    picker = IconPicker(MagicMock(spec=ft.Page, width=None), "en", saved, AsyncMock())
     select_reference(picker)
     assert picker.reference_preview is not None
     assert isinstance(picker.reference_preview.content, ft.Image)
@@ -130,7 +130,7 @@ def test_builtin_reference_preview_matches_selected_theme_treatment(
     query: str, collection: str
 ) -> None:
     current = next(icon for icon in bundled_icons(query) if f" · {collection}:" in icon.source)
-    picker = IconPicker(MagicMock(spec=ft.Page), "en", current, AsyncMock())
+    picker = IconPicker(MagicMock(spec=ft.Page, width=None), "en", current, AsyncMock())
     select_reference(picker)
     assert picker.reference_preview is not None
     assert isinstance(picker.reference_preview.content, ft.Image)
@@ -2459,5 +2459,139 @@ def test_icon_removal_reports_failures(
         await click_async(dialog.submit)
         assert dialog.open and dialog.status.value == view.tr(message)
         assert not dialog.cancel.disabled and not dialog.submit.disabled
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("platform", [ft.PagePlatform.LINUX, ft.PagePlatform.ANDROID])
+@pytest.mark.parametrize("width", [390, 599, 600, 1200])
+def test_picker_is_full_screen_on_phone_widths_even_over_an_editor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, platform: ft.PagePlatform, width: int
+) -> None:
+    async def scenario() -> None:
+        session, view, journal = await finance_session(tmp_path, monkeypatch)
+        session.page.platform = platform
+        session.page.width = width
+        view._apply_layout(width)
+        view._transaction_dialog(journal)
+        parent = session.page._dialogs.controls[-1]
+        draft = IconDraft(session.page, "en")
+        draft._choose()
+        picker = session.page._dialogs.controls[-1]
+        assert isinstance(picker, IconPicker) and picker is not parent
+        compact = width <= 599
+        assert picker.modal and not picker.scrollable
+        assert picker.inset_padding == (0 if compact else None)
+        assert picker.shape == (ft.RoundedRectangleBorder(radius=0) if compact else None)
+        assert picker.body.width == (width if compact else 420)
+        assert picker.body.height == (float("inf") if compact else None)
+        assert picker.body.max_height == (float("inf") if compact else 560)
+        assert picker.body.scroll == ft.ScrollMode.AUTO and picker.body.tight
+        # Phones scroll the focused description to the top, keeping its button below.
+        assert picker.ai_prompt.scroll_padding == (
+            ft.Padding.only(left=20, top=28, right=20, bottom=2000) if compact else 20
+        )
+        assert picker.ai_prompt.margin == ft.Margin.only(top=12)
+        assert len(picker.actions) == 2
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("width", [390, 1200])
+def test_picker_separates_generating_from_saving_before_and_after_generation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, width: int
+) -> None:
+    async def scenario() -> None:
+        session, _view, _journal = await finance_session(tmp_path, monkeypatch)
+        session.page.width = width
+        settings = AISettings(DesktopPreferences(tmp_path / "ai.json"), FakeCredentials())
+        await settings.save_key(Provider.OPENAI, "test-key")
+        await settings.select(Capability.GENERATE, "openai:gpt-image-2.5-flare")
+        started, release = asyncio.Event(), asyncio.Event()
+
+        async def generate_image(*_args: object, **_options: object) -> GeneratedImage:
+            started.set()
+            await release.wait()
+            return GeneratedImage(generated_raster(), "image/png")
+
+        service = MagicMock()
+        service.generate_image = AsyncMock(side_effect=generate_image)
+        monkeypatch.setattr(icon_ui, "AIService", lambda _: service)
+        persist = AsyncMock()
+        picker = IconPicker(session.page, "en", asset(), persist, ai_settings=lambda: settings)
+        monkeypatch.setattr(picker.body, "scroll_to", AsyncMock())
+        show_dialog(session.page, picker)
+        assert picker.ai_load_task is not None
+        await asyncio.wrap_future(picker.ai_load_task)
+        assert picker.ai_generate.content == "Generate icon"
+        assert picker.ai_generate.icon == ft.Icons.AUTO_AWESOME
+        assert picker.submit.content == "Save icon"
+        # Nothing to save yet: only the generate button is filled.
+        assert picker.submit.style is None and picker.ai_generate.style is None
+
+        picker.ai_prompt.value = "A fox"
+        task = asyncio.create_task(click_async(picker.ai_generate))
+        try:
+            async with asyncio.timeout(10):
+                await started.wait()
+                session.page.update()
+                assert picker.submit.disabled and picker.submit.style is None
+        finally:
+            release.set()
+            await task
+        session.page.update()
+        assert picker.ai_generate.content == "Generate again"
+        assert "Save icon" in (picker.ai_status.value or "")
+        if width <= 599:
+            assert picker.submit.style is not None
+            assert picker.submit.style.bgcolor == ft.Colors.PRIMARY
+            assert picker.ai_generate.style is not None
+            assert picker.ai_generate.style.bgcolor == ft.Colors.SECONDARY_CONTAINER
+        else:
+            assert picker.submit.style is None and picker.ai_generate.style is None
+        persist.assert_not_awaited()
+        service.generate_image.assert_awaited_once()
+
+        # Widening the window restores the desktop presentation, and back again.
+        for size in (1200, 390):
+            session.page.width = size
+            session.page.update()
+            assert picker.open and picker.ai_prompt.value == "A fox"
+            assert (picker.submit.style is not None) == (size == 390)
+        picker._select(asset())
+        assert picker.submit.style is None and picker.ai_generate.style is None
+        picker._remove(MagicMock())
+        assert picker.submit.style is not None
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("platform", [ft.PagePlatform.LINUX, ft.PagePlatform.ANDROID])
+def test_system_back_closes_only_the_full_screen_picker(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, platform: ft.PagePlatform
+) -> None:
+    async def scenario() -> None:
+        session, view, journal = await finance_session(tmp_path, monkeypatch)
+        session.page.platform = platform
+        session.page.width = 390
+        view._apply_layout(390)
+        view._transaction_dialog(journal)
+        parent = session.page._dialogs.controls[-1]
+        assert isinstance(parent, ft.AlertDialog)
+        form = transaction_form(parent)
+        form.payee.value = "Synthetic unsaved draft"
+        persist = AsyncMock()
+        picker = IconPicker(session.page, "en", asset(), persist)
+        show_dialog(session.page, picker)
+        if platform == ft.PagePlatform.ANDROID:
+            # The reference dropdown must consume Back while its menu is open.
+            assert isinstance(picker.content, PopupMenuBackScope)
+        picker._select(bundled_icons("bank")[0])
+        root = MagicMock(spec=ft.View)
+        await view._system_back(MagicMock(control=root))
+        root.confirm_pop.assert_awaited_once_with(False)
+        assert not picker.open and parent.open
+        assert form.payee.value == "Synthetic unsaved draft"
+        persist.assert_not_awaited()
 
     asyncio.run(scenario())

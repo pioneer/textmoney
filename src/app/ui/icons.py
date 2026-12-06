@@ -41,6 +41,16 @@ from app.infrastructure.icon_sources import search_icons
 from app.localization import translate
 from app.storage import StorageError
 from app.ui.dialogs import EditorDialog, deletion_title, show_dialog
+from app.ui.icon_samples import (
+    NO_SAMPLE,
+    OPENING,
+    OWN_PICTURE,
+    IconReference,
+    IconSampleDialog,
+    SampleCatalogue,
+    assigned_identifier,
+    assigned_key,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -98,7 +108,6 @@ _CUT_ERRORS = _AI_ERRORS | {
     "invalid_structured_output": "icon_picture_box",
     "invalid_provider_response": "icon_picture_response_error",
 }
-_PICTURE = "picture"
 _PICTURE_TILES = {
     "whole": "icon_picture_whole",
     "trimmed": "icon_picture_trimmed",
@@ -201,13 +210,6 @@ class IconTarget:
     code: str
     category: bool
     draft: bool = False
-
-
-@dataclass(frozen=True)
-class IconReference:
-    name: str
-    code: str
-    asset: IconAsset
 
 
 class IconField(ft.Column):
@@ -370,7 +372,15 @@ class IconPicker(EditorDialog):
         self.generated: IconAsset | None = None
         self.picture: Picture | None = None
         self.picture_assets: dict[str, IconAsset] = {}
-        self.reference_key = "none"
+        self.reference_key = NO_SAMPLE
+        self.target = target
+        # An edited item with an icon is offered as the opening icon, not twice.
+        self.catalogue = SampleCatalogue(
+            language,
+            reference_icons,
+            excluded=target.code if current is not None and target is not None else "",
+        )
+        self.sample_dialog: IconSampleDialog | None = None
         self.generate_ready = False
         self.understand_ready = False
         self.existing_icons = tuple(existing_icons)
@@ -400,7 +410,7 @@ class IconPicker(EditorDialog):
             max_lines=1,
             shift_enter=True,
             on_submit=self._generate,
-            # Keeps the floating label clear of the reference field's helper text.
+            # Keeps the floating label clear of the reference field above.
             margin=ft.Margin.only(top=12),
         )
         self.ai_generate = ft.FilledButton(
@@ -437,64 +447,58 @@ class IconPicker(EditorDialog):
         self.ai_feedback = ft.Semantics(
             content=self.ai_status, live_region=True, exclude_semantics=True
         )
-        self.references: dict[str, IconAsset | None] = {"none": None, _PICTURE: None}
-        reference_options = [
-            ft.DropdownOption(key="none", text=self.tr("icon_ai_reference_none")),
-            ft.DropdownOption(
-                key=_PICTURE,
-                text=self.tr("icon_ai_reference_picture"),
-                leading_icon=ft.Icons.ADD_PHOTO_ALTERNATE,
-            ),
-        ]
+        self.references: dict[str, IconAsset | None] = {NO_SAMPLE: None, OWN_PICTURE: None}
         if current is not None:
-            self.references["opening"] = current
-            reference_options.append(
-                ft.DropdownOption(
-                    key="opening",
-                    text=self.tr("icon_ai_reference_opening"),
-                    leading_icon=icon_image(current, size=24),
-                )
-            )
-        for item in reference_icons:
-            if current is not None and target is not None and item.code == target.code:
-                continue
-            key = f"assigned:{item.code}"
-            self.references[key] = item.asset
-            reference_options.append(
-                ft.DropdownOption(
-                    key=key,
-                    text=f"{item.name or item.code} · {item.code}",
-                    content=ft.Column(
-                        [
-                            ft.Text(
-                                item.name or item.code,
-                                max_lines=2,
-                                overflow=ft.TextOverflow.ELLIPSIS,
-                            ),
-                            ft.Text(
-                                item.code, size=12, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS
-                            ),
-                        ],
-                        spacing=0,
-                        tight=True,
-                    ),
-                    leading_icon=icon_image(item.asset, size=24),
-                )
-            )
+            self.references[OPENING] = current
+        for code, asset in self.catalogue.samples.items():
+            self.references[assigned_key(code)] = asset
         self.reference_preview: ft.Screenshot | None = None
-        self.ai_reference = ft.Dropdown(
-            label=self.tr("icon_ai_reference"),
-            helper_text=self.tr("icon_ai_reference_hint"),
-            value="none",
-            options=reference_options,
-            on_select=self._reference_changed,
-            on_size_change=self._reference_resized,
-            expand=True,
-            expanded_insets=0,
-            menu_height=320,
-            dense=True,
+        # Vector samples are captured from this preview. These sides reproduce what the
+        # former dropdown rendered, so the image sent to the provider stays the same.
+        desktop = page.platform in {
+            ft.PagePlatform.LINUX,
+            ft.PagePlatform.WINDOWS,
+            ft.PagePlatform.MACOS,
+        }
+        self.sample_side = 40 if desktop else 48
+        self.sample_preview = ft.Container(
+            width=self.sample_side, height=self.sample_side, alignment=ft.Alignment.CENTER
         )
-        self.ai_reference_row = ft.Row([self.ai_reference])
+        self.sample_name = ft.Text(max_lines=2, overflow=ft.TextOverflow.ELLIPSIS)
+        self.sample_path = ft.Text(
+            size=12,
+            color=ft.Colors.ON_SURFACE_VARIANT,
+            max_lines=2,
+            overflow=ft.TextOverflow.ELLIPSIS,
+        )
+        self.ai_reference = ft.ListTile(
+            leading=self.sample_preview,
+            title=ft.Column([self.sample_name, self.sample_path], spacing=0, tight=True),
+            trailing=ft.Icon(ft.Icons.CHEVRON_RIGHT),
+            min_height=56,
+            content_padding=ft.Padding.symmetric(horizontal=12),
+            on_click=self._open_samples,
+        )
+        self.ai_reference_row = ft.Column(
+            [
+                ft.Text(self.tr("icon_ai_reference"), size=12),
+                # The card gives the field its outline and clips the native ripple.
+                ft.Card(
+                    content=self.ai_reference,
+                    margin=0,
+                    elevation=0,
+                    bgcolor=ft.Colors.TRANSPARENT,
+                    shape=ft.RoundedRectangleBorder(
+                        radius=4, side=ft.BorderSide(1, ft.Colors.OUTLINE)
+                    ),
+                    clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                ),
+            ],
+            spacing=4,
+            tight=True,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+        self._use_reference(NO_SAMPLE)
         self.ai_section = ft.ExpansionTile(
             title=self.tr("icon_ai_title"),
             controls=[
@@ -694,7 +698,7 @@ class IconPicker(EditorDialog):
         self._emphasize()
 
     def _picture_controls(self) -> None:
-        active = self.reference_key == _PICTURE and self.picture is not None
+        active = self.reference_key == OWN_PICTURE and self.picture is not None
         self.picture_tiles.visible = active
         self.ai_cut.visible = active
         self.cut_hint.visible = active
@@ -768,26 +772,53 @@ class IconPicker(EditorDialog):
         if not self.busy:
             await self.search.open_view()
 
-    async def _reference_changed(self, event: ft.Event[ft.Dropdown]) -> None:
+    def _open_samples(self, event: ft.Event[ft.ListTile]) -> None:
+        if self.busy or (self.sample_dialog is not None and self.sample_dialog.open):
+            return
+        self.sample_dialog = IconSampleDialog(
+            self.owner,
+            self.catalogue,
+            selected=self.reference_key,
+            opening=self.opening,
+            edited=self.target.code.strip() if self.target is not None else "",
+            category=self.target is None or self.target.category,
+            image=icon_image,
+            choose=self._choose_sample,
+        )
+        show_dialog(self.owner, self.sample_dialog)
+
+    async def _choose_sample(self, key: str) -> None:
         if self.busy:
             return
-        key = self.ai_reference.value
-        if key == _PICTURE:
+        if key == OWN_PICTURE:
             await self._pick_picture()
             return
-        if key is None or key not in self.references:
+        if key not in self.references:
             raise IconError("icon_ai_reference_error")
         self._use_reference(key)
         self.owner.update()
 
     def _use_reference(self, key: str) -> None:
         self.reference_key = key
-        self.ai_reference.value = key
         self.reference = self.references[key]
         self.reference_preview = (
-            ft.Screenshot(icon_image(self.reference, size=32)) if self.reference else None
+            ft.Screenshot(icon_image(self.reference, size=self.sample_side))
+            if self.reference
+            else None
         )
-        self.ai_reference.leading_icon = self.reference_preview
+        self.sample_preview.content = self.reference_preview or ft.Icon(ft.Icons.BLOCK)
+        fixed = {
+            NO_SAMPLE: "icon_ai_reference_none",
+            OWN_PICTURE: "icon_ai_reference_picture",
+            OPENING: "icon_ai_reference_opening",
+        }
+        if key in fixed:
+            self.sample_name.value, self.sample_path.value = self.tr(fixed[key]), ""
+        else:
+            identifier = assigned_identifier(key)
+            self.sample_name.value = self.catalogue.name(identifier)
+            self.sample_path.value = self.catalogue.path(identifier)
+        self.sample_path.visible = bool(self.sample_path.value)
         self._picture_controls()
 
     async def _pick_picture(self) -> None:
@@ -817,7 +848,7 @@ class IconPicker(EditorDialog):
                 assets["trimmed"] = self._picture_asset(picture.trimmed)
             self.picture = picture
             self.picture_assets = assets
-            self.references[_PICTURE] = assets["whole"]
+            self.references[OWN_PICTURE] = assets["whole"]
             self.picture_tiles.controls = [self._tile(key) for key in assets]
             chosen = True
 
@@ -826,7 +857,7 @@ class IconPicker(EditorDialog):
             await self._run(pick, private=True)
         finally:
             # Cancelling the file picker, or an unusable file, restores the previous choice.
-            self._use_reference(_PICTURE if chosen else previous)
+            self._use_reference(OWN_PICTURE if chosen else previous)
             self.owner.update()
 
     def _picture_asset(self, data: bytes) -> IconAsset:
@@ -865,12 +896,6 @@ class IconPicker(EditorDialog):
 
     def _choose_tile(self, event: ft.Event[ft.OutlinedButton]) -> None:
         self._select(self.picture_assets[event.control.data])
-
-    def _reference_resized(self, event: ft.LayoutSizeChangeEvent[ft.LayoutControl]) -> None:
-        # Native menu labels wrap only when the dropdown has an explicit width.
-        if event.width > 0 and event.width != self.ai_reference.width:
-            self.ai_reference.width = event.width
-            self.ai_reference.update()
 
     async def _choose(self, event: ft.Event[ft.TextButton]) -> None:
         if not self.busy:
@@ -1018,7 +1043,7 @@ class IconPicker(EditorDialog):
             adapt = await settings.adapt_generated_icons()
             prompt = (_ADAPTIVE_PROMPT if adapt else "") + _ICON_PROMPT + description
             reference = self.reference
-            picture = self.picture if self.reference_key == _PICTURE else None
+            picture = self.picture if self.reference_key == OWN_PICTURE else None
             attribution = self.tr("icon_ai_rights_notice")
             if reference is not None:
                 attribution += (

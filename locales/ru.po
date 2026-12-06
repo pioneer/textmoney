@@ -268,11 +268,32 @@ msgstr "Ничего не отправляется, пока вы не нажм�
 msgid "ui.icon_ai_reference"
 msgstr "Иконка-образец (необязательно)"
 
-msgid "ui.icon_ai_reference_hint"
-msgstr "Только по кнопке ИИ."
-
 msgid "ui.icon_ai_reference_picture"
 msgstr "Моя картинка…"
+
+msgid "ui.icon_sample_title"
+msgstr "Иконка-образец"
+
+msgid "ui.icon_sample_search"
+msgstr "Поиск по названию"
+
+msgid "ui.icon_sample_clear"
+msgstr "Очистить поиск"
+
+msgid "ui.icon_sample_accounts"
+msgstr "Счета"
+
+msgid "ui.icon_sample_categories_count"
+msgstr "Категории ({count})"
+
+msgid "ui.icon_sample_accounts_count"
+msgstr "Счета ({count})"
+
+msgid "ui.icon_sample_no_category_icons"
+msgstr "Ни у одной категории ещё нет иконки."
+
+msgid "ui.icon_sample_no_account_icons"
+msgstr "Ни у одного счёта ещё нет иконки."
 
 msgid "ui.icon_picture_whole"
 msgstr "Всё изображение"

@@ -19,8 +19,9 @@ from form_controls import (
     click_async,
     transaction_form,
 )
+from icon_sample_controls import choose_sample, open_samples, sample_rows
 from PIL import Image, ImageDraw
-from popup_keyboard import PopupMenuBackScope, SearchSuggestionsKeyboard
+from popup_keyboard import SearchSuggestionsKeyboard
 from test_ai import FakeCredentials
 from test_daily_summary import walk
 from test_dialog_keyboard import finance_session, press
@@ -47,11 +48,11 @@ from app.localization import format_amount
 from app.storage import StorageError
 from app.ui.dialogs import show_dialog
 from app.ui.finance import FinanceView
+from app.ui.icon_samples import IconReference
 from app.ui.icons import (
     IconDraft,
     IconField,
     IconPicker,
-    IconReference,
     IconRemovalDialog,
     icon_image,
 )
@@ -1362,8 +1363,10 @@ def test_picker_selection_panel_tracks_draft_and_keeps_original_reference(
             isinstance(control, ft.Text) and control.value == picker.tr("icon_selected")
             for control in walk(picker)
         )
-        assert picker.ai_reference.label == picker.tr("icon_ai_reference")
-        assert picker.ai_reference.helper_text == picker.tr("icon_ai_reference_hint")
+        label = picker.ai_reference_row.controls[0]
+        assert isinstance(label, ft.Text) and label.value == picker.tr("icon_ai_reference")
+        assert picker.sample_name.value == picker.tr("icon_ai_reference_none")
+        assert not picker.sample_path.visible and picker.reference_preview is None
         select_reference(picker)
         assert picker.reference_preview is not None
         assert isinstance(picker.reference_preview.content, ft.Image)
@@ -1535,7 +1538,7 @@ def test_ai_generation_uses_selected_model_and_saves_only_after_review(
         prompt = requests[0]["prompt"]
         assert requests[0]["model"] == "gpt-image-2.5-flare"
         assert "images" not in requests[0]
-        assert picker.ai_reference.visible and picker.ai_reference.value == "none"
+        assert picker.ai_reference.visible and picker.reference_key == "none"
         assert (
             "Material Icons" in prompt and "explicit style instructions take precedence" in prompt
         )
@@ -1753,7 +1756,7 @@ def test_ai_reference_is_opt_in_and_preserves_original_provenance(
         assert picker.ai_load_task is not None
         await asyncio.wrap_future(picker.ai_load_task)
         assert picker.reference_preview is None and picker.reference is None
-        assert picker.ai_reference.value == "none"
+        assert picker.reference_key == "none"
         picker.selected = asset("Another candidate")
         select_reference(picker, "assigned:Expenses:Other" if other_category else "opening")
         assert picker.reference_preview is not None
@@ -1797,9 +1800,14 @@ def test_ai_reference_selector_is_offered_without_existing_icon(
     async def scenario() -> None:
         session, _view, _journal = await finance_session(tmp_path, monkeypatch)
         picker = IconPicker(session.page, "en", None, AsyncMock())
-        assert picker.ai_reference.visible and picker.ai_reference_row.visible
-        assert [option.key for option in picker.ai_reference.options] == ["none", "picture"]
-        assert picker.reference_preview is None
+        show_dialog(session.page, picker)
+        assert picker.ai_reference_row.visible and picker.reference_preview is None
+        assert list(picker.references) == ["none", "picture"]
+        chooser = open_samples(picker)
+        assert list(sample_rows(chooser)) == ["none", "picture"]
+        # With nothing assigned there is nothing to search or to put into tabs.
+        assert chooser.search not in chooser.form.controls
+        assert chooser.tabs not in chooser.form.controls
 
     asyncio.run(scenario())
 
@@ -1821,18 +1829,16 @@ def test_reference_choices_use_assigned_entity_names_and_leave_the_draft_unchang
         picker = session.page._dialogs.controls[-1]
         assert isinstance(picker, IconPicker)
         key = f"assigned:{account.id}"
-        option = next(option for option in picker.ai_reference.options if option.key == key)
-        assert option.text == f"{account.name} · {account.id}"
         assert f"assigned:{category.id}" not in picker.references
-        assert picker.reference is None and picker.ai_reference.value == "none"
-        picker.ai_reference.value = key
-        await session.dispatch_event(picker.ai_reference._i, "select", key)
+        assert picker.reference is None and picker.reference_key == "none"
+        await choose_sample(session, picker, key)
         assert picker.reference == other and picker.selected == original
+        assert picker.sample_name.value == account.name
         assert picker.reference_preview is not None
         assert images(picker.reference_preview)[0].src == other.data
-        select_reference(picker, "none")
+        await choose_sample(session, picker, "none")
         assert picker.reference is None and picker.reference_preview is None
-        assert picker.ai_reference.leading_icon is None
+        assert picker.sample_name.value == picker.tr("icon_ai_reference_none")
         assert picker.selected == original and view.icons.records == records
         assert journal.source == source
         click(picker.cancel)
@@ -1845,8 +1851,7 @@ def test_reference_choices_use_assigned_entity_names_and_leave_the_draft_unchang
         creation = session.page._dialogs.controls[-1]
         assert isinstance(creation, IconPicker)
         assert creation.selected is None and creation.ai_reference.visible
-        assert f"assigned:{category.id}" in creation.references
-        select_reference(creation, f"assigned:{category.id}")
+        await choose_sample(session, creation, f"assigned:{category.id}")
         assert creation.reference == original and creation.selected is None
         click(creation.cancel)
         click(action(parent, 0))
@@ -2583,9 +2588,6 @@ def test_system_back_closes_only_the_full_screen_picker(
         persist = AsyncMock()
         picker = IconPicker(session.page, "en", asset(), persist)
         show_dialog(session.page, picker)
-        if platform == ft.PagePlatform.ANDROID:
-            # The reference dropdown must consume Back while its menu is open.
-            assert isinstance(picker.content, PopupMenuBackScope)
         picker._select(bundled_icons("bank")[0])
         root = MagicMock(spec=ft.View)
         await view._system_back(MagicMock(control=root))

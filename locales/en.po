@@ -182,11 +182,32 @@ msgstr "Nothing is sent until you press an AI button. It sends your description,
 msgid "ui.icon_ai_reference"
 msgstr "Reference icon (optional)"
 
-msgid "ui.icon_ai_reference_hint"
-msgstr "Sent only by an AI button."
-
 msgid "ui.icon_ai_reference_picture"
 msgstr "My picture…"
+
+msgid "ui.icon_sample_title"
+msgstr "Sample icon"
+
+msgid "ui.icon_sample_search"
+msgstr "Search by name"
+
+msgid "ui.icon_sample_clear"
+msgstr "Clear search"
+
+msgid "ui.icon_sample_accounts"
+msgstr "Accounts"
+
+msgid "ui.icon_sample_categories_count"
+msgstr "Categories ({count})"
+
+msgid "ui.icon_sample_accounts_count"
+msgstr "Accounts ({count})"
+
+msgid "ui.icon_sample_no_category_icons"
+msgstr "No category has an icon to use yet."
+
+msgid "ui.icon_sample_no_account_icons"
+msgstr "No account has an icon to use yet."
 
 msgid "ui.icon_picture_whole"
 msgstr "Whole picture"

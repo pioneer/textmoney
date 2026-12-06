@@ -114,11 +114,11 @@ from app.ui.datetime_fields import DateTimeFields
 from app.ui.dialogs import EditorDialog, deletion_title, show_dialog
 from app.ui.entity_labels import ambiguous_identifiers, entity_display_name
 from app.ui.home_budgets import HomeBudgets, home_heading
+from app.ui.icon_samples import IconReference
 from app.ui.icons import (
     IconDraft,
     IconField,
     IconPicker,
-    IconReference,
     IconRemovalDialog,
     IconTarget,
     icon_image,
@@ -2757,13 +2757,10 @@ class FinanceView(ft.Row):
         store = self.icons
         if store is None or not store.loaded:
             return ()
+        # Entries without an icon still name the branches of the sample trees.
         return tuple(
-            IconReference(item.name, item.id, store.assets[item.id])
-            for item in sorted(
-                (*journal.ledger.categories, *journal.ledger.accounts),
-                key=lambda item: (item.name.casefold(), item.id),
-            )
-            if item.id in store.assets
+            IconReference(item.name, item.id, store.assets.get(item.id), item.active)
+            for item in (*journal.ledger.categories, *journal.ledger.accounts)
         )
 
     def _open_icon_picker(

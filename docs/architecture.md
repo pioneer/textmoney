@@ -18,6 +18,7 @@ src/app/timekeeping.py     default clock and native date-picker timezone transpo
 src/app/ui/datetime_fields.py shared manual/date-picker/time-picker controls
 src/app/ui/dialogs.py       shared desktop popup Escape/Cancel and Enter/Submit behavior
 src/app/ui/icons.py         icon catalogue, import, own pictures and AI icon picker
+src/app/ui/icon_samples.py  AI sample chooser: category and account trees with search
 src/app/ui/ai_settings.py   local AI credentials and independent capability selectors
 src/app/infrastructure/ai.py provider configuration and asynchronous AI calls
 src/app/icons.py            validated icon assets and immutable sidecar assignment policy

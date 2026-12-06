@@ -277,11 +277,32 @@ msgstr "Нічого не надсилається, доки ви не нати�
 msgid "ui.icon_ai_reference"
 msgstr "Іконка-зразок (необов'язково)"
 
-msgid "ui.icon_ai_reference_hint"
-msgstr "Лише за кнопкою ШІ."
-
 msgid "ui.icon_ai_reference_picture"
 msgstr "Моя картинка…"
+
+msgid "ui.icon_sample_title"
+msgstr "Іконка-зразок"
+
+msgid "ui.icon_sample_search"
+msgstr "Пошук за назвою"
+
+msgid "ui.icon_sample_clear"
+msgstr "Очистити пошук"
+
+msgid "ui.icon_sample_accounts"
+msgstr "Рахунки"
+
+msgid "ui.icon_sample_categories_count"
+msgstr "Категорії ({count})"
+
+msgid "ui.icon_sample_accounts_count"
+msgstr "Рахунки ({count})"
+
+msgid "ui.icon_sample_no_category_icons"
+msgstr "Жодна категорія ще не має іконки."
+
+msgid "ui.icon_sample_no_account_icons"
+msgstr "Жоден рахунок ще не має іконки."
 
 msgid "ui.icon_picture_whole"
 msgstr "Усе зображення"

@@ -324,19 +324,20 @@ Open **Settings → AI**. Choose a provider, enter and save its API key, then
 choose an image-generation model from that provider. Open an account or category's
 **Choose icon** picker and expand **Create with AI**. Describe the icon and
 choose **Generate icon**; review the result and choose **Save icon** to apply it.
-The **Reference icon (optional)** selector defaults to **No reference**. Choose
-the icon present when this dialog opened, or an icon from another category/account
-in the same journal, to request a modification based on it. Choices show an icon,
-name and code; choosing a reference does not change the icon selected for saving.
-Choose No reference again to disable it. You can also use the offline catalogue
-without configuring AI.
+The **Reference icon (optional)** field defaults to **No reference**. Tap it to
+choose the icon present when this dialog opened, or an icon from another entry in
+the same journal, to request a modification based on it. Icons are arranged on
+**Categories** and **Accounts** tabs as trees, and one search by name covers both.
+Choosing a reference does not change the icon selected for saving. Choose No
+reference again to disable it. You can also use the offline catalogue without
+configuring AI.
 
 To make an icon from your own picture, such as a logo with a caption, choose
-**My picture…** in the same selector and pick a PNG, JPEG or WebP file up to
+**My picture…** in the same chooser and pick a PNG, JPEG or WebP file up to
 10 MiB. Tap **Whole picture** or **Trimmed margins**, or choose
 **Cut out emblem (AI)** to get an **Emblem only** tile; a description helps point
-at the wanted part. **Generate** redraws the picture instead. Review the selected
-icon and choose **Save changes**. The cut-out needs an image-understanding model;
+at the wanted part. **Generate icon** redraws the picture instead. Review the
+selected icon and choose **Save icon**. The cut-out needs an image-understanding model;
 see [your own picture](entity-icons.md#your-own-picture) for limits.
 
 **Adapt generated icons to the theme** is on by default in Settings → AI.

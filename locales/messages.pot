@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.28\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-06 03:39+0200\n"
-"PO-Revision-Date: 2026-12-06 03:39+0200\n"
+"POT-Creation-Date: 2026-12-06 04:20+0200\n"
+"PO-Revision-Date: 2026-12-06 04:20+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -180,10 +180,31 @@ msgstr ""
 msgid "ui.icon_ai_reference"
 msgstr ""
 
-msgid "ui.icon_ai_reference_hint"
+msgid "ui.icon_ai_reference_picture"
 msgstr ""
 
-msgid "ui.icon_ai_reference_picture"
+msgid "ui.icon_sample_title"
+msgstr ""
+
+msgid "ui.icon_sample_search"
+msgstr ""
+
+msgid "ui.icon_sample_clear"
+msgstr ""
+
+msgid "ui.icon_sample_accounts"
+msgstr ""
+
+msgid "ui.icon_sample_categories_count"
+msgstr ""
+
+msgid "ui.icon_sample_accounts_count"
+msgstr ""
+
+msgid "ui.icon_sample_no_category_icons"
+msgstr ""
+
+msgid "ui.icon_sample_no_account_icons"
 msgstr ""
 
 msgid "ui.icon_picture_whole"

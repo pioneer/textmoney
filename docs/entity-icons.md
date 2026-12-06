@@ -12,7 +12,7 @@ Canceling the picker keeps the previous draft; canceling creation discards it.
 At phone widths (up to 599 logical pixels) the picker is full screen, also when
 opened over a creation or Edit dialog, with Cancel and **Save icon** below the
 scrolling body. Wider layouts keep the 420-pixel popup. System Back closes an
-open reference menu or search view first, then cancels only the picker.
+open sample chooser or search view first, then cancels only the picker.
 The picker groups the current draft under **Selected icon — will be saved**,
 including its source/license and Remove icon. Select a candidate, then Save icon;
 Remove icon also requires Save icon.
@@ -64,19 +64,15 @@ confirmation dialog, then Delete to confirm or Cancel to keep the icon.
   Adaptation is heuristic: neutral shading can lose detail and muted colors may
   be treated as neutral. Opaque or empty results are rejected with an explanation
   while retaining the previous selection; no automatic paid retry is made.
-  A compact **Reference icon (optional)** selector appears before the description,
+  A compact **Reference icon (optional)** field appears before the description,
   keeping the prompt, Generate and selected result together. It defaults to
-  **No reference**. Choose [your own picture](#your-own-picture), the icon present
-  when the dialog opened, or an icon
-  assigned to another category/account in the same journal; choices show their
-  names, codes and icons. This is also available in creation forms without an
-  opening icon. Choose No reference again to disable reference use.
-  The selector previews the specific icon that will be sent. Choosing a reference
-  does not change the selected-icon draft or save anything; selecting another
-  catalogue result does not change the reference. Only the chosen image, not its
-  category/account name or code, is sent when generation starts. The selector
-  handles both opting in and choosing the source, without a separate checkbox or
-  chooser button.
+  **No reference** and opens the [sample chooser](#sample-chooser). The field
+  previews the specific icon that will be sent, with its name and its place in
+  the tree. Choosing a reference does not change the selected-icon draft or save
+  anything; selecting another catalogue result does not change the reference.
+  Only the chosen image, not its category/account name or code, is sent when
+  generation starts. The field handles both opting in and choosing the source,
+  without a separate checkbox.
   Vector icons are rendered
   locally as a PNG for the provider; monochrome vectors are sent in black on a
   transparent background regardless of the theme used for the preview.
@@ -93,9 +89,35 @@ confirmation dialog, then Delete to confirm or Cancel to keep the icon.
   the reference icon's source, attribution and license information for review;
   that information does not establish the generated image's license.
 
+## Sample chooser
+
+Tapping the reference field opens a chooser that is full screen at phone widths
+and a 420-pixel popup on wider layouts, also in creation forms. Tapping a row
+applies it and closes the chooser; Cancel, Escape or system Back keeps the
+previous choice. It shows no account or category codes.
+
+- Above the trees are **No reference**, **My picture…** (which then opens the
+  system file picker) and, if the picker opened with an icon, that icon.
+- **Categories** and **Accounts** are separate tabs. Categories are grouped under
+  Expenses and Income, accounts follow their hierarchy under own money and loans.
+  A level without a name of its own shows the last part of its path, and rows are
+  ordered by path, as on the Categories screen.
+- The chooser opens on the tab of the edited kind, with the edited entry's root
+  and parents expanded and the other root of that tab collapsed. A new entry
+  whose root is not known yet expands both. With a reference already chosen, it
+  opens that tab and branch and marks the row.
+- Only entries with an icon can be chosen. A parent without one only expands its
+  branch, and branches without any icon are left out. Tapping the name of a
+  parent with an icon chooses it; its arrow expands it. Inactive entries are
+  offered and labeled. The edited entry is not repeated when it is already
+  offered as the opening icon.
+- Search covers both tabs, listing the edited kind first with a count for each.
+  It matches the displayed names of an entry and its parents, but not the names of
+  the four roots or any codes. Search stays on the device.
+
 ## Your own picture
 
-Choose **My picture…** in the reference selector to open the system file picker
+Choose **My picture…** in the sample chooser to open the system file picker
 (PNG, JPEG or WebP). Cancelling it, or choosing an unusable file, keeps the
 previous reference. Two candidates are computed on the device and shown as tiles:
 
@@ -135,8 +157,9 @@ includes previously assigned icons and their original attribution.
 
 Every bundled/imported/generated candidate is validated before appearing. Inline images display
 at **16 logical pixels** with proportions preserved; the selected picker preview
-uses **48 pixels**. The optional reference preview uses **32 pixels** and
-captures vectors at **96 pixels** for generation.
+uses **48 pixels**. The optional reference preview uses **48 pixels** on phones
+and **40 pixels** on desktop; vectors are captured from it at three times that
+size and reduced to **96 pixels** for generation.
 Transaction rows use a **25.92-pixel** leading image in a 40-pixel-wide rounded,
 theme-aware secondary-container background spanning the title and details.
 Selected budget categories and default-account/commission settings use the same

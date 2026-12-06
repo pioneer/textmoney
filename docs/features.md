@@ -48,12 +48,12 @@ bookkeeping.
 - **Describe an icon:** Configure a provider API key and image-generation model
   in **Settings → AI**, then use **Choose icon → Create with AI**. OpenAI,
   Google Gemini and xAI models are supported. Generate a candidate from your
-  description, review it and choose **Save changes** to apply it.
-- **Choose a reference:** The optional reference selector defaults to
-  **No reference**. Choose the icon present when the picker opened or an icon
-  assigned to another category/account in the same journal. Its thumbnail,
-  name and code identify the source. Reference selection does not change the
-  icon selected for saving.
+  description, review it and choose **Save icon** to apply it.
+- **Choose a reference:** The optional reference field defaults to
+  **No reference**. Choose the icon present when the picker opened, or browse the
+  **Categories** and **Accounts** trees and search them by name. The field shows
+  the chosen thumbnail, name and place in the tree. Reference selection does not
+  change the icon selected for saving.
 - **Use your own picture:** Choose **My picture…** as the reference to get
   whole and trimmed candidates computed on the device, cut out an emblem without
   its caption using an image-understanding model, or redraw it with generation.

@@ -12,6 +12,7 @@ import httpx
 import pytest
 from flet.messaging.session import Session
 from form_controls import click, click_async
+from icon_sample_controls import choose_sample, open_samples, sample_rows
 from PIL import Image
 from test_ai import FakeCredentials
 from test_dialog_keyboard import finance_session
@@ -109,11 +110,6 @@ async def opened(
     return session, picker
 
 
-async def select(session: Session, picker: IconPicker, key: str) -> None:
-    picker.ai_reference.value = key
-    await session.dispatch_event(picker.ai_reference._i, "select", key)
-
-
 def tiles(picker: IconPicker) -> dict[str, ft.OutlinedButton]:
     result = {}
     for button in picker.picture_tiles.controls:
@@ -151,11 +147,11 @@ def test_own_picture_offers_local_tiles_that_are_saved_only_explicitly(
         assert MAX_INPUT < len(data) <= MAX_SOURCE
         dialog = offer(monkeypatch, chosen_file(data))
         assert not picker.picture_tiles.visible and not picker.ai_cut.visible
-        await select(session, picker, "picture")
+        await choose_sample(session, picker, "picture")
         assert dialog.await_args is not None
         assert dialog.await_args.kwargs["allowed_extensions"] == ["png", "jpg", "jpeg", "webp"]
         assert dialog.await_args.kwargs["with_data"] is True
-        assert picker.ai_reference.value == "picture" and picker.reference_preview is not None
+        assert picker.reference_key == "picture" and picker.reference_preview is not None
         assert picker.picture_tiles.visible and picker.picture_tiles.wrap
         assert list(tiles(picker)) == ["whole", "trimmed"]
         assert picker.ai_cut.visible and not picker.ai_cut.disabled
@@ -195,11 +191,11 @@ def test_cancelled_file_picker_restores_the_previous_choice(
         )
         if previous == "picture":
             offer(monkeypatch, chosen_file(encode(logo())))
-        await select(session, picker, previous)
+        await choose_sample(session, picker, previous)
         reference, kept = picker.reference, dict(picker.picture_assets)
         offer(monkeypatch, [])
-        await select(session, picker, "picture")
-        assert picker.ai_reference.value == previous and picker.reference == reference
+        await choose_sample(session, picker, "picture")
+        assert picker.reference_key == previous and picker.reference == reference
         assert picker.picture_assets == kept
         assert picker.picture_tiles.visible == (previous == "picture")
         assert (picker.reference_preview is None) == (previous == "none")
@@ -229,11 +225,11 @@ def test_unusable_picture_keeps_the_previous_choice_and_selection(
         session, picker = await opened(
             tmp_path, monkeypatch, Capability.UNDERSTAND, current=original
         )
-        await select(session, picker, "opening")
+        await choose_sample(session, picker, "opening")
         offer(monkeypatch, files)
-        await select(session, picker, "picture")
+        await choose_sample(session, picker, "picture")
         assert picker.ai_status.value == picker.tr(message)
-        assert picker.ai_reference.value == "opening" and picker.selected == original
+        assert picker.reference_key == "opening" and picker.selected == original
         assert picker.picture is None and not picker.picture_tiles.visible
         assert not picker.busy and not picker.ai_reference.disabled
         session.page.pop_dialog()
@@ -252,7 +248,7 @@ def test_emblem_cut_out_adds_selects_and_retries_a_tile(
             tmp_path, monkeypatch, Capability.UNDERSTAND, persist=persist, width=width
         )
         offer(monkeypatch, chosen_file(encode(logo())))
-        await select(session, picker, "picture")
+        await choose_sample(session, picker, "picture")
         assert not provided.requests
         await click_async(picker.ai_cut)  # The description is optional.
         assert len(provided.requests) == 1
@@ -311,7 +307,7 @@ def test_bad_box_reports_an_error_and_keeps_the_selection(
             tmp_path, monkeypatch, Capability.UNDERSTAND, current=original
         )
         offer(monkeypatch, chosen_file(encode(logo())))
-        await select(session, picker, "picture")
+        await choose_sample(session, picker, "picture")
         await click_async(picker.ai_cut)
         assert len(provided.requests) == 1
         assert picker.ai_status.value == picker.tr("icon_picture_box")
@@ -334,7 +330,7 @@ def test_cut_out_provider_failures_are_explained(
         Provided(monkeypatch, status=status)
         session, picker = await opened(tmp_path, monkeypatch, Capability.UNDERSTAND)
         offer(monkeypatch, chosen_file(encode(logo())))
-        await select(session, picker, "picture")
+        await choose_sample(session, picker, "picture")
         await click_async(picker.ai_cut)
         assert picker.ai_status.value == picker.tr(message)
         assert picker.selected is None and not picker.busy
@@ -359,7 +355,7 @@ def test_cut_out_can_be_cancelled(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
             tmp_path, monkeypatch, Capability.UNDERSTAND, Capability.GENERATE
         )
         offer(monkeypatch, chosen_file(encode(logo())))
-        await select(session, picker, "picture")
+        await choose_sample(session, picker, "picture")
         task = asyncio.create_task(click_async(picker.ai_cut))
         async with asyncio.timeout(10):
             await started.wait()
@@ -393,7 +389,7 @@ def test_generate_redraws_using_the_own_picture_as_reference(
         monkeypatch.setattr(icon_ui, "AIService", lambda _: service)
         session, picker = await opened(tmp_path, monkeypatch, Capability.GENERATE)
         offer(monkeypatch, chosen_file(large_picture()))
-        await select(session, picker, "picture")
+        await choose_sample(session, picker, "picture")
         service.generate_image.assert_not_awaited()
         picker.ai_prompt.value = "Redraw it"
         await click_async(picker.ai_generate)
@@ -426,7 +422,7 @@ def test_ai_buttons_follow_their_own_capability(
         assert picker.ai_hint.visible == (not capabilities)
         if capabilities:
             offer(monkeypatch, chosen_file(encode(logo())))
-            await select(session, picker, "picture")
+            await choose_sample(session, picker, "picture")
             generate = Capability.GENERATE in capabilities
             understand = Capability.UNDERSTAND in capabilities
             assert picker.ai_generate.disabled != generate
@@ -442,7 +438,7 @@ def test_ai_buttons_follow_their_own_capability(
             assert picker.selected is not None
             assert picker.ai_generate.disabled != generate
             assert picker.ai_cut.disabled != understand
-            await select(session, picker, "none")
+            await choose_sample(session, picker, "none")
             assert not picker.picture_tiles.visible and not picker.ai_cut.visible
             assert not picker.cut_hint.visible
         session.page.pop_dialog()
@@ -452,8 +448,10 @@ def test_ai_buttons_follow_their_own_capability(
 
 @pytest.mark.parametrize("language", ["en", "uk", "ru"])
 def test_own_picture_texts_exist_in_every_language(language: str) -> None:
-    picker = IconPicker(MagicMock(spec=ft.Page, width=None), language, None, AsyncMock())
-    option = next(option for option in picker.ai_reference.options if option.key == "picture")
-    assert option.text and picker.ai_cut.content and picker.generate_hint.value
+    page = MagicMock(spec=ft.Page, width=None, platform=ft.PagePlatform.ANDROID)
+    page._dialogs = MagicMock(controls=[])
+    picker = IconPicker(page, language, None, AsyncMock())
+    row = sample_rows(open_samples(picker))["picture"]
+    assert isinstance(row, ft.ListTile) and picker.ai_cut.content and picker.generate_hint.value
     for key in (*icon_ui._PICTURE_TILES.values(), *icon_ui._CUT_ERRORS.values()):
         assert picker.tr(key)

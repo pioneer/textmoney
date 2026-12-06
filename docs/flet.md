@@ -260,10 +260,19 @@ preferred compact dimensions fill Flutter's constraints; the native dialog
 already subtracts keyboard insets, so there is no hardcoded keyboard height.
 The shell updates in place on resize, including while a child popup is open.
 An editor first opened over another modal stays an ordinary popup, even after
-resizing, unless it asks for `full_screen`, as an AI rule draft and the icon
-picker do. The picker also keeps its own 420-pixel wide-layout body. Snackbars
+resizing, unless it asks for `full_screen`, as an AI rule draft, the icon
+picker and its sample chooser do. The picker and chooser also keep their own
+420-pixel wide-layout body; the chooser holds a steady 560-pixel height there. Snackbars
 do not make a main editor nested. Delete confirmations and other dialogs do not
 opt into this presentation.
+
+The icon sample field is a `ListTile` in an outlined `Card`, because Flet has no
+tappable decoration with a floating label. Vector samples are captured from its
+preview, so keep the preview at 48 pixels (40 on desktop): those are the sides
+the former dropdown stretched its leading icon to under Material's 48-pixel
+prefix constraint, reduced by compact desktop density. The chooser's search uses
+`shift_enter` on desktop only, so Enter does not reach the dialog's single Cancel
+action.
 
 Above the keyboard, Flutter reveals only a focused field's cursor plus its
 `scroll_padding`, so a button below the field can stay hidden. A fixed padding

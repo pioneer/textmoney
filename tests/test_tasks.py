@@ -1816,6 +1816,52 @@ def test_command_failure_propagates(monkeypatch: pytest.MonkeyPatch) -> None:
     assert failure.value.code == 7
 
 
+def test_long_command_reports_heartbeat_while_running(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(tasks, "ROOT", tmp_path)
+    tasks.execute(
+        sys.executable,
+        "-c",
+        "import time; time.sleep(0.2)",
+        progress_label="Synthetic build",
+        progress_interval=0.02,
+    )
+    captured = capsys.readouterr()
+    assert "Synthetic build still running" in captured.err
+    assert "Synthetic build finished in" in captured.out
+
+
+def test_long_command_heartbeat_preserves_failure_code(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(tasks, "ROOT", tmp_path)
+    with pytest.raises(Exit) as failure:
+        tasks.execute(
+            sys.executable,
+            "-c",
+            "raise SystemExit(9)",
+            progress_label="Synthetic build",
+            progress_interval=0.02,
+        )
+    assert failure.value.code == 9
+
+
+def test_build_target_reports_stage_and_build_progress(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(tasks, "ROOT", tmp_path)
+    monkeypatch.setattr(tasks, "require_host", lambda target: None)
+    monkeypatch.setattr(tasks, "stage_assets", lambda **kwargs: None)
+    execute = MagicMock()
+    monkeypatch.setattr(tasks, "execute", execute)
+    tasks.build_target("web")
+    assert execute.call_args.kwargs["progress_label"] == "Flet web build"
+    output = capsys.readouterr().out
+    assert "Staging assets for web" in output
+    assert "starting Flet web build" in output
+
+
 def test_asset_staging_and_clean_preserve_sources(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

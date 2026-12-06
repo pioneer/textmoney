@@ -26,3 +26,4 @@ description: "Initialize a real application from this template: identity, packag
    icon replacement. Update README status, platform prerequisites, and outstanding
    branding/signing work. Do not claim an unbuilt target is validated.
 7. Finish with `uv run inv check`. Do not commit or publish without authorization.
+   Public text follows the public-text rule in AGENTS.md.

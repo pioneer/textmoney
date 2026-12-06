@@ -15,7 +15,8 @@ platform SDK/wheel/browser constraints, and destructive deployment destinations.
 Verify Flet symbols against MCP rather than older examples.
 
 For app initialization/release, check names, IDs, background, canonical icon,
-generated platform branding, and placeholder status. Reject unnecessary icon sets.
+generated platform branding, placeholder status, and public text (see the
+public-text rule in AGENTS.md). Reject unnecessary icon sets.
 Review uv runtime/dev separation and lock changes; no alternate task runners or
 unjustified SDKs/HTTP libraries. Check tests, Ruff, and Pyright through
 `uv run inv check` where execution is authorized.

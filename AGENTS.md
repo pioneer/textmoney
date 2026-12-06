@@ -44,6 +44,17 @@
   or personal wording into product prompts or parsing code. Keep only generic
   syntax and accounting invariants in production; real examples belong solely
   in synthetic tests.
+- Public text is written for human readers first. Do not add provenance notices
+  for AI tools or coding agents to GitHub issues and comments, pull request
+  descriptions, commit messages, release notes, user documentation, or code
+  comments: no embedded agent prompts, session links, or "generated with" lines.
+  AI co-author trailers are allowed, including Copilot and other AI co-authors,
+  and existing history is not rewritten to remove them. Ordinary mentions of AI,
+  including the product's own AI features and README discussion, are fine.
+  Issues are detailed, self-contained tickets with background or problem,
+  expected behaviour, scope, constraints, acceptance criteria, and open
+  questions, and no instructions addressed to an agent. Public text and
+  screenshots use synthetic data only.
 - Add focused tests for changed behavior and failure paths. Run format, lint,
   Pyright, and tests through Invoke. Finish with `uv run inv check`; disclose
   untested platforms or blocked checks.

@@ -104,6 +104,9 @@ jni_flutter = "1.0.4+1"
 path = "src"
 module = "main"
 exclude = ["__pycache__", ".flet"]
+# Packaged desktop apps start with the window hidden; app.application shows it
+# once the saved size and mode are applied, so no default-size window flashes.
+hide_window_on_start = true
 
 [tool.flet.web]
 route_url_strategy = "hash"

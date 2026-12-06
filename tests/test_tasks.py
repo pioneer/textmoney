@@ -1373,6 +1373,14 @@ def test_apk_smoke_mirrors_every_package_extracted_at_runtime() -> None:
     assert set(project["tool"]["flet"]["android"]["extract_packages"]) == PACKAGES
 
 
+def test_packaged_desktop_window_starts_hidden_until_python_reveals_it() -> None:
+    project = tomllib.loads((tasks.ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert project["tool"]["flet"]["app"]["hide_window_on_start"] is True
+    for platform in ("windows", "linux", "macos"):
+        override = project["tool"]["flet"].get(platform, {}).get("app", {})
+        assert override.get("hide_window_on_start", True) is True
+
+
 def test_flet_runtime_tooling_and_native_extension_pins_stay_aligned() -> None:
     project = tomllib.loads((tasks.ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     runtime = next(item for item in project["project"]["dependencies"] if item.startswith("flet=="))

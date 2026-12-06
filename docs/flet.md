@@ -55,6 +55,14 @@ and packaged web; prefix builds pass the matching base URL. Universal icon
 background is `[tool.flet].icon_background`. Flet generates platform-specific
 icons from `icon.png`; see [branding](branding.md).
 
+Desktop window state is restored before the window is shown. Development runs
+use `FLET_APP_HIDDEN`; packaged apps set `[tool.flet.app].hide_window_on_start`.
+Without it the Flet client shows a default-size window with its boot screen
+while Python starts, and the restored size appears as a visible jump.
+`app.application` sizes the window, applies maximized/fullscreen mode, and
+then reveals it. If Python fails to start, a packaged desktop window stays
+hidden; look at the console log (see [debugging](debugging.md)).
+
 Sources: [Flet documentation](https://flet.dev/docs/),
 [publishing](https://flet.dev/docs/publish/),
 [MCP cookbook](https://flet.dev/docs/cookbook/flet-mcp).

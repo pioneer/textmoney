@@ -55,6 +55,7 @@ src/app/ui/notification_marks.py review-form error states and remaining-field su
 src/app/ui/notification_old_history.py explicit old-notification recovery
 src/app/ui/notification_recovery.py uncertain-save review
 src/app/ui/notification_ai.py single-sample AI consent
+src/app/ui/notification_samples.py shared example-notification labels and origin matching
 src/app/ui/operations.py   one Operations page, reusable row slots and paging
 src/app/domain/budgets.py  Fava-compatible daily allocation, calendar ranges and budget reports
 src/app/domain/category_migration.py source-bound subtree migration plan and path remapping
@@ -520,9 +521,11 @@ revisions without invalidating an open transaction review. From transaction
 review, editing the matching rule is available only while its source and
 source-app rules remain unchanged; creating a separate rule remains available.
 The rule editor starts from an example notification, picked from the saved ones
-or typed in. A rule test says what the proposed rule would do with it at its
-priority and how that differs from the saved rules, previewing a suggested
-transaction as its card would read. Fields the review asks for anyway are listed
+or typed in. The AI consent dialog names a prefilled example the same way, by the
+saved notification it came from, and treats edited text as the user's own. A rule
+test says what the proposed rule would do with it at its priority and how that
+differs from the saved rules, previewing a suggested transaction as its card
+would read. Fields the review asks for anyway are listed
 as still to do, apart from mistakes in the rule. Testing changes no stored
 notification. AI controls in the rule flow appear only while a rule-drafting
 model is selected and its provider's key is saved; checking this never reads the

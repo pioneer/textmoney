@@ -21,11 +21,15 @@ from app.domain.notification_rules import (
 )
 from app.infrastructure.notification_import import RuleTest, test_rule
 from app.infrastructure.notification_store import NotificationStore, NotificationStoreError
-from app.localization import format_epoch_compact
 from app.ui.dialogs import EditorDialog, show_dialog
 from app.ui.entity_labels import category_choices
 from app.ui.notification_draft import DraftProblem
 from app.ui.notification_rule_test import TestedForm, result_view, verdict
+from app.ui.notification_samples import (
+    sample_option_text,
+    sample_origin,
+    sample_source_key,
+)
 from app.ui.operation_summary import EntityIcon, no_entity_icon
 
 logger = logging.getLogger(__name__)
@@ -59,7 +63,6 @@ _GROUPING_SEPARATORS: dict[str, str | None] = {
     "nbsp": "\u00a0",
     "narrow": "\u202f",
 }
-_SNIPPET_LENGTH = 40
 # A phone-width outlined field needs several lines for its pattern help.
 _PATTERN_HELP_LINES = 8
 # Flet scrolls without waiting for the layout that a new result still needs.
@@ -164,12 +167,6 @@ def _anchored(key: str, control: ft.Control) -> ft.Column:
     )
 
 
-def _snippet(text: str) -> str:
-    """One line that tells saved notifications apart in a dropdown."""
-    line = " ".join(text.split())
-    return line if len(line) <= _SNIPPET_LENGTH else f"{line[: _SNIPPET_LENGTH - 1].rstrip()}…"
-
-
 def _field_label(text: str) -> ft.Text:
     """Keep a paired field's outlined label on one line inside its half width."""
     return ft.Text(text, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, no_wrap=True)
@@ -271,16 +268,7 @@ class NotificationRuleEditor:
             )
         }
         # The saved notification that the given example was taken from, if any.
-        self.origin = next(
-            (
-                key
-                for key, item in self.samples.items()
-                if (sample_title or sample_body)
-                and (item.title or "") == (sample_title or "")
-                and (item.body or "") == (sample_body or "")
-            ),
-            None,
-        )
+        self.origin = sample_origin(self.samples, sample_title, sample_body)
         self.sample_choice = ft.Dropdown(
             value=self.origin or "", expand=True, on_select=self._sample_selected
         )
@@ -521,23 +509,14 @@ class NotificationRuleEditor:
             *(
                 ft.DropdownOption(
                     key=key,
-                    text=(
-                        f"{format_epoch_compact(item.posted, self.language())} · "
-                        f"{_snippet(item.body or item.title or '')}"
-                    ),
+                    text=sample_option_text(item, self.language()),
                 )
                 for key, item in self.samples.items()
             ),
             ft.DropdownOption(key="", text=self.tr("notification_rule_sample_manual")),
         ]
-        choice = self.sample_choice.value
-        self.sample_choice.helper_text = self.tr(
-            "notification_rule_source_own"
-            if not choice
-            else "notification_rule_source_origin"
-            if choice == self.origin
-            else "notification_rule_source_saved"
-        )
+        choice = self.sample_choice.value or ""
+        self.sample_choice.helper_text = self.tr(sample_source_key(choice, self.origin))
         self.sample_title.label = self.tr("notification_rule_sample_title")
         self.sample_body.label = self.tr("notification_rule_sample_body")
         self.ai_title.value = self.tr("notification_rule_ai_title")

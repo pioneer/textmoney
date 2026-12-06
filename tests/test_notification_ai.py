@@ -347,6 +347,63 @@ def test_ai_dialog_can_select_an_available_notification() -> None:
     assert dialog.body.value == "Oplata: Merchant. Suma 130.00UAH."
 
 
+def test_ai_dialog_preselects_the_notification_it_was_started_from() -> None:
+    first = IncomingNotification(
+        "bank.app", "one", 100, "v1", "Synthetic sender", "Synthetic first body"
+    )
+    second = IncomingNotification(
+        "bank.app", "two", 200, "v1", "Synthetic sender two", "Synthetic second body"
+    )
+    dialog = NotificationAIConsent(
+        MagicMock(spec=ft.Page),
+        lambda key, **values: key,
+        MagicMock(spec=AIService),
+        Model(Provider.ANTHROPIC, "claude-sonnet-5-5"),
+        "bank.app",
+        title=first.title,
+        body=first.body,
+        on_draft=MagicMock(),
+        samples=(first, second),
+    )
+
+    assert dialog.origin == "0"
+    assert dialog.sample_choice.value == "0"
+    assert dialog.sample_choice.label == "notification_rule_sample_choice"
+    assert dialog.sample_choice.helper_text == "notification_rule_source_origin"
+
+    dialog.sample_choice.value = "1"
+    dialog._sample_selected(MagicMock())
+    assert (dialog.title.value, dialog.body.value) == (second.title, second.body)
+    assert dialog.sample_choice.helper_text == "notification_rule_source_saved"
+
+    dialog.body.value = "Synthetic second body, edited"
+    dialog._sample_edited(MagicMock())
+    assert dialog.sample_choice.value == ""
+    assert dialog.sample_choice.helper_text == "notification_rule_source_own"
+    assert dialog.body.value == "Synthetic second body, edited"
+
+
+def test_ai_dialog_treats_unknown_text_as_the_users_own() -> None:
+    sample = IncomingNotification(
+        "bank.app", "one", 100, "v1", "Synthetic sender", "Synthetic saved body"
+    )
+    dialog = NotificationAIConsent(
+        MagicMock(spec=ft.Page),
+        lambda key, **values: key,
+        MagicMock(spec=AIService),
+        Model(Provider.ANTHROPIC, "claude-sonnet-5-5"),
+        "bank.app",
+        title="Synthetic typed title",
+        body="Synthetic typed body",
+        on_draft=MagicMock(),
+        samples=(sample,),
+    )
+
+    assert dialog.origin is None
+    assert dialog.sample_choice.value == ""
+    assert dialog.sample_choice.helper_text == "notification_rule_source_own"
+
+
 def test_ai_dialog_failure_keeps_sample_and_cancel_stops_request(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -10,8 +10,12 @@ from app.domain.notification_rules import MAX_NOTIFICATION_LENGTH, Rule
 from app.infrastructure.ai import AIError, AIService, Model
 from app.infrastructure.notification_ai import draft_notification_rule
 from app.infrastructure.notification_store import IncomingNotification, QueueItem
-from app.localization import format_epoch_compact
 from app.ui.dialogs import EditorDialog, show_dialog
+from app.ui.notification_samples import (
+    sample_option_text,
+    sample_origin,
+    sample_source_key,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -64,22 +68,22 @@ class NotificationAIConsent:
         self.language = language
         self.request: asyncio.Task[object] | None = None
         self.samples = {str(index): item for index, item in enumerate(samples)}
+        # The saved notification that the given example was taken from, if any.
+        self.origin = sample_origin(self.samples, title, body)
         self.sample_choice = ft.Dropdown(
             label=self.tr("notification_rule_sample_choice"),
-            value="",
+            value=self.origin or "",
             options=[
-                ft.DropdownOption(key="", text=self.tr("notification_rule_sample_manual")),
                 *(
                     ft.DropdownOption(
-                        key=str(index),
-                        text=(
-                            f"{format_epoch_compact(item.posted, self.language())} "
-                            f"— {' '.join((item.title or item.body or '').split())[:80]}"
-                        ),
+                        key=key,
+                        text=sample_option_text(item, self.language()),
                     )
-                    for index, item in enumerate(samples)
+                    for key, item in self.samples.items()
                 ),
+                ft.DropdownOption(key="", text=self.tr("notification_rule_sample_manual")),
             ],
+            helper_text=self.tr(sample_source_key(self.origin or "", self.origin)),
             on_select=self._sample_selected,
             visible=bool(samples),
         )
@@ -87,6 +91,7 @@ class NotificationAIConsent:
             label=self.tr("notification_rule_sample_title"),
             value=title or "",
             max_length=MAX_NOTIFICATION_LENGTH,
+            on_change=self._sample_edited,
         )
         self.body = ft.TextField(
             label=self.tr("notification_rule_sample_body"),
@@ -95,6 +100,7 @@ class NotificationAIConsent:
             min_lines=2,
             max_lines=6,
             max_length=MAX_NOTIFICATION_LENGTH,
+            on_change=self._sample_edited,
         )
         self.status = ft.Text(
             value=self.tr(sample_notice) if sample_notice else "",
@@ -184,10 +190,27 @@ class NotificationAIConsent:
 
     def _sample_selected(self, event: ft.Event[ft.Dropdown]) -> None:
         item = self.samples.get(self.sample_choice.value or "")
-        if item is None:
-            return
-        self.title.value = item.title or ""
-        self.body.value = item.body or ""
+        if item is not None:
+            self.title.value = item.title or ""
+            self.body.value = item.body or ""
         self.status.value = ""
+        self._render_source()
         if self.form.parent is not None:
             self.form.update()
+
+    def _sample_edited(self, event: ft.Event) -> None:
+        item = self.samples.get(self.sample_choice.value or "")
+        if item is not None and (
+            (self.title.value or "") != (item.title or "")
+            or (self.body.value or "") != (item.body or "")
+        ):
+            # Edited text is the user's own; the saved notification stays as it was.
+            self.sample_choice.value = ""
+            self._render_source()
+            if self.form.parent is not None:
+                self.form.update()
+
+    def _render_source(self) -> None:
+        self.sample_choice.helper_text = self.tr(
+            sample_source_key(self.sample_choice.value or "", self.origin)
+        )

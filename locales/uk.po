@@ -2772,10 +2772,13 @@ msgid "ui.notification_rule_account"
 msgstr "Рахунок"
 
 msgid "ui.notification_rule_destination"
-msgstr "Рахунок призначення переказу"
+msgstr "Рахунок отримувача"
 
 msgid "ui.notification_rule_destination_amount"
 msgstr "Сума призначення"
+
+msgid "ui.notification_rule_fee_mode"
+msgstr "Спосіб комісії"
 
 msgid "ui.notification_rule_category"
 msgstr "Категорія"
@@ -3459,7 +3462,7 @@ msgid "ui.notification_rule_source_saved"
 msgstr "Збережене сповіщення цього застосунку"
 
 msgid "ui.notification_rule_source_own"
-msgstr "Введіть або вставте сповіщення з цього застосунку"
+msgstr "Введіть або вставте сповіщення"
 
 msgid "ui.notification_rule_ai_title"
 msgstr "ШІ може заповнити це правило"

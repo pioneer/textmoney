@@ -43,7 +43,7 @@ _MAPPING_FIELDS = (
     ("destination_amount", "notification_rule_destination_amount"),
     ("fee", "transfer_fee"),
     ("fee_currency", "exchange_fee_currency"),
-    ("fee_mode", "transfer_mode"),
+    ("fee_mode", "notification_rule_fee_mode"),
     ("category", "notification_rule_category"),
     ("payee", "notification_rule_payee"),
     ("description", "notification_rule_description"),
@@ -60,6 +60,8 @@ _GROUPING_SEPARATORS: dict[str, str | None] = {
     "narrow": "\u202f",
 }
 _SNIPPET_LENGTH = 40
+# A phone-width outlined field needs several lines for its pattern help.
+_PATTERN_HELP_LINES = 8
 # Flet scrolls without waiting for the layout that a new result still needs.
 _LAYOUT_SECONDS = 0.15
 _DATE_FORMATS = ("%Y-%m-%d", "%d.%m.%Y", "%d/%m/%Y", "%m/%d/%Y")
@@ -168,6 +170,11 @@ def _snippet(text: str) -> str:
     return line if len(line) <= _SNIPPET_LENGTH else f"{line[: _SNIPPET_LENGTH - 1].rstrip()}…"
 
 
+def _field_label(text: str) -> ft.Text:
+    """Keep a paired field's outlined label on one line inside its half width."""
+    return ft.Text(text, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, no_wrap=True)
+
+
 class NotificationRuleEditor:
     """Build and test a rule draft, then save it with a revision check.
 
@@ -225,21 +232,32 @@ class NotificationRuleEditor:
         self.action = ft.Dropdown(
             value="suggest",
             options=[],
+            expand=True,
             on_select=self._action_changed,
         )
         self.title_pattern = ft.TextField(
-            max_length=512, error_max_lines=4, on_change=self._draft_changed
+            max_length=512,
+            helper_max_lines=_PATTERN_HELP_LINES,
+            error_max_lines=4,
+            on_change=self._draft_changed,
         )
         self.body_pattern = ft.TextField(
-            max_length=512, error_max_lines=4, on_change=self._draft_changed
+            max_length=512,
+            helper_max_lines=_PATTERN_HELP_LINES,
+            error_max_lines=4,
+            on_change=self._draft_changed,
         )
         self.enabled = ft.Checkbox(value=False, on_change=self._draft_changed)
         self.priority = ft.TextField(on_change=self._draft_changed)
-        self.decimal_separator = ft.Dropdown(value=".", options=[], on_select=self._draft_changed)
-        self.grouping_separator = ft.Dropdown(
-            value="none", options=[], on_select=self._draft_changed
+        self.decimal_separator = ft.Dropdown(
+            value=".", options=[], expand=True, on_select=self._draft_changed
         )
-        self.date_format = ft.Dropdown(value="%Y-%m-%d", options=[], on_select=self._draft_changed)
+        self.grouping_separator = ft.Dropdown(
+            value="none", options=[], expand=True, on_select=self._draft_changed
+        )
+        self.date_format = ft.Dropdown(
+            value="%Y-%m-%d", options=[], expand=True, on_select=self._draft_changed
+        )
         self.currency_symbols = ft.TextField(
             multiline=True, min_lines=2, max_lines=4, on_change=self._draft_changed
         )
@@ -263,7 +281,9 @@ class NotificationRuleEditor:
             ),
             None,
         )
-        self.sample_choice = ft.Dropdown(value=self.origin or "", on_select=self._sample_selected)
+        self.sample_choice = ft.Dropdown(
+            value=self.origin or "", expand=True, on_select=self._sample_selected
+        )
         self.sample_title = ft.TextField(
             value=sample_title or "", max_length=4096, counter="", on_change=self._draft_changed
         )
@@ -463,7 +483,7 @@ class NotificationRuleEditor:
         self.priority.label = self.tr("notification_rule_priority")
         for field, label_key in _MAPPING_FIELDS:
             mode, value = self.mappings[field]
-            mode.label = self.tr(label_key)
+            mode.label = _field_label(self.tr(label_key))
             mode.options = [
                 ft.DropdownOption(
                     key=choice,
@@ -477,7 +497,7 @@ class NotificationRuleEditor:
                 )
                 for choice in _MAPPING_MODES
             ]
-            value.label = self.tr("notification_rule_mapping_value")
+            value.label = _field_label(self.tr("notification_rule_mapping_value"))
             value.disabled = mode.value == "none" or self.action.value == "ignore"
             self._mapping_options(field, mode, value)
         self.decimal_separator.label = self.tr("notification_rule_decimal_separator")

@@ -802,6 +802,40 @@ def test_editor_starts_with_the_example_and_ends_with_the_test(tmp_path: Path) -
         assert len(editor.mappings) == 14
 
 
+def test_full_width_dropdowns_stretch_with_the_form(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        for control in (
+            editor.action,
+            editor.sample_choice,
+            editor.decimal_separator,
+            editor.grouping_separator,
+            editor.date_format,
+        ):
+            assert control.expand is True
+
+
+def test_pattern_help_has_room_to_wrap(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        for pattern in (editor.title_pattern, editor.body_pattern):
+            assert pattern.helper
+            assert pattern.helper_max_lines is not None and pattern.helper_max_lines >= 4
+
+
+@pytest.mark.parametrize("language", ["en", "uk", "ru"])
+def test_paired_field_labels_stay_on_one_line(tmp_path: Path, language: str) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(
+            store,
+            translate=lambda key, **values: translate(language, key, **values),
+        )
+        for mode, value in editor.mappings.values():
+            for control in (mode, value):
+                assert isinstance(control.label, ft.Text)
+                assert control.label.no_wrap and control.label.max_lines == 1
+
+
 def test_editor_preselects_the_notification_it_was_started_from(tmp_path: Path) -> None:
     long = "Transfer received 1200.00 EUR from J. SMITH. Available 4380.40 EUR"
     with closing(_store(tmp_path / "n.sqlite", long, _PAID)) as store:
@@ -824,7 +858,7 @@ def test_editor_preselects_the_notification_it_was_started_from(tmp_path: Path) 
 
         _changed(editor, editor.sample_body, f"{_PAID} edited")
         assert editor.sample_choice.value == ""
-        assert editor.sample_choice.helper_text == ("Type or paste a notification from this app")
+        assert editor.sample_choice.helper_text == ("Type or paste a notification")
         assert sorted(item.body or "" for item in store.items(("unmatched",))) == sorted(
             (long, _PAID)
         )
@@ -837,7 +871,7 @@ def test_editor_treats_unknown_text_as_the_users_own(
     with closing(_store(tmp_path / "n.sqlite", _PAID)) as store:
         editor = _synthetic(store, sample_title=title, sample_body=body)
         assert editor.origin is None and editor.sample_choice.value == ""
-        assert editor.sample_choice.helper_text == ("Type or paste a notification from this app")
+        assert editor.sample_choice.helper_text == ("Type or paste a notification")
         assert editor.sample_body.value == (body or "")
 
 

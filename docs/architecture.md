@@ -536,7 +536,9 @@ notification. AI controls in the rule flow appear only while a rule-drafting
 model is selected and its provider's key is saved; checking this never reads the
 key, and nothing is sent until an AI control is pressed. An AI-generated rule
 draft opens full screen; cancelling it preserves its parent editor, and saving it
-returns to the originating flow. Its
+returns to the originating flow. Its drafted name follows the interface language
+active when **Send** is pressed, while title and body patterns keep the sample's
+own words; an existing or manually edited name is never rewritten. Its
 `saving` state blocks duplicate retries until a journal outcome is explicitly
 resolved. Device validation and the remaining feature flows are unfinished; do
 not treat this as a completed import feature.

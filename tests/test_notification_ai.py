@@ -101,9 +101,68 @@ def test_ai_draft_requires_confirmation_and_returns_disabled_rule(tmp_path) -> N
         assert "optional spaces" in instructions
         assert "passive evidence" in instructions
         assert "provider-, bank-," in instructions
+        assert "English (en)" in instructions
         assert "EXAMPLE BANK" not in instructions and "EXAMPLE_P2P" not in instructions
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize(
+    ("language", "name"),
+    [("en", "English"), ("uk", "Українська"), ("ru", "Русский")],
+)
+def test_ai_rule_prompt_uses_the_active_interface_language_for_the_name(
+    tmp_path, language: str, name: str
+) -> None:
+    requests: list[dict] = []
+    settings = AISettings(DesktopPreferences(tmp_path / "settings.json"), Credentials())
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        response = {
+            "name": "Declined payments",
+            "action": "ignore",
+            "title": None,
+            "body": "Payment {amount} declined",
+            "mapping": None,
+        }
+        return httpx.Response(
+            200,
+            json={
+                "output": [
+                    {
+                        "type": "message",
+                        "content": [{"type": "output_text", "text": json.dumps(response)}],
+                    }
+                ]
+            },
+        )
+
+    async def exercise() -> None:
+        await settings.select(Capability.NOTIFICATION_RULE, "openai:gpt-5.4-mini")
+        service = AIService(settings, transport=httpx.MockTransport(handle))
+        rule = await draft_notification_rule(
+            service,
+            app_id="bank.app",
+            title="Bank",
+            body="Payment 5 EUR declined",
+            confirmed=True,
+            expected_model_id="openai:gpt-5.4-mini",
+            currencies=("UAH",),
+            language=language,
+        )
+        assert rule.name == "Declined payments"
+        assert rule.body is not None and rule.body.source == "Payment {amount} declined"
+
+    asyncio.run(exercise())
+    instructions = requests[0]["input"][0]["content"][0]["text"]
+    assert f"{name} ({language})" in instructions
+    assert "Only the name follows that language" in instructions
+    assert "UAH" in instructions
+    assert json.loads(requests[0]["input"][1]["content"][0]["text"]) == {
+        "title": "Bank",
+        "body": "Payment 5 EUR declined",
+    }
 
 
 @pytest.mark.parametrize(
@@ -292,6 +351,7 @@ def test_ai_dialog_sends_only_edited_sample_after_explicit_action(
     monkeypatch.setattr(notification_ai_ui, "draft_notification_rule", send)
     page = MagicMock(spec=ft.Page)
     callback = MagicMock()
+    language = ["en"]
     dialog = NotificationAIConsent(
         page,
         lambda key, **values: key,
@@ -301,10 +361,12 @@ def test_ai_dialog_sends_only_edited_sample_after_explicit_action(
         title="Bank",
         body="Private value",
         on_draft=callback,
+        language=lambda: language[0],
     )
     send.assert_not_awaited()
     dialog.title.value = " Bank "
     dialog.body.value = " Redacted \n"
+    language[0] = "uk"
     asyncio.run(dialog._send(MagicMock()))
     send.assert_awaited_once_with(
         dialog.service,
@@ -314,6 +376,7 @@ def test_ai_dialog_sends_only_edited_sample_after_explicit_action(
         confirmed=True,
         expected_model_id="openai:gpt-5.4-mini",
         currencies=(),
+        language="uk",
     )
     callback.assert_called_once_with(rule, "Bank", "Redacted")
     page.pop_dialog.assert_called_once()

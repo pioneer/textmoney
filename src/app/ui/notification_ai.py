@@ -165,6 +165,7 @@ class NotificationAIConsent:
                 confirmed=True,
                 expected_model_id=self.model.id,
                 currencies=self.currencies,
+                language=self.language(),
             )
         except AIError as exc:
             logger.warning(

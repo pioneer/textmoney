@@ -1,9 +1,12 @@
 """Bounded, deterministic notification-rule matching without platform dependencies."""
 
 import re
-from dataclasses import dataclass
+import string
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from datetime import date, datetime, time
 from decimal import Decimal
+from itertools import groupby, product
 from typing import Literal
 
 from app.domain.ledger import (
@@ -100,6 +103,290 @@ def _currency_capture(name: str) -> bool:
     return normalized == "currency" or normalized.endswith("_currency")
 
 
+_AtomKind = Literal[
+    "literal", "space", "optional-space", "wildcard", "lazy", "date", "time", "amount", "currency"
+]
+
+
+@dataclass(frozen=True)
+class _Atom:
+    """One step of a pattern; ``name`` is set when the step is a capture."""
+
+    kind: _AtomKind
+    text: str = ""
+    name: str | None = None
+
+
+def _shapes(*groups: tuple[str, ...]) -> tuple[str, ...]:
+    """Fixed character shapes ('d' digit, 's' period or slash), longest first."""
+    return tuple(sorted(("".join(parts) for parts in product(*groups)), key=len, reverse=True))
+
+
+_DIGITS = tuple("d" * count for count in (1, 2))
+_DATE_SHAPES = _shapes(("dddd-",), _DIGITS, ("-",), _DIGITS) + _shapes(
+    _DIGITS, ("s",), _DIGITS, ("s",), tuple("d" * count for count in (2, 3, 4))
+)
+_TIME_SHAPES = _shapes(_DIGITS, (":dd",), ("", ":dd"))
+_DATE_NAMES = {"date", "occurred_date", "payment_date"}
+_TIME_NAMES = {"time", "occurred_time", "payment_time"}
+_AMOUNT_SEPARATORS = frozenset(".,\u0020\u00a0\u202f")
+_ASCII_LETTERS = frozenset(string.ascii_letters)
+_DATE_SEPARATORS = frozenset("./")
+
+
+def _compile(tokens: tuple[str | _Capture | _Wildcard, ...]) -> tuple[_Atom, ...]:
+    atoms: list[_Atom] = []
+    for index, token in enumerate(tokens):
+        following = tokens[index + 1] if index + 1 < len(tokens) else None
+        previous = tokens[index - 1] if index else None
+        if isinstance(token, str):
+            for is_space, chars in groupby(token, str.isspace):
+                part = "".join(chars)
+                atoms.append(_Atom("space") if is_space else _Atom("literal", part))
+        elif isinstance(token, _Wildcard):
+            atoms.append(_Atom("wildcard"))
+        else:
+            normalized = token.name.casefold()
+            kind: _AtomKind
+            if normalized in _DATE_NAMES:
+                kind = "date"
+            elif normalized in _TIME_NAMES:
+                kind = "time"
+            elif (
+                _amount_capture(token.name)
+                and isinstance(following, _Capture)
+                and _currency_capture(following.name)
+            ):
+                kind = "amount"
+            elif _currency_capture(token.name):
+                kind = "currency"
+            else:
+                kind = "lazy"
+            if (
+                isinstance(previous, _Capture)
+                and _amount_capture(previous.name)
+                and _currency_capture(token.name)
+            ):
+                atoms.append(_Atom("optional-space"))
+            atoms.append(_Atom(kind, name=token.name))
+    return tuple(atoms)
+
+
+class _TextMasks:
+    """Position bitsets of a text: bit ``p`` of a mask says whether ``text[p]`` is in a class.
+
+    Masks are built lazily, once per class, in a single C-level pass over the text.
+    """
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.size = len(text)
+        self._masks: dict[str, int] = {}
+
+    def _build(self, member: Callable[[str], bool]) -> int:
+        bits = "".join(map("01".__getitem__, map(member, reversed(self.text))))
+        return int(bits, 2) if bits else 0
+
+    def char(self, char: str) -> int:
+        mask = self._masks.get(char)
+        if mask is None:
+            mask = self._masks[char] = self._build(char.__eq__)
+        return mask
+
+    def _class(self, name: str, member: Callable[[str], bool]) -> int:
+        mask = self._masks.get(name)
+        if mask is None:
+            mask = self._masks[name] = self._build(member)
+        return mask
+
+    @property
+    def digit(self) -> int:
+        return self._class("digit", str.isdecimal)
+
+    @property
+    def space(self) -> int:
+        return self._class("space", str.isspace)
+
+    @property
+    def letter(self) -> int:
+        return self._class("letter", _ASCII_LETTERS.__contains__)
+
+    @property
+    def amount_separator(self) -> int:
+        return self._class("amount-separator", _AMOUNT_SEPARATORS.__contains__)
+
+    @property
+    def date_separator(self) -> int:
+        return self._class("date-separator", _DATE_SEPARATORS.__contains__)
+
+    @property
+    def sign(self) -> int:
+        return self.char("+") | self.char("-")
+
+    @property
+    def amount_run(self) -> int:
+        """Digits, and separators with a digit on both sides."""
+        digit = self.digit
+        return digit | (self.amount_separator & (digit << 1) & (digit >> 1))
+
+    @property
+    def currency_symbol(self) -> int:
+        """Characters of a symbol-style currency: not digits, whitespace, periods or commas."""
+        everything = (1 << self.size) - 1
+        return everything & ~(self.digit | self.space | self.char(".") | self.char(","))
+
+    @property
+    def three_letters(self) -> int:
+        letter = self.letter
+        return letter & (letter >> 1) & (letter >> 2)
+
+    def occurrences(self, literal: str) -> int:
+        """Positions where ``literal`` starts."""
+        result = self.char(literal[0])
+        for offset in range(1, len(literal)):
+            if not result:
+                break
+            result &= self.char(literal[offset]) >> offset
+        return result
+
+    def shape(self, shape: str) -> int:
+        """Positions where a date/time shape starts; 'd' is a digit, 's' a period or slash."""
+        result = -1
+        for offset, code in enumerate(shape):
+            if code == "d":
+                mask = self.digit
+            elif code == "s":
+                mask = self.date_separator
+            else:
+                mask = self.char(code)
+            result &= mask >> offset
+        return result
+
+
+def _fill_down(seeds: int, allowed: int) -> int:
+    """Positions ``p`` with ``allowed[p..q-1]`` all set for some seed ``q >= p``.
+
+    Seeds must be a subset of ``allowed``. Doubling the covered span each step
+    keeps this to a logarithmic number of big-integer operations.
+    """
+    step = 1
+    while allowed:
+        seeds |= (seeds >> step) & allowed
+        allowed &= allowed >> step
+        step <<= 1
+    return seeds
+
+
+def _run_length(mask: int, start: int) -> int:
+    """Number of consecutive set bits from ``start``."""
+    shifted = mask >> start
+    return (shifted ^ (shifted + 1)).bit_length() - 1
+
+
+def _below_highest(reach: int) -> int:
+    """Positions strictly before the last reachable position."""
+    return (1 << (reach.bit_length() - 1)) - 1 if reach else 0
+
+
+def _reach_before(atom: _Atom, after: int, masks: _TextMasks) -> int:
+    """Positions from which this atom and everything after it can match to the end.
+
+    ``after`` holds the positions from which the rest of the pattern can do so.
+    """
+    match atom.kind:
+        case "literal":
+            return masks.occurrences(atom.text) & (after >> len(atom.text))
+        case "space":
+            return _fill_down(masks.space & (after >> 1), masks.space)
+        case "optional-space":
+            return after | _fill_down(masks.space & (after >> 1), masks.space)
+        case "lazy":
+            return _below_highest(after)
+        case "wildcard":
+            return masks.char(".") & _below_highest(after)
+        case "amount":
+            digit = masks.digit
+            starts = _fill_down(digit & (after >> 1), masks.amount_run) & digit
+            return starts | (masks.sign & (starts >> 1))
+        case "currency":
+            symbols = masks.currency_symbol
+            return (masks.three_letters & (after >> 3)) | _fill_down(
+                symbols & (after >> 1), symbols
+            )
+        case "date" | "time":
+            shapes = _DATE_SHAPES if atom.kind == "date" else _TIME_SHAPES
+            reach = 0
+            for shape in shapes:
+                reach |= masks.shape(shape) & (after >> len(shape))
+            return reach
+    raise AssertionError(atom.kind)
+
+
+def _end_after(atom: _Atom, start: int, after: int, masks: _TextMasks) -> int:
+    """End of the span the regex-style preference order picks for this atom.
+
+    ``start`` is a position from which the rest can match, so a choice exists.
+    """
+    text = masks.text
+    match atom.kind:
+        case "literal":
+            return start + len(atom.text)
+        case "space" | "optional-space":
+            run = _run_length(masks.space, start)
+            ends = (after >> start) & ((1 << (run + 1)) - 1)
+            if atom.kind == "space":
+                ends &= ~1
+            return start + ends.bit_length() - 1
+        case "lazy" | "wildcard":
+            ends = after >> (start + 1)
+            return start + (ends & -ends).bit_length()
+        case "amount":
+            digits_start = start + 1 if text[start] in "+-" else start
+            run = _run_length(masks.amount_run, digits_start)
+            ends = (masks.digit >> digits_start) & (after >> (digits_start + 1))
+            ends &= (1 << run) - 1
+            return digits_start + ends.bit_length()
+        case "currency":
+            if (masks.three_letters >> start) & (after >> (start + 3)) & 1:
+                return start + 3
+            symbols = masks.currency_symbol
+            run = _run_length(symbols, start)
+            ends = (after >> (start + 1)) & ((1 << run) - 1)
+            return start + ends.bit_length()
+        case "date" | "time":
+            shapes = _DATE_SHAPES if atom.kind == "date" else _TIME_SHAPES
+            for shape in shapes:
+                if (masks.shape(shape) >> start) & (after >> (start + len(shape))) & 1:
+                    return start + len(shape)
+    raise AssertionError(atom.kind)
+
+
+def _match_atoms(atoms: tuple[_Atom, ...], text: str) -> dict[str, str] | None:
+    """Match the whole text, giving the captures a backtracking regex would pick.
+
+    A backward pass finds, per atom, every position from which the remaining
+    atoms can reach the end; a forward pass then takes the preferred end of each
+    atom that still leaves the rest matchable. Both passes use bitsets over text
+    positions, so the cost stays proportional to pattern length times text length.
+    """
+    masks = _TextMasks(text)
+    reach = [0] * len(atoms) + [1 << len(text)]
+    for index in range(len(atoms) - 1, -1, -1):
+        reach[index] = _reach_before(atoms[index], reach[index + 1], masks)
+        if not reach[index]:
+            return None
+    if not reach[0] & 1:
+        return None
+    captures: dict[str, str] = {}
+    position = 0
+    for index, atom in enumerate(atoms):
+        end = _end_after(atom, position, reach[index + 1], masks)
+        if atom.name is not None:
+            captures[atom.name] = text[position:end]
+        position = end
+    return captures
+
+
 @dataclass(frozen=True, init=False)
 class Pattern:
     """Whole-field literal pattern with named ``{capture}`` placeholders.
@@ -108,10 +395,16 @@ class Pattern:
     matches a literal period followed by arbitrary text without capturing it,
     and double braces represent literal braces. Adjacent captures are allowed
     only for an amount/currency pair, for example ``{amount}{currency}``.
+
+    Matching is not a backtracking search: its cost grows with pattern length
+    times text length, so no supported pattern can stall. Lazy captures and
+    ``.*`` take the shortest span that lets the rest match; typed captures
+    (amount, currency, date, time) take the longest.
     """
 
     source: str
     tokens: tuple[str | _Capture | _Wildcard, ...]
+    _atoms: tuple[_Atom, ...] = field(init=False, repr=False, compare=False)
 
     def __init__(self, source: str) -> None:
         if not source or len(source) > MAX_PATTERN_LENGTH:
@@ -158,6 +451,7 @@ class Pattern:
             tokens.append("".join(literal))
         object.__setattr__(self, "source", source)
         object.__setattr__(self, "tokens", tuple(tokens))
+        object.__setattr__(self, "_atoms", _compile(self.tokens))
 
     @classmethod
     def parse(cls, source: str) -> "Pattern":
@@ -166,48 +460,11 @@ class Pattern:
     def match(self, text: str) -> dict[str, str] | None:
         if len(text) > MAX_NOTIFICATION_LENGTH:
             raise NotificationRuleError("Notification field exceeds the supported size.")
-        expression: list[str] = []
-        for index, token in enumerate(self.tokens):
-            following = self.tokens[index + 1] if index + 1 < len(self.tokens) else None
-            previous = self.tokens[index - 1] if index else None
-            if isinstance(token, str):
-                expression.extend(
-                    r"\s+" if part.isspace() else re.escape(part)
-                    for part in re.split(r"(\s+)", token)
-                    if part
-                )
-            elif isinstance(token, _Wildcard):
-                expression.append(r"\..*?")
-            else:
-                normalized = token.name.casefold()
-                if normalized in {"date", "occurred_date", "payment_date"}:
-                    quantifier = r"(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[./]\d{1,2}[./]\d{2,4})"
-                elif normalized in {"time", "occurred_time", "payment_time"}:
-                    quantifier = r"\d{1,2}:\d{2}(?::\d{2})?"
-                elif (
-                    _amount_capture(token.name)
-                    and isinstance(following, _Capture)
-                    and _currency_capture(following.name)
-                ):
-                    quantifier = r"[+-]?\d+(?:[., \u00a0\u202f]\d+)*"
-                elif _currency_capture(token.name):
-                    quantifier = r"(?:[A-Za-z]{3}|[^\d\s.,]+)"
-                else:
-                    quantifier = ".+?"
-                prefix = (
-                    r"\s*"
-                    if isinstance(previous, _Capture)
-                    and _amount_capture(previous.name)
-                    and _currency_capture(token.name)
-                    else ""
-                )
-                expression.append(f"{prefix}(?P<{token.name}>{quantifier})")
-        compiled = "".join(expression)
-        candidates = (text, text.strip()) if text != text.strip() else (text,)
-        for candidate in candidates:
-            matched = re.fullmatch(compiled, candidate, flags=re.DOTALL)
-            if matched is not None:
-                return matched.groupdict()
+        stripped = text.strip()
+        for candidate in (text, stripped) if text != stripped else (text,):
+            captures = _match_atoms(self._atoms, candidate)
+            if captures is not None:
+                return captures
         return None
 
     @property

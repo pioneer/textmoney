@@ -515,6 +515,17 @@ The inbox reports expired suggestions
 until the user acknowledges the displayed count; new expiries cannot be
 silently acknowledged by a stale notice.
 
+Rule patterns are matched by a purpose-built matcher in
+`domain/notification_rules.py`, not by a backtracking regular expression. It
+finds, for each pattern step, the text positions from which the rest of the
+pattern can still match, using bitsets over the text, then walks forward once.
+Its cost is proportional to pattern length times text length at the 512-character
+pattern and 4,096-character text limits, so no pattern can stall a check, a
+re-check, a rule test or the validation of an AI-drafted rule. Captures follow
+the documented preference order: lazy captures and `.*` take the shortest span
+that still lets the rest match, and typed captures (amount, currency, date,
+time) take the longest.
+
 Opening the inbox, and each completed **Check now**, applies the current rules to
 unmatched and ignored samples from the last seven days that still hold their
 text. This happens atomically and without a preview. **Re-evaluate recent

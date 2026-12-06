@@ -1,3 +1,6 @@
+import random
+import re
+import time
 from datetime import date
 from decimal import Decimal
 
@@ -11,6 +14,10 @@ from app.domain.notification_rules import (
     Rule,
     TransactionMapping,
     Value,
+    _amount_capture,
+    _Capture,
+    _currency_capture,
+    _Wildcard,
     first_match,
     parse_amount,
     preview_transaction,
@@ -314,3 +321,233 @@ def test_invalid_rule_mapping_and_ignore_preview_are_rejected() -> None:
     assert match is not None
     with pytest.raises(NotificationRuleError, match="ignored"):
         preview_transaction(match, Ledger(), today=date(2026, 11, 23))
+
+
+def _reference_match(pattern: Pattern, text: str) -> dict[str, str] | None:
+    """Backtracking regex that the bounded matcher replaced, kept only as a test oracle."""
+    expression: list[str] = []
+    for index, token in enumerate(pattern.tokens):
+        following = pattern.tokens[index + 1] if index + 1 < len(pattern.tokens) else None
+        previous = pattern.tokens[index - 1] if index else None
+        if isinstance(token, str):
+            expression.extend(
+                r"\s+" if part.isspace() else re.escape(part)
+                for part in re.split(r"(\s+)", token)
+                if part
+            )
+        elif isinstance(token, _Wildcard):
+            expression.append(r"\..*?")
+        else:
+            normalized = token.name.casefold()
+            if normalized in {"date", "occurred_date", "payment_date"}:
+                quantifier = r"(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[./]\d{1,2}[./]\d{2,4})"
+            elif normalized in {"time", "occurred_time", "payment_time"}:
+                quantifier = r"\d{1,2}:\d{2}(?::\d{2})?"
+            elif (
+                _amount_capture(token.name)
+                and isinstance(following, _Capture)
+                and _currency_capture(following.name)
+            ):
+                quantifier = r"[+-]?\d+(?:[., \u00a0\u202f]\d+)*"
+            elif _currency_capture(token.name):
+                quantifier = r"(?:[A-Za-z]{3}|[^\d\s.,]+)"
+            else:
+                quantifier = ".+?"
+            prefix = (
+                r"\s*"
+                if isinstance(previous, _Capture)
+                and _amount_capture(previous.name)
+                and _currency_capture(token.name)
+                else ""
+            )
+            expression.append(f"{prefix}(?P<{token.name}>{quantifier})")
+    compiled = "".join(expression)
+    candidates = (text, text.strip()) if text != text.strip() else (text,)
+    for candidate in candidates:
+        matched = re.fullmatch(compiled, candidate, flags=re.DOTALL)
+        if matched is not None:
+            return matched.groupdict()
+    return None
+
+
+_FUZZ_ALPHABET = "aEUR10 \n\t.,/-:+!$\u00a0\u202f\u00e9\u0661"
+_FUZZ_PIECES = (
+    "a",
+    "ab",
+    ".",
+    ",",
+    "/",
+    "-",
+    ":",
+    " ",
+    "  ",
+    "a b",
+    "!",
+    "{{",
+    "$",
+    "EUR",
+    ".*",
+    ".*",
+    "{x}",
+    "{y}",
+    "{z}",
+    "{amount}{currency}",
+    "{amount} {currency}",
+    "{amount}",
+    "{currency}",
+    "{date}",
+    "{time}",
+    "{fee}{fee_currency}",
+)
+_FUZZ_AMOUNTS = (
+    "12",
+    "12.50",
+    "1 234,50",
+    "-3",
+    "+1.5",
+    "1\u00a0000",
+    "1,2,3",
+    "1 2 ",
+    "\u0661\u0662",
+)
+_FUZZ_CURRENCIES = ("EUR", "$", "\u20ac", "z\u0142", "ab", "EURO", "E", "e1")
+_FUZZ_DATES = ("2024-01-05", "5.1.24", "05/01/2024", "1.2.34567", "2024-1-5", "12.12.12")
+_FUZZ_TIMES = ("9:05", "09:05:30", "9:05:3", "23:59:59")
+
+
+def _fuzz_text(rng: random.Random, low: int, high: int) -> str:
+    return "".join(rng.choice(_FUZZ_ALPHABET) for _ in range(rng.randint(low, high)))
+
+
+def _fuzz_fill(rng: random.Random, token: object) -> str:
+    if isinstance(token, str):
+        return "".join(
+            rng.choice((" ", "  ", "\n", "\u00a0", "\t")) if char.isspace() else char
+            for char in token
+        )
+    if isinstance(token, _Wildcard):
+        return "." + _fuzz_text(rng, 0, 4)
+    assert isinstance(token, _Capture)
+    name = token.name
+    if name == "date":
+        return rng.choice(_FUZZ_DATES)
+    if name == "time":
+        return rng.choice(_FUZZ_TIMES)
+    if _amount_capture(name):
+        return rng.choice(_FUZZ_AMOUNTS)
+    if _currency_capture(name):
+        return rng.choice(_FUZZ_CURRENCIES)
+    return _fuzz_text(rng, 1, 5)
+
+
+def _fuzz_sample(rng: random.Random, pattern: Pattern) -> str:
+    chars = list("".join(_fuzz_fill(rng, token) for token in pattern.tokens))
+    for _ in range(rng.choice((0, 0, 1, 2))):
+        position = rng.randint(0, len(chars))
+        action = rng.choice(("insert", "delete", "replace"))
+        if action == "insert" or not chars:
+            chars.insert(position, rng.choice(_FUZZ_ALPHABET))
+        elif action == "delete":
+            del chars[min(position, len(chars) - 1)]
+        else:
+            chars[min(position, len(chars) - 1)] = rng.choice(_FUZZ_ALPHABET)
+    text = "".join(chars)
+    if rng.random() < 0.3:
+        text = rng.choice(("", " ", "\n", "\u00a0 ")) + text + rng.choice(("", " ", "\n", "\t"))
+    return text
+
+
+def test_bounded_matcher_returns_the_captures_of_the_backtracking_regex() -> None:
+    rng = random.Random(54)
+    matched = checked = 0
+    while checked < 6000:
+        source = "".join(rng.choice(_FUZZ_PIECES) for _ in range(rng.randint(1, 5)))
+        try:
+            pattern = Pattern.parse(source)
+        except NotificationRuleError:
+            continue
+        for _ in range(4):
+            text = _fuzz_sample(rng, pattern) if rng.random() < 0.8 else _fuzz_text(rng, 0, 24)
+            expected = _reference_match(pattern, text)
+            assert pattern.match(text) == expected, (source, text)
+            checked += 1
+            matched += expected is not None
+    assert matched > checked // 5
+
+
+@pytest.mark.parametrize(
+    ("source", "text", "expected"),
+    [
+        ("{a} {b} {c} {d} {e}!", "x " * 40, None),
+        ("{a} {b} {c} {d} {e}!", "x " * 60, None),
+        ("{a} {b} {c} {d} {e}!", "x " * 80, None),
+        (".*" * 8 + "!", "." * 60, None),
+        ("{a} {b} {c} {d} {e} {f} {g} {h}!", "x " * 2048, None),
+        (".*" * 256, "." * 4096, {}),
+        (".*" * 256, "." * 255 + "x" * 3841, None),
+        (".*" * 255 + "!", "." * 4096, None),
+        (".*" * 255 + "!", "." * 4095 + "!", {}),
+        ("a " * 256, "a " * 2048, None),
+        ("a " * 256, "a " * 256, {}),
+        ("{amount}{currency}", "1 " * 2048, None),
+        ("{amount} {currency}", "1 " * 2048, None),
+        (
+            "{amount}{currency}",
+            "1 " * 2046 + "1EUR",
+            {"amount": "1 " * 2046 + "1", "currency": "EUR"},
+        ),
+        ("{amount}{currency}", "1" * 4093 + " EU", {"amount": "1" * 4093, "currency": "EU"}),
+        ("{date} {time}", "1" * 4096, None),
+        ("{x}.{y}.{z}.{date}", "." * 4096, None),
+    ],
+    ids=[
+        "five-captures-80",
+        "five-captures-120",
+        "five-captures-160",
+        "eight-wildcards",
+        "eight-captures-4096",
+        "wildcards-match",
+        "wildcards-short-of-dots",
+        "wildcards-missing-bang",
+        "wildcards-bang",
+        "words-mismatch",
+        "words-match",
+        "amount-currency-unmatched",
+        "amount-space-currency-unmatched",
+        "amount-currency-groups",
+        "amount-digit-run",
+        "date-time-digits",
+        "capture-dots",
+    ],
+)
+@pytest.mark.timeout(10)
+def test_pathological_patterns_stay_bounded_at_the_supported_limits(
+    source: str, text: str, expected: dict[str, str] | None
+) -> None:
+    pattern = Pattern.parse(source)
+    variants = [text]
+    if expected is None:
+        variants.append("\n " + text[: MAX_NOTIFICATION_LENGTH - 4] + " \n")
+    for variant in variants:
+        started = time.perf_counter()
+        assert pattern.match(variant) == expected
+        assert time.perf_counter() - started < 1.0
+
+
+@pytest.mark.timeout(10)
+def test_full_size_notification_extracts_every_capture() -> None:
+    pattern = Pattern.parse("Paid {amount} {currency} at {payee} on {date} {time}.*")
+    payee = "p " * 1899 + "p"
+    text = f"Paid 1 234,50 EUR at {payee} on 05.03.2026 13:45:00. Ref 1"
+    text += "." * (MAX_NOTIFICATION_LENGTH - len(text))
+    assert len(text) == MAX_NOTIFICATION_LENGTH
+    started = time.perf_counter()
+    assert pattern.match(text) == {
+        "amount": "1 234,50",
+        "currency": "EUR",
+        "payee": payee,
+        "date": "05.03.2026",
+        "time": "13:45:00",
+    }
+    assert pattern.match(" \n" + text[:-4] + "\n ") is not None
+    assert time.perf_counter() - started < 1.0

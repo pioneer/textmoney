@@ -57,3 +57,22 @@
   agents need not assume their editor auto-discovers this directory.
 - Never commit secrets, generated output, signing keys, or local environments.
   Do not commit or push unless explicitly requested. Preserve unrelated work.
+
+## Working rules
+
+- Work directly on `main`, one task at a time; do not create branches or
+  worktrees. If there are uncommitted changes when you start, tell the user
+  and wait.
+- Bugs follow [fix-bug](skills/fix-bug/SKILL.md), features follow
+  [implement-feature](skills/implement-feature/SKILL.md), and UI work also
+  follows [textmoney-ui](skills/textmoney-ui/SKILL.md).
+- For UX changes, show a short plan and wait for approval when there is a real
+  choice. Put temporary plans and mockups in a git-ignored folder under `build/`.
+- Verify Flet behaviour through the Flet MCP or the installed package; keep the
+  MCP requirement above for exact APIs.
+- Use synthetic data only; never copy data from attached screenshots into files.
+  Do not make real AI provider calls.
+- While working, run only affected tests. Run `uv run inv check` once at the end,
+  in the background with a log under `/tmp`, and wait for the result.
+- Do not build APKs or upload artifacts unless asked. Finish with: changes, test
+  results, and what to check on the phone.

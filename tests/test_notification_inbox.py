@@ -1453,8 +1453,8 @@ def test_inbox_card_drops_blank_lines_from_notification_text(tmp_path: Path) -> 
                 "key",
                 100,
                 "v1",
-                "UKRSIB online\n\nPurchase done",
-                "Dovidka 729\n\nSuma 299 UAH\n",
+                "Example Bank online\n\nPurchase done",
+                "Reference 729\n\nSum 299 EUR\n",
             ),
             now=101,
             source="manual",
@@ -1463,8 +1463,8 @@ def test_inbox_card_drops_blank_lines_from_notification_text(tmp_path: Path) -> 
         inbox, _bridge, _review = _inbox(store)
 
         texts = _texts(_cards(inbox)[0])
-        assert "UKRSIB online\nPurchase done" in texts
-        assert "Dovidka 729\nSuma 299 UAH" in texts
+        assert "Example Bank online\nPurchase done" in texts
+        assert "Reference 729\nSum 299 EUR" in texts
         assert all("\n\n" not in value for value in texts if isinstance(value, str))
     finally:
         store.close()
@@ -2264,7 +2264,7 @@ def test_old_history_checks_only_on_request_and_recovers_one_selected_item(
         bridge.active.return_value = (
             IncomingNotification("bank.app", "key:0", 90, "v1", "Bank", "Paid 5 EUR"),
             IncomingNotification(
-                "bank.app", "key:1", 80, "v2", "Bank\n\n", "Dovidka 729\n\nSuma 6 EUR"
+                "bank.app", "key:1", 80, "v2", "Bank\n\n", "Reference 729\n\nSum 6 EUR"
             ),
         )
         opened: list[NotificationOldHistory] = []
@@ -2295,7 +2295,7 @@ def test_old_history_checks_only_on_request_and_recovers_one_selected_item(
         assert len(remaining.selection.options) == 1
         remaining.selection.value = "0"
         remaining._selected(MagicMock())
-        assert remaining.sample.value == "Bank\nDovidka 729\nSuma 6 EUR"
+        assert remaining.sample.value == "Bank\nReference 729\nSum 6 EUR"
         remaining.acknowledge.value = True
         remaining._changed(MagicMock())
         asyncio.run(remaining._confirm(MagicMock()))

@@ -101,7 +101,7 @@ def test_ai_draft_requires_confirmation_and_returns_disabled_rule(tmp_path) -> N
         assert "optional spaces" in instructions
         assert "passive evidence" in instructions
         assert "provider-, bank-," in instructions
-        assert "UKRSIB" not in instructions and "USB_P2P" not in instructions
+        assert "EXAMPLE BANK" not in instructions and "EXAMPLE_P2P" not in instructions
 
     asyncio.run(exercise())
 
@@ -335,16 +335,16 @@ def test_ai_dialog_can_select_an_available_notification() -> None:
                 "key",
                 100,
                 "v1",
-                "UKRSIB online",
-                "Oplata: Merchant. Suma 130.00UAH.",
+                "Example Bank online",
+                "Payment: Merchant. Sum 130.00EUR.",
             ),
         ),
     )
     assert dialog.sample_choice.visible
     dialog.sample_choice.value = "0"
     dialog._sample_selected(MagicMock())
-    assert dialog.title.value == "UKRSIB online"
-    assert dialog.body.value == "Oplata: Merchant. Suma 130.00UAH."
+    assert dialog.title.value == "Example Bank online"
+    assert dialog.body.value == "Payment: Merchant. Sum 130.00EUR."
 
 
 def test_ai_dialog_preselects_the_notification_it_was_started_from() -> None:

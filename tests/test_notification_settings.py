@@ -265,7 +265,7 @@ def test_rule_list_is_phone_safe_and_keeps_actions_reachable(tmp_path: Path, cou
         store.set_app_selected("bank.app", True)
         for index in range(count):
             name = (
-                "Дуже довга назва правила для оплати в UKRSIB online 2.0, "
+                "Дуже довга назва правила для оплати в Example Bank online 2.0, "
                 "яка повинна переноситися без перекриття кнопок"
                 if index == count - 1
                 else f"Правило {index + 1}"
@@ -281,7 +281,9 @@ def test_rule_list_is_phone_safe_and_keeps_actions_reachable(tmp_path: Path, cou
                 ),
             )
         bridge = MagicMock(spec=AndroidNotifications)
-        bridge.apps = AsyncMock(return_value=(NotificationApp("bank.app", "UKRSIB online 2.0"),))
+        bridge.apps = AsyncMock(
+            return_value=(NotificationApp("bank.app", "Example Bank online 2.0"),)
+        )
         page = MagicMock(spec=ft.Page)
         page.platform, page.width = ft.PagePlatform.ANDROID, 390
         panel = NotificationSettingsPanel(

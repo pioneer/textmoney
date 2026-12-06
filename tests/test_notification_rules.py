@@ -114,28 +114,28 @@ def test_pattern_ignores_notification_line_wrapping_and_outer_whitespace() -> No
     }
 
 
-def test_pattern_wildcards_and_backtracking_match_ukrsib_payment() -> None:
+def test_pattern_wildcards_and_backtracking_match_a_synthetic_payment() -> None:
     body = (
-        "Oplata: Google YouTubePremium 28.11.2026 23:52:00. "
-        "Kartka 535129****6050. Suma 298.00UAH. Dostupno 264738.50UAH. "
-        "Detali: ukrsibbank.com"
+        "Payment: Example Streaming 05.03.2026 13:45:00. "
+        "Card ****0000. Sum 12.50EUR. Available 1000.00EUR. "
+        "Details: example.test"
     )
-    pattern = Pattern.parse("Oplata: {payee} {date} {time}.*Suma {amount}{currency}.*")
+    pattern = Pattern.parse("Payment: {payee} {date} {time}.*Sum {amount}{currency}.*")
     expected = {
-        "payee": "Google YouTubePremium",
-        "date": "28.11.2026",
-        "time": "23:52:00",
-        "amount": "298.00",
-        "currency": "UAH",
+        "payee": "Example Streaming",
+        "date": "05.03.2026",
+        "time": "13:45:00",
+        "amount": "12.50",
+        "currency": "EUR",
     }
     assert pattern.match(body) == expected
-    assert pattern.match(body.replace("298.00UAH", "298.00 UAH")) == expected
-    assert Pattern.parse("Oplata: {code} {name} {date} {time}.*Suma {amount}UAH.*").match(body) == {
-        "code": "Google",
-        "name": "YouTubePremium",
-        "date": "28.11.2026",
-        "time": "23:52:00",
-        "amount": "298.00",
+    assert pattern.match(body.replace("12.50EUR", "12.50 EUR")) == expected
+    assert Pattern.parse("Payment: {code} {name} {date} {time}.*Sum {amount}EUR.*").match(body) == {
+        "code": "Example",
+        "name": "Streaming",
+        "date": "05.03.2026",
+        "time": "13:45:00",
+        "amount": "12.50",
     }
 
 

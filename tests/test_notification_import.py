@@ -45,7 +45,11 @@ from app.infrastructure.notification_store import (
     NotificationStoreError,
     QueueItem,
 )
-from app.infrastructure.notifications_android import AndroidNotifications, NotificationBridgeError
+from app.infrastructure.notifications_android import (
+    AndroidNotifications,
+    NotificationBridgeError,
+    NotificationReading,
+)
 from app.infrastructure.preferences import DesktopPreferences
 from app.journal import FILENAME, Journal
 from app.localization import date_input
@@ -623,17 +627,20 @@ def test_manual_check_creates_review_draft_and_rechecks_do_not_duplicate(tmp_pat
             FakeBridge(
                 {
                     "ok": True,
-                    "value": [
-                        {
-                            "app_id": "bank.app",
-                            "key": "key",
-                            "posted": 1_800_000_000,
-                            "posted_millis": 1_800_000_000_000,
-                            "version": "a" * 64,
-                            "title": "Bank",
-                            "body": "Paid 5 EUR. Fee 1 EUR",
-                        }
-                    ],
+                    "value": {
+                        "notifications": [
+                            {
+                                "app_id": "bank.app",
+                                "key": "key",
+                                "posted": 1_800_000_000,
+                                "posted_millis": 1_800_000_000_000,
+                                "version": "a" * 64,
+                                "title": "Bank",
+                                "body": "Paid 5 EUR. Fee 1 EUR",
+                            }
+                        ],
+                        "skipped": [],
+                    },
                 }
             )
         )
@@ -1051,17 +1058,20 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
                 FakeBridge(
                     {
                         "ok": True,
-                        "value": [
-                            {
-                                "app_id": "bank.app",
-                                "key": "key",
-                                "posted": 1_800_000_000,
-                                "posted_millis": 1_800_000_000_000,
-                                "version": "a" * 64,
-                                "title": "Bank\n\n",
-                                "body": "Paid 5 EUR.\n\nFee 1 EUR",
-                            }
-                        ],
+                        "value": {
+                            "notifications": [
+                                {
+                                    "app_id": "bank.app",
+                                    "key": "key",
+                                    "posted": 1_800_000_000,
+                                    "posted_millis": 1_800_000_000_000,
+                                    "version": "a" * 64,
+                                    "title": "Bank\n\n",
+                                    "body": "Paid 5 EUR.\n\nFee 1 EUR",
+                                }
+                            ],
+                            "skipped": [],
+                        },
                     }
                 )
             )
@@ -1345,14 +1355,41 @@ def test_reviewed_save_reserves_and_resolves_only_verified_journal_writes(
     asyncio.run(scenario())
 
 
+def test_check_processes_the_rest_and_counts_skipped_oversized_notifications(
+    tmp_path: Path,
+) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    try:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        bridge = MagicMock()
+        bridge.read = AsyncMock(
+            return_value=NotificationReading(
+                (IncomingNotification("bank.app", "small", 100, "v1", "Bank", "Paid 5 EUR"),),
+                skipped=2,
+            )
+        )
+
+        result = asyncio.run(
+            check_notifications(bridge, store, None, now=101, today=date(2026, 11, 23))
+        )
+
+        assert result.skipped == 2 and result.recorded == 1
+        assert [item.key for item in store.items(("unmatched",))] == ["small"]
+    finally:
+        store.close()
+
+
 def test_check_skips_notifications_without_text(tmp_path: Path) -> None:
     store = NotificationStore(tmp_path / "notifications.sqlite")
     try:
         store.set_mode("manual")
         store.set_app_selected("bank.app", True)
         bridge = MagicMock()
-        bridge.active = AsyncMock(
-            return_value=(IncomingNotification("bank.app", "bundle", 100, "v1", None, None),)
+        bridge.read = AsyncMock(
+            return_value=NotificationReading(
+                (IncomingNotification("bank.app", "bundle", 100, "v1", None, None),)
+            )
         )
 
         result = asyncio.run(

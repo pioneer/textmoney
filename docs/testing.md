@@ -125,6 +125,46 @@ and budgets to make the views scrollable. Check both wide and compact layouts:
   pattern is marked and brought into view, and an AI draft opens full screen with
   Cancel returning to the unsaved rule.
 
+## Android notification capture on a device
+
+Automated coverage: `tests/test_notification_selection.py` compiles the Android-free
+Java selection class with the installed JDK and runs synthetic scenarios (group
+summaries over children, a summary alone, groups shared across apps, oversized
+title or body, the 4,096-character boundary, key stability). It skips when no JDK
+is on `PATH`. `tests/test_notifications_android.py` covers the bridge response with
+skipped entries. They do not prove `NotificationListenerService` behavior.
+
+Run on a physical device, with notifications posted by a test app or the system
+using synthetic text only. Never use real notifications or bank data, and never
+copy notification content into logs or notes:
+
+1. Manual capture: **Check now** imports the visible notifications of selected apps
+   only; counts and the result message are correct.
+2. Nothing is processed on launch or resume; only **Check now** reads notifications.
+3. Revoke notification access in system settings: the inbox shows the access
+   banner and no check runs. Restore it and check again.
+4. Reboot, reopen: access and the connection state are correct, and no
+   notification is processed until a check.
+5. Source notifications are not dismissed, changed or marked read by a check.
+6. Navigation badge counts match the unresolved and suggested items.
+7. Review and save a suggested transaction into a disposable journal.
+8. Edit a rule, use **Test rule**, and draft a rule with AI using a mocked or test
+   provider, never a real one.
+9. Post a bundled set (several children plus the system group summary) from one
+   app: one entry per child, none for the summary. Post one with a lone summary.
+10. Post a notification with a title or body over 4,096 characters beside normal
+    ones: the check completes, the normal ones are imported, and the result says
+    how many were skipped as too large.
+11. Every control used above shows visible tap feedback inside the touched element.
+
+Record each run below: date, device model, Android version, the numbered checks that
+passed, and any that failed or could not be run, with the limitation. Android
+versions and devices not listed here are untested.
+
+| Date | Device | Android | Passed | Failed or not run |
+| --- | --- | --- | --- | --- |
+| _none recorded_ | | | | |
+
 Linux browser checks at 390 and 1,366 pixels verified stable transaction and
 budget scroll offsets over repeated polls and budget-limit changes. Browser
 compact layout is not verification of physical Android or native Windows

@@ -3720,3 +3720,10 @@ msgid_plural "ui.notification_inbox_capacity_count.plural"
 msgstr[0] "Не добавлено {count} уведомление: очередь проверки заполнена."
 msgstr[1] "Не добавлены {count} уведомления: очередь проверки заполнена."
 msgstr[2] "Не добавлено {count} уведомлений: очередь проверки заполнена."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_skipped_count"
+msgid_plural "ui.notification_inbox_skipped_count.plural"
+msgstr[0] "Пропущено {count} уведомление: его текст слишком большой."
+msgstr[1] "Пропущены {count} уведомления: их текст слишком большой."
+msgstr[2] "Пропущено {count} уведомлений: их текст слишком большой."

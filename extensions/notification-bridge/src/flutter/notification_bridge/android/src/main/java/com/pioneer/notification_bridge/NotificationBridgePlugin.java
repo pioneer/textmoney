@@ -18,9 +18,7 @@ import android.provider.Settings;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
 
-import java.nio.charset.StandardCharsets;
 import java.io.ByteArrayOutputStream;
-import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -225,59 +223,32 @@ public final class NotificationBridgePlugin
                 result.error("listener_unavailable", "Notification listener is not connected.", null);
                 return;
             }
-            List<Map<String, Object>> notifications = new ArrayList<>();
-            Set<String> groupsWithChildren = new HashSet<>();
+            List<NotificationSelection.Candidate> candidates = new ArrayList<>();
             for (StatusBarNotification item : active) {
                 if (!allowed.contains(item.getPackageName())) continue;
                 Notification notification = item.getNotification();
-                if ((notification.flags & Notification.FLAG_GROUP_SUMMARY) == 0
-                        && notification.getGroup() != null) {
-                    groupsWithChildren.add(groupIdentity(item));
-                }
-            }
-            for (StatusBarNotification item : active) {
-                if (!allowed.contains(item.getPackageName())) continue;
-                Notification notification = item.getNotification();
-                boolean summary = (notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0;
-                if (summary && groupsWithChildren.contains(groupIdentity(item))) continue;
                 Bundle extras = notification.extras;
                 CharSequence rawTitle = extras.getCharSequence(Notification.EXTRA_TITLE);
-                String title = rawTitle == null ? null : rawTitle.toString();
-                List<String> bodies = notificationBodies(extras);
-                for (int index = 0; index < bodies.size(); index++) {
-                    String body = bodies.get(index);
-                    if ((title != null && title.length() > 4096)
-                            || (body != null && body.length() > 4096)) {
-                        result.error(
-                                "content_too_large",
-                                "A notification exceeds the supported size.",
-                                null);
-                        return;
-                    }
-                    String key = version(
-                            item.getKey(), bodies.size() == 1 ? null : Integer.toString(index));
-                    Map<String, Object> value = new HashMap<>();
-                    value.put("app_id", item.getPackageName());
-                    value.put("key", key);
-                    value.put("posted", item.getPostTime() / 1000);
-                    value.put("posted_millis", item.getPostTime());
-                    value.put("version", version(title, body));
-                    value.put("title", title);
-                    value.put("body", body);
-                    notifications.add(value);
-                }
+                candidates.add(new NotificationSelection.Candidate(
+                        item.getPackageName(),
+                        item.getKey(),
+                        item.getPostTime(),
+                        (notification.flags & Notification.FLAG_GROUP_SUMMARY) != 0,
+                        notification.getGroup(),
+                        rawTitle == null ? null : rawTitle.toString(),
+                        notificationBodies(extras)));
             }
-            result.success(notifications);
+            NotificationSelection.Result selection =
+                    NotificationSelection.select(candidates, allowed);
+            Map<String, Object> value = new HashMap<>();
+            value.put("notifications", selection.notifications);
+            value.put("skipped", selection.skipped);
+            result.success(value);
         } catch (SecurityException error) {
             result.error("access_required", "Notification access is required.", null);
         } catch (NoSuchAlgorithmException error) {
             result.error("digest_unavailable", "Notification identity is unavailable.", null);
         }
-    }
-
-    private static String groupIdentity(StatusBarNotification item) {
-        String group = item.getNotification().getGroup();
-        return item.getPackageName() + "\n" + (group == null ? "" : group);
     }
 
     private static List<String> notificationBodies(Bundle extras) {
@@ -300,25 +271,5 @@ public final class NotificationBridgePlugin
             }
         }
         return Collections.singletonList(body == null ? null : body.toString());
-    }
-
-    private static String version(String title, String body) throws NoSuchAlgorithmException {
-        MessageDigest digest = MessageDigest.getInstance("SHA-256");
-        for (String field : new String[]{title, body}) {
-            if (field == null) {
-                digest.update((byte) 0);
-            } else {
-                byte[] bytes = field.getBytes(StandardCharsets.UTF_8);
-                digest.update((byte) 1);
-                digest.update(new byte[]{
-                        (byte) (bytes.length >>> 24), (byte) (bytes.length >>> 16),
-                        (byte) (bytes.length >>> 8), (byte) bytes.length
-                });
-                digest.update(bytes);
-            }
-        }
-        StringBuilder encoded = new StringBuilder();
-        for (byte value : digest.digest()) encoded.append(String.format("%02x", value & 0xff));
-        return encoded.toString();
     }
 }

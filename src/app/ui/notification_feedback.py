@@ -104,6 +104,8 @@ def check_summary(language: str, result: CheckResult) -> str:
         parts.append(counted("notification_inbox_changed_count", changed))
     if result.capacity:
         parts.append(counted("notification_inbox_capacity_count", result.capacity))
+    if result.skipped:
+        parts.append(counted("notification_inbox_skipped_count", result.skipped))
     return " ".join(parts)
 
 

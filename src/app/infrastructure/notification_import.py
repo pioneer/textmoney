@@ -31,6 +31,7 @@ class CheckResult:
     duplicates: int = 0
     excluded: int = 0
     capacity: int = 0
+    skipped: int = 0
 
 
 @dataclass(frozen=True)
@@ -404,7 +405,8 @@ async def check_notifications(
     selected = store.selected_apps()
     if not selected:
         raise ValueError("Select at least one source app before checking.")
-    notifications = await bridge.active(selected)
+    reading = await bridge.read(selected)
+    notifications = reading.notifications
     before_intake()
     rules = {app_id: tuple(entry.rule for entry in store.rules(app_id)) for app_id in selected}
 
@@ -430,6 +432,7 @@ async def check_notifications(
         duplicates=results.count("duplicate"),
         excluded=sum(results.count(kind) for kind in ("off", "unselected", "too_old", "empty")),
         capacity=results.count("capacity"),
+        skipped=reading.skipped,
     )
 
 

@@ -3620,3 +3620,9 @@ msgid_plural "ui.notification_inbox_capacity_count.plural"
 msgstr[0] ""
 msgstr[1] ""
 
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_skipped_count"
+msgid_plural "ui.notification_inbox_skipped_count.plural"
+msgstr[0] ""
+msgstr[1] ""
+

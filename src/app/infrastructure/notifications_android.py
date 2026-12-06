@@ -35,6 +35,18 @@ class NotificationApp:
     icon: bytes | None = None
 
 
+@dataclass(frozen=True)
+class NotificationReading:
+    """What one read of the visible notifications brought back.
+
+    `skipped` counts notifications the native side left out because their text
+    exceeded the supported size; their content is never transferred.
+    """
+
+    notifications: tuple[IncomingNotification, ...] = ()
+    skipped: int = 0
+
+
 class AndroidNotifications:
     def __init__(self, bridge: Bridge) -> None:
         self.bridge = bridge
@@ -134,6 +146,9 @@ class AndroidNotifications:
         return tuple(apps)
 
     async def active(self, selected: tuple[str, ...]) -> tuple[IncomingNotification, ...]:
+        return (await self.read(selected)).notifications
+
+    async def read(self, selected: tuple[str, ...]) -> NotificationReading:
         if (
             not selected
             or len(selected) > MAX_SELECTED_APPS
@@ -141,9 +156,27 @@ class AndroidNotifications:
             or len(set(selected)) != len(selected)
         ):
             raise NotificationBridgeError("invalid_apps")
-        result = await self._call("active", apps=list(selected))
-        if not isinstance(result, list) or len(result) > 10_000:
+        response = await self._call("active", apps=list(selected))
+        if (
+            not isinstance(response, dict)
+            or set(response) != {"notifications", "skipped"}
+            or not isinstance(response["notifications"], list)
+            or len(response["notifications"]) > 10_000
+            or not isinstance(response["skipped"], list)
+            or len(response["skipped"]) > 10_000
+        ):
             raise NotificationBridgeError("invalid_response")
+        for entry in response["skipped"]:
+            if (
+                not isinstance(entry, dict)
+                or set(entry) != {"app_id", "key"}
+                or entry["app_id"] not in selected
+                or not isinstance(entry["key"], str)
+                or not entry["key"]
+                or len(entry["key"]) > 1024
+            ):
+                raise NotificationBridgeError("invalid_response")
+        result = response["notifications"]
         notifications: list[IncomingNotification] = []
         for item in result:
             if (
@@ -178,4 +211,4 @@ class AndroidNotifications:
                     item["posted_millis"],
                 )
             )
-        return tuple(notifications)
+        return NotificationReading(tuple(notifications), len(response["skipped"]))

@@ -22,17 +22,20 @@ def test_bridge_reads_only_selected_app_notifications() -> None:
     bridge = FakeBridge(
         {
             "ok": True,
-            "value": [
-                {
-                    "app_id": "bank.app",
-                    "key": "key:1000",
-                    "posted": 1,
-                    "posted_millis": 1000,
-                    "version": "a" * 64,
-                    "title": "Bank",
-                    "body": "Paid 5 EUR",
-                }
-            ],
+            "value": {
+                "notifications": [
+                    {
+                        "app_id": "bank.app",
+                        "key": "key:1000",
+                        "posted": 1,
+                        "posted_millis": 1000,
+                        "version": "a" * 64,
+                        "title": "Bank",
+                        "body": "Paid 5 EUR",
+                    }
+                ],
+                "skipped": [],
+            },
         }
     )
     items = asyncio.run(AndroidNotifications(bridge).active(("bank.app",)))
@@ -40,6 +43,54 @@ def test_bridge_reads_only_selected_app_notifications() -> None:
     assert bridge.calls == [("active", {"apps": ["bank.app"]})]
     with pytest.raises(NotificationBridgeError, match="invalid_response"):
         asyncio.run(AndroidNotifications(bridge).active(("another.app",)))
+
+
+def test_bridge_reports_oversized_notifications_without_failing_the_read() -> None:
+    bridge = FakeBridge(
+        {
+            "ok": True,
+            "value": {
+                "notifications": [
+                    {
+                        "app_id": "bank.app",
+                        "key": "kept",
+                        "posted": 1,
+                        "posted_millis": 1000,
+                        "version": "a" * 64,
+                        "title": "Bank",
+                        "body": "Paid 5 EUR",
+                    }
+                ],
+                "skipped": [
+                    {"app_id": "bank.app", "key": "large-1"},
+                    {"app_id": "bank.app", "key": "large-2"},
+                ],
+            },
+        }
+    )
+    reading = asyncio.run(AndroidNotifications(bridge).read(("bank.app",)))
+    assert [item.key for item in reading.notifications] == ["kept"]
+    assert reading.skipped == 2
+    assert asyncio.run(AndroidNotifications(bridge).active(("bank.app",))) == reading.notifications
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        [],
+        {"notifications": []},
+        {"notifications": [], "skipped": 1},
+        {"notifications": [], "skipped": [{"app_id": "another.app", "key": "k"}]},
+        {"notifications": [], "skipped": [{"app_id": "bank.app", "key": ""}]},
+        {"notifications": [], "skipped": [{"app_id": "bank.app", "key": "k", "body": "x"}]},
+        {"notifications": [], "skipped": ["k"]},
+    ],
+    ids=["old-list", "no-skipped", "skipped-count", "other-app", "empty-key", "extra", "bare-key"],
+)
+def test_bridge_rejects_malformed_active_responses(value: object) -> None:
+    bridge = FakeBridge({"ok": True, "value": value})
+    with pytest.raises(NotificationBridgeError, match="invalid_response"):
+        asyncio.run(AndroidNotifications(bridge).read(("bank.app",)))
 
 
 def test_bridge_reads_validated_app_icons() -> None:

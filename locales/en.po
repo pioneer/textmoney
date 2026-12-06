@@ -3709,3 +3709,9 @@ msgid "ui.notification_inbox_capacity_count"
 msgid_plural "ui.notification_inbox_capacity_count.plural"
 msgstr[0] "{count} notification not added: the review queue is full."
 msgstr[1] "{count} notifications not added: the review queue is full."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_skipped_count"
+msgid_plural "ui.notification_inbox_skipped_count.plural"
+msgstr[0] "{count} notification skipped: its text is too large."
+msgstr[1] "{count} notifications skipped: their text is too large."

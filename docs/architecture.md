@@ -451,6 +451,15 @@ access needs attention. **Open Transactions** leads to the screen where users
 open the import inbox and check notifications. The inbox connects to the rule
 editor, optional AI consent and reviewed journal saves.
 
+The native reader answers `active` with `{"notifications": [...], "skipped": [...]}`.
+Selection rules live in the Android-free `NotificationSelection` Java class, so
+the regular test suite compiles and runs them with a JDK: a group summary is
+dropped only when its group has individual notifications from the same app, and
+a title or body over 4,096 characters is left out instead of failing the read. A
+skipped entry carries only the app id and key, never content. Python validates
+the shape strictly, `AndroidNotifications.read` returns the entries with the
+skipped count, and **Check now** tells the user how many were skipped.
+
 The inbox has its own fixed app bar and tabs above the only scrolling list;
 while it is open the shared page header and the add-operation button are hidden,
 and wide screens keep the same column, centred. The app bar returns to

@@ -31,6 +31,7 @@ from app.infrastructure.notifications_android import (
     NotificationAccess,
     NotificationApp,
     NotificationBridgeError,
+    NotificationReading,
 )
 from app.infrastructure.preferences import DesktopPreferences
 from app.ui.finance import FinanceView
@@ -48,6 +49,11 @@ def _inbox(
     bridge.active = AsyncMock(
         return_value=(IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid 5 EUR"),)
     )
+
+    async def read(selected: tuple[str, ...]) -> NotificationReading:
+        return NotificationReading(await bridge.active(selected))
+
+    bridge.read = AsyncMock(side_effect=read)
     review = MagicMock()
     page = MagicMock()
     page.overlay = []
@@ -2519,6 +2525,26 @@ def test_missing_access_is_a_banner_leading_to_settings(
             CheckResult(recorded=2, updated=1, changed=1, duplicates=4, capacity=1),
             "2 new notifications imported. 2 notifications changed. "
             "1 notification not added: the review queue is full.",
+        ),
+        (
+            "en",
+            CheckResult(skipped=1),
+            "No new notifications. 1 notification skipped: its text is too large.",
+        ),
+        (
+            "en",
+            CheckResult(recorded=1, skipped=3),
+            "1 new notification imported. 3 notifications skipped: their text is too large.",
+        ),
+        (
+            "ru",
+            CheckResult(skipped=2),
+            "Новых уведомлений нет. Пропущены 2 уведомления: их текст слишком большой.",
+        ),
+        (
+            "uk",
+            CheckResult(skipped=5),
+            "Нових сповіщень немає. Пропущено 5 сповіщень: їхній текст завеликий.",
         ),
         ("ru", CheckResult(), "Новых уведомлений нет."),
         ("ru", CheckResult(recorded=21), "Импортировано 21 новое уведомление."),

@@ -4,20 +4,21 @@ import asyncio
 import logging
 import sqlite3
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import date
 from typing import Literal
 
 import flet as ft
 
-from app.domain.ledger import LedgerError
 from app.domain.notification_duplicates import DuplicateMatch, notification_duplicates
 from app.infrastructure.notification_import import (
     CheckResult,
+    RecentOutcomeChange,
     RecentRulePreview,
     check_notifications,
     journal_identity,
     preview_recent_re_evaluation,
+    recent_outcome_changes,
 )
 from app.infrastructure.notification_store import (
     NotificationCapacityError,
@@ -125,6 +126,9 @@ class NotificationInbox:
         self.busy = False
         # A condition that stays on screen until a later operation replaces it.
         self.failure: str | None = None
+        # What "Not now" put aside. Kept in memory only, so a restart asks again.
+        self.hidden_changes: frozenset[RecentOutcomeChange] = frozenset()
+        self._recent_cache: tuple[tuple[int, int], frozenset[RecentOutcomeChange]] | None = None
         self.title = ft.Text(
             size=18,
             weight=ft.FontWeight.W_600,
@@ -274,46 +278,54 @@ class NotificationInbox:
             item for item in self.store.items(statuses, newest_first=True) if item.id not in held
         )
 
-    def apply_current_rules(self, *, announce: bool = True) -> None:
-        if not self.store.count(("unmatched", "ignored")):
-            return
+    def _recent_changes(self) -> frozenset[RecentOutcomeChange]:
+        """Recent samples the current rules would sort differently; nothing is written.
+
+        Rendering is frequent, so the samples are matched again only after a write,
+        or hourly as they age out of the recent window.
+        """
         try:
-            journal = self.journal()
-            ready = journal is not None and journal.ready
-            previews = preview_recent_re_evaluation(
-                self.store,
-                journal.ledger if ready and journal else None,
-                now=self.now(),
-                today=journal.today() if ready and journal else self.today(),
-                journal_id=journal_identity(journal) if ready and journal else None,
-            )
-            # A held notification is already on its way out; leave it as it was shown.
-            previews = tuple(
-                entry for entry in previews if entry.item.id not in self.snackbar.held_ids
-            )
-            if not previews:
-                return
-            self.store.apply_recent_evaluations(
-                tuple(
-                    (entry.item.id, entry.preview.snapshot, entry.preview.evaluation)
-                    for entry in previews
-                ),
-                now=self.now(),
-            )
-        except NotificationCapacityError:
-            logger.warning("Current-rule application exceeded pending capacity")
-            self.failure = "notification_inbox_capacity"
-        except (LedgerError, NotificationStoreError, ValueError):
-            logger.warning("Current-rule application was refused")
-            self.failure = "notification_recent_failed"
+            now = self.now()
+            key = (self.store.change_marker(), now // 3600)
+            if self._recent_cache is None or self._recent_cache[0] != key:
+                changes = frozenset(recent_outcome_changes(self.store, now=now))
+                self._recent_cache = (key, changes)
+        except (NotificationStoreError, ValueError):
+            logger.warning("Recent notification count was refused")
+            return frozenset()
         except sqlite3.Error:
-            logger.exception("Current-rule application storage failed")
-            self.failure = "notification_recent_failed"
-        else:
-            self.focus_available()
-            if announce:
-                self._succeeded("notification_recent_applied")
-            self.on_changed()
+            logger.exception("Recent notification count storage failed")
+            return frozenset()
+        return self._recent_cache[1]
+
+    def _recent_banner(self) -> ft.Container | None:
+        if self.tab != "unprocessed" or not self._configured():
+            return None
+        held = self.snackbar.held_ids
+        changes = tuple(entry for entry in self._recent_changes() if entry.item_id not in held)
+        # Samples leaving the set are no news; a new one or a new proposal is.
+        if self.hidden_changes.issuperset(changes):
+            return None
+        return banner(
+            "notification_recent_available",
+            translate_plural(
+                self.language(),
+                "notification_recent_available",
+                "notification_recent_available.plural",
+                len(changes),
+            ),
+            ft.Icons.MANAGE_HISTORY,
+            "info",
+            [
+                (self.tr("notification_recent_review"), self._re_evaluate, None),
+                (self.tr("notification_recent_not_now"), self._hide_recent_changes, None),
+            ],
+            disabled=self.busy,
+        )
+
+    def _hide_recent_changes(self, event: ft.Event) -> None:
+        self.hidden_changes = self._recent_changes()
+        self.render()
 
     def render(self) -> None:
         self._render_app_bar()
@@ -454,6 +466,9 @@ class NotificationInbox:
             )
         if self.failure is not None:
             banners.append(self._failure_banner())
+        recent = self._recent_banner()
+        if recent is not None:
+            banners.append(recent)
         expired = self.store.expired_count()
         if self.tab == "unprocessed" and expired:
             banners.append(
@@ -619,7 +634,6 @@ class NotificationInbox:
                 # Recording could change a held notification and spoil its write.
                 before_intake=self.snackbar.flush,
             )
-            self.apply_current_rules(announce=False)
             if result.capacity and self.failure is None:
                 self.failure = "notification_inbox_capacity"
             self.focus_available()
@@ -745,6 +759,8 @@ class NotificationInbox:
         self.failure = None
         # The preview must not offer to revive a notification that is on its way out.
         self.snackbar.flush()
+        # The preview is computed afresh, so the banner's count is too.
+        self._recent_cache = None
         try:
             journal = self.journal()
             ready = journal is not None and journal.ready
@@ -773,6 +789,7 @@ class NotificationInbox:
                 if journal_id and source is not None
                 else None,
                 on_applied=self._recent_applied,
+                app_names={app.id: app.name for app in self.apps()},
             ).open()
         except (NotificationStoreError, ValueError):
             logger.warning("Recent notification preview was refused")
@@ -784,6 +801,7 @@ class NotificationInbox:
             self.render()
 
     def _recent_applied(self) -> None:
+        self.hidden_changes = frozenset()
         self._succeeded("notification_recent_applied")
         self.render()
         self.on_changed()
@@ -879,6 +897,7 @@ class NotificationRecentPreview:
         journal: Callable[[], Journal | None],
         journal_snapshot: tuple[str, str] | None,
         on_applied: Callable[[], None],
+        app_names: Mapping[str, str] | None = None,
     ) -> None:
         self.page = page
         self.tr = translate
@@ -901,7 +920,10 @@ class NotificationRecentPreview:
             timestamp = format_epoch_compact(item.posted, self.language())
             details.extend(
                 [
-                    ft.Text(f"{item.app_id} · {timestamp}", weight=ft.FontWeight.W_600),
+                    ft.Text(
+                        f"{(app_names or {}).get(item.app_id) or item.app_id} · {timestamp}",
+                        weight=ft.FontWeight.W_600,
+                    ),
                     ft.Text(
                         self.tr(
                             "notification_recent_transition",

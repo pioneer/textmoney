@@ -12,7 +12,7 @@ import flet as ft
 import pytest
 from finance_saf import FinanceSaf
 from flet.controls.device_info import DeviceInfo
-from form_controls import change, click, click_async, transaction_form
+from form_controls import TransactionForm, change, click, click_async, transaction_form
 from popup_keyboard import PopupMenuBackScope
 
 import app.infrastructure.notification_import as notification_import
@@ -31,6 +31,7 @@ from app.infrastructure.notification_import import (
     preview_re_evaluation,
     preview_recent_re_evaluation,
     read_review_draft,
+    recent_outcome_changes,
     resolve_reviewed_import,
     save_reviewed_notification,
     set_manual_monitoring,
@@ -1400,3 +1401,380 @@ def test_check_skips_notifications_without_text(tmp_path: Path) -> None:
         assert store.items(("pending", "unmatched", "ignored", "uncertain")) == ()
     finally:
         store.close()
+
+
+def _save_review_rule(store: NotificationStore, *, name: str = "Revised", **values: str) -> None:
+    """Replace the only rule with one that suggests these fixed values."""
+    mapping = TransactionMapping()
+    for key, value in {"currency": "EUR", **values}.items():
+        mapping = replace(mapping, **{key: Value(value)})
+    store.save_rule(
+        "purchase",
+        Rule(
+            name,
+            "bank.app",
+            "suggest",
+            body=Pattern("Paid 5 EUR"),
+            mapping=mapping,
+        ),
+    )
+
+
+def _open_review(
+    store: NotificationStore, journal: Journal, monkeypatch: pytest.MonkeyPatch
+) -> tuple[FinanceView, MagicMock, ft.AlertDialog, NotificationReview]:
+    """Open the review of one suggested expense of 5 EUR."""
+    store.set_mode("background")
+    store.set_app_selected("bank.app", True)
+    _save_review_rule(
+        store,
+        name="Purchase",
+        kind="expense",
+        amount="5",
+        account="Assets:Cash",
+        category="Expenses:Food",
+        date="2026-11-20",
+        time="12:30",
+    )
+    capture_background_notification(
+        store,
+        IncomingNotification("bank.app", "key", 1_800_000_000, "v1", "Bank", "Paid 5 EUR"),
+        now=1_800_000_010,
+        today=date(2026, 11, 23),
+    )
+    monkeypatch.setattr(notification_import, "journal_identity", lambda _: "a" * 64)
+    monkeypatch.setattr(finance_ui, "journal_identity", lambda _: "a" * 64)
+    review = NotificationReview(store, store.items(("pending",))[0])
+    page = MagicMock(spec=ft.Page)
+    page.platform, page.web, page.width = ft.PagePlatform.ANDROID, False, 390
+    monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+    view = FinanceView()
+    view.journal = journal
+    view._refresh()
+    view._transaction_dialog(journal, review=review)
+    return view, page, page.show_dialog.call_args.args[0], review
+
+
+def _capture_applications(
+    monkeypatch: pytest.MonkeyPatch,
+) -> list[finance_ui.NotificationRuleApplication]:
+    previews: list[finance_ui.NotificationRuleApplication] = []
+    monkeypatch.setattr(
+        finance_ui.NotificationRuleApplication, "open", lambda preview: previews.append(preview)
+    )
+    return previews
+
+
+def _apply_open_rule(
+    view: FinanceView, dialog: ft.AlertDialog, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Press the review's rule button and save the editor straight away."""
+
+    def save_at_once(editor: finance_ui.NotificationRuleEditor) -> None:
+        assert editor.on_saved is not None
+        editor.on_saved(MagicMock())
+
+    monkeypatch.setattr(finance_ui.NotificationRuleEditor, "open", save_at_once)
+    assert isinstance(dialog.content, PopupMenuBackScope)
+    assert isinstance(dialog.content.content, ft.Column)
+    tile = next(
+        control
+        for control in dialog.content.content.controls
+        if isinstance(control, ft.ExpansionTile) and control.title == view.tr("notification_source")
+    )
+    assert tile.controls is not None and isinstance(tile.controls[-1], ft.Row)
+    button = tile.controls[-1].controls[0]
+    assert isinstance(button, ft.TextButton)
+    click(button)
+
+
+@pytest.mark.parametrize(
+    ("kind", "extra"), [("income", {}), ("transfer", {"destination": "Assets:Savings"})]
+)
+def test_rule_fee_survives_a_change_of_transaction_type(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, extra: dict[str, str]
+) -> None:
+    async def scenario() -> None:
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), today=lambda: date(2026, 11, 23))
+        await journal.load()
+        await journal.create_account("Cash", "Cash", "EUR", "100", opened=EPOCH)
+        await journal.create_account("Savings", "Savings", "EUR", "0", opened=EPOCH)
+        await journal.create_category("Food", "Food", opened=EPOCH)
+        store = NotificationStore(tmp_path / "notifications.sqlite")
+        try:
+            view, _page, dialog, _review = _open_review(store, journal, monkeypatch)
+            form = transaction_form(dialog)
+            form.fee_enabled.value = True
+            form.fee.value = "2"
+            previews = _capture_applications(monkeypatch)
+            values = {
+                "kind": kind,
+                "amount": "5",
+                "fee": "3",
+                "account": "Assets:Cash",
+                "date": "2026-11-20",
+                "time": "12:30",
+                **extra,
+            }
+            _save_review_rule(store, **values)
+            _apply_open_rule(view, dialog, monkeypatch)
+            assert f"{view.tr('transfer_fee')}: 2 → 3" in _dialog_texts(previews[0].form)
+
+            await previews[0]._apply(MagicMock())
+
+            assert form.sign.selected == (["+"] if kind == "income" else ["transfer"])
+            assert form.fee_enabled.value and form.fee.value == "3"
+            # Every value the preview proposed is now in the form.
+            _apply_open_rule(view, dialog, monkeypatch)
+            assert view.tr("notification_apply_no_changes") in _dialog_texts(previews[1].form)
+            # Switching back restores what the expense held.
+            form.sign.selected = ["-"]
+            change(form.sign)
+            assert form.fee.value == "2" and form.category.value == "Expenses:Food"
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
+
+
+def test_recent_outcome_changes_match_the_preview_and_reopen_nothing(tmp_path: Path) -> None:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    try:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        store.set_app_selected("other.app", True)
+        now = 20 * 24 * 60 * 60
+
+        def record(key: str, evaluation: Evaluation, *, app: str = "bank.app") -> None:
+            store.intake(
+                IncomingNotification(app, key, now, "v1", "Bank", key),
+                now=now,
+                source="manual",
+                evaluate=lambda _: evaluation,
+            )
+
+        record("suggest me", Evaluation("unmatched"))
+        record("ignore me", Evaluation("unmatched"))
+        record("renamed", Evaluation("ignored", "Old name"))
+        record("orphan", Evaluation("ignored", "Deleted"))
+        record("settled", Evaluation("unmatched"))
+        record("unselected", Evaluation("unmatched"), app="other.app")
+        pending = Evaluation("pending", draft={"amount": "5"})
+        for key in ("pending", "saving", "imported", "skipped"):
+            record(key, pending)
+        ids = {item.key: item.id for item in store.items(("unmatched", "ignored", "pending"))}
+        for key in ("saving", "imported"):
+            store.bind_journal(ids[key], "a" * 64)
+            store.begin_import(ids[key], journal_id="a" * 64)
+        store.finish_import(ids["imported"], saved=True)
+        store.skip(ids["skipped"])
+        store.set_app_selected("other.app", False)
+        for rule_id, name, action, text in (
+            ("suggest", "Suggest", "suggest", "suggest me"),
+            ("ignore", "Ignore", "ignore", "ignore me"),
+            ("renamed", "New name", "ignore", "renamed"),
+            ("closed", "Closed", "ignore", "pending"),
+            ("saving", "Saving", "ignore", "saving"),
+            ("imported", "Imported", "ignore", "imported"),
+            ("skipped", "Skipped", "ignore", "skipped"),
+        ):
+            rule = Rule(name, "bank.app", "ignore", body=Pattern(text))
+            if action == "suggest":
+                rule = replace(rule, action="suggest", mapping=TransactionMapping())
+            store.save_rule(rule_id, rule)
+        marker = store.change_marker()
+
+        changes = recent_outcome_changes(store, now=now)
+        previews = preview_recent_re_evaluation(store, None, now=now, today=date(2026, 11, 23))
+
+        keys = {identifier: key for key, identifier in ids.items()}
+        assert {(keys[entry.item_id], entry.outcome, entry.rule_name) for entry in changes} == {
+            ("suggest me", "pending", "Suggest"),
+            ("ignore me", "ignored", "Ignore"),
+            ("renamed", "ignored", "New name"),
+            ("orphan", "unmatched", None),
+        }
+        assert [(entry.item_id, entry.outcome, entry.rule_name) for entry in changes] == [
+            (entry.item.id, entry.preview.evaluation.outcome, entry.preview.evaluation.rule_name)
+            for entry in previews
+        ]
+        assert store.change_marker() == marker
+        assert recent_outcome_changes(store, now=now + 7 * 24 * 60 * 60) == ()
+        # Expired and cleared samples stay closed too.
+        store.prune(now + 31 * 24 * 60 * 60)
+        assert store.count(("expired",)) == 1
+        assert recent_outcome_changes(store, now=now + 31 * 24 * 60 * 60) == ()
+        store.clear_captured()
+        assert recent_outcome_changes(store, now=now + 31 * 24 * 60 * 60) == ()
+    finally:
+        store.close()
+
+
+def _dialog_texts(control: ft.Control) -> list[str]:
+    if isinstance(control, ft.Text):
+        return [control.value or ""]
+    if isinstance(control, ft.Container):
+        return _dialog_texts(control.content) if control.content is not None else []
+    if isinstance(control, ft.Column | ft.Row):
+        return [text for child in control.controls for text in _dialog_texts(child)]
+    return []
+
+
+def _form_values(form: TransactionForm) -> dict[str, object]:
+    return {
+        "amount": form.amount.value,
+        "account": form.account.value,
+        "category": form.category.value,
+        "description": form.description.value,
+        "payee": form.payee.value,
+        "date": form.when.occurred.value,
+        "time": form.when.clock.value,
+        "fee_enabled": form.fee_enabled.value,
+        "fee": form.fee.value,
+        "reference": form.reference.value,
+    }
+
+
+def test_rule_application_shows_old_and_new_values_and_applies_exactly_those(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), today=lambda: date(2026, 11, 23))
+        await journal.load()
+        await journal.create_account("Cash", "Cash", "EUR", "100", opened=EPOCH)
+        await journal.create_category("Food", "Food", opened=EPOCH)
+        transactions = len(journal.ledger.transactions)
+        store = NotificationStore(tmp_path / "notifications.sqlite")
+        try:
+            view, page, dialog, review = _open_review(store, journal, monkeypatch)
+            form = transaction_form(dialog)
+            form.amount.value = "6"
+            form.description.value = "Typed by hand"
+            # Back and reopen: the earlier edits must still be told apart.
+            page._dialogs = MagicMock(controls=[dialog])
+            dialog.open = True
+            event = MagicMock()
+            event.control.confirm_pop = AsyncMock()
+            await view._system_back(event)
+            view._transaction_dialog(journal, review=review)
+            dialog = page.show_dialog.call_args.args[0]
+            form = transaction_form(dialog)
+            assert form.amount.value == "6"
+            previews = _capture_applications(monkeypatch)
+            _save_review_rule(
+                store,
+                kind="expense",
+                amount="9",
+                account="Assets:Cash",
+                category="Expenses:Food",
+                description="From the rule",
+                date="2026-11-21",
+                time="12:30",
+            )
+            before = _form_values(form)
+            _apply_open_rule(view, dialog, monkeypatch)
+
+            texts = _dialog_texts(previews[0].form)
+            changes = [text for text in texts if " → " in text]
+            assert changes == [
+                "Amount: 6 → 9",
+                "Description: Typed by hand → From the rule",
+                f"Date: {date_input(date(2026, 11, 20), 'en')} → "
+                f"{date_input(date(2026, 11, 21), 'en')}",
+            ]
+            assert texts.count(view.tr("notification_apply_replaces_edit")) == 2
+            assert (
+                view.tr("notification_apply_edits_replaced", fields="Amount, Description") in texts
+            )
+            await previews[0]._cancel(MagicMock())
+            assert _form_values(form) == before
+            assert store.items(("pending",))[0].rule_name == "Purchase"
+
+            await previews[0]._apply(MagicMock())
+
+            assert _form_values(form) == before | {
+                "amount": "9",
+                "description": "From the rule",
+                "date": date_input(date(2026, 11, 21), "en"),
+            }
+            assert len(journal.ledger.transactions) == transactions
+
+            # The applied draft is the new baseline: nothing counts as edited.
+            _save_review_rule(store, kind="expense", amount="11", account="Assets:Cash")
+            _apply_open_rule(view, dialog, monkeypatch)
+            texts = _dialog_texts(previews[1].form)
+            assert "Amount: 9 → 11" in texts
+            assert view.tr("notification_apply_replaces_edit") not in texts
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
+
+
+def test_edits_to_values_a_rule_leaves_alone_stay_marked_for_a_later_rule(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), today=lambda: date(2026, 11, 23))
+        await journal.load()
+        await journal.create_account("Cash", "Cash", "EUR", "100", opened=EPOCH)
+        await journal.create_category("Food", "Food", opened=EPOCH)
+        store = NotificationStore(tmp_path / "notifications.sqlite")
+        try:
+            view, _page, dialog, _review = _open_review(store, journal, monkeypatch)
+            form = transaction_form(dialog)
+            form.fee_enabled.value = True
+            form.fee.value = "2"
+            previews = _capture_applications(monkeypatch)
+            values = {"kind": "expense", "amount": "5", "account": "Assets:Cash"}
+            _save_review_rule(store, **values)
+            _apply_open_rule(view, dialog, monkeypatch)
+            assert not any("Commission" in text for text in _dialog_texts(previews[0].form))
+            await previews[0]._apply(MagicMock())
+            assert form.fee_enabled.value and form.fee.value == "2"
+
+            _save_review_rule(store, fee="3", fee_mode="added", **values)
+            _apply_open_rule(view, dialog, monkeypatch)
+
+            texts = _dialog_texts(previews[1].form)
+            assert f"{view.tr('transfer_fee')}: 2 → 3" in texts
+            assert view.tr("notification_apply_replaces_edit") in texts
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
+
+
+def test_an_ignore_rule_from_review_names_discarded_edits_and_saves_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), today=lambda: date(2026, 11, 23))
+        await journal.load()
+        await journal.create_account("Cash", "Cash", "EUR", "100", opened=EPOCH)
+        await journal.create_category("Food", "Food", opened=EPOCH)
+        transactions = len(journal.ledger.transactions)
+        store = NotificationStore(tmp_path / "notifications.sqlite")
+        try:
+            view, page, dialog, _review = _open_review(store, journal, monkeypatch)
+            transaction_form(dialog).amount.value = "6"
+            previews = _capture_applications(monkeypatch)
+            store.save_rule(
+                "purchase", Rule("Noise", "bank.app", "ignore", body=Pattern("Paid 5 EUR"))
+            )
+            _apply_open_rule(view, dialog, monkeypatch)
+
+            texts = _dialog_texts(previews[0].form)
+            assert view.tr("notification_apply_removes_suggestion") in texts
+            assert view.tr("notification_apply_edits_discarded", fields="Amount") in texts
+            assert store.count(("pending",)) == 1
+
+            await previews[0]._apply(MagicMock())
+
+            assert store.count(("ignored",)) == 1
+            page.pop_dialog.assert_called()
+            assert len(journal.ledger.transactions) == transactions
+        finally:
+            store.close()
+
+    asyncio.run(scenario())

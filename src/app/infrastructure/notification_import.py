@@ -2,12 +2,18 @@
 
 import hashlib
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import asdict, dataclass, replace
 from datetime import date
 
 from app.domain.ledger import Ledger, LedgerError, money
-from app.domain.notification_rules import Draft, Rule, first_match, preview_transaction
+from app.domain.notification_rules import (
+    Draft,
+    Match,
+    Rule,
+    first_match,
+    preview_transaction,
+)
 from app.domain.storage import ConflictError
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.notification_store import (
@@ -17,6 +23,7 @@ from app.infrastructure.notification_store import (
     IntakeResult,
     NotificationStore,
     NotificationStoreError,
+    Outcome,
     QueueItem,
 )
 from app.infrastructure.notifications_android import AndroidNotifications
@@ -55,6 +62,15 @@ class RuleTest:
 class RecentRulePreview:
     item: QueueItem
     preview: RulePreview
+
+
+@dataclass(frozen=True)
+class RecentOutcomeChange:
+    """What the current rules would make of one retained sample."""
+
+    item_id: int
+    outcome: Outcome
+    rule_name: str | None
 
 
 async def set_manual_monitoring(
@@ -124,8 +140,14 @@ def test_rule(
 
 
 def read_review_draft(item: QueueItem) -> Draft:
-    """Decode a stored preview without substituting defaults for unavailable fields."""
-    data = item.draft
+    """Decode a pending notification's stored draft."""
+    if item.status != "pending":
+        raise NotificationStoreError("Stored notification draft is invalid.")
+    return decode_review_draft(item.draft)
+
+
+def decode_review_draft(data: dict[str, object] | None) -> Draft:
+    """Decode a preview without substituting defaults for unavailable fields."""
     fields = {
         "kind",
         "amount",
@@ -144,12 +166,7 @@ def read_review_draft(item: QueueItem) -> Draft:
         "errors",
     }
     required = fields - {"fee", "fee_currency", "fee_mode"}
-    if (
-        item.status != "pending"
-        or not isinstance(data, dict)
-        or not required.issubset(data)
-        or not set(data).issubset(fields)
-    ):
+    if not isinstance(data, dict) or not required.issubset(data) or not set(data).issubset(fields):
         raise NotificationStoreError("Stored notification draft is invalid.")
 
     def text(key: str) -> str | None:
@@ -162,11 +179,12 @@ def read_review_draft(item: QueueItem) -> Draft:
     if kind not in (None, "expense", "income", "transfer"):
         raise NotificationStoreError("Stored notification draft is invalid.")
     errors = data["errors"]
+    # A draft that has not been stored yet still holds tuples.
     if (
-        not isinstance(errors, list)
+        not isinstance(errors, list | tuple)
         or len(errors) > 50
         or any(
-            not isinstance(pair, list)
+            not isinstance(pair, list | tuple)
             or len(pair) != 2
             or any(not isinstance(part, str) or len(part) > 4096 for part in pair)
             for pair in errors
@@ -230,16 +248,23 @@ def _evaluate(
     journal_id: str | None,
 ) -> tuple[Evaluation, dict[str, str]]:
     match = first_match(rules, app_id, title, body)
+    outcome, rule_name = _outcome(match)
     if match is None:
-        return Evaluation("unmatched"), {}
-    if match.rule.action == "ignore":
-        return Evaluation("ignored", match.rule.name), match.captures
+        return Evaluation(outcome), {}
+    if outcome == "ignored":
+        return Evaluation(outcome, rule_name), match.captures
     preview = preview_transaction(match, ledger or Ledger(), today=today)
     draft = asdict(preview)
     for key in ("amount", "destination_amount", "fee", "date"):
         if draft[key] is not None:
             draft[key] = str(draft[key])
-    return Evaluation("pending", match.rule.name, draft, journal_id=journal_id), match.captures
+    return Evaluation(outcome, rule_name, draft, journal_id=journal_id), match.captures
+
+
+def _outcome(match: Match | None) -> tuple[Outcome, str | None]:
+    if match is None:
+        return "unmatched", None
+    return ("ignored" if match.rule.action == "ignore" else "pending"), match.rule.name
 
 
 def preview_re_evaluation(
@@ -293,6 +318,32 @@ def matching_rule_id(store: NotificationStore, item: QueueItem) -> str | None:
     return next(entry.id for entry in entries if entry.rule is match.rule)
 
 
+def _recent_changes(
+    store: NotificationStore, *, now: int
+) -> Iterator[tuple[QueueItem, RecentOutcomeChange]]:
+    """Retained, selected, non-duplicate samples whose outcome or rule would differ."""
+    store.check_clock(now)
+    selected = set(store.selected_apps())
+    rules: dict[str, tuple[Rule, ...]] = {}
+    for item in store.items(("unmatched", "ignored"), with_content=True, newest_first=True):
+        if item.app_id not in selected or not item.first_seen <= now < item.first_seen + SAMPLE_AGE:
+            continue
+        if item.app_id not in rules:
+            rules[item.app_id] = tuple(entry.rule for entry in store.rules(item.app_id))
+        outcome, rule_name = _outcome(
+            first_match(rules[item.app_id], item.app_id, item.title, item.body)
+        )
+        if (outcome, rule_name) != (item.status, item.rule_name):
+            yield item, RecentOutcomeChange(item.id, outcome, rule_name)
+
+
+def recent_outcome_changes(
+    store: NotificationStore, *, now: int
+) -> tuple[RecentOutcomeChange, ...]:
+    """Say which recent samples the current rules would sort differently; write nothing."""
+    return tuple(change for _, change in _recent_changes(store, now=now))
+
+
 def preview_recent_re_evaluation(
     store: NotificationStore,
     ledger: Ledger | None,
@@ -302,19 +353,13 @@ def preview_recent_re_evaluation(
     journal_id: str | None = None,
 ) -> tuple[RecentRulePreview, ...]:
     """Preview changed outcomes for retained, selected, non-duplicate samples."""
-    store.check_clock(now)
-    selected = set(store.selected_apps())
-    previews: list[RecentRulePreview] = []
-    for item in store.items(("unmatched", "ignored"), with_content=True, newest_first=True):
-        if item.app_id not in selected or not item.first_seen <= now < item.first_seen + SAMPLE_AGE:
-            continue
-        preview = preview_re_evaluation(store, item, ledger, today=today, journal_id=journal_id)
-        if (preview.evaluation.outcome, preview.evaluation.rule_name) != (
-            item.status,
-            item.rule_name,
-        ):
-            previews.append(RecentRulePreview(item, preview))
-    return tuple(previews)
+    return tuple(
+        RecentRulePreview(
+            item,
+            preview_re_evaluation(store, item, ledger, today=today, journal_id=journal_id),
+        )
+        for item, _ in _recent_changes(store, now=now)
+    )
 
 
 def journal_identity(journal: Journal) -> str:

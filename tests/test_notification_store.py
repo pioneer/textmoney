@@ -831,3 +831,25 @@ def test_invalid_capture_mapping_can_be_saved_only_as_disabled_draft(
         store.save_rule("purchase", rule)
     store.save_rule("purchase", replace(rule, enabled=False))
     assert store.rules("bank.app")[0].rule.missing_captures() == ("missing",)
+
+
+def test_change_marker_grows_with_writes_but_not_reads(store: NotificationStore) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    marker = store.change_marker()
+
+    def wrote() -> bool:
+        nonlocal marker
+        previous, marker = marker, store.change_marker()
+        return marker > previous
+
+    store.save_rule("ignore", Rule("Ignore", "bank.app", "ignore", body=Pattern("Other")))
+    assert wrote()
+    store.intake(incoming(), now=NOW, source="manual", evaluate=lambda _: Evaluation("unmatched"))
+    assert wrote()
+    (item,) = store.items(("unmatched",))
+    store.rules("bank.app")
+    store.count(("unmatched",))
+    assert not wrote()
+    store.skip(item.id)
+    assert wrote()

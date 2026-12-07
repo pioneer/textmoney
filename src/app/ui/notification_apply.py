@@ -8,7 +8,13 @@ from datetime import date
 import flet as ft
 
 from app.domain.ledger import Ledger
-from app.infrastructure.notification_import import RulePreview, preview_re_evaluation
+from app.domain.notification_review import field_changes
+from app.domain.notification_rules import Draft
+from app.infrastructure.notification_import import (
+    RulePreview,
+    decode_review_draft,
+    preview_re_evaluation,
+)
 from app.infrastructure.notification_store import (
     NotificationStore,
     NotificationStoreError,
@@ -40,9 +46,8 @@ _FIELDS = (
     ("fee_currency", "exchange_fee_currency"),
     ("reference", "incoming_reference_label"),
 )
-_PRESERVED_FIELDS = frozenset(
-    {"fee_enabled", "fee", "fee_mode", "fee_category", "fee_currency", "reference"}
-)
+_LABELS = dict(_FIELDS)
+_KINDS = frozenset({"expense", "income", "transfer", "reimbursement", "adjustment"})
 
 
 class NotificationRuleApplication:
@@ -57,6 +62,8 @@ class NotificationRuleApplication:
         today: date,
         journal_id: str | None,
         current_fields: Mapping[str, str | None] | None,
+        proposed_fields: Callable[[Draft], Mapping[str, str | None]] | None = None,
+        prefilled_fields: Mapping[str, str | None] | None = None,
         on_applied: Callable[[int, str], None],
         language: Callable[[], str] = lambda: "en",
         show_codes: Callable[[], bool] = lambda: False,
@@ -68,14 +75,16 @@ class NotificationRuleApplication:
         self.on_applied = on_applied
         self.language = language
         self.overwrite_edits = current_fields is not None
-        if current_fields is not None and (
-            set(current_fields) != {field for field, _ in _FIELDS}
-            or any(
-                value is not None and not isinstance(value, str)
-                for value in current_fields.values()
-            )
-        ):
-            raise NotificationStoreError("Review all transaction draft fields before applying.")
+        if (current_fields is None) != (proposed_fields is None):
+            raise ValueError("An open draft needs its current and its proposed values.")
+        for fields in (current_fields, prefilled_fields):
+            if fields is not None and (
+                set(fields) != set(_LABELS)
+                or any(
+                    value is not None and not isinstance(value, str) for value in fields.values()
+                )
+            ):
+                raise NotificationStoreError("Review all transaction draft fields before applying.")
         current = next(
             (
                 candidate
@@ -106,56 +115,62 @@ class NotificationRuleApplication:
             disabled=current.status == "uncertain",
             on_click=self._apply,
         )
-        before: Mapping[str, object] = (
-            current_fields if current_fields is not None else item.draft or {}
-        )
-        after = self.preview.evaluation.draft or {}
-        details: list[ft.Control] = [ft.Text(self.tr("notification_apply_help"), size=12)]
-        if self.overwrite_edits:
-            details.append(ft.Text(self.tr("notification_apply_overwrite")))
-        details.append(
-            self._section(
-                self.tr("notification_apply_rule_section"),
+        evaluation = self.preview.evaluation
+        rule_lines: list[ft.Control] = [
+            ft.Row(
                 [
-                    ft.Row(
-                        [
-                            ft.Text(
-                                self.tr("notification_inbox_rule_caught"),
-                                color=ft.Colors.ON_SURFACE_VARIANT,
-                                size=12,
-                            ),
-                            ft.Text(
-                                self.preview.evaluation.rule_name
-                                or self.tr("notification_no_rule"),
-                                weight=ft.FontWeight.W_600,
-                            ),
-                        ],
-                        wrap=True,
-                        spacing=4,
+                    ft.Text(
+                        self.tr("notification_inbox_rule_caught"),
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                        size=12,
                     ),
                     ft.Text(
-                        self.tr(
-                            {
-                                "pending": "notification_rule_outcome_suggest",
-                                "ignored": "notification_rule_outcome_ignore",
-                                "unmatched": "notification_rule_outcome_unmatched",
-                            }[self.preview.evaluation.outcome]
-                        ),
-                        size=12,
-                        color=ft.Colors.ON_SURFACE_VARIANT,
+                        evaluation.rule_name or self.tr("notification_no_rule"),
+                        weight=ft.FontWeight.W_600,
                     ),
                 ],
-            )
-        )
-
-        fields = self._field_rows(before, after, ledger)
-        if fields:
-            details.append(
-                self._section(
-                    self.tr("notification_apply_fields_section"),
-                    [ft.Text(value, selectable=True, size=14) for value in fields],
+                wrap=True,
+                spacing=4,
+            ),
+            ft.Text(
+                self.tr(
+                    {
+                        "pending": "notification_rule_outcome_suggest",
+                        "ignored": "notification_rule_outcome_ignore",
+                        "unmatched": "notification_rule_outcome_unmatched",
+                    }[evaluation.outcome]
+                ),
+                size=12,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+            ),
+        ]
+        if evaluation.outcome != current.status:
+            rule_lines.append(
+                ft.Text(
+                    self.tr(
+                        "notification_apply_outcome_change",
+                        before=self.tr(f"notification_inbox_status_{current.status}"),
+                        after=self.tr(f"notification_inbox_status_{evaluation.outcome}"),
+                    )
                 )
             )
+        details: list[ft.Control] = [
+            ft.Text(self.tr("notification_apply_help"), size=12),
+            self._section(self.tr("notification_apply_rule_section"), rule_lines),
+        ]
+        if current_fields is not None and proposed_fields is not None:
+            details.extend(
+                self._draft_changes(current_fields, proposed_fields, prefilled_fields, ledger)
+            )
+        else:
+            fields = self._field_rows(evaluation.draft or {}, ledger)
+            if fields:
+                details.append(
+                    self._section(
+                        self.tr("notification_apply_fields_section"),
+                        [ft.Text(value, selectable=True, size=14) for value in fields],
+                    )
+                )
         errors = describe_draft_errors(self.tr, self.preview.evaluation.draft)
         if errors:
             details.append(
@@ -197,82 +212,142 @@ class NotificationRuleApplication:
             bgcolor=ft.Colors.ERROR_CONTAINER if error else ft.Colors.SURFACE_CONTAINER_LOW,
         )
 
-    def _field_rows(
+    def _draft_changes(
         self,
-        before: Mapping[str, object],
-        after: Mapping[str, object],
+        current: Mapping[str, str | None],
+        proposed: Callable[[Draft], Mapping[str, str | None]],
+        prefilled: Mapping[str, str | None] | None,
         ledger: Ledger | None,
-    ) -> list[str]:
-        values: dict[str, str | None] = {}
-        for field, _label in _FIELDS:
-            value = before.get(field) if field in _PRESERVED_FIELDS else after.get(field)
-            if value is not None and str(value):
-                values[field] = str(value)
-        account_names = (
-            {account.id: account.name for account in ledger.accounts} if ledger is not None else {}
+    ) -> list[ft.Control]:
+        """Say what happens to the open draft, naming the edits that would be lost."""
+        names = tuple(_LABELS)
+        if self.preview.evaluation.outcome != "pending":
+            lines: list[ft.Control] = [ft.Text(self.tr("notification_apply_removes_suggestion"))]
+            if prefilled is not None:
+                edited = field_changes(current, prefilled, prefilled, names=names)
+                if edited:
+                    lines.append(
+                        self._warning(
+                            "notification_apply_edits_discarded", [entry.name for entry in edited]
+                        )
+                    )
+            return lines
+        changes = field_changes(
+            current,
+            proposed(decode_review_draft(self.preview.evaluation.draft)),
+            prefilled,
+            names=names,
         )
-        category_names = (
-            {category.id: category.name for category in ledger.categories}
-            if ledger is not None
-            else {}
-        )
+        if not changes:
+            return [ft.Text(self.tr("notification_apply_no_changes"))]
+        rows: list[ft.Control] = []
+        replaced = [entry.name for entry in changes if entry.edited]
+        if replaced:
+            rows.append(self._warning("notification_apply_edits_replaced", replaced))
+        for entry in changes:
+            text = ft.Text(
+                self.tr(
+                    "notification_apply_change",
+                    field=self.tr(_LABELS[entry.name]),
+                    before=self._display(entry.name, entry.before, ledger),
+                    after=self._display(entry.name, entry.after, ledger),
+                ),
+                selectable=True,
+                size=14,
+            )
+            if not entry.edited:
+                rows.append(text)
+                continue
+            marker = ft.Row(
+                [
+                    ft.Icon(ft.Icons.EDIT_NOTE, size=16, color=ft.Colors.TERTIARY),
+                    ft.Text(
+                        self.tr("notification_apply_replaces_edit"),
+                        size=12,
+                        color=ft.Colors.TERTIARY,
+                        expand=True,
+                    ),
+                ],
+                spacing=4,
+            )
+            rows.append(ft.Column([text, marker], spacing=2, tight=True))
+        return [self._section(self.tr("notification_apply_changes_section"), rows)]
 
-        def entity(field: str, names: dict[str, str]) -> str | None:
-            identifier = values.get(field)
-            if not identifier:
-                return None
-            display = entity_display_name(identifier, names.get(identifier, ""))
-            return f"{display} ({identifier})" if self.show_codes() else display
+    def _warning(self, key: str, names: list[str]) -> ft.Text:
+        fields = ", ".join(self.tr(_LABELS[name]) for name in names)
+        return ft.Text(self.tr(key, fields=fields), weight=ft.FontWeight.W_600)
+
+    def _display(self, field: str, value: str | None, ledger: Ledger | None) -> str:
+        """One form or draft value in the words the user knows it by."""
+        if value is None or not value.strip():
+            return self.tr("notification_apply_empty")
+        if field in {"account", "destination", "category", "fee_category"}:
+            entries = (
+                ()
+                if ledger is None
+                else ledger.accounts
+                if field in {"account", "destination"}
+                else ledger.categories
+            )
+            name = next((entry.name for entry in entries if entry.id == value), "")
+            display = entity_display_name(value, name)
+            return f"{display} ({value})" if self.show_codes() else display
+        if field == "kind" and value in _KINDS:
+            return self.tr(f"kind_{value}")
+        if field == "fee_mode" and value in {"added", "deducted"}:
+            return self.tr(f"transfer_{value}")
+        if field == "fee_enabled":
+            return self.tr(
+                "notification_apply_yes" if value == str(True) else "notification_apply_no"
+            )
+        if field == "date":
+            try:
+                return format_date_compact(date.fromisoformat(value), self.language())
+            except ValueError:
+                return value  # The open form already holds it in the interface's format.
+        return value
+
+    def _field_rows(self, draft: Mapping[str, object], ledger: Ledger | None) -> list[str]:
+        """Summarize a new draft where there is no open one to compare it with."""
+        values = {
+            field: str(value)
+            for field in _LABELS
+            if (value := draft.get(field)) is not None and str(value)
+        }
+
+        def shown(field: str) -> str:
+            return self._display(field, values[field], ledger)
+
+        def line(label: str, value: str) -> str:
+            return f"{self.tr(label)}: {value}"
 
         rows: list[str] = []
-        kind = values.get("kind")
-        if kind:
-            rows.append(
-                f"{self.tr('notification_rule_kind')}: "
-                f"{self.tr(f'kind_{kind}') if kind in {'expense', 'income', 'transfer'} else kind}"
-            )
-        amount = values.get("amount")
-        currency = values.get("currency")
-        if amount:
-            rows.append(f"{self.tr('notification_rule_amount')}: {amount} {currency}".strip())
-        for field, label, names in (
-            ("account", "notification_rule_account", account_names),
-            ("destination", "notification_rule_destination", account_names),
-            ("category", "notification_rule_category", category_names),
-        ):
-            value = entity(field, names)
-            if value:
-                rows.append(f"{self.tr(label)}: {value}")
-        destination_amount = values.get("destination_amount")
-        if destination_amount:
-            rows.append(f"{self.tr('notification_rule_destination_amount')}: {destination_amount}")
-        fee = values.get("fee")
-        fee_currency = values.get("fee_currency")
-        if fee and fee != "0":
-            rows.append(f"{self.tr('transfer_fee')}: {fee} {fee_currency}".strip())
-        fee_mode = values.get("fee_mode")
-        if fee and fee_mode in ("added", "deducted"):
-            rows.append(f"{self.tr('transfer_mode')}: {self.tr(f'transfer_{fee_mode}')}")
-        occurred = values.get("date")
-        clock = values.get("time")
-        if occurred:
-            try:
-                occurred = format_date_compact(date.fromisoformat(occurred), self.language())
-            except ValueError:
-                occurred = values.get("date")
-        if occurred or clock:
-            rows.append(
-                f"{self.tr('notification_rule_date')}: "
-                f"{occurred or ''}{' · ' if occurred and clock else ''}{clock or ''}".strip()
-            )
-        for field, label in (
-            ("payee", "notification_rule_payee"),
-            ("description", "notification_rule_description"),
-            ("reference", "incoming_reference_label"),
-        ):
-            value = values.get(field)
-            if value:
-                rows.append(f"{self.tr(label)}: {value}")
+        if "kind" in values:
+            rows.append(line("notification_rule_kind", shown("kind")))
+        if "amount" in values:
+            amount = f"{values['amount']} {values.get('currency', '')}".strip()
+            rows.append(line("notification_rule_amount", amount))
+        rows.extend(
+            line(_LABELS[field], shown(field))
+            for field in ("account", "destination", "category")
+            if field in values
+        )
+        if "destination_amount" in values:
+            rows.append(line("notification_rule_destination_amount", values["destination_amount"]))
+        if values.get("fee", "0") != "0":
+            fee = f"{values['fee']} {values.get('fee_currency', '')}".strip()
+            rows.append(line("transfer_fee", fee))
+            if "fee_mode" in values:
+                rows.append(line("transfer_mode", shown("fee_mode")))
+        when = [shown("date")] if "date" in values else []
+        when += [values["time"]] if "time" in values else []
+        if when:
+            rows.append(line("notification_rule_date", " · ".join(when)))
+        rows.extend(
+            line(_LABELS[field], values[field])
+            for field in ("payee", "description")
+            if field in values
+        )
         return rows
 
     def open(self) -> EditorDialog:

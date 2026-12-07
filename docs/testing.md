@@ -124,6 +124,16 @@ and budgets to make the views scrollable. Check both wide and compact layouts:
   appear without a restart. **Test rule** brings the result into view, an invalid
   pattern is marked and brought into view, and an AI draft opens full screen with
   Cancel returning to the unsaved rule.
+- On Android with synthetic notifications, leave one unmatched, add a matching
+  rule in Settings and return to the inbox: the card stays where it was and a
+  notice counts it. **Review** opens the preview, and only **Apply changes** moves
+  it. Repeat with an ignore rule and with **Not now**, which stays hidden across
+  tab switches until the rules change the proposal. **Check now** with nothing new
+  changes no outcome. Then review a suggestion, edit its amount and description,
+  and change the matching rule's amount: at 360 dp in light and dark themes the
+  dialog shows old and new values without truncation and marks the edited fields.
+  Cancel keeps the edits, and applying fills the form as listed. Both notice
+  buttons show tap feedback inside the button.
 
 ## Android notification capture on a device
 

@@ -450,6 +450,13 @@ class NotificationStore:
         if len(journal_id) != 64 or any(char not in "0123456789abcdef" for char in journal_id):
             raise NotificationStoreError("Journal identity must be a SHA-256 fingerprint.")
 
+    def change_marker(self) -> int:
+        """Grow with every row written, so a reader can tell when to recompute.
+
+        Counts this connection only, which is the store's sole writer.
+        """
+        return self._db.total_changes
+
     def check_clock(self, now: int) -> None:
         if type(now) is not int or now <= 0:
             raise NotificationStoreError("Invalid current time.")

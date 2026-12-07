@@ -3207,7 +3207,7 @@ msgid "ui.notification_recent_title"
 msgstr "Apply rules to recent notifications"
 
 msgid "ui.notification_recent_help"
-msgstr "Review changes to recent unmatched or ignored notifications. Existing suggestions and possible duplicates are not changed. No transactions are saved."
+msgstr "Nothing changes until you choose Apply changes. Only recent unmatched or ignored notifications are listed; suggestions awaiting review and possible duplicates are not touched. Nothing is saved to the journal."
 
 msgid "ui.notification_recent_count"
 msgstr "{count} notifications will change."
@@ -3229,6 +3229,18 @@ msgstr "No changes were applied. Check the journal, rules and recent samples, th
 
 msgid "ui.notification_recent_applied"
 msgstr "Recent notifications re-evaluated. Review any new suggestions before saving."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_recent_available"
+msgid_plural "ui.notification_recent_available.plural"
+msgstr[0] "{count} recent notification would be sorted differently under your current rules."
+msgstr[1] "{count} recent notifications would be sorted differently under your current rules."
+
+msgid "ui.notification_recent_review"
+msgstr "Review"
+
+msgid "ui.notification_recent_not_now"
+msgstr "Not now"
 
 msgid "ui.notification_inbox_status_pending"
 msgstr "Ready for review"
@@ -3339,7 +3351,7 @@ msgid "ui.notification_apply_title"
 msgstr "Apply rule to this notification?"
 
 msgid "ui.notification_apply_help"
-msgstr "Review the winning rule and field changes. Only this notification will be re-evaluated."
+msgstr "Nothing changes until you confirm. Only this notification is re-evaluated, and nothing is saved to the journal."
 
 msgid "ui.notification_apply_winner"
 msgstr "Winning rule: {name}"
@@ -3356,14 +3368,38 @@ msgstr "Required before import"
 msgid "ui.notification_apply_outcome"
 msgstr "New outcome: {outcome}"
 
-msgid "ui.notification_apply_overwrite"
-msgstr "Applying will replace the open transaction draft, including any edits shown below."
-
 msgid "ui.notification_apply_empty"
 msgstr "(empty)"
 
 msgid "ui.notification_apply_change"
 msgstr "{field}: {before} → {after}"
+
+msgid "ui.notification_apply_changes_section"
+msgstr "Changes to the open draft"
+
+msgid "ui.notification_apply_outcome_change"
+msgstr "Result: {before} → {after}"
+
+msgid "ui.notification_apply_replaces_edit"
+msgstr "Replaces your edit"
+
+msgid "ui.notification_apply_edits_replaced"
+msgstr "Your edits to these fields will be replaced: {fields}."
+
+msgid "ui.notification_apply_edits_discarded"
+msgstr "Your edits to these fields will be discarded: {fields}."
+
+msgid "ui.notification_apply_removes_suggestion"
+msgstr "This removes the suggestion. The open draft closes without saving."
+
+msgid "ui.notification_apply_no_changes"
+msgstr "Nothing in the open draft changes."
+
+msgid "ui.notification_apply_yes"
+msgstr "Yes"
+
+msgid "ui.notification_apply_no"
+msgstr "No"
 
 msgid "ui.notification_apply_duplicate_ack"
 msgstr "I understand this notification may already have been imported."

@@ -1,6 +1,6 @@
 """What a reviewed notification still needs before the journal would accept it."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -47,6 +47,53 @@ class Gap:
     name: str
     message: str
     values: Mapping[str, str] = field(default_factory=dict)
+
+
+_AMOUNT_FIELDS = frozenset({"amount", "destination_amount", "fee"})
+
+
+@dataclass(frozen=True)
+class FieldChange:
+    """One form value that applying a rule would replace."""
+
+    name: str
+    before: str | None
+    after: str | None
+    edited: bool
+
+
+def field_changes(
+    current: Mapping[str, str | None],
+    proposed: Mapping[str, str | None],
+    prefilled: Mapping[str, str | None] | None,
+    *,
+    names: Sequence[str],
+) -> tuple[FieldChange, ...]:
+    """List the fields whose proposed value differs, in the order of ``names``.
+
+    A field is marked edited when its current value differs from the ``prefilled``
+    one. Blank and missing are the same, and so are equal amounts written differently.
+    """
+
+    def same(name: str, first: str | None, second: str | None) -> bool:
+        left, right = (first or "").strip(), (second or "").strip()
+        if left != right and name in _AMOUNT_FIELDS and left and right:
+            try:
+                return money(left) == money(right)
+            except LedgerError:
+                return False  # An unreadable amount is compared as text.
+        return left == right
+
+    return tuple(
+        FieldChange(
+            name,
+            current.get(name),
+            proposed.get(name),
+            prefilled is not None and not same(name, current.get(name), prefilled.get(name)),
+        )
+        for name in names
+        if not same(name, current.get(name), proposed.get(name))
+    )
 
 
 def arrival_time(

@@ -3214,7 +3214,7 @@ msgid "ui.notification_recent_title"
 msgstr "Применить правила к недавним уведомлениям"
 
 msgid "ui.notification_recent_help"
-msgstr "Просмотрите изменения недавних уведомлений без совпадений или игнорируемых уведомлений. Имеющиеся предложения и возможные дубликаты не изменяются. Транзакции не сохраняются."
+msgstr "Ничего не изменится, пока вы не выберете «Применить изменения». Здесь только недавние уведомления без совпадений или игнорируемые; предложения, ожидающие проверки, и возможные дубликаты не изменяются. В журнал ничего не записывается."
 
 msgid "ui.notification_recent_count"
 msgstr "Будет изменено уведомлений: {count}."
@@ -3236,6 +3236,19 @@ msgstr "Изменения не применены. Проверьте журн�
 
 msgid "ui.notification_recent_applied"
 msgstr "Недавние уведомления проверены повторно. Просмотрите новые предложения перед сохранением."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_recent_available"
+msgid_plural "ui.notification_recent_available.plural"
+msgstr[0] "По текущим правилам {count} недавнее уведомление было бы обработано иначе."
+msgstr[1] "По текущим правилам {count} недавних уведомления были бы обработаны иначе."
+msgstr[2] "По текущим правилам {count} недавних уведомлений было бы обработано иначе."
+
+msgid "ui.notification_recent_review"
+msgstr "Посмотреть"
+
+msgid "ui.notification_recent_not_now"
+msgstr "Не сейчас"
 
 msgid "ui.notification_inbox_status_pending"
 msgstr "Готово к проверке"
@@ -3346,7 +3359,7 @@ msgid "ui.notification_apply_title"
 msgstr "Применить правило к этому уведомлению?"
 
 msgid "ui.notification_apply_help"
-msgstr "Проверьте выбранное правило и изменения полей. Повторно будет обработано только это уведомление."
+msgstr "Ничего не изменится без вашего подтверждения. Повторно будет обработано только это уведомление, а в журнал ничего не запишется."
 
 msgid "ui.notification_apply_winner"
 msgstr "Выбранное правило: {name}"
@@ -3363,14 +3376,38 @@ msgstr "Нужно выбрать перед импортом"
 msgid "ui.notification_apply_outcome"
 msgstr "Новый результат: {outcome}"
 
-msgid "ui.notification_apply_overwrite"
-msgstr "Применение заменит открытый черновик транзакции, включая показанные ниже изменения."
-
 msgid "ui.notification_apply_empty"
 msgstr "(пусто)"
 
 msgid "ui.notification_apply_change"
 msgstr "{field}: {before} → {after}"
+
+msgid "ui.notification_apply_changes_section"
+msgstr "Изменения в открытом черновике"
+
+msgid "ui.notification_apply_outcome_change"
+msgstr "Результат: {before} → {after}"
+
+msgid "ui.notification_apply_replaces_edit"
+msgstr "Заменит вашу правку"
+
+msgid "ui.notification_apply_edits_replaced"
+msgstr "Ваши правки в этих полях будут заменены: {fields}."
+
+msgid "ui.notification_apply_edits_discarded"
+msgstr "Ваши правки в этих полях будут отброшены: {fields}."
+
+msgid "ui.notification_apply_removes_suggestion"
+msgstr "Предложение будет убрано. Открытый черновик закроется без сохранения."
+
+msgid "ui.notification_apply_no_changes"
+msgstr "В открытом черновике ничего не изменится."
+
+msgid "ui.notification_apply_yes"
+msgstr "Да"
+
+msgid "ui.notification_apply_no"
+msgstr "Нет"
 
 msgid "ui.notification_apply_duplicate_ack"
 msgstr "Я понимаю, что это уведомление уже могло быть импортировано."

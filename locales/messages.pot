@@ -2,10 +2,10 @@
 # Stable msgids are translation keys; translate msgstr values only.
 msgid ""
 msgstr ""
-"Project-Id-Version: TextMoney 0.4.28\n"
+"Project-Id-Version: TextMoney 0.4.29\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-06 04:20+0200\n"
-"PO-Revision-Date: 2026-12-06 04:20+0200\n"
+"POT-Creation-Date: 2026-12-07 03:38+0200\n"
+"PO-Revision-Date: 2026-12-07 03:38+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3140,6 +3140,18 @@ msgstr ""
 msgid "ui.notification_recent_applied"
 msgstr ""
 
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_recent_available"
+msgid_plural "ui.notification_recent_available.plural"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ui.notification_recent_review"
+msgstr ""
+
+msgid "ui.notification_recent_not_now"
+msgstr ""
+
 msgid "ui.notification_inbox_status_pending"
 msgstr ""
 
@@ -3266,13 +3278,37 @@ msgstr ""
 msgid "ui.notification_apply_outcome"
 msgstr ""
 
-msgid "ui.notification_apply_overwrite"
-msgstr ""
-
 msgid "ui.notification_apply_empty"
 msgstr ""
 
 msgid "ui.notification_apply_change"
+msgstr ""
+
+msgid "ui.notification_apply_changes_section"
+msgstr ""
+
+msgid "ui.notification_apply_outcome_change"
+msgstr ""
+
+msgid "ui.notification_apply_replaces_edit"
+msgstr ""
+
+msgid "ui.notification_apply_edits_replaced"
+msgstr ""
+
+msgid "ui.notification_apply_edits_discarded"
+msgstr ""
+
+msgid "ui.notification_apply_removes_suggestion"
+msgstr ""
+
+msgid "ui.notification_apply_no_changes"
+msgstr ""
+
+msgid "ui.notification_apply_yes"
+msgstr ""
+
+msgid "ui.notification_apply_no"
 msgstr ""
 
 msgid "ui.notification_apply_duplicate_ack"

@@ -464,7 +464,9 @@ The inbox has its own fixed app bar and tabs above the only scrolling list;
 while it is open the shared page header and the add-operation button are hidden,
 and wide screens keep the same column, centred. The app bar returns to
 Transactions, states when notifications were last checked, runs **Check now** and
-holds settings, old-notification recovery and re-evaluation in its menu.
+holds settings, old-notification recovery and re-evaluation in its menu. A notice
+on the **Not processed** tab also offers the re-evaluation preview when the current
+rules would sort recent samples differently.
 
 The inbox has two tabs. **Not processed** groups notifications in triage order,
 each group newest first: unresolved saves, suggested transactions, those ignored
@@ -535,16 +537,32 @@ the documented preference order: lazy captures and `.*` take the shortest span
 that still lets the rest match, and typed captures (amount, currency, date,
 time) take the longest.
 
-Opening the inbox, and each completed **Check now**, applies the current rules to
-unmatched and ignored samples from the last seven days that still hold their
-text. This happens atomically and without a preview. **Re-evaluate recent
-notifications** covers the same samples but previews the changes and waits for
-confirmation. Neither changes existing suggestions or possible duplicates, and
-neither writes to the journal. Pending drafts retain their reviewed values
-when source-app rules change; a warning identifies changed or unknown rule
-revisions without invalidating an open transaction review. From transaction
-review, editing the matching rule is available only while its source and
-source-app rules remain unchanged; creating a separate rule remains available.
+A saved or changed rule never replays retained notifications by itself. Opening
+the inbox and completing **Check now** change no stored outcome. Instead, the inbox
+counts the unmatched and ignored samples from the last seven days, still holding
+their text and from a selected app, whose outcome or deciding rule would differ
+under the current rules. Counting reads only the notification store, never the
+journal, and is repeated after the store is written or hourly. The notice offers
+**Review**, which opens the same preview as **Apply rules again**, and **Not now**,
+which hides it until another sample would change or a proposed outcome or rule
+differs. That choice is kept in memory only, so the notice can return after a
+restart. Confirming the preview applies all listed changes atomically. It never
+changes suggestions or possible duplicates, never reopens imported, skipped,
+expired or cleared notifications, and writes nothing to the journal.
+
+A check does evaluate what it reads: a new notification, or a new version of a
+stored one with changed text, is new content and is sorted by the current rules.
+The check summary reports it.
+
+Pending drafts retain their reviewed values when source-app rules change; a
+warning identifies changed or unknown rule revisions without invalidating an open
+transaction review. From transaction review, editing the matching rule is
+available only while its source and source-app rules remain unchanged; creating a
+separate rule remains available. Applying a saved rule to the open draft first
+lists each field that would change with its old and new value, marks the ones the
+user edited and names them as replaced. If the rule no longer suggests a
+transaction, the dialog says the suggestion is removed and which edits are
+discarded. Nothing is replaced before confirmation.
 The rule editor starts from an example notification, picked from the saved ones
 or typed in. The AI consent dialog names a prefilled example the same way, by the
 saved notification it came from, and treats edited text as the user's own. A rule

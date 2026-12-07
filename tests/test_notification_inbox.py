@@ -517,7 +517,8 @@ def test_failed_held_write_brings_the_card_back_with_the_reason(
         assert writes.call_count == 3
         assert store.count(("skipped",)) == 2
         assert _keys(inbox) == ["noise 1"]
-        assert _banners(inbox) == [banner_key]
+        # The stored sample has no rule behind it, so it would now be sorted differently.
+        assert _banners(inbox) == [banner_key, "notification_recent_available"]
         assert not inbox.snackbar.held_ids
 
 
@@ -535,7 +536,7 @@ def test_held_write_is_refused_when_the_notification_changed_meanwhile(tmp_path:
 
         _dismiss(_snackbars(inbox)[-1])
 
-        assert _banners(inbox) == ["notification_inbox_changed"]
+        assert _banners(inbox) == ["notification_inbox_changed", "notification_recent_available"]
         assert "new text" in _texts(_cards(inbox)[0])
         assert store.count(("ignored",)) == 1
 
@@ -800,7 +801,7 @@ def test_repeated_clicks_hold_a_notification_once(
         assert not _banners(inbox)
 
 
-def test_rendering_and_rule_application_leave_a_held_notification_alone(
+def test_rendering_and_the_change_count_leave_a_held_notification_alone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with closing(_configured_store(tmp_path)) as store:
@@ -809,8 +810,8 @@ def test_rendering_and_rule_application_leave_a_held_notification_alone(
         writes = _spy_on_writes(store, monkeypatch)
         inbox, _bridge, _review = _inbox(store)
         _click(_buttons(_card(inbox, "noise"), "notification_inbox_accept")[0])
-        # With no matching rule any more, re-evaluation would otherwise revive the card.
-        inbox.apply_current_rules(announce=False)
+        # With no matching rule any more, the held card would otherwise count as changing.
+        assert "notification_recent_available" not in _banners(inbox)
         inbox.render()
         for index in (1, 0):
             inbox._select_tab(MagicMock(control=MagicMock(selected_index=index)))
@@ -906,7 +907,7 @@ def test_refusal_while_checking_stays_visible_after_the_check(
 
         asyncio.run(inbox._check(MagicMock()))
 
-        assert _banners(inbox) == ["notification_inbox_changed"]
+        assert _banners(inbox) == ["notification_inbox_changed", "notification_recent_available"]
         assert _keys(inbox) == ["noise"]
 
 
@@ -972,39 +973,205 @@ def test_inbox_check_surfaces_unmatched_notifications_as_unprocessed(tmp_path: P
         store.close()
 
 
-def test_opening_or_checking_applies_new_rules_to_retained_notifications(
-    tmp_path: Path,
+def _purchase_rule(name: str = "Purchase") -> Rule:
+    return Rule(
+        name,
+        "bank.app",
+        "suggest",
+        body=Pattern("Paid {amount} EUR"),
+        mapping=TransactionMapping(amount=Value("amount", captured=True)),
+    )
+
+
+def _sample(store: NotificationStore, key: str, body: str) -> None:
+    store.intake(
+        IncomingNotification("bank.app", key, 100, "v1", "Bank", body),
+        now=101,
+        source="manual",
+        evaluate=lambda _: Evaluation("unmatched"),
+    )
+
+
+def _recent_message(inbox: NotificationInbox) -> str:
+    return _texts(_banner(inbox, "notification_recent_available"))[0]
+
+
+@pytest.mark.parametrize(
+    ("rule", "outcome"),
+    [
+        (_purchase_rule(), "pending"),
+        (Rule("Noise", "bank.app", "ignore", body=Pattern("Paid {x} EUR")), "ignored"),
+    ],
+)
+def test_a_saved_rule_changes_a_sample_only_after_the_preview_is_confirmed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rule: Rule, outcome: str
 ) -> None:
-    store = NotificationStore(tmp_path / "notifications.sqlite")
-    try:
-        store.set_mode("manual")
-        store.set_app_selected("bank.app", True)
-        inbox, _bridge, _review = _inbox(store)
+    with closing(_configured_store(tmp_path)) as store:
+        _sample(store, "first", "Paid 5 EUR")
+        _sample(store, "second", "Paid 6 EUR")
+        inbox, bridge, _review = _inbox(store)
+        assert "notification_recent_available" not in _banners(inbox)
+        store.save_rule("rule", rule)
+        previews: list[NotificationRecentPreview] = []
+        monkeypatch.setattr(NotificationRecentPreview, "open", lambda entry: previews.append(entry))
+        bridge.active.return_value = ()
+        marker = store.change_marker()
+
+        inbox.render()
+        assert "2 recent notifications" in _recent_message(inbox)
+        assert store.change_marker() == marker
+        asyncio.run(inbox._check(MagicMock()))
+        assert store.count(("unmatched",)) == 2
+        review, _not_now = _banner_buttons(inbox, "notification_recent_available")
+        _click(review)
+        assert len(previews) == 1 and store.count(("unmatched",)) == 2
+        asyncio.run(previews[0]._confirm(MagicMock()))
+
+        assert store.count((outcome,)) == 2
+        assert "notification_recent_available" not in _banners(inbox)
+        assert _message(_snackbars(inbox)[-1]) == "notification_recent_applied"
+        assert bool(_accept_all(inbox)) is (outcome == "ignored")
+
+
+def test_a_check_evaluates_new_notifications_but_replays_no_rules(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _sample(store, "old", "Paid 5 EUR")
+        store.save_rule("purchase", _purchase_rule())
+        inbox, bridge, _review = _inbox(store)
+        bridge.active.return_value = (
+            IncomingNotification("bank.app", "new", 100, "v1", "Bank", "Paid 7 EUR"),
+        )
+
+        asyncio.run(inbox._check(MagicMock()))
+
+        assert [item.key for item in store.items(("pending",))] == ["new"]
+        assert [item.key for item in store.items(("unmatched",))] == ["old"]
+        assert "1 recent notification " in _recent_message(inbox)
+
+
+def test_a_suggestion_being_edited_is_never_re_evaluated(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        store.save_rule("purchase", _purchase_rule())
+        draft: dict[str, object] = {"amount": "5"}
         store.intake(
             IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid 5 EUR"),
             now=101,
             source="manual",
-            evaluate=lambda _: Evaluation("unmatched"),
+            evaluate=lambda _: Evaluation("pending", "Purchase", draft),
         )
-        store.save_rule(
-            "purchase",
-            Rule(
-                "Purchase",
-                "bank.app",
-                "suggest",
-                body=Pattern("Paid {amount} EUR"),
-                mapping=TransactionMapping(amount=Value("amount", captured=True)),
-            ),
+        store.set_editing(store.items(("pending",))[0].id, True)
+        store.save_rule("purchase", Rule("Noise", "bank.app", "ignore", body=Pattern("{x}")))
+        inbox, bridge, _review = _inbox(store)
+        bridge.active.return_value = ()
+        opened = MagicMock()
+        monkeypatch.setattr(NotificationRecentPreview, "open", opened)
+
+        asyncio.run(inbox._check(MagicMock()))
+        assert "notification_recent_available" not in _banners(inbox)
+        inbox._re_evaluate(MagicMock())
+
+        opened.assert_not_called()
+        (item,) = store.items(("pending",))
+        assert item.draft == draft and item.stale_rule
+        assert "notification_inbox_stale_rule" in _texts(_cards(inbox)[0])
+
+
+def test_not_now_hides_the_notice_until_a_sample_joins_or_its_outcome_changes(
+    tmp_path: Path,
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _sample(store, "paid", "Paid 5 EUR")
+        _sample(store, "sent", "Sent 5 EUR")
+        store.save_rule("purchase", _purchase_rule())
+        inbox, _bridge, _review = _inbox(store)
+
+        def shown() -> bool:
+            inbox.render()
+            return "notification_recent_available" in _banners(inbox)
+
+        def hide() -> None:
+            _click(_banner_buttons(inbox, "notification_recent_available")[1])
+
+        hide()
+        assert not shown()
+        store.record_check(101, ("bank.app",))  # A write that changes no proposal.
+        assert not shown()
+
+        store.save_rule("transfer", Rule("Sent", "bank.app", "ignore", body=Pattern("Sent {x}")))
+        assert shown()  # Another sample would change.
+        hide()
+        store.delete_rule("transfer")
+        assert not shown()  # Samples merely leaving are no news.
+
+        store.save_rule("purchase", _purchase_rule("Renamed"))
+        assert shown()  # The same sample, a different proposal.
+        assert store.count(("unmatched",)) == 2
+
+
+def test_the_change_notice_belongs_to_a_configured_unprocessed_tab(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _sample(store, "paid", "Paid 5 EUR")
+        store.save_rule("purchase", _purchase_rule())
+        inbox, _bridge, _review = _inbox(store)
+
+        inbox.busy = True
+        inbox.render()
+        assert all(
+            button.disabled for button in _banner_buttons(inbox, "notification_recent_available")
         )
+        inbox.busy = False
         inbox.tab = "processed"
+        inbox.render()
+        assert "notification_recent_available" not in _banners(inbox)
+        inbox.tab = "unprocessed"
+        store.set_mode("off")
+        inbox.render()
+        assert "notification_recent_available" not in _banners(inbox)
 
-        inbox.apply_current_rules()
 
-        assert inbox.tab == "unprocessed"
-        assert store.count(("pending",)) == 1
-        assert store.count(("unmatched",)) == 0
-    finally:
-        store.close()
+@pytest.mark.parametrize(
+    "error",
+    [notification_store.NotificationStoreError("clock"), sqlite3.OperationalError("locked")],
+)
+def test_a_failed_change_count_shows_no_notice_and_logs_no_content(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _sample(store, "paid", "Paid 5 EUR")
+        store.save_rule("purchase", _purchase_rule("Private rule name"))
+        monkeypatch.setattr(
+            notification_inbox, "recent_outcome_changes", MagicMock(side_effect=error)
+        )
+
+        inbox, _bridge, _review = _inbox(store)
+
+        assert _banners(inbox) == [] and inbox.failure is None
+        assert _keys(inbox) == ["paid"]
+        assert "Recent notification count" in caplog.text
+        assert "Paid 5 EUR" not in caplog.text and "Private rule name" not in caplog.text
+
+
+def test_the_change_count_is_matched_again_only_after_a_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _sample(store, "paid", "Paid 5 EUR")
+        count = MagicMock(wraps=notification_inbox.recent_outcome_changes)
+        monkeypatch.setattr(notification_inbox, "recent_outcome_changes", count)
+        inbox, _bridge, _review = _inbox(store)
+
+        inbox.render()
+        inbox.render()
+        assert count.call_count == 1
+        store.save_rule("purchase", _purchase_rule())
+        inbox.render()
+        inbox.render()
+        assert count.call_count == 2
 
 
 def test_pending_card_is_compact_named_and_leads_with_the_signed_amount(tmp_path: Path) -> None:

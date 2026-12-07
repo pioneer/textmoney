@@ -48,7 +48,7 @@ from app.domain.ledger import (
     exchange_values,
     money,
 )
-from app.domain.notification_review import Gap, ReviewForm, review_gaps
+from app.domain.notification_review import Gap, ReviewForm, arrival_time, review_gaps
 from app.domain.notification_rules import Draft as NotificationDraft
 from app.domain.notification_rules import Rule as NotificationRule
 from app.domain.operations import PAGE_SIZE, OperationScope, transaction_key
@@ -255,6 +255,8 @@ class NotificationReview:
     item: QueueItem
     snapshot: str = ""
     state: NotificationFormState | None = None
+    # The values the draft filled in, against which the user's edits are told apart.
+    prefilled: dict[str, str | None] | None = None
 
 
 @dataclass
@@ -4092,7 +4094,6 @@ class FinanceView(ft.Row):
         if needs_setup:
             self._notification_open_settings()
             return
-        self.notification_inbox.apply_current_rules()
         self.notification_inbox.focus_available()
         self._navigate("transactions", notification_inbox=True)
         self.page.run_task(self._refresh_notification_ai)
@@ -4168,6 +4169,8 @@ class FinanceView(ft.Row):
 
         def saved(rule: object) -> None:
             try:
+                # Cancelling the preview below must still leave the inbox recounted.
+                self._notification_changed()
                 journal = self.journal
                 NotificationRuleApplication(
                     self.page,
@@ -6607,9 +6610,9 @@ class FinanceView(ft.Row):
                     preview.value = movement + "\n" + localized_error(self.language, str(exc))
             mark_gaps()
 
-        def refresh_main_category(kind: str) -> None:
+        def main_category_options(kind: str) -> list[ft.DropdownOption]:
             root = "Income:" if kind == "income" else "Expenses:"
-            category.options = self._category_option_lines(
+            return self._category_option_lines(
                 self._category_form_options(
                     [
                         (item.id, item.name)
@@ -6623,6 +6626,9 @@ class FinanceView(ft.Row):
                     ]
                 )
             )
+
+        def refresh_main_category(kind: str) -> None:
+            category.options = main_category_options(kind)
             category.hint_text = (
                 self.tr("category_none_available") if not category.options else None
             )
@@ -6921,11 +6927,9 @@ class FinanceView(ft.Row):
                 default_fee_name=self.tr("transfer_bank_fees"),
             )
 
-        def apply_review_rule() -> None:
-            if review is None:
-                return
-            active_review = review
-            current_fields = {
+        def form_fields() -> dict[str, str | None]:
+            """The review form's values, as the rule application preview compares them."""
+            return {
                 "kind": operation() or None,
                 "amount": amount.value or None,
                 "currency": notification_currency.value or None,
@@ -6945,7 +6949,57 @@ class FinanceView(ft.Row):
                 "reference": reference.value,
             }
 
+        def draft_form_values(draft: NotificationDraft) -> dict[str, str | None]:
+            """What the form will hold once ``draft`` replaces its values.
+
+            The preview shows these and applying writes them. A field the draft does
+            not carry keeps its current value.
+            """
+            assert review is not None
+            kind = draft.kind or ""
+            values = form_fields()
+            values.update(
+                kind=draft.kind or None,
+                amount=str(draft.amount) if draft.amount is not None else None,
+                currency=draft.currency or None,
+                account=draft.account
+                if draft.account in {option.key for option in account.options}
+                else None,
+                destination=draft.destination,
+                destination_amount=str(draft.destination_amount)
+                if draft.destination_amount is not None
+                else None,
+                category=draft.category
+                if draft.category in {option.key for option in main_category_options(kind)}
+                else None,
+                payee=draft.payee or None,
+                description=draft.description or None,
+                date=date_input(draft.date, self.language) if draft.date is not None else None,
+                time=draft.time
+                or arrival_time(review.item.posted, draft.date, None, self._effective_zone()),
+            )
+            if draft.fee is not None:
+                values.update(
+                    fee_enabled=str(draft.fee > 0),
+                    fee=str(draft.fee),
+                    fee_mode=draft.fee_mode or "added",
+                    fee_currency=draft.fee_currency or draft.currency,
+                )
+            # A transfer's fee is always in one of its accounts' currencies.
+            if kind == "transfer":
+                source_currency = currencies.get(values["account"] or "", "")
+                choices = {source_currency, currencies.get(values["destination"] or "", "")}
+                if values["fee_currency"] not in choices - {""}:
+                    values["fee_currency"] = source_currency or None
+            return values
+
+        def apply_review_rule() -> None:
+            if review is None:
+                return
+            active_review = review
+
             def applied(item_id: int, outcome: str) -> None:
+                nonlocal previous_kind
                 if outcome != "pending":
                     self.notification_reviews.pop(item_id, None)
                     self.page.pop_dialog()
@@ -6967,16 +7021,23 @@ class FinanceView(ft.Row):
                 active_review.item = item
                 active_review.snapshot = item.review_snapshot
                 active_review.state = None
+                before = form_fields()
+                baseline = active_review.prefilled or before
+                values = draft_form_values(draft)
                 new_kind = draft.kind or ""
-                old_kind = operation()
-                fee_drafts[new_kind] = (
-                    bool(fee_enabled.value),
-                    fee.value,
-                    fee_mode.value,
-                    fee_category.value,
-                    fee_currency.value,
-                )
-                category_values[new_kind] = draft.category
+                if previous_kind != new_kind:
+                    # Switching back later restores what the old type held.
+                    category_values[previous_kind] = category.value
+                    fee_drafts[previous_kind] = (
+                        bool(fee_enabled.value),
+                        fee.value,
+                        fee_mode.value,
+                        fee_category.value,
+                        fee_currency.value,
+                    )
+                    # The values below already belong to the new type.
+                    previous_kind = new_kind
+                category_values[new_kind] = values["category"]
                 sign.selected = (
                     ["-"]
                     if new_kind == "expense"
@@ -6988,38 +7049,38 @@ class FinanceView(ft.Row):
                 )
                 if new_kind == "income":
                     special.value = "income"
-                account.value = (
-                    draft.account
-                    if draft.account in {option.key for option in account.options}
-                    else None
-                )
-                if old_kind == new_kind:
-                    category.value = draft.category
-                amount.value = str(draft.amount) if draft.amount is not None else ""
-                destination.value = draft.destination
-                received.value = (
-                    str(draft.destination_amount) if draft.destination_amount is not None else ""
-                )
-                notification_currency.value = draft.currency or ""
-                if draft.fee is not None:
-                    fee_enabled.value = draft.fee > 0
-                    fee.value = str(draft.fee)
-                    fee_mode.value = draft.fee_mode or "added"
-                    fee_currency.value = draft.fee_currency or draft.currency
-                description.value = draft.description or ""
-                payee.value = draft.payee or ""
-                when.occurred.value = (
-                    date_input(draft.date, self.language) if draft.date is not None else ""
-                )
+                account.value, category.value = values["account"], values["category"]
+                amount.value = values["amount"] or ""
+                destination.value = values["destination"]
+                received.value = values["destination_amount"] or ""
+                notification_currency.value = values["currency"] or ""
+                fee_enabled.value = values["fee_enabled"] == str(True)
+                fee.value = values["fee"] or ""
+                fee_mode.value = values["fee_mode"]
+                fee_currency.value = values["fee_currency"]
+                description.value = values["description"] or ""
+                payee.value = values["payee"] or ""
+                when.occurred.value = values["date"] or ""
                 assert marks is not None
-                when.clock.value = marks.read(
-                    draft, active_review.item.posted, self._effective_zone()
-                )
+                marks.read(draft, active_review.item.posted, self._effective_zone())
+                when.clock.value = values["time"] or ""
                 configure()
                 open_filled_advanced()
+                # Edits to fields the draft left alone are still the user's edits.
+                kept = {"reference", "fee_category"}
+                if draft.fee is None:
+                    kept |= {"fee_enabled", "fee", "fee_mode", "fee_currency"}
+                active_review.prefilled = {
+                    name: baseline[name]
+                    if name in kept and before[name] != baseline[name]
+                    else value
+                    for name, value in form_fields().items()
+                }
                 self._notification_changed()
 
             try:
+                # Cancelling the preview must still leave the inbox recounted.
+                self._notification_changed()
                 NotificationRuleApplication(
                     self.page,
                     self.tr,
@@ -7028,13 +7089,20 @@ class FinanceView(ft.Row):
                     ledger=journal.ledger,
                     today=journal.today(),
                     journal_id=journal_identity(journal),
-                    current_fields=current_fields,
+                    current_fields=form_fields(),
+                    proposed_fields=draft_form_values,
+                    prefilled_fields=active_review.prefilled,
                     on_applied=applied,
                     language=lambda: self.language,
                     show_codes=lambda: self.show_codes,
                 ).open()
             except (NotificationStoreError, ValueError) as exc:
                 self._error(exc, notify=True)
+            except sqlite3.Error:
+                logger.exception("Notification rule application preview storage failed")
+                self._error(
+                    NotificationStoreError("Notification storage is unavailable."), notify=True
+                )
 
         def review_rule_editor(
             draft: NotificationRule | None = None,
@@ -7151,6 +7219,9 @@ class FinanceView(ft.Row):
         ]
         configure()
         open_filled_advanced()
+        # Taken once, so reopening after Back still tells the earlier edits apart.
+        if review is not None and review.prefilled is None:
+            review.prefilled = form_fields()
 
         def remember_review() -> None:
             if review is None:

@@ -55,6 +55,8 @@ def _view(
         today=date(2026, 11, 23),
         journal_id=None,
         current_fields=current_fields,
+        proposed_fields=None if current_fields is None else lambda _: current_fields,
+        prefilled_fields=None if current_fields is None else {name: None for name, _ in _FIELDS},
         on_applied=callback,
         show_codes=lambda: show_codes,
     )
@@ -102,6 +104,13 @@ def test_rule_application_groups_and_humanizes_detected_fields(
         assert any("Assets:Bank:UAH" in (value or "") for value in texts) is show_codes
         assert any("Expenses:Subscriptions" in (value or "") for value in texts) is show_codes
         assert "notification_apply_empty" not in texts
+        assert (
+            any((value or "").startswith("notification_apply_outcome_change") for value in texts)
+            is False
+        )
+        assert not any(
+            (value or "").startswith("notification_apply_replaces_edit") for value in texts
+        )
 
 
 def test_rule_application_previews_edits_and_changes_only_confirmed_item(tmp_path: Path) -> None:
@@ -121,7 +130,15 @@ def test_rule_application_previews_edits_and_changes_only_confirmed_item(tmp_pat
         fields["amount"] = "manually edited"
         view, callback = _view(store, first, current_fields=fields)
         texts = [control.value for control in _walk(view.form) if isinstance(control, ft.Text)]
-        assert any((value or "").startswith("notification_apply_overwrite") for value in texts)
+        assert any(
+            (value or "").startswith("notification_apply_removes_suggestion") for value in texts
+        )
+        assert any(
+            (value or "").startswith("notification_apply_edits_discarded")
+            and "notification_rule_amount" in (value or "")
+            for value in texts
+        )
+        assert any((value or "").startswith("notification_apply_outcome_change") for value in texts)
         assert len(store.items(("pending",))) == 2
         asyncio.run(view._apply(MagicMock()))
         assert len(store.items(("pending",))) == 1
@@ -160,3 +177,48 @@ def test_rule_application_rejects_stale_preview_and_unconfirmed_duplicate(tmp_pa
         callback.assert_called_once_with(item_id, "ignored")
     finally:
         store.close()
+
+
+def test_rule_application_from_a_card_shows_the_transition_and_the_new_fee(
+    tmp_path: Path,
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        store.intake(
+            IncomingNotification("bank.app", "first", 100, "v1", "Bank", "Paid 5"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation("unmatched"),
+        )
+        item = store.items(("unmatched",))[0]
+        store.save_rule(
+            "purchase",
+            Rule(
+                "Card purchase",
+                "bank.app",
+                "suggest",
+                body=Pattern("Paid {amount}"),
+                mapping=TransactionMapping(
+                    amount=Value("amount", captured=True),
+                    fee=Value("2"),
+                    fee_mode=Value("added"),
+                ),
+            ),
+        )
+
+        view, _callback = _view(store, item)
+        texts = [
+            control.value or "" for control in _walk(view.form) if isinstance(control, ft.Text)
+        ]
+
+        assert any(
+            value.startswith("notification_apply_outcome_change")
+            and "notification_inbox_status_unmatched" in value
+            and "notification_inbox_status_pending" in value
+            for value in texts
+        )
+        assert any(value.startswith("transfer_fee") and ": 2" in value for value in texts)
+        assert not any(value.startswith("notification_apply_replaces_edit") for value in texts)
+        assert not any(value.startswith("notification_apply_changes_section") for value in texts)
+        assert store.count(("unmatched",)) == 1

@@ -14,7 +14,13 @@ from popup_keyboard import PopupMenuBackScope
 import app.infrastructure.notification_import as notification_import
 import app.ui.finance as finance_ui
 from app.domain.ledger import BANK_FEES, EPOCH, Account, Category, Ledger, LedgerError
-from app.domain.notification_review import ReviewForm, arrival_time, review_gaps
+from app.domain.notification_review import (
+    FieldChange,
+    ReviewForm,
+    arrival_time,
+    field_changes,
+    review_gaps,
+)
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.notification_store import (
     Evaluation,
@@ -530,3 +536,27 @@ def test_category_field_grows_to_fit_its_error_text() -> None:
     dropdown.error_text = None
     anchor.before_update()
     assert anchor.height == closed
+
+
+def test_field_changes_lists_real_differences_in_order_and_marks_edits() -> None:
+    names = ("amount", "fee", "payee", "date", "description")
+    prefilled = {"amount": "5", "fee": "0", "payee": None, "date": "a", "description": "Old"}
+    current = {"amount": "6", "fee": "6", "payee": "", "date": "a", "description": "Old"}
+    proposed = {"amount": "9", "fee": "6.00", "payee": None, "date": "b", "description": " Old "}
+
+    changes = field_changes(current, proposed, prefilled, names=names)
+
+    assert changes == (
+        FieldChange("amount", "6", "9", True),
+        FieldChange("date", "a", "b", False),
+    )
+    assert not any(entry.edited for entry in field_changes(current, proposed, None, names=names))
+
+
+def test_field_changes_compares_unreadable_amounts_as_text() -> None:
+    names = ("amount",)
+
+    assert field_changes({"amount": "abc"}, {"amount": "abc"}, None, names=names) == ()
+    assert field_changes({"amount": "abc"}, {"amount": "5"}, None, names=names) == (
+        FieldChange("amount", "abc", "5", False),
+    )

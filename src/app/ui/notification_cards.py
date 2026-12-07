@@ -1,7 +1,7 @@
 """Notification queue cards and rows: presentation only, with handlers supplied by the inbox."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 import flet as ft
@@ -13,6 +13,7 @@ from app.infrastructure.notifications_android import NotificationApp
 from app.localization import format_date_compact, format_epoch_compact, translate_plural
 from app.ui.layout import menu_item
 from app.ui.notification_draft import draft_lines, info_line, local_moment
+from app.ui.notification_journal import journal_line, targets_elsewhere
 from app.ui.notification_rules import describe_draft_errors
 from app.ui.notification_text import compact_notification_text
 from app.ui.operation_summary import EntityIcon, no_entity_icon
@@ -97,6 +98,9 @@ class CardContext:
     apps_loaded: bool = True
     # The artwork assigned to accounts and categories, as operation rows show it.
     entity_icon: EntityIcon = no_entity_icon
+    # The attached journal, to tell which notifications target another one.
+    journal_id: str | None = None
+    journal_label: str | None = None
 
 
 class NotificationCards:
@@ -158,6 +162,8 @@ class NotificationCards:
         if body and app is not None and title.casefold() == app.name.strip().casefold():
             title = ""
         sample = item.status in _SAMPLES
+        # The open journal's names and duplicates say nothing about another journal.
+        elsewhere = targets_elsewhere(item, context.journal_id)
         # Without captured text nothing can be confirmed, mapped or drafted from it.
         textless = sample and item.title is None and item.body is None
         unselected = sample and not textless and not selected
@@ -190,10 +196,17 @@ class NotificationCards:
                     weight=ft.FontWeight.W_600,
                 )
             )
-        if item.status in ("pending", "saving") and item.draft is not None:
-            details.extend(self._draft(item, context))
+        if item.status in ("pending", "saving"):
+            if item.draft is not None:
+                shown = (
+                    replace(context, ledger=None, entity_icon=no_entity_icon)
+                    if elsewhere
+                    else context
+                )
+                details.extend(self._draft(item, shown))
+            details.append(journal_line(self.tr, item, context.journal_id, context.journal_label))
         details.extend(self._flags(item, textless=textless, unselected=unselected))
-        if item.status == "pending" and context.ledger is not None:
+        if item.status == "pending" and context.ledger is not None and not elsewhere:
             duplicates = notification_duplicates(context.ledger, item.draft)
             if duplicates:
                 details.append(self._duplicate_row(item, duplicates))

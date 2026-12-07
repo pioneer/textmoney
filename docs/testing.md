@@ -195,6 +195,24 @@ copy notification content into logs or notes:
 19. **Skip** and **Accept** leave the notification in Android, and their dialog or
     Undo message says so. At 360 dp in light and dark themes, in English,
     Ukrainian and Russian, the new dialogs and messages are not truncated.
+20. With data folder A selected, **Check now**: the suggestion card names A as its
+    journal and its review says **Save** writes to A.
+21. Select folder B in Settings and return to the inbox: the card names A, in red,
+    as not the open journal, with no duplicate row. **Review** names both folders;
+    **Cancel** changes nothing.
+22. **Choose data folder** and pick A: the card is normal again and **Review** opens.
+23. With B selected, **Use open journal**: the review names B, accounts B lacks are
+    empty and marked, and saving writes to B only.
+24. With no data folder selected, check notifications: the card says the journal is
+    chosen at review. Select A, open and cancel the review, then select B: the card
+    still says so.
+25. With two different folders of the same name, the mismatch dialog says they are
+    different folders.
+26. Rename a folder in a file manager and select it again: the new name appears and
+    suggestions made before show the mismatch with the old name. Repeat the name
+    check with a cloud document provider if one is available.
+27. At 360 dp in light and dark themes, every mismatch dialog button shows a ripple
+    inside its bounds, and TalkBack reads each journal line as one phrase.
 
 Record each run below: date, device model, Android version, the numbered checks that
 passed, and any that failed or could not be run, with the limitation. Android

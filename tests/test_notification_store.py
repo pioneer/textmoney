@@ -14,6 +14,7 @@ from app.infrastructure.notification_store import (
     Evaluation,
     IncomingNotification,
     NotificationCapacityError,
+    NotificationJournalMismatch,
     NotificationStore,
     NotificationStoreError,
     QueueItem,
@@ -21,6 +22,7 @@ from app.infrastructure.notification_store import (
 
 NOW = 200 * DAY
 JOURNAL = "a" * 64
+OTHER = "b" * 64
 
 
 @pytest.fixture
@@ -45,6 +47,12 @@ def incoming(
 
 def pending(_: IncomingNotification) -> Evaluation:
     return Evaluation("pending", "Purchases", {"amount": "5", "currency": "EUR"})
+
+
+def bind(store: NotificationStore, item_id: int, journal_id: str = JOURNAL) -> None:
+    """Leave a draft as a refused save does: pending and bound to that journal."""
+    store.begin_import(item_id, journal_id=journal_id)
+    store.finish_import(item_id, saved=False)
 
 
 def intake(store: NotificationStore, item: IncomingNotification, *, now: int = NOW) -> str:
@@ -361,7 +369,7 @@ def test_updates_preserve_editing_and_do_not_reopen_imported_items(
     store.set_app_selected("bank.app", True)
     assert intake(store, incoming()) == "recorded"
     item = store.items(("pending",))[0]
-    store.bind_journal(item.id, JOURNAL)
+    bind(store, item.id)
     store.set_editing(item.id, True)
     assert intake(store, incoming(version="v2", body="Paid 6 EUR")) == "changed"
     retained = store.items(("pending",))[0]
@@ -395,7 +403,6 @@ def test_uncertain_saves_survive_restart_and_require_resolution(tmp_path: Path) 
     store.set_app_selected("bank.app", True)
     assert intake(store, incoming()) == "recorded"
     item_id = store.items(("pending",))[0].id
-    store.bind_journal(item_id, JOURNAL)
     store.begin_import(item_id, journal_id=JOURNAL)
     store.close()
     store = NotificationStore(path)
@@ -414,22 +421,146 @@ def test_uncertain_saves_survive_restart_and_require_resolution(tmp_path: Path) 
         store.close()
 
 
-def test_pending_draft_cannot_be_silently_retargeted(store: NotificationStore) -> None:
+def _recorded(store: NotificationStore) -> int:
     store.set_mode("manual")
     store.set_app_selected("bank.app", True)
     assert intake(store, incoming()) == "recorded"
-    item_id = store.items(("pending",))[0].id
-    with pytest.raises(NotificationStoreError, match="another journal"):
-        store.begin_import(item_id, journal_id=JOURNAL)
-    store.bind_journal(item_id, JOURNAL)
-    with pytest.raises(NotificationStoreError, match="another journal"):
-        store.bind_journal(item_id, "b" * 64)
-    with pytest.raises(NotificationStoreError, match="another journal"):
-        store.begin_import(item_id, journal_id="b" * 64)
+    return store.items(("pending",))[0].id
+
+
+def test_pending_draft_cannot_be_silently_retargeted(store: NotificationStore) -> None:
+    item_id = _recorded(store)
+    bind(store, item_id)
+    with pytest.raises(NotificationJournalMismatch):
+        store.begin_import(item_id, journal_id=OTHER)
     assert intake(store, incoming(version="v2", body="Paid 7 EUR")) == "changed"
     item = store.items(("pending",))[0]
     assert item.body == "Paid 5 EUR"
     assert item.journal_id == JOURNAL
+
+
+def test_saving_binds_an_unassigned_draft_and_a_refused_save_keeps_it_bound(
+    store: NotificationStore,
+) -> None:
+    item_id = _recorded(store)
+    item = store.items(("pending",))[0]
+    review = store.begin_review(item_id, item.review_snapshot, journal_id=JOURNAL)
+    assert review.journal_id is None
+    store.begin_import(item_id, journal_id=JOURNAL, snapshot=review.review_snapshot)
+    saving = store.items(("saving",))[0]
+    assert saving.journal_id == JOURNAL
+    with pytest.raises(NotificationJournalMismatch):
+        store.finish_import(item_id, saved=False, journal_id=OTHER)
+    store.finish_import(item_id, saved=False)
+    assert store.items(("pending",))[0].journal_id == JOURNAL
+    # Binding is the one change an open review may carry into its retry.
+    assert store.bound_review(item_id, review.review_snapshot) is None
+    store.set_editing(item_id, True)
+    bound = store.bound_review(item_id, review.review_snapshot)
+    assert bound is not None and bound.journal_id == JOURNAL
+    assert intake(store, incoming(version="v2", body="Paid 7 EUR")) == "changed"
+    assert store.bound_review(item_id, review.review_snapshot) is None
+
+
+def test_retargeting_moves_only_an_unchanged_suggestion_and_keeps_its_draft(
+    store: NotificationStore,
+) -> None:
+    item_id = _recorded(store)
+    bind(store, item_id)
+    before = store.items(("pending",))[0]
+    refused = (
+        (before.review_snapshot, OTHER, JOURNAL),
+        ("0" * 64, JOURNAL, OTHER),
+        (before.review_snapshot, "bad", OTHER),
+        (before.review_snapshot, JOURNAL, "bad"),
+    )
+    for snapshot, from_id, to_id in refused:
+        with pytest.raises(NotificationStoreError):
+            store.retarget_journal(item_id, snapshot, from_id=from_id, to_id=to_id)
+    assert store.items(("pending",))[0] == before
+
+    store.retarget_journal(item_id, before.review_snapshot, from_id=JOURNAL, to_id=OTHER)
+
+    after = store.items(("pending",))[0]
+    assert after.journal_id == OTHER
+    assert (after.draft, after.rule_name, after.changed, after.stale_rule) == (
+        before.draft,
+        before.rule_name,
+        before.changed,
+        before.stale_rule,
+    )
+    store.begin_import(item_id, journal_id=OTHER)
+    saving = store.items(("saving",))[0]
+    with pytest.raises(NotificationStoreError):
+        store.retarget_journal(item_id, saving.review_snapshot, from_id=OTHER, to_id=JOURNAL)
+    assert store.items(("saving",))[0].journal_id == OTHER
+
+
+def test_journal_names_are_validated_updated_and_joined_to_items(
+    store: NotificationStore,
+) -> None:
+    item_id = _recorded(store)
+    assert store.items(("pending",))[0].journal_label is None
+    store.remember_journal(JOURNAL, "  Household  ", now=NOW)
+    # An unassigned draft has no journal to name, and neither does an unknown one.
+    assert store.items(("pending",))[0].journal_label is None
+    bind(store, item_id)
+    item = store.items(("pending",))[0]
+    assert item.journal_label == "Household"
+
+    store.remember_journal(JOURNAL, "Renamed", now=NOW + 1)
+    renamed = store.items(("pending",))[0]
+    assert renamed.journal_label == "Renamed"
+    # A renamed folder must not invalidate an open review.
+    assert (renamed.snapshot, renamed.review_snapshot) == (item.snapshot, item.review_snapshot)
+    store.retarget_journal(item_id, renamed.review_snapshot, from_id=JOURNAL, to_id=OTHER)
+    assert store.items(("pending",))[0].journal_label is None
+
+    for label in ("", "   ", "x" * 121, "two\nlines", "bell\a"):
+        with pytest.raises(NotificationStoreError):
+            store.remember_journal(JOURNAL, label, now=NOW)
+    with pytest.raises(NotificationStoreError):
+        store.remember_journal("bad", "Household", now=NOW)
+
+
+def _journal_names(store: NotificationStore) -> set[str]:
+    return {row[0] for row in store._db.execute("SELECT label FROM notification_journals")}
+
+
+def test_pruning_keeps_names_in_use_drops_stale_ones_and_stays_bounded(
+    store: NotificationStore,
+) -> None:
+    bind(store, _recorded(store))
+    old = NOW - notification_store.PENDING_AGE
+    store.remember_journal(JOURNAL, "In use", now=old)
+    store.remember_journal(OTHER, "Unused", now=old)
+    store.remember_journal("c" * 64, "Recent", now=old + 1)
+    store.prune(NOW)
+    assert _journal_names(store) == {"In use", "Recent"}
+
+    for number in range(notification_store.MAX_JOURNALS + 5):
+        store.remember_journal(f"{number:064x}", f"Folder {number}", now=NOW + number)
+    store.prune(NOW + 100)
+    names = _journal_names(store)
+    assert len(names) == notification_store.MAX_JOURNALS
+    assert "Folder 24" in names and "Folder 0" not in names
+
+
+def test_opening_an_older_store_adds_journal_names_and_keeps_its_rows(tmp_path: Path) -> None:
+    path = tmp_path / "notifications.sqlite"
+    store = NotificationStore(path)
+    _recorded(store)
+    store.close()
+    with sqlite3.connect(path) as database:
+        database.execute("DROP TABLE notification_journals")
+    database.close()
+    store = NotificationStore(path)
+    try:
+        item = store.items(("pending",))[0]
+        assert item.body == "Paid 5 EUR" and item.journal_label is None
+        store.remember_journal(JOURNAL, "Household", now=NOW)
+    finally:
+        store.close()
 
 
 def test_begin_import_rejects_a_changed_review_snapshot(store: NotificationStore) -> None:
@@ -437,7 +568,7 @@ def test_begin_import_rejects_a_changed_review_snapshot(store: NotificationStore
     store.set_app_selected("bank.app", True)
     assert intake(store, incoming()) == "recorded"
     item = store.items(("pending",))[0]
-    store.bind_journal(item.id, JOURNAL)
+    bind(store, item.id)
     store.set_editing(item.id, True)
     item = store.items(("pending",))[0]
     assert intake(store, incoming(version="v2", body="Paid 7 EUR")) == "changed"
@@ -446,7 +577,9 @@ def test_begin_import_rejects_a_changed_review_snapshot(store: NotificationStore
     assert store.items(("pending",))[0].changed
 
 
-def test_begin_review_binds_only_the_presented_candidate(store: NotificationStore) -> None:
+def test_begin_review_protects_only_the_presented_candidate_without_binding_it(
+    store: NotificationStore,
+) -> None:
     store.set_mode("manual")
     store.set_app_selected("bank.app", True)
     assert intake(store, incoming()) == "recorded"
@@ -455,10 +588,15 @@ def test_begin_review_binds_only_the_presented_candidate(store: NotificationStor
     with pytest.raises(NotificationStoreError, match="changed"):
         store.begin_review(item.id, item.review_snapshot, journal_id=JOURNAL)
     current = store.items(("pending",))[0]
-    bound = store.begin_review(current.id, current.review_snapshot, journal_id=JOURNAL)
-    assert bound.journal_id == JOURNAL
-    with pytest.raises(NotificationStoreError, match="another journal"):
-        store.begin_review(bound.id, bound.review_snapshot, journal_id="b" * 64)
+    reviewed = store.begin_review(current.id, current.review_snapshot, journal_id=JOURNAL)
+    # Cancelling leaves it free for whichever journal the user saves it to.
+    assert reviewed.journal_id is None
+    assert store.begin_review(reviewed.id, reviewed.review_snapshot, journal_id=OTHER)
+    bind(store, reviewed.id)
+    store.set_editing(reviewed.id, True)
+    bound = store.items(("pending",))[0]
+    with pytest.raises(NotificationJournalMismatch):
+        store.begin_review(bound.id, bound.review_snapshot, journal_id=OTHER)
     assert intake(store, incoming(version="v3", body="Paid 9 EUR")) == "changed"
     assert store.items(("pending",))[0].body == "Paid 7 EUR"
 
@@ -819,7 +957,7 @@ def test_explicit_re_evaluation_requires_unchanged_preview_and_preserves_edits(
     with pytest.raises(NotificationStoreError, match="preview"):
         store.apply_evaluation(original.id, original.snapshot, pending(sample))
     item = store.items(("pending",))[0]
-    store.bind_journal(item.id, JOURNAL)
+    bind(store, item.id)
     store.set_editing(item.id, True)
     item = store.items(("pending",))[0]
     with pytest.raises(NotificationStoreError, match="Confirm"):
@@ -839,9 +977,9 @@ def test_re_evaluation_does_not_reopen_imported_or_retargeted_items(
     store.set_app_selected("bank.app", True)
     assert intake(store, incoming()) == "recorded"
     item_id = store.items(("pending",))[0].id
-    store.bind_journal(item_id, JOURNAL)
+    bind(store, item_id)
     item = store.items(("pending",))[0]
-    with pytest.raises(NotificationStoreError, match="another journal"):
+    with pytest.raises(NotificationJournalMismatch):
         store.apply_evaluation(
             item.id,
             item.snapshot,
@@ -1366,7 +1504,6 @@ def test_captured_data_is_counted_and_deleted_per_app(store: NotificationStore) 
     assert not store.captured_data()
     assert intake(store, incoming("saving")) == "recorded"
     saving = store.items(("pending",))[0]
-    store.bind_journal(saving.id, JOURNAL)
     store.begin_import(saving.id, journal_id=JOURNAL)
     assert intake(store, incoming("draft")) == "recorded"
     store.intake(

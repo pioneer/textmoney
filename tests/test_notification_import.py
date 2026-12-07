@@ -45,6 +45,7 @@ from app.infrastructure.notification_import import (
 from app.infrastructure.notification_store import (
     Evaluation,
     IncomingNotification,
+    NotificationJournalMismatch,
     NotificationStore,
     NotificationStoreError,
     QueueItem,
@@ -59,6 +60,12 @@ from app.journal import FILENAME, Journal
 from app.localization import date_input
 from app.storage import WriteError
 from app.ui.finance import NOTIFICATION_IMPORT_KEY, FinanceView, NotificationReview
+
+
+def _bind(store: NotificationStore, item_id: int) -> None:
+    """Leave a draft as a refused save does: pending and bound to the test journal."""
+    store.begin_import(item_id, journal_id="a" * 64)
+    store.finish_import(item_id, saved=False)
 
 
 def test_experimental_notification_import_is_an_opt_in(
@@ -840,10 +847,12 @@ def test_uncertain_save_requires_same_unchanged_reviewed_journal(
         item = store.begin_review(
             item.id, item.review_snapshot, journal_id=journal_identity(journal)
         )
-        store.begin_import(item.id, journal_id=item.journal_id or "", snapshot=item.review_snapshot)
+        store.begin_import(
+            item.id, journal_id=journal_identity(journal), snapshot=item.review_snapshot
+        )
         item = store.items(("saving",))[0]
         source_hash = hashlib.sha256(journal.source.encode()).hexdigest()
-        with pytest.raises(NotificationStoreError, match="another journal"):
+        with pytest.raises(NotificationJournalMismatch):
             asyncio.run(
                 resolve_reviewed_import(store, item, other, source_hash=source_hash, saved=True)
             )
@@ -1161,7 +1170,7 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
             item = store.items(("pending",))[0]
             monkeypatch.setattr(notification_import, "journal_identity", lambda _: "a" * 64)
             monkeypatch.setattr(finance_ui, "journal_identity", lambda _: "a" * 64)
-            store.bind_journal(item.id, "a" * 64)
+            _bind(store, item.id)
             review = NotificationReview(store, store.items(("pending",))[0])
             page = MagicMock(spec=ft.Page)
             page.platform = ft.PagePlatform.ANDROID
@@ -1341,7 +1350,7 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
                 evaluate=lambda _: Evaluation("pending", "Purchase", item.draft),
             )
             second = store.items(("pending",))[0]
-            store.bind_journal(second.id, "a" * 64)
+            _bind(store, second.id)
             second_review = NotificationReview(store, store.items(("pending",))[0])
             view._transaction_dialog(journal, review=second_review)
             dialog = page.show_dialog.call_args.args[0]
@@ -1388,7 +1397,7 @@ def test_reviewed_save_reserves_and_resolves_only_verified_journal_writes(
             )
             item_id = store.items(("pending",))[0].id
             monkeypatch.setattr(notification_import, "journal_identity", lambda _: "a" * 64)
-            store.bind_journal(item_id, "a" * 64)
+            _bind(store, item_id)
             snapshot = store.items(("pending",))[0].review_snapshot
             original_write = folder.write
 
@@ -1643,7 +1652,6 @@ def test_recent_outcome_changes_match_the_preview_and_reopen_nothing(tmp_path: P
             record(key, pending)
         ids = {item.key: item.id for item in store.items(("unmatched", "ignored", "pending"))}
         for key in ("saving", "imported"):
-            store.bind_journal(ids[key], "a" * 64)
             store.begin_import(ids[key], journal_id="a" * 64)
         store.finish_import(ids["imported"], saved=True)
         store.skip(ids["skipped"])
@@ -1996,7 +2004,7 @@ def test_split_preview_needs_a_link_and_targets_the_current_journal(tmp_path: Pa
         assert preview.evaluation.outcome == "pending"
         assert preview.evaluation.journal_id == "b" * 64
         assert store.items(("pending",)) == (item,)
-        with pytest.raises(NotificationStoreError, match="another journal"):
+        with pytest.raises(NotificationJournalMismatch):
             preview_re_evaluation(store, item, None, today=date(2026, 11, 23), journal_id="b" * 64)
 
 

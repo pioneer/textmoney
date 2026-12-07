@@ -44,6 +44,7 @@ def test_notification_review_reports_storage_failure(
     view, _page = navigation
     view.notification_store = MagicMock()
     monkeypatch.setattr(view, "_require_journal", MagicMock())
+    monkeypatch.setattr("app.ui.finance.journal_identity", lambda _: "a" * 64)
     monkeypatch.setattr(
         view,
         "_transaction_dialog",
@@ -51,7 +52,7 @@ def test_notification_review_reports_storage_failure(
     )
     report = MagicMock()
     monkeypatch.setattr(view, "_error", report)
-    item = MagicMock(id=1)
+    item = MagicMock(id=1, journal_id=None)
     view._notification_review(item)
     assert isinstance(report.call_args.args[0], NotificationStoreError)
     assert report.call_args.kwargs["notify"] is True

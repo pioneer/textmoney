@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 from app.domain.notification_rules import MAX_NOTIFICATION_LENGTH, Rule
+from app.domain.storage import folder_label
 from app.infrastructure.notification_rule_codec import decode_rule, encode_rule
 
 DAY = 24 * 60 * 60
@@ -21,6 +22,8 @@ MAX_SAMPLES = 200
 MAX_RECORDS = 10_000
 MAX_PAYLOAD_BYTES = 64 * 1024
 MAX_SELECTED_APPS = 200
+# Data folder names kept to say which journal a notification targets.
+MAX_JOURNALS = 20
 # Linked identical re-posts kept per notification, newest first.
 MAX_REPOSTS = 20
 _STATUSES = frozenset(
@@ -62,6 +65,10 @@ class NotificationStoreError(RuntimeError):
 
 class NotificationCapacityError(NotificationStoreError):
     """Pending notification capacity has been exhausted."""
+
+
+class NotificationJournalMismatch(NotificationStoreError):
+    """The notification belongs to another journal than the one given."""
 
 
 @dataclass(frozen=True)
@@ -129,6 +136,9 @@ class QueueItem:
     # Identical re-posts linked to this record instead of becoming records of their own.
     repost_count: int = 0
     last_repost_millis: int | None = None
+    # The target journal's data folder name, if known. It is not part of a snapshot,
+    # so renaming a folder never invalidates a review.
+    journal_label: str | None = None
 
 
 @dataclass(frozen=True)
@@ -201,6 +211,11 @@ class NotificationStore:
             );
             CREATE INDEX IF NOT EXISTS notification_repost_time
                 ON notification_reposts (posted_millis);
+            CREATE TABLE IF NOT EXISTS notification_journals (
+                journal_id TEXT PRIMARY KEY,
+                label TEXT NOT NULL,
+                seen INTEGER NOT NULL
+            );
             """
         )
         with self._transaction():
@@ -584,6 +599,44 @@ class NotificationStore:
             if len(excess) != extra:
                 raise NotificationStoreError("Notification history capacity is exhausted.")
             self._forget(excess)
+        self._prune_journals(now)
+
+    def _prune_journals(self, now: int) -> None:
+        """Drop names no notification needs, and bound the table."""
+        self._db.execute(
+            """
+            DELETE FROM notification_journals
+            WHERE seen <= ? AND journal_id NOT IN (
+                SELECT journal_id FROM notification_items WHERE journal_id IS NOT NULL
+            )
+            """,
+            (now - PENDING_AGE,),
+        )
+        self._db.execute(
+            """
+            DELETE FROM notification_journals WHERE journal_id IN (
+                SELECT journal_id FROM notification_journals
+                ORDER BY seen DESC, journal_id LIMIT -1 OFFSET ?
+            )
+            """,
+            (MAX_JOURNALS,),
+        )
+
+    def remember_journal(self, journal_id: str, label: str, *, now: int) -> None:
+        """Keep the data folder name of a journal the user has opened."""
+        self._validate_journal_id(journal_id)
+        name = folder_label(label)
+        if name is None or type(now) is not int or now <= 0:
+            raise NotificationStoreError("Journal name is invalid.")
+        with self._transaction():
+            self._db.execute(
+                """
+                INSERT INTO notification_journals (journal_id, label, seen) VALUES (?, ?, ?)
+                ON CONFLICT(journal_id)
+                    DO UPDATE SET label = excluded.label, seen = excluded.seen
+                """,
+                (journal_id, name, now),
+            )
 
     def _retire_textless_samples(self) -> None:
         """Move samples with nothing left to review to processed."""
@@ -1107,9 +1160,11 @@ class NotificationStore:
             "(SELECT COUNT(*) FROM notification_reposts WHERE item_id = item.id) "
             "AS repost_count, "
             "(SELECT MAX(posted_millis) FROM notification_reposts WHERE item_id = item.id) "
-            "AS last_repost_millis "
+            "AS last_repost_millis, journal.label AS journal_label "
             "FROM notification_items AS item "
             "LEFT JOIN notification_items AS previous ON previous.id = item.previous_id "
+            "LEFT JOIN notification_journals AS journal "
+            "ON journal.journal_id = item.journal_id "
             f"WHERE item.status IN ({placeholders}){source}{content} "
             f"ORDER BY item.first_seen {order}, item.id {order}{paging}",
             parameters,
@@ -1155,11 +1210,12 @@ class NotificationStore:
                     previous_same_text=row["previous_version"] == row["version"],
                     repost_count=row["repost_count"],
                     last_repost_millis=row["last_repost_millis"],
+                    journal_label=row["journal_label"],
                 )
             )
         return tuple(items)
 
-    def _snapshot(self, row: sqlite3.Row, *, include_rules: bool = True) -> str:
+    def _snapshot(self, row: sqlite3.Row | dict[str, object], *, include_rules: bool = True) -> str:
         fields = (
             row["id"],
             row["app_id"],
@@ -1271,7 +1327,7 @@ class NotificationStore:
             and row["journal_id"] is not None
             and row["journal_id"] != evaluation.journal_id
         ):
-            raise NotificationStoreError("Draft targets another journal.")
+            raise NotificationJournalMismatch("Draft targets another journal.")
         if evaluation.outcome == "pending" and row["status"] != "pending" and self._pending_full():
             raise NotificationCapacityError("Pending notification capacity is exhausted.")
         self._db.execute(
@@ -1301,7 +1357,10 @@ class NotificationStore:
                 raise NotificationStoreError("Pending notification is unavailable.")
 
     def begin_review(self, item_id: int, snapshot: str, *, journal_id: str) -> QueueItem:
-        """Bind and protect the exact candidate presented to the editor."""
+        """Protect the exact candidate presented to the editor.
+
+        An unassigned draft stays unassigned until the user saves it.
+        """
         self._validate_journal_id(journal_id)
         with self._transaction():
             row = self._db.execute(
@@ -1314,49 +1373,69 @@ class NotificationStore:
             ):
                 raise NotificationStoreError("Notification changed; review it again.")
             if row["journal_id"] is not None and row["journal_id"] != journal_id:
-                raise NotificationStoreError("Draft targets another journal.")
-            self._db.execute(
-                "UPDATE notification_items SET journal_id = ?, editing = 1 WHERE id = ?",
-                (journal_id, item_id),
-            )
-            updated = next(item for item in self.items(("pending",)) if item.id == item_id)
-            return updated
+                raise NotificationJournalMismatch("Draft targets another journal.")
+            self._db.execute("UPDATE notification_items SET editing = 1 WHERE id = ?", (item_id,))
+            return next(item for item in self.items(("pending",)) if item.id == item_id)
 
-    def bind_journal(self, item_id: int, journal_id: str) -> None:
-        """Bind an unassigned draft to a user-selected journal."""
-        self._validate_journal_id(journal_id)
+    def bound_review(self, item_id: int, snapshot: str) -> QueueItem | None:
+        """The draft as a refused save left it, if binding it was the only change.
+
+        Saving binds an unassigned draft, so the open review's snapshot no longer
+        matches. Any other difference still requires a new review.
+        """
+        row = self._db.execute(
+            "SELECT * FROM notification_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        if (
+            row is None
+            or row["status"] != "pending"
+            or self._snapshot({**dict(row), "journal_id": None}, include_rules=False) != snapshot
+        ):
+            return None
+        return next(item for item in self.items(("pending",)) if item.id == item_id)
+
+    def retarget_journal(self, item_id: int, snapshot: str, *, from_id: str, to_id: str) -> None:
+        """Move an unchanged suggestion to the journal the user chose; keep its draft."""
+        self._validate_journal_id(from_id)
+        self._validate_journal_id(to_id)
         with self._transaction():
-            updated = self._db.execute(
-                """
-                UPDATE notification_items SET journal_id = ?
-                WHERE id = ? AND status = 'pending'
-                    AND (journal_id IS NULL OR journal_id = ?)
-                """,
-                (journal_id, item_id, journal_id),
-            ).rowcount
-            if updated != 1:
-                raise NotificationStoreError("Draft targets another journal or is unavailable.")
+            row = self._db.execute(
+                "SELECT * FROM notification_items WHERE id = ?", (item_id,)
+            ).fetchone()
+            if (
+                row is None
+                # An unresolved save can only be checked where it was started.
+                or row["status"] != "pending"
+                or row["journal_id"] != from_id
+                or self._snapshot(row, include_rules=False) != snapshot
+            ):
+                raise NotificationStoreError("Notification changed; review it again.")
+            self._db.execute(
+                "UPDATE notification_items SET journal_id = ? WHERE id = ?", (to_id, item_id)
+            )
 
     def begin_import(self, item_id: int, *, journal_id: str, snapshot: str | None = None) -> None:
+        """Reserve a draft for saving, binding an unassigned one to that journal."""
         self._validate_journal_id(journal_id)
         with self._transaction():
-            if snapshot is not None:
-                row = self._db.execute(
-                    "SELECT * FROM notification_items WHERE id = ?", (item_id,)
-                ).fetchone()
-                if row is None or self._snapshot(row, include_rules=False) != snapshot:
-                    raise NotificationStoreError("Notification changed; review it again.")
-            updated = self._db.execute(
+            row = self._db.execute(
+                "SELECT * FROM notification_items WHERE id = ?", (item_id,)
+            ).fetchone()
+            if snapshot is not None and (
+                row is None or self._snapshot(row, include_rules=False) != snapshot
+            ):
+                raise NotificationStoreError("Notification changed; review it again.")
+            if row is None or row["status"] != "pending":
+                raise NotificationStoreError("Notification is unavailable.")
+            if row["journal_id"] is not None and row["journal_id"] != journal_id:
+                raise NotificationJournalMismatch("Draft targets another journal.")
+            self._db.execute(
                 """
-                UPDATE notification_items SET status = 'saving', editing = 0
-                WHERE id = ? AND status = 'pending' AND journal_id = ?
+                UPDATE notification_items SET status = 'saving', editing = 0, journal_id = ?
+                WHERE id = ?
                 """,
-                (item_id, journal_id),
-            ).rowcount
-            if updated != 1:
-                raise NotificationStoreError(
-                    "Notification is unavailable or targets another journal."
-                )
+                (journal_id, item_id),
+            )
 
     def finish_import(
         self,
@@ -1377,7 +1456,7 @@ class NotificationStore:
             if row is None:
                 raise NotificationStoreError("There is no unresolved import for this notification.")
             if journal_id is not None and row["journal_id"] != journal_id:
-                raise NotificationStoreError("Draft targets another journal.")
+                raise NotificationJournalMismatch("Draft targets another journal.")
             if snapshot is not None and self._snapshot(row, include_rules=False) != snapshot:
                 raise NotificationStoreError("Notification changed; review it again.")
             status = "imported" if saved else "pending" if row["draft"] is not None else "cleared"

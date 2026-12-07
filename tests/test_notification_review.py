@@ -312,10 +312,9 @@ def _review(
                 IncomingNotification("example.app", "key", ARRIVED, "v", "Example", "Paid"),
                 now=ARRIVED + 1,
                 source="manual",
-                evaluate=lambda _: Evaluation("pending", "Purchase", values),
+                evaluate=lambda _: Evaluation("pending", "Purchase", values, "a" * 64),
             )
             item_id = store.items(("pending",))[0].id
-            store.bind_journal(item_id, "a" * 64)
             review = NotificationReview(store, store.items(("pending",))[0])
             view._transaction_dialog(journal, review=review)
             await check(Opened(view, page, journal, item_id))

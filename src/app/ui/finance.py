@@ -77,6 +77,7 @@ from app.infrastructure.notification_import import (
 )
 from app.infrastructure.notification_store import (
     IncomingNotification,
+    NotificationJournalMismatch,
     NotificationStore,
     NotificationStoreError,
     QueueItem,
@@ -106,7 +107,7 @@ from app.localization import (
 )
 from app.shared_defaults import POLICY as DEFAULTS_POLICY
 from app.shared_defaults import DefaultValue, SharedDefaults, SharedDefaultsError
-from app.storage import RecoveryRequired, StorageError
+from app.storage import Folder, RecoveryRequired, StorageError
 from app.timekeeping import local_datetime, named_zone
 from app.ui.ai_settings import AISettingsPanel
 from app.ui.budgets import BudgetView
@@ -139,6 +140,11 @@ from app.ui.layout import (
 from app.ui.notification_ai import NotificationAIConsent
 from app.ui.notification_apply import NotificationRuleApplication
 from app.ui.notification_inbox import NotificationInbox
+from app.ui.notification_journal import (
+    NotificationJournalDialog,
+    saves_to_line,
+    targets_elsewhere,
+)
 from app.ui.notification_marks import ReviewMarks
 from app.ui.notification_recovery import NotificationRecovery
 from app.ui.notification_rules import AIStarter, DraftCallback, NotificationRuleEditor
@@ -257,6 +263,8 @@ class NotificationReview:
     state: NotificationFormState | None = None
     # The values the draft filled in, against which the user's edits are told apart.
     prefilled: dict[str, str | None] | None = None
+    # The journal the review was opened against; its form state fits no other.
+    journal_id: str | None = None
 
 
 @dataclass
@@ -286,6 +294,8 @@ class FinanceView(ft.Row):
     def __init__(self, *, mobile_preview: bool = False) -> None:
         super().__init__(expand=True, spacing=0, alignment=ft.MainAxisAlignment.CENTER)
         self.journal: Journal | None = None
+        # The attached Android data folder's name, for notification suggestions.
+        self.journal_label: str | None = None
         self.icons: IconStore | None = None
         self.icon_revision = 0
         self.next_icon_poll = 0.0
@@ -949,7 +959,12 @@ class FinanceView(ft.Row):
         problem = (
             self.error_message is not None
             or self.message_key.startswith("error_")
-            or self.message_key in {"backups_saved_warning", "notification_state_error"}
+            or self.message_key
+            in {
+                "backups_saved_warning",
+                "notification_journal_mismatch",
+                "notification_state_error",
+            }
         )
         if problem:
             self.message_icon.icon = ft.Icons.ERROR_OUTLINE
@@ -979,7 +994,11 @@ class FinanceView(ft.Row):
         )
 
     def _set_error(self, exc: Exception) -> None:
-        if isinstance(exc, NotificationStoreError):
+        if isinstance(exc, NotificationJournalMismatch):
+            self.message_key = "notification_journal_mismatch"
+            self.error_message = None
+            logger.warning("Notification targets another journal")
+        elif isinstance(exc, NotificationStoreError):
             self.message_key = "notification_state_error"
             self.error_message = None
             logger.warning("Notification state operation refused (%s)", type(exc).__name__)
@@ -3995,6 +4014,7 @@ class FinanceView(ft.Row):
                 apps=lambda: panel.apps,
                 apps_loaded=lambda: panel.apps_loaded,
                 today=self._today,
+                journal_label=lambda: self.journal_label,
             )
         except NotificationBridgeError as exc:
             logger.warning("Notification setup failed (code=%s)", exc.code)
@@ -4010,6 +4030,7 @@ class FinanceView(ft.Row):
             self.notification_store = store
             self.notification_settings = panel
             self.notification_inbox = inbox
+            self._remember_journal()
         finally:
             self.notification_initializing = False
             self._refresh_labels()
@@ -4042,6 +4063,8 @@ class FinanceView(ft.Row):
             or self.notification_store is None
         ):
             return
+        # Before pruning, so the open journal's name counts as recently used.
+        self._remember_journal()
         try:
             self.notification_store.prune(int(time.time()))
         except sqlite3.Error:
@@ -4148,13 +4171,89 @@ class FinanceView(ft.Row):
             self._error(exc, notify=True)
             self.page.update()
 
+    async def _folder_label(self, folder: Folder) -> str | None:
+        """Read an Android data folder's name; without one, wording says it is unknown."""
+        if not isinstance(folder, AndroidFolder):
+            return None
+        try:
+            return await folder.display_name()
+        except (StorageError, TimeoutError) as exc:
+            logger.warning("Journal folder name unavailable (%s)", type(exc).__name__)
+            return None
+
+    def _remember_journal(self) -> None:
+        """Keep the open journal's name for notifications that target it."""
+        store, journal = self.notification_store, self.journal
+        if (
+            store is None
+            or journal is None
+            or self.journal_label is None
+            or not isinstance(journal.storage.folder, AndroidFolder)
+        ):
+            return
+        try:
+            store.remember_journal(
+                journal_identity(journal), self.journal_label, now=int(time.time())
+            )
+        except (sqlite3.Error, NotificationStoreError) as exc:
+            logger.warning("Journal folder name not stored (%s)", type(exc).__name__)
+
+    def _notification_journal_mismatch(self, item: QueueItem) -> None:
+        NotificationJournalDialog(
+            self.page,
+            self.tr,
+            item,
+            current_label=self.journal_label,
+            on_choose_folder=self._choose_folder,
+            on_use_open=lambda: self._notification_use_open_journal(item),
+        ).open()
+
+    def _notification_use_open_journal(self, item: QueueItem) -> None:
+        """Re-target a suggestion to the open journal, then review it there."""
+        store, inbox = self.notification_store, self.notification_inbox
+        try:
+            journal = self._require_journal()
+            if store is None or inbox is None or item.journal_id is None:
+                raise NotificationStoreError("Notification storage is unavailable.")
+            if not journal.ready:
+                raise LedgerError("Reload a valid journal first. Unsaved form input is retained.")
+            identity = journal_identity(journal)
+        except (LedgerError, NotificationStoreError, ValueError) as exc:
+            self._error(exc, notify=True)
+            return
+        try:
+            store.retarget_journal(
+                item.id, item.review_snapshot, from_id=item.journal_id, to_id=identity
+            )
+            current = next(entry for entry in store.items(("pending",)) if entry.id == item.id)
+        except NotificationStoreError:
+            logger.warning("Re-targeting a notification was refused")
+            inbox.failure = "notification_inbox_changed"
+            self._notification_changed()
+            return
+        except sqlite3.Error:
+            logger.exception("Re-targeting a notification failed in storage")
+            self._error(NotificationStoreError("Notification storage is unavailable."), notify=True)
+            return
+        # Remembered values hold the other journal's accounts and categories.
+        self.notification_reviews.pop(item.id, None)
+        inbox.failure = None
+        self._notification_changed()
+        inbox.open_review(current)
+
     def _notification_review(self, item: QueueItem) -> None:
         try:
             journal = self._require_journal()
             store = self.notification_store
             if store is None:
                 raise NotificationStoreError("Notification storage is unavailable.")
-            review = self.notification_reviews.setdefault(item.id, NotificationReview(store, item))
+            identity = journal_identity(journal)
+            if targets_elsewhere(item, identity):
+                self._notification_journal_mismatch(item)
+                return
+            review = self.notification_reviews.get(item.id)
+            if review is None or review.journal_id not in (None, identity):
+                review = self.notification_reviews[item.id] = NotificationReview(store, item)
 
             async def finished() -> None:
                 self.notification_reviews.pop(item.id, None)
@@ -4390,6 +4489,9 @@ class FinanceView(ft.Row):
             store = self.notification_store
             if store is None:
                 raise NotificationStoreError("Notification storage is unavailable.")
+            if targets_elsewhere(item, journal_identity(journal)):
+                self._notification_journal_mismatch(item)
+                return
             NotificationRecovery(
                 self.page, self.tr, store, item, journal, on_resolved=self._notification_changed
             ).open()
@@ -4412,15 +4514,18 @@ class FinanceView(ft.Row):
             message = self.message.value
         if notify:
             conflict = isinstance(exc, ConflictError)
+            # Reloading cannot resolve a journal mismatch, so no hint suggests it.
+            hint = (
+                ""
+                if isinstance(exc, NotificationJournalMismatch)
+                else f"\n\n{self.tr('conflict_body' if conflict else 'reload_hint')}"
+            )
             show_dialog(
                 self.page,
                 ft.AlertDialog(
                     modal=True,
                     title=self.tr("conflict_title") if conflict else self.tr("action_failed"),
-                    content=ft.Text(
-                        f"{message}\n\n"
-                        f"{self.tr('conflict_body') if conflict else self.tr('reload_hint')}"
-                    ),
+                    content=ft.Text(f"{message}{hint}"),
                     actions=[
                         ft.TextButton(self.tr("keep_editing"), on_click=self._dismiss),
                     ],
@@ -4437,7 +4542,10 @@ class FinanceView(ft.Row):
             else DesktopFolder(location, FILENAME)
         )
         await folder.status()
+        label = await self._folder_label(folder)
         self.journal = Journal(folder, today=self._today)
+        self.journal_label = label
+        self._remember_journal()
         self.icons = IconStore(
             AndroidIconFiles(folder)
             if isinstance(folder, AndroidFolder)
@@ -4501,6 +4609,9 @@ class FinanceView(ft.Row):
                 self.page.update()
 
     async def _select(self, event: ft.Event[ft.Button]) -> None:
+        await self._choose_folder()
+
+    async def _choose_folder(self) -> None:
         async def select() -> None:
             if self.preferences is None:
                 raise StorageError("Folder service is starting. Try again shortly.")
@@ -5950,16 +6061,18 @@ class FinanceView(ft.Row):
         initial: NotificationDraft | None = None
         if review is not None:
             initial = read_review_draft(review.item)
+            identity = journal_identity(journal)
             if not review.snapshot:
                 item = review.store.begin_review(
                     review.item.id,
                     review.item.review_snapshot,
-                    journal_id=journal_identity(journal),
+                    journal_id=identity,
                 )
                 review.item = item
                 review.snapshot = item.review_snapshot
-            elif review.item.journal_id != journal_identity(journal):
-                raise NotificationStoreError("Draft targets another journal.")
+                review.journal_id = identity
+            elif review.journal_id != identity:
+                raise NotificationJournalMismatch("Draft targets another journal.")
         source = journal.source
         dropdown_rows: list[ft.Row] = []
 
@@ -7181,6 +7294,7 @@ class FinanceView(ft.Row):
         controls: list[ft.Control] = [
             *(
                 [
+                    saves_to_line(self.tr, self.journal_label),
                     ft.ExpansionTile(
                         title=self.tr("notification_source"),
                         controls=[
@@ -7309,6 +7423,11 @@ class FinanceView(ft.Row):
                     )
                     if pending is not None:
                         review.store.set_editing(review.item.id, True)
+                        # The refused save bound an unassigned draft to this journal.
+                        if review.item.journal_id is None:
+                            bound = review.store.bound_review(review.item.id, review.snapshot)
+                            if bound is not None:
+                                review.item, review.snapshot = bound, bound.review_snapshot
                 raise
 
         self._edit_dialog(

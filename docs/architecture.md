@@ -630,6 +630,29 @@ own words; an existing or manually edited name is never rewritten. Its
 resolved. Device validation and the remaining feature flows are unfinished; do
 not treat this as a completed import feature.
 
+A pending suggestion or unresolved save targets one journal, identified by a
+SHA-256 of its Android document URI and filename; the URI itself is not stored.
+To name it, the notification store also keeps each opened journal's data folder
+display name, read from Android through the storage bridge. Names stay on the
+device, are never logged or sent to AI, and an unreadable one only changes the
+wording. A name no notification refers to is pruned 30 days after its journal was
+last open, and at most 20 are kept. Suggestions created with no journal attached
+are unassigned. Opening or cancelling their review binds nothing: **Save** binds
+them, in the same write that marks them `saving`. A refused save returns the
+draft to pending, still bound.
+
+Cards of suggestions and unresolved saves carry a non-tappable journal line, and
+the review names the journal **Save** writes to. A card for another journal is
+marked, shows its draft without the open journal's names or icons, and offers no
+duplicate check against it. Its **Review** explains the mismatch and offers
+**Choose data folder**, **Use open journal** and **Cancel**. **Use open journal**
+re-targets the unchanged suggestion, keeping its stored draft; accounts and
+categories the journal lacks are left for the user to choose. This also recovers
+suggestions after a folder is moved or renamed, which can change its URI. An
+unresolved save is never re-targeted, because only the journal where it started
+can show whether it was written. A review's remembered form values are dropped
+when it is reopened against another journal.
+
 Android does not bind notification listeners on low-RAM devices running Android
 10 or earlier, and ignores listeners in work profiles. Work-profile policy can
 also restrict notifications from that profile. See the Android

@@ -5,7 +5,7 @@ from finance_saf import FinanceSaf
 
 from app.domain.backups import BackupEntry, backup_name, backup_time
 from app.domain.recovery import RecoveryState, SaveRecord
-from app.domain.storage import ConflictError, digest
+from app.domain.storage import ConflictError, digest, folder_label
 from app.storage import RecoveryRequired, StorageError, WriteError
 
 
@@ -32,6 +32,10 @@ class AndroidFolder:
         if await self._call("status") is not True:
             raise StorageError("Persistent read/write grant missing. Select Folder again.")
         return "Android SAF: persisted read + write grant present (operations checked separately)."
+
+    async def display_name(self) -> str | None:
+        """The folder's name as Android's picker shows it, if the provider has a usable one."""
+        return folder_label(await self._call("name"))
 
     async def read(self) -> bytes | None:
         result = await self._call("read")

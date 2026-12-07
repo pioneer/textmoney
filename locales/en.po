@@ -3889,3 +3889,75 @@ msgstr "Other notification samples from this app have been removed."
 
 msgid "ui.notification_duplicate_source_stays"
 msgstr "The notification in Android is left as it is."
+
+#. Stable TextMoney key: ui.notification_journal_label; do not translate this identifier.
+msgid "ui.notification_journal_label"
+msgstr "Journal"
+
+#. Stable TextMoney key: ui.notification_journal_unassigned; do not translate this identifier.
+msgid "ui.notification_journal_unassigned"
+msgstr "chosen when you review"
+
+#. Stable TextMoney key: ui.notification_journal_open_unnamed; do not translate this identifier.
+msgid "ui.notification_journal_open_unnamed"
+msgstr "the open journal"
+
+#. Stable TextMoney key: ui.notification_journal_unknown; do not translate this identifier.
+msgid "ui.notification_journal_unknown"
+msgstr "a folder used earlier"
+
+#. Stable TextMoney key: ui.notification_journal_not_open; do not translate this identifier.
+msgid "ui.notification_journal_not_open"
+msgstr "{name} · not the open journal"
+
+#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this identifier.
+msgid "ui.notification_review_saves_to"
+msgstr "Saves to journal {name}"
+
+#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate this identifier.
+msgid "ui.notification_review_saves_to_open"
+msgstr "Saves to the open journal"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_title; do not translate this identifier.
+msgid "ui.notification_journal_mismatch_title"
+msgstr "Suggestion for another journal"
+
+#. Stable TextMoney key: ui.notification_journal_folder_named; do not translate this identifier.
+msgid "ui.notification_journal_folder_named"
+msgstr "the data folder “{name}”"
+
+#. Stable TextMoney key: ui.notification_journal_folder_unknown; do not translate this identifier.
+msgid "ui.notification_journal_folder_unknown"
+msgstr "a folder used earlier"
+
+#. Stable TextMoney key: ui.notification_journal_current_unknown; do not translate this identifier.
+msgid "ui.notification_journal_current_unknown"
+msgstr "the folder chosen in Settings"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_body; do not translate this identifier.
+msgid "ui.notification_journal_mismatch_body"
+msgstr "This suggestion was prepared for the journal in {target}. The open journal is in {current}."
+
+#. Stable TextMoney key: ui.notification_journal_same_name; do not translate this identifier.
+msgid "ui.notification_journal_same_name"
+msgstr "These are different folders with the same name."
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_help; do not translate this identifier.
+msgid "ui.notification_journal_mismatch_help"
+msgstr "To save it there, choose that folder. Or use the open journal instead. Accounts and categories it does not have are left empty for you to choose."
+
+#. Stable TextMoney key: ui.notification_journal_use_open; do not translate this identifier.
+msgid "ui.notification_journal_use_open"
+msgstr "Use open journal"
+
+#. Stable TextMoney key: ui.notification_journal_saving_title; do not translate this identifier.
+msgid "ui.notification_journal_saving_title"
+msgstr "Unresolved save in another journal"
+
+#. Stable TextMoney key: ui.notification_journal_saving_body; do not translate this identifier.
+msgid "ui.notification_journal_saving_body"
+msgstr "This save was started in the journal in {target}. Choose that folder to check whether the transaction was written."
+
+#. Stable TextMoney key: ui.notification_journal_mismatch; do not translate this identifier.
+msgid "ui.notification_journal_mismatch"
+msgstr "This notification belongs to another journal. Open it in the inbox to see which one."

@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.29\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-07 05:56+0200\n"
-"PO-Revision-Date: 2026-12-07 05:56+0200\n"
+"POT-Creation-Date: 2026-12-07 06:50+0200\n"
+"PO-Revision-Date: 2026-12-07 06:50+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3798,5 +3798,95 @@ msgid "ui.notification_stopped_app_removed"
 msgstr ""
 
 msgid "ui.notification_duplicate_source_stays"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_label; do not translate this
+#. identifier.
+msgid "ui.notification_journal_label"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_unassigned; do not translate
+#. this identifier.
+msgid "ui.notification_journal_unassigned"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_open_unnamed; do not translate
+#. this identifier.
+msgid "ui.notification_journal_open_unnamed"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_unknown; do not translate this
+#. identifier.
+msgid "ui.notification_journal_unknown"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_not_open; do not translate
+#. this identifier.
+msgid "ui.notification_journal_not_open"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this
+#. identifier.
+msgid "ui.notification_review_saves_to"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate
+#. this identifier.
+msgid "ui.notification_review_saves_to_open"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_title; do not
+#. translate this identifier.
+msgid "ui.notification_journal_mismatch_title"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_folder_named; do not translate
+#. this identifier.
+msgid "ui.notification_journal_folder_named"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_folder_unknown; do not
+#. translate this identifier.
+msgid "ui.notification_journal_folder_unknown"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_current_unknown; do not
+#. translate this identifier.
+msgid "ui.notification_journal_current_unknown"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_body; do not
+#. translate this identifier.
+msgid "ui.notification_journal_mismatch_body"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_same_name; do not translate
+#. this identifier.
+msgid "ui.notification_journal_same_name"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_help; do not
+#. translate this identifier.
+msgid "ui.notification_journal_mismatch_help"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_use_open; do not translate
+#. this identifier.
+msgid "ui.notification_journal_use_open"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_saving_title; do not translate
+#. this identifier.
+msgid "ui.notification_journal_saving_title"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_saving_body; do not translate
+#. this identifier.
+msgid "ui.notification_journal_saving_body"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_journal_mismatch; do not translate
+#. this identifier.
+msgid "ui.notification_journal_mismatch"
 msgstr ""
 

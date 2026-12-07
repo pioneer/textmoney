@@ -49,6 +49,7 @@ from app.ui.notification_feedback import (
     check_summary,
     empty_state,
 )
+from app.ui.notification_journal import open_identity, targets_elsewhere
 from app.ui.notification_old_history import NotificationOldHistory
 from app.ui.notification_rules import describe_draft_errors, describe_draft_fields
 from app.ui.operation_summary import EntityIcon, no_entity_icon
@@ -102,6 +103,7 @@ class NotificationInbox:
         today: Callable[[], date] = date.today,
         minimum_check_seconds: float = MINIMUM_CHECK_SECONDS,
         entity_icon: EntityIcon = no_entity_icon,
+        journal_label: Callable[[], str | None] = lambda: None,
     ) -> None:
         self.tr = translate
         self.minimum_check_seconds = minimum_check_seconds
@@ -109,6 +111,7 @@ class NotificationInbox:
         self.store = store
         self.page = page
         self.journal = journal
+        self.journal_label = journal_label
         self.on_review = on_review
         self.on_rules = on_rules
         self.on_recovery = on_recovery
@@ -346,6 +349,8 @@ class NotificationInbox:
             self.ai_ready(),
             apps_loaded=self.apps_loaded(),
             entity_icon=self.entity_icon,
+            journal_id=open_identity(journal),
+            journal_label=self.journal_label(),
         )
         rows = self._unprocessed(context) if self.tab == "unprocessed" else self._processed(context)
         controls = self._banners(has_items=bool(rows))
@@ -668,7 +673,7 @@ class NotificationInbox:
             self.tr,
             item,
             describe_draft_errors(self.tr, item.draft),
-            on_review=self._open_review,
+            on_review=self.open_review,
             on_discard=self._discard,
         ).open()
 
@@ -833,9 +838,10 @@ class NotificationInbox:
         self.on_operations()
 
     def _review(self, event: ft.Event) -> None:
-        self._open_review(event.control.data)
+        self.open_review(event.control.data)
 
-    def _open_review(self, item: QueueItem) -> None:
+    def open_review(self, item: QueueItem) -> None:
+        """Review a suggestion, first showing journal transactions it may repeat."""
         duplicates = self._duplicates(item)
         if duplicates:
             self._open_duplicate_sheet(item, duplicates)
@@ -844,7 +850,7 @@ class NotificationInbox:
 
     def _duplicates(self, item: QueueItem) -> tuple[DuplicateMatch, ...]:
         journal = self.journal()
-        if journal is None or not journal.ready:
+        if journal is None or not journal.ready or targets_elsewhere(item, open_identity(journal)):
             return ()
         return notification_duplicates(journal.ledger, item.draft)
 

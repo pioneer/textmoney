@@ -318,7 +318,6 @@ def test_sections_follow_triage_order_with_their_counts(tmp_path: Path) -> None:
         _record_uncertain(store, "maybe", now=111)
         _record(store, "noise", Evaluation("ignored", "Promotions"), now=112)
         unresolved = next(item for item in store.items(("pending",)) if item.key == "unresolved")
-        store.bind_journal(unresolved.id, "a" * 64)
         store.begin_import(unresolved.id, journal_id="a" * 64)
         inbox, _bridge, _review = _inbox(store)
         assert _sections(inbox) == [

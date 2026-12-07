@@ -742,6 +742,20 @@ def test_android_sibling_listing_rejects_invalid_bridge_data() -> None:
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(" Household ", "Household"), (None, None), ("", None), (7, None), ("two\nlines", None)],
+)
+def test_android_folder_name_is_asked_for_and_validated(
+    value: object, expected: str | None
+) -> None:
+    bridge = MagicMock()
+    bridge.call = AsyncMock(return_value={"ok": True, "value": value})
+    folder = AndroidFolder(bridge, "content://synthetic/tree/test")
+    assert asyncio.run(folder.display_name()) == expected
+    bridge.call.assert_awaited_once_with("name", uri=folder.uri, filename=folder.filename)
+
+
 def test_android_transport_roundtrip_and_permission_status() -> None:
     async def scenario() -> None:
         bridge = MagicMock()

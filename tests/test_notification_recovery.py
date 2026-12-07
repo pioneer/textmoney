@@ -36,7 +36,7 @@ def _recovery(path: Path) -> tuple[NotificationStore, NotificationRecovery, Magi
     journal.source = journal.storage.draft = "Reviewed"
     item = store.items(("pending",))[0]
     item = store.begin_review(item.id, item.review_snapshot, journal_id=journal_identity(journal))
-    store.begin_import(item.id, journal_id=item.journal_id or "", snapshot=item.review_snapshot)
+    store.begin_import(item.id, journal_id=journal_identity(journal), snapshot=item.review_snapshot)
     item = store.items(("saving",))[0]
     callback = MagicMock()
     page = MagicMock(spec=ft.Page)

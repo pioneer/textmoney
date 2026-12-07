@@ -21,6 +21,7 @@ from app.infrastructure.notification_store import (
     Evaluation,
     IncomingNotification,
     IntakeResult,
+    NotificationJournalMismatch,
     NotificationStore,
     NotificationStoreError,
     Outcome,
@@ -278,7 +279,7 @@ def preview_re_evaluation(
     """Preview the current winning rule without changing the saved item."""
     _check_previewable(store, item)
     if item.journal_id is not None and journal_id != item.journal_id:
-        raise NotificationStoreError("Draft targets another journal.")
+        raise NotificationJournalMismatch("Draft targets another journal.")
     return _preview(store, item, ledger, today=today, journal_id=journal_id)
 
 
@@ -445,8 +446,10 @@ async def resolve_reviewed_import(
     """Resolve an uncertain save only against the reviewed, unchanged journal."""
     if not journal.ready or not journal.storage.loaded or journal.storage.draft != journal.source:
         raise LedgerError("Reload a valid journal first.")
-    if item.status != "saving" or item.journal_id != journal_identity(journal):
-        raise NotificationStoreError("Unresolved import targets another journal.")
+    if item.status != "saving":
+        raise NotificationStoreError("There is no unresolved import for this notification.")
+    if item.journal_id != journal_identity(journal):
+        raise NotificationJournalMismatch("Unresolved import targets another journal.")
     if (
         len(source_hash) != 64
         or hashlib.sha256(journal.source.encode("utf-8")).hexdigest() != source_hash

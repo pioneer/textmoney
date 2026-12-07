@@ -173,6 +173,9 @@ class FinanceSafService extends FletService {
         'Persistent read/write grant missing. Select Folder again.',
       );
     }
+    if (method == 'name') {
+      return (await _util.stat(uri, true))?.name;
+    }
     final target = (args['filename'] as String?) ?? 'storage-test.beancount';
     if (target != 'storage-test.beancount' && target != 'textmoney.beancount') {
       throw StateError('Unsupported journal filename.');

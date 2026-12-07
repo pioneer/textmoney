@@ -3904,3 +3904,75 @@ msgstr "Інші зразки сповіщень із цього застосу�
 
 msgid "ui.notification_duplicate_source_stays"
 msgstr "Сповіщення в Android залишиться без змін."
+
+#. Stable TextMoney key: ui.notification_journal_label; do not translate this identifier.
+msgid "ui.notification_journal_label"
+msgstr "Журнал"
+
+#. Stable TextMoney key: ui.notification_journal_unassigned; do not translate this identifier.
+msgid "ui.notification_journal_unassigned"
+msgstr "буде обрано під час перевірки"
+
+#. Stable TextMoney key: ui.notification_journal_open_unnamed; do not translate this identifier.
+msgid "ui.notification_journal_open_unnamed"
+msgstr "відкритий зараз"
+
+#. Stable TextMoney key: ui.notification_journal_unknown; do not translate this identifier.
+msgid "ui.notification_journal_unknown"
+msgstr "з раніше обраної папки"
+
+#. Stable TextMoney key: ui.notification_journal_not_open; do not translate this identifier.
+msgid "ui.notification_journal_not_open"
+msgstr "{name} · зараз не відкритий"
+
+#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this identifier.
+msgid "ui.notification_review_saves_to"
+msgstr "Буде збережено в журнал {name}"
+
+#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate this identifier.
+msgid "ui.notification_review_saves_to_open"
+msgstr "Буде збережено у відкритий журнал"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_title; do not translate this identifier.
+msgid "ui.notification_journal_mismatch_title"
+msgstr "Пропозиція для іншого журналу"
+
+#. Stable TextMoney key: ui.notification_journal_folder_named; do not translate this identifier.
+msgid "ui.notification_journal_folder_named"
+msgstr "папці даних «{name}»"
+
+#. Stable TextMoney key: ui.notification_journal_folder_unknown; do not translate this identifier.
+msgid "ui.notification_journal_folder_unknown"
+msgstr "раніше обраній папці"
+
+#. Stable TextMoney key: ui.notification_journal_current_unknown; do not translate this identifier.
+msgid "ui.notification_journal_current_unknown"
+msgstr "папці, обраній у налаштуваннях"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_body; do not translate this identifier.
+msgid "ui.notification_journal_mismatch_body"
+msgstr "Цю пропозицію підготовлено для журналу в {target}. Відкритий журнал міститься в {current}."
+
+#. Stable TextMoney key: ui.notification_journal_same_name; do not translate this identifier.
+msgid "ui.notification_journal_same_name"
+msgstr "Це різні папки з однаковою назвою."
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_help; do not translate this identifier.
+msgid "ui.notification_journal_mismatch_help"
+msgstr "Щоб зберегти туди, оберіть ту папку. Або скористайтеся відкритим журналом. Рахунки й категорії, яких у ньому немає, залишаться порожніми, щоб ви їх обрали."
+
+#. Stable TextMoney key: ui.notification_journal_use_open; do not translate this identifier.
+msgid "ui.notification_journal_use_open"
+msgstr "Використати відкритий журнал"
+
+#. Stable TextMoney key: ui.notification_journal_saving_title; do not translate this identifier.
+msgid "ui.notification_journal_saving_title"
+msgstr "Незавершене збереження в іншому журналі"
+
+#. Stable TextMoney key: ui.notification_journal_saving_body; do not translate this identifier.
+msgid "ui.notification_journal_saving_body"
+msgstr "Це збереження розпочато в журналі в {target}. Оберіть ту папку, щоб перевірити, чи записано операцію."
+
+#. Stable TextMoney key: ui.notification_journal_mismatch; do not translate this identifier.
+msgid "ui.notification_journal_mismatch"
+msgstr "Це сповіщення належить до іншого журналу. Відкрийте його у списку сповіщень, щоб побачити, до якого."

@@ -253,6 +253,15 @@ by its payee. Suggested transactions in the notification import inbox read the
 same way. A still-unset category is named in the error colour; other values that
 are still missing use `—`.
 
+On Android, each suggestion in that inbox says which **Journal** it is for, by the
+name of its data folder, and its review says where **Save** will write. A
+suggestion made before any folder was chosen is for whichever journal you save it
+to. A red **not the open journal** line means another folder is selected now.
+**Review** then offers **Choose data folder**, to switch back to the named folder,
+or **Use open journal**, to save it here instead; accounts and categories this
+journal does not have are left for you to choose. An unfinished save can only be
+checked in the folder where it was started.
+
 Home also previews the current month's budgets below balances in the wide left
 column, or after recent activity in a single column. The heading arrows open
 the full screens. See [Home budget preview](budgets.md#home-budget-preview) for

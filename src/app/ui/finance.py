@@ -3918,11 +3918,25 @@ class FinanceView(ft.Row):
             self._refresh_labels()
             self.page.update()
         if not enabled:
+            self._offer_captured_deletion()
             return
         if self.notification_settings is None:
             await self._initialize_notifications()
         elif self.current_screen == "settings":
             await self.notification_settings.load()
+
+    def _offer_captured_deletion(self) -> None:
+        """Nothing is pruned while imports are off, so say what stays on the device."""
+        store, panel = self.notification_store, self.notification_settings
+        if store is None or panel is None:
+            return
+        try:
+            captured = store.captured_data()
+        except sqlite3.Error:
+            logger.exception("Captured notification data could not be counted")
+            self._error(NotificationStoreError("Notification storage is unavailable."), notify=True)
+            return
+        panel.offer_deletion("imports", captured)
 
     async def _initialize_notifications(self) -> None:
         if (

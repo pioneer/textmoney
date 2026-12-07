@@ -182,6 +182,19 @@ copy notification content into logs or notes:
     reason lines and the **Posted again** row wrap without overflow. The row and
     **Apply rules** show a ripple inside their bounds, and scrolling from the row
     opens nothing.
+17. With notification access revoked, tap **Enable manual checking**: the
+    explanation appears before Android's screen. Cancel changes nothing.
+    **Continue** opens Android's screen; grant access and go back: the same
+    settings section shows it connected with manual checking enabled. Repeat from
+    **Open Android settings**, and open **About notification access**.
+18. With synthetic suggestions and unmatched samples captured, use **Turn off**,
+    the Settings switch and deselecting an app in turn. Each says what is kept.
+    **Keep** leaves it; **Delete captured data** asks again before removing it.
+    Deselecting removes only that app's data, and its dialog appears above the app
+    picker.
+19. **Skip** and **Accept** leave the notification in Android, and their dialog or
+    Undo message says so. At 360 dp in light and dark themes, in English,
+    Ukrainian and Russian, the new dialogs and messages are not truncated.
 
 Record each run below: date, device model, Android version, the numbered checks that
 passed, and any that failed or could not be run, with the limitation. Android

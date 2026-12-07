@@ -65,6 +65,18 @@ class NotificationCapacityError(NotificationStoreError):
 
 
 @dataclass(frozen=True)
+class CapturedData:
+    """How many records still hold notification text or a draft."""
+
+    drafts: int = 0
+    samples: int = 0
+    saving: int = 0
+
+    def __bool__(self) -> bool:
+        return bool(self.drafts or self.samples or self.saving)
+
+
+@dataclass(frozen=True)
 class IncomingNotification:
     app_id: str
     key: str
@@ -1402,14 +1414,37 @@ class NotificationStore:
             if updated != 1:
                 raise NotificationStoreError("Notification is unavailable.")
 
-    def clear_captured(self) -> None:
+    def captured_data(self, app_id: str | None = None) -> CapturedData:
+        """What deleting captured data would remove, for one app or for all of them."""
+        counts = {
+            row["status"]: row["total"]
+            for row in self._db.execute(
+                """
+                SELECT status, COUNT(*) AS total FROM notification_items
+                WHERE (title IS NOT NULL OR body IS NOT NULL OR draft IS NOT NULL)
+                    AND (?1 IS NULL OR app_id = ?1)
+                GROUP BY status
+                """,
+                (app_id,),
+            )
+        }
+        return CapturedData(
+            drafts=counts.get("pending", 0),
+            samples=sum(counts.get(status, 0) for status in ("ignored", "unmatched", "uncertain")),
+            saving=counts.get("saving", 0),
+        )
+
+    def clear_captured(self, app_id: str | None = None) -> None:
+        """Erase text and drafts, keeping the records that suppress duplicates."""
         with self._transaction():
             self._db.execute(
                 """
                 UPDATE notification_items
                 SET status = CASE WHEN status = 'pending' THEN 'cleared' ELSE status END,
                     title = NULL, body = NULL, draft = NULL, editing = 0
-                """
+                WHERE ?1 IS NULL OR app_id = ?1
+                """,
+                (app_id,),
             )
             self._retire_textless_samples()
 

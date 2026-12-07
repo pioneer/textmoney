@@ -3057,13 +3057,13 @@ msgid "ui.notification_settings_delete_help"
 msgstr "Буде видалено лише правило. Наявні чернетки транзакцій і сповіщення інших програм не зміняться."
 
 msgid "ui.notification_settings_clear"
-msgstr "Очистити збережений вміст"
+msgstr "Видалити збережені дані"
 
 msgid "ui.notification_settings_clear_title"
-msgstr "Очистити збережений вміст?"
+msgstr "Видалити збережені дані?"
 
 msgid "ui.notification_settings_clear_help"
-msgstr "Видалити чернетки та збережені зразки сповіщень із TextMoney, зберігши історію запобігання дублікатам. Вихідні сповіщення не зміняться."
+msgstr "Видалити з TextMoney увесь збережений текст сповіщень і запропоновані операції. Цю дію не можна скасувати. Правила, вибрані застосунки та історія запобігання дублікатам збережуться. Сповіщення Android і ваш журнал не зміняться."
 
 msgid "ui.notification_settings_reset"
 msgstr "Скинути історію імпорту"
@@ -3304,7 +3304,7 @@ msgid "ui.notification_discard_no_amount"
 msgstr "У журнал нічого не буде додано."
 
 msgid "ui.notification_discard_erase"
-msgstr "Збережений текст сповіщення та чернетку буде видалено. Цю дію не можна скасувати."
+msgstr "TextMoney видалить свою копію тексту сповіщення та чернетку. Сповіщення в Android залишиться без змін. Цю дію не можна скасувати."
 
 msgid "ui.notification_discard_confirm"
 msgstr "Позначити без збереження"
@@ -3688,10 +3688,10 @@ msgid "ui.notification_inbox_ai_short"
 msgstr "Правило за допомогою ШІ"
 
 msgid "ui.notification_inbox_accepted"
-msgstr "Прийнято · перенесено в оброблені"
+msgstr "Прийнято · перенесено в оброблені. Сповіщення в Android не змінено."
 
 msgid "ui.notification_inbox_skipped"
-msgstr "Пропущено · перенесено в оброблені"
+msgstr "Пропущено · перенесено в оброблені. Сповіщення в Android не змінено."
 
 msgid "ui.notification_inbox_undo"
 msgstr "Скасувати"
@@ -3732,9 +3732,9 @@ msgstr "Нових сповіщень немає."
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_inbox_accepted_count"
 msgid_plural "ui.notification_inbox_accepted_count.plural"
-msgstr[0] "Прийнято {count} сповіщення"
-msgstr[1] "Прийнято {count} сповіщення"
-msgstr[2] "Прийнято {count} сповіщень"
+msgstr[0] "Прийнято {count} сповіщення. Сповіщення в Android не змінено."
+msgstr[1] "Прийнято {count} сповіщення. Сповіщення в Android не змінено."
+msgstr[2] "Прийнято {count} сповіщень. Сповіщення в Android не змінено."
 
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_inbox_new_count"
@@ -3838,3 +3838,69 @@ msgid_plural "ui.notification_apply_journal_matches.plural"
 msgstr[0] "У вашому журналі є {count} операція з цією датою та сумою."
 msgstr[1] "У вашому журналі є {count} операції з цією датою та сумою."
 msgstr[2] "У вашому журналі є {count} операцій із цією датою та сумою."
+
+msgid "ui.notification_close"
+msgstr "Закрити"
+
+msgid "ui.notification_access_about"
+msgstr "Про доступ до сповіщень"
+
+msgid "ui.notification_access_continue"
+msgstr "Продовжити"
+
+msgid "ui.notification_access_scope"
+msgstr "Доступ до сповіщень Android дає TextMoney змогу бачити сповіщення всіх застосунків. Вибір застосунків у TextMoney обмежує лише те, що він обробляє та зберігає, а не те, що дозволяє Android."
+
+msgid "ui.notification_access_kept"
+msgstr "Для вибраних вами застосунків TextMoney обмежений час зберігає на цьому пристрої текст сповіщень і запропоновані операції."
+
+msgid "ui.notification_access_history"
+msgstr "Сповіщення, які ви закрили раніше, відновити неможливо."
+
+msgid "ui.notification_access_untouched"
+msgstr "TextMoney ніколи не закриває й не змінює сповіщення інших застосунків."
+
+msgid "ui.notification_captured_drafts"
+msgstr "Запропоновані операції: {count}"
+
+msgid "ui.notification_captured_samples"
+msgstr "Інші зразки сповіщень: {count}"
+
+msgid "ui.notification_captured_saving"
+msgstr "Незавершені збереження: {count}"
+
+msgid "ui.notification_captured_keep"
+msgstr "Залишити"
+
+msgid "ui.notification_captured_untouched"
+msgstr "Сповіщення Android і ваш журнал не змінюються."
+
+msgid "ui.notification_captured_delete_app_help"
+msgstr "Видалити текст сповіщень і запропоновані операції, збережені із застосунку {name}. Цю дію не можна скасувати. Правила та історія запобігання дублікатам збережуться. Сповіщення Android і ваш журнал не зміняться."
+
+msgid "ui.notification_captured_delete_failed"
+msgstr "Не вдалося видалити збережені дані. Спробуйте ще раз."
+
+msgid "ui.notification_stopped_monitoring_title"
+msgstr "Моніторинг вимкнено"
+
+msgid "ui.notification_stopped_monitoring_kept"
+msgstr "Якщо не видалити ці дані зараз, текст запропонованих операцій і незавершених збережень зберігається до 30 днів, а інших зразків — до 7 днів."
+
+msgid "ui.notification_stopped_imports_title"
+msgstr "Імпорт зі сповіщень вимкнено"
+
+msgid "ui.notification_stopped_imports_kept"
+msgstr "Якщо не видалити ці дані зараз, вони залишаться на пристрої: поки імпорт вимкнено, нічого не видаляється. Звичайні строки зберігання знову діятимуть після ввімкнення."
+
+msgid "ui.notification_stopped_app_title"
+msgstr "Застосунок {name} більше не відстежується"
+
+msgid "ui.notification_stopped_app_kept"
+msgstr "Якщо не видалити ці дані зараз, текст запропонованих операцій і незавершених збережень із цього застосунку зберігається до 30 днів."
+
+msgid "ui.notification_stopped_app_removed"
+msgstr "Інші зразки сповіщень із цього застосунку видалено."
+
+msgid "ui.notification_duplicate_source_stays"
+msgstr "Сповіщення в Android залишиться без змін."

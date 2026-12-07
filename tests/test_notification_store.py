@@ -10,6 +10,7 @@ from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Val
 from app.infrastructure.notification_rule_codec import RuleCodecError, decode_rule, encode_rule
 from app.infrastructure.notification_store import (
     DAY,
+    CapturedData,
     Evaluation,
     IncomingNotification,
     NotificationCapacityError,
@@ -1356,3 +1357,31 @@ def test_store_from_before_reposts_migrates_and_keeps_possible_duplicates(
     finally:
         store.close()
     NotificationStore(path).close()
+
+
+def test_captured_data_is_counted_and_deleted_per_app(store: NotificationStore) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    store.set_app_selected("other.app", True)
+    assert not store.captured_data()
+    assert intake(store, incoming("saving")) == "recorded"
+    saving = store.items(("pending",))[0]
+    store.bind_journal(saving.id, JOURNAL)
+    store.begin_import(saving.id, journal_id=JOURNAL)
+    assert intake(store, incoming("draft")) == "recorded"
+    store.intake(
+        incoming("sample"), now=NOW, source="manual", evaluate=lambda _: Evaluation("unmatched")
+    )
+    assert intake(store, incoming("kept", app="other.app")) == "recorded"
+
+    assert store.captured_data("bank.app") == CapturedData(drafts=1, samples=1, saving=1)
+    assert store.captured_data() == CapturedData(drafts=2, samples=1, saving=1)
+
+    store.clear_captured("bank.app")
+
+    assert not store.captured_data("bank.app")
+    assert store.captured_data() == CapturedData(drafts=1)
+    assert store.count(("cleared",)) == 2
+    assert store.count(("saving",)) == 1
+    # The records remain, so the same notifications are not suggested again.
+    assert intake(store, incoming("draft")) == "duplicate"

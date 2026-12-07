@@ -3058,13 +3058,13 @@ msgid "ui.notification_settings_delete_help"
 msgstr "Будет удалено только правило. Существующие черновики транзакций и уведомления других приложений не изменятся."
 
 msgid "ui.notification_settings_clear"
-msgstr "Очистить сохранённое содержимое"
+msgstr "Удалить сохранённые данные"
 
 msgid "ui.notification_settings_clear_title"
-msgstr "Очистить сохранённое содержимое?"
+msgstr "Удалить сохранённые данные?"
 
 msgid "ui.notification_settings_clear_help"
-msgstr "Удалить черновики и сохранённые примеры уведомлений из TextMoney, сохранив историю предотвращения дубликатов. Исходные уведомления не изменятся."
+msgstr "Удалить из TextMoney весь сохранённый текст уведомлений и предложенные операции. Это действие нельзя отменить. Правила, выбранные приложения и история предотвращения дубликатов сохранятся. Уведомления Android и ваш журнал не изменятся."
 
 msgid "ui.notification_settings_reset"
 msgstr "Сбросить историю импорта"
@@ -3305,7 +3305,7 @@ msgid "ui.notification_discard_no_amount"
 msgstr "В журнал ничего не будет добавлено."
 
 msgid "ui.notification_discard_erase"
-msgstr "Сохранённый текст уведомления и черновик будут удалены. Это действие нельзя отменить."
+msgstr "TextMoney удалит свою копию текста уведомления и черновик. Уведомление в Android останется без изменений. Это действие нельзя отменить."
 
 msgid "ui.notification_discard_confirm"
 msgstr "Отметить без сохранения"
@@ -3689,10 +3689,10 @@ msgid "ui.notification_inbox_ai_short"
 msgstr "Правило с помощью ИИ"
 
 msgid "ui.notification_inbox_accepted"
-msgstr "Принято · перенесено в обработанные"
+msgstr "Принято · перенесено в обработанные. Уведомление в Android не изменено."
 
 msgid "ui.notification_inbox_skipped"
-msgstr "Пропущено · перенесено в обработанные"
+msgstr "Пропущено · перенесено в обработанные. Уведомление в Android не изменено."
 
 msgid "ui.notification_inbox_undo"
 msgstr "Отменить"
@@ -3733,9 +3733,9 @@ msgstr "Новых уведомлений нет."
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_inbox_accepted_count"
 msgid_plural "ui.notification_inbox_accepted_count.plural"
-msgstr[0] "Принято {count} уведомление"
-msgstr[1] "Принято {count} уведомления"
-msgstr[2] "Принято {count} уведомлений"
+msgstr[0] "Принято {count} уведомление. Уведомления в Android не изменены."
+msgstr[1] "Принято {count} уведомления. Уведомления в Android не изменены."
+msgstr[2] "Принято {count} уведомлений. Уведомления в Android не изменены."
 
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_inbox_new_count"
@@ -3839,3 +3839,69 @@ msgid_plural "ui.notification_apply_journal_matches.plural"
 msgstr[0] "В вашем журнале есть {count} операция с этой датой и суммой."
 msgstr[1] "В вашем журнале есть {count} операции с этой датой и суммой."
 msgstr[2] "В вашем журнале есть {count} операций с этой датой и суммой."
+
+msgid "ui.notification_close"
+msgstr "Закрыть"
+
+msgid "ui.notification_access_about"
+msgstr "О доступе к уведомлениям"
+
+msgid "ui.notification_access_continue"
+msgstr "Продолжить"
+
+msgid "ui.notification_access_scope"
+msgstr "Доступ к уведомлениям Android позволяет TextMoney видеть уведомления всех приложений. Выбор приложений в TextMoney ограничивает только то, что оно обрабатывает и хранит, но не то, что разрешает Android."
+
+msgid "ui.notification_access_kept"
+msgstr "Для выбранных вами приложений TextMoney ограниченное время хранит на этом устройстве текст уведомлений и предложенные операции."
+
+msgid "ui.notification_access_history"
+msgstr "Уведомления, которые вы закрыли раньше, восстановить нельзя."
+
+msgid "ui.notification_access_untouched"
+msgstr "TextMoney никогда не закрывает и не изменяет уведомления других приложений."
+
+msgid "ui.notification_captured_drafts"
+msgstr "Предложенные операции: {count}"
+
+msgid "ui.notification_captured_samples"
+msgstr "Другие примеры уведомлений: {count}"
+
+msgid "ui.notification_captured_saving"
+msgstr "Незавершённые сохранения: {count}"
+
+msgid "ui.notification_captured_keep"
+msgstr "Оставить"
+
+msgid "ui.notification_captured_untouched"
+msgstr "Уведомления Android и ваш журнал не изменяются."
+
+msgid "ui.notification_captured_delete_app_help"
+msgstr "Удалить текст уведомлений и предложенные операции, сохранённые из приложения {name}. Это действие нельзя отменить. Правила и история предотвращения дубликатов сохранятся. Уведомления Android и ваш журнал не изменятся."
+
+msgid "ui.notification_captured_delete_failed"
+msgstr "Не удалось удалить сохранённые данные. Повторите попытку."
+
+msgid "ui.notification_stopped_monitoring_title"
+msgstr "Мониторинг выключен"
+
+msgid "ui.notification_stopped_monitoring_kept"
+msgstr "Если не удалить эти данные сейчас, текст предложенных операций и незавершённых сохранений хранится до 30 дней, а других примеров — до 7 дней."
+
+msgid "ui.notification_stopped_imports_title"
+msgstr "Импорт из уведомлений выключен"
+
+msgid "ui.notification_stopped_imports_kept"
+msgstr "Если не удалить эти данные сейчас, они останутся на устройстве: пока импорт выключен, ничего не удаляется. Обычные сроки хранения снова начнут действовать после включения."
+
+msgid "ui.notification_stopped_app_title"
+msgstr "Приложение {name} больше не отслеживается"
+
+msgid "ui.notification_stopped_app_kept"
+msgstr "Если не удалить эти данные сейчас, текст предложенных операций и незавершённых сохранений из этого приложения хранится до 30 дней."
+
+msgid "ui.notification_stopped_app_removed"
+msgstr "Другие примеры уведомлений из этого приложения удалены."
+
+msgid "ui.notification_duplicate_source_stays"
+msgstr "Уведомление в Android останется без изменений."

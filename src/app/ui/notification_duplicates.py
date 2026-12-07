@@ -117,6 +117,7 @@ class NotificationDuplicateSheet:
         controls.extend(
             [
                 self.status,
+                ft.Text(self.tr("notification_duplicate_source_stays")),
                 ft.Button(
                     self.tr("notification_duplicate_mark_entered"),
                     on_click=self._mark_entered,

@@ -512,9 +512,7 @@ def test_rule_editor_reports_storage_failure_without_opening(
         store.close()
 
 
-def test_history_clearing_and_reset_require_explicit_confirmation(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_history_clearing_and_reset_require_explicit_confirmation(tmp_path: Path) -> None:
     store = NotificationStore(tmp_path / "notifications.sqlite")
     try:
         store.set_mode("manual")
@@ -527,19 +525,301 @@ def test_history_clearing_and_reset_require_explicit_confirmation(
         store.intake(item, now=101, source="manual", evaluate=evaluate)
         panel, _bridge = _panel(store)
         panel.now = lambda: 200
-        shown = MagicMock()
-        monkeypatch.setattr(notification_settings, "show_dialog", shown)
         panel._confirm_clear(MagicMock())
         assert store.count(("pending",)) == 1
-        dialog = shown.call_args.args[1]
-        assert isinstance(dialog.actions[-1], ft.TextButton)
-        asyncio.run(click_async(dialog.actions[-1]))
+        click(cast(ft.TextButton, _dialog(panel).actions[-1]))
         assert store.count(("pending",)) == 0
         assert store.intake(item, now=102, source="manual", evaluate=evaluate) == "duplicate"
         panel._confirm_reset(MagicMock())
-        dialog = shown.call_args.args[1]
+        dialog = _dialog(panel)
         assert isinstance(dialog.actions[-1], ft.TextButton)
         asyncio.run(click_async(dialog.actions[-1]))
         assert store.intake(item, now=201, source="manual", evaluate=evaluate) == "too_old"
     finally:
         store.close()
+
+
+def _dialog(panel: NotificationSettingsPanel) -> ft.AlertDialog:
+    return cast(MagicMock, panel.page).show_dialog.call_args.args[0]
+
+
+def _shown(panel: NotificationSettingsPanel) -> int:
+    return cast(MagicMock, panel.page).show_dialog.call_count
+
+
+def _lines(dialog: ft.AlertDialog) -> list[str]:
+    assert isinstance(dialog.content, ft.Column)
+    return [cast(str, line.value) for line in dialog.content.controls if isinstance(line, ft.Text)]
+
+
+def _labels(dialog: ft.AlertDialog) -> list[object]:
+    return [cast(ft.TextButton, action).content for action in dialog.actions]
+
+
+def _press(dialog: ft.AlertDialog, index: int) -> None:
+    click(cast(ft.TextButton, dialog.actions[index]))
+
+
+def _press_async(dialog: ft.AlertDialog, index: int) -> None:
+    asyncio.run(click_async(cast(ft.TextButton, dialog.actions[index])))
+
+
+def _capture(
+    store: NotificationStore, app_id: str, key: str, outcome: Literal["pending", "unmatched"]
+) -> None:
+    store.set_mode("manual")
+    store.set_app_selected(app_id, True)
+    store.intake(
+        IncomingNotification(app_id, key, 100, "v1", "Bank", "Paid"),
+        now=101,
+        source="manual",
+        evaluate=lambda _: Evaluation(
+            outcome, draft={"amount": "5"} if outcome == "pending" else None
+        ),
+    )
+
+
+_EXPLANATION = [f"notification_access_{part}" for part in ("scope", "kept", "history", "untouched")]
+
+
+@pytest.mark.parametrize("button", ["enable", "access_button"])
+@pytest.mark.parametrize("status", [NotificationAccess(False, False), None])
+def test_android_permission_screen_opens_only_after_the_explanation(
+    tmp_path: Path, button: str, status: NotificationAccess | None
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        panel, bridge = _panel(store)
+        panel.access = status
+        panel.render()
+
+        asyncio.run(click_async(getattr(panel, button)))
+        dialog = _dialog(panel)
+        assert dialog.title == "notification_access_about"
+        assert _lines(dialog) == _EXPLANATION
+        assert _labels(dialog) == ["crud_cancel", "notification_access_continue"]
+        _press(dialog, 0)
+        assert store.mode() == "off"
+        bridge.enable.assert_not_awaited()
+        bridge.open_settings.assert_not_awaited()
+
+        asyncio.run(click_async(getattr(panel, button)))
+        bridge.open_settings.assert_not_awaited()
+        dialog = _dialog(panel)
+        _press_async(dialog, 1)
+        _press_async(dialog, 1)
+        bridge.enable.assert_awaited_once_with()
+        bridge.open_settings.assert_awaited_once_with()
+        mode = "manual" if button == "enable" else "off"
+        assert store.mode() == mode
+
+        # Resuming the app reads the status again into the same setup state.
+        bridge.status.return_value = NotificationAccess(True, True)
+        asyncio.run(panel.load())
+        assert panel.permission.value == "notification_settings_connected"
+        assert store.mode() == mode
+        bridge.active.assert_not_awaited()
+
+
+def test_granted_access_needs_no_explanation(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        panel, bridge = _panel(store)
+        asyncio.run(panel.load())
+        asyncio.run(click_async(panel.enable))
+        assert store.mode() == "manual"
+        bridge.open_settings.assert_not_awaited()
+
+        panel.access = NotificationAccess(True, False)
+        asyncio.run(click_async(panel.access_button))
+        bridge.open_settings.assert_awaited_once_with()
+        assert _shown(panel) == 0
+
+
+def test_explanation_can_be_reread_and_waits_for_a_running_status_read(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        panel, bridge = _panel(store)
+        click(panel.about_access)
+        dialog = _dialog(panel)
+        assert _lines(dialog) == _EXPLANATION
+        assert _labels(dialog) == ["notification_close"]
+        _press(dialog, 0)
+        cast(MagicMock, panel.page).pop_dialog.assert_called_once_with()
+        bridge.open_settings.assert_not_awaited()
+
+        asyncio.run(click_async(panel.enable))
+        dialog = _dialog(panel)
+        panel.busy = True
+        _press_async(dialog, 1)
+        # Still open: the tap is neither lost behind a closed dialog nor acted on.
+        cast(MagicMock, panel.page).pop_dialog.assert_called_once_with()
+        panel.busy = False
+        _press_async(dialog, 1)
+        bridge.open_settings.assert_awaited_once_with()
+
+
+def test_failure_to_open_android_settings_is_reported(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        panel, bridge = _panel(store)
+        bridge.open_settings = AsyncMock(side_effect=NotificationBridgeError("settings_failed"))
+        asyncio.run(click_async(panel.access_button))
+        _press_async(_dialog(panel), 1)
+        assert panel.status.value == "notification_settings_bridge_error"
+        assert "settings_failed" in caplog.text
+
+
+@pytest.mark.parametrize("listener_fails", [False, True])
+def test_turning_off_explains_what_is_kept_and_deletes_only_after_confirmation(
+    tmp_path: Path, listener_fails: bool
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _capture(store, "bank.app", "draft", "pending")
+        _capture(store, "other.app", "sample", "unmatched")
+        panel, bridge = _panel(store)
+        if listener_fails:
+            bridge.disable = AsyncMock(side_effect=NotificationBridgeError("listener_failed"))
+
+        asyncio.run(click_async(panel.disable))
+        offer = _dialog(panel)
+        assert store.mode() == "off"
+        assert offer.title == "notification_stopped_monitoring_title"
+        assert _lines(offer) == [
+            "notification_captured_drafts",
+            "notification_captured_samples",
+            "notification_stopped_monitoring_kept",
+            "notification_captured_untouched",
+        ]
+        assert _labels(offer) == ["notification_captured_keep", "notification_settings_clear"]
+        _press(offer, 0)
+        assert _shown(panel) == 1
+        assert store.captured_data().drafts == 1 and store.captured_data().samples == 1
+
+        store.set_mode("manual")
+        asyncio.run(click_async(panel.disable))
+        _press(_dialog(panel), 1)
+        confirmation = _dialog(panel)
+        assert _lines(confirmation)[0] == "notification_settings_clear_help"
+        assert store.captured_data()
+        _press(confirmation, 0)
+        assert store.captured_data().drafts == 1
+
+        panel._confirm_clear(MagicMock())
+        _press(_dialog(panel), 1)
+        assert not store.captured_data()
+        assert store.selected_apps() == ("bank.app", "other.app")
+
+
+def test_turning_off_with_nothing_captured_asks_nothing(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        panel, _bridge = _panel(store)
+        asyncio.run(click_async(panel.disable))
+        assert store.mode() == "off"
+        assert _shown(panel) == 0
+
+
+def test_turning_off_reports_data_that_cannot_be_counted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        panel, _bridge = _panel(store)
+        monkeypatch.setattr(
+            store, "captured_data", MagicMock(side_effect=sqlite3.OperationalError("failed"))
+        )
+        asyncio.run(click_async(panel.disable))
+        assert panel.status.value == "notification_settings_store_error"
+        assert "could not be counted" in caplog.text
+        assert _shown(panel) == 0
+
+
+def test_deselecting_an_app_offers_to_delete_only_its_captured_data(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _capture(store, "bank.app", "draft", "pending")
+        _capture(store, "bank.app", "sample", "unmatched")
+        _capture(store, "other.app", "kept", "pending")
+        panel, _bridge = _panel(store)
+        asyncio.run(panel.load())
+        click(panel.choose_apps)
+
+        _toggle_app(panel, "bank.app", False)
+        offer = _dialog(panel)
+        assert offer.title == "notification_stopped_app_title"
+        assert _lines(offer) == [
+            "notification_captured_drafts",
+            "notification_stopped_app_kept",
+            "notification_stopped_app_removed",
+            "notification_captured_untouched",
+        ]
+        _press(offer, 1)
+        confirmation = _dialog(panel)
+        assert _lines(confirmation)[0] == "notification_captured_delete_app_help"
+        assert store.captured_data("bank.app").drafts == 1
+        _press(confirmation, 1)
+
+        assert not store.captured_data("bank.app")
+        assert store.captured_data("other.app").drafts == 1
+        assert store.selected_apps() == ("other.app",)
+
+
+def test_deselecting_names_the_app_and_stays_quiet_without_captured_data(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _capture(store, "bank.app", "sample", "unmatched")
+        store.set_app_selected("other.app", True)
+        panel, _bridge = _panel(store)
+        panel.tr = lambda key, **values: f"{key} {values.get('name', '')}".strip()
+        asyncio.run(panel.load())
+        click(panel.choose_apps)
+        opened = _shown(panel)
+
+        _toggle_app(panel, "other.app", False)
+        assert _shown(panel) == opened
+
+        _toggle_app(panel, "bank.app", False)
+        notice = _dialog(panel)
+        assert notice.title == "notification_stopped_app_title Bank"
+        # Its samples are gone already, so there is nothing left to delete.
+        assert _labels(notice) == ["notification_close"]
+        assert _lines(notice) == [
+            "notification_stopped_app_removed",
+            "notification_captured_untouched",
+        ]
+
+
+def test_refused_deselection_offers_no_deletion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _capture(store, "bank.app", "draft", "pending")
+        panel, _bridge = _panel(store)
+        asyncio.run(panel.load())
+        click(panel.choose_apps)
+        opened = _shown(panel)
+        monkeypatch.setattr(
+            store,
+            "set_app_selected",
+            MagicMock(side_effect=sqlite3.OperationalError("storage unavailable")),
+        )
+        _toggle_app(panel, "bank.app", False)
+        assert _shown(panel) == opened
+        assert panel.app_status.value == "notification_settings_store_error"
+
+
+def test_failed_deletion_keeps_the_data_and_says_so(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _capture(store, "bank.app", "draft", "pending")
+        panel, _bridge = _panel(store)
+        panel._confirm_clear(MagicMock())
+        dialog = _dialog(panel)
+        monkeypatch.setattr(
+            store,
+            "clear_captured",
+            MagicMock(side_effect=sqlite3.OperationalError("storage unavailable")),
+        )
+        _press(dialog, 1)
+        assert _lines(dialog)[-1] == "notification_captured_delete_failed"
+        cast(MagicMock, panel.page).pop_dialog.assert_not_called()
+        assert store.captured_data().drafts == 1
+        assert "deletion storage failed" in caplog.text

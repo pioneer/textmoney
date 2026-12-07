@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.29\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-07 04:31+0200\n"
-"PO-Revision-Date: 2026-12-07 04:31+0200\n"
+"POT-Creation-Date: 2026-12-07 05:56+0200\n"
+"PO-Revision-Date: 2026-12-07 05:56+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3733,4 +3733,70 @@ msgid "ui.notification_apply_journal_matches"
 msgid_plural "ui.notification_apply_journal_matches.plural"
 msgstr[0] ""
 msgstr[1] ""
+
+msgid "ui.notification_close"
+msgstr ""
+
+msgid "ui.notification_access_about"
+msgstr ""
+
+msgid "ui.notification_access_continue"
+msgstr ""
+
+msgid "ui.notification_access_scope"
+msgstr ""
+
+msgid "ui.notification_access_kept"
+msgstr ""
+
+msgid "ui.notification_access_history"
+msgstr ""
+
+msgid "ui.notification_access_untouched"
+msgstr ""
+
+msgid "ui.notification_captured_drafts"
+msgstr ""
+
+msgid "ui.notification_captured_samples"
+msgstr ""
+
+msgid "ui.notification_captured_saving"
+msgstr ""
+
+msgid "ui.notification_captured_keep"
+msgstr ""
+
+msgid "ui.notification_captured_untouched"
+msgstr ""
+
+msgid "ui.notification_captured_delete_app_help"
+msgstr ""
+
+msgid "ui.notification_captured_delete_failed"
+msgstr ""
+
+msgid "ui.notification_stopped_monitoring_title"
+msgstr ""
+
+msgid "ui.notification_stopped_monitoring_kept"
+msgstr ""
+
+msgid "ui.notification_stopped_imports_title"
+msgstr ""
+
+msgid "ui.notification_stopped_imports_kept"
+msgstr ""
+
+msgid "ui.notification_stopped_app_title"
+msgstr ""
+
+msgid "ui.notification_stopped_app_kept"
+msgstr ""
+
+msgid "ui.notification_stopped_app_removed"
+msgstr ""
+
+msgid "ui.notification_duplicate_source_stays"
+msgstr ""
 

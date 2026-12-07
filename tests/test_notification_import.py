@@ -148,6 +148,62 @@ def test_experimental_notification_import_is_an_opt_in(
     asyncio.run(scenario())
 
 
+@pytest.mark.parametrize("failing_count", [False, True])
+def test_switching_imports_off_offers_to_delete_captured_data(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failing_count: bool
+) -> None:
+    page = MagicMock(spec=ft.Page)
+    page.platform, page.web, page.width = ft.PagePlatform.ANDROID, False, 390
+    page._dialogs = MagicMock(controls=[])
+    monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+    monkeypatch.setattr(finance_ui.time, "time", lambda: 101)
+    native = MagicMock()
+    native.call = AsyncMock(return_value={"ok": True, "value": str(tmp_path)})
+    monkeypatch.setattr(finance_ui, "NotificationBridge", lambda: native)
+    view = FinanceView()
+    view.notification_supported = True
+    view.notification_opted_in = True
+    view.preferences = MagicMock(spec=DesktopPreferences)
+    view.preferences.set = AsyncMock(return_value=True)
+    asyncio.run(view._initialize_notifications())
+    store = view.notification_store
+    assert store is not None
+    try:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        store.intake(
+            IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation("pending", draft={"amount": "5"}),
+        )
+        failure = MagicMock()
+        if failing_count:
+            monkeypatch.setattr(view, "_error", failure)
+            monkeypatch.setattr(
+                store, "captured_data", MagicMock(side_effect=sqlite3.OperationalError("failed"))
+            )
+        page.show_dialog.reset_mock()
+
+        view.notification_toggle.value = False
+        asyncio.run(view._notification_opt_in_changed(MagicMock(control=view.notification_toggle)))
+
+        assert not view.notification_opted_in
+        if failing_count:
+            assert isinstance(failure.call_args.args[0], NotificationStoreError)
+            page.show_dialog.assert_not_called()
+            return
+        offer = page.show_dialog.call_args.args[0]
+        assert offer.title == view.tr("notification_stopped_imports_title")
+        click(offer.actions[-1])
+        confirmation = page.show_dialog.call_args.args[0]
+        assert store.captured_data().drafts == 1
+        click(confirmation.actions[-1])
+        assert not store.captured_data()
+    finally:
+        store.close()
+
+
 @pytest.mark.parametrize("failure", [False, OSError("preference unavailable")])
 def test_experimental_switch_preserves_previous_visibility_on_save_failure(
     monkeypatch: pytest.MonkeyPatch, failure: bool | OSError

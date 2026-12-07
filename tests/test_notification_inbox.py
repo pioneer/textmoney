@@ -486,7 +486,9 @@ def test_accept_all_holds_the_batch_behind_one_undo_and_writes_each_item(
             "notification_inbox_status_unmatched"
         ]
         assert len(_snackbars(inbox)) == 1
-        assert _message(_snackbars(inbox)[0]) == "3 notifications accepted"
+        assert _message(_snackbars(inbox)[0]) == (
+            "3 notifications accepted. Android notifications are left as they are."
+        )
         writes.assert_not_called()
         _dismiss(_snackbars(inbox)[0])
         assert sorted(
@@ -1843,6 +1845,10 @@ def test_duplicate_sheet_marks_entered_or_continues_import(tmp_path: Path) -> No
             on_review=reviewed,
             on_changed=changed,
         )
+        # Marking as entered must say the Android notification is not touched.
+        assert "notification_duplicate_source_stays" in [
+            control.value for control in _walk(sheet.sheet.content) if isinstance(control, ft.Text)
+        ]
         single = NotificationDuplicateSheet(
             page,
             lambda key, **values: key,

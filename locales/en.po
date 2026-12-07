@@ -3051,13 +3051,13 @@ msgid "ui.notification_settings_delete_help"
 msgstr "This deletes only the rule. Existing transaction drafts and other apps' notifications are unchanged."
 
 msgid "ui.notification_settings_clear"
-msgstr "Clear captured content"
+msgstr "Delete captured data"
 
 msgid "ui.notification_settings_clear_title"
-msgstr "Clear captured content?"
+msgstr "Delete captured data?"
 
 msgid "ui.notification_settings_clear_help"
-msgstr "Delete pending drafts and saved notification samples from TextMoney while retaining duplicate-suppression history. Source notifications are unchanged."
+msgstr "Delete all captured notification text and suggested transactions from TextMoney. This cannot be undone. Rules, app choices and duplicate-prevention history are kept. Android notifications and your journal are not changed."
 
 msgid "ui.notification_settings_reset"
 msgstr "Reset import history"
@@ -3297,7 +3297,7 @@ msgid "ui.notification_discard_no_amount"
 msgstr "Nothing will be added to the journal."
 
 msgid "ui.notification_discard_erase"
-msgstr "The captured notification text and draft will be erased. This cannot be undone."
+msgstr "TextMoney will erase its copy of the notification text and the draft. The notification in Android is left as it is. This cannot be undone."
 
 msgid "ui.notification_discard_confirm"
 msgstr "Mark without saving"
@@ -3681,10 +3681,10 @@ msgid "ui.notification_inbox_ai_short"
 msgstr "Draft rule with AI"
 
 msgid "ui.notification_inbox_accepted"
-msgstr "Accepted · moved to Processed"
+msgstr "Accepted · moved to Processed. The Android notification is left as it is."
 
 msgid "ui.notification_inbox_skipped"
-msgstr "Skipped · moved to Processed"
+msgstr "Skipped · moved to Processed. The Android notification is left as it is."
 
 msgid "ui.notification_inbox_undo"
 msgstr "Undo"
@@ -3725,8 +3725,8 @@ msgstr "No new notifications."
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_inbox_accepted_count"
 msgid_plural "ui.notification_inbox_accepted_count.plural"
-msgstr[0] "{count} notification accepted"
-msgstr[1] "{count} notifications accepted"
+msgstr[0] "{count} notification accepted. The Android notification is left as it is."
+msgstr[1] "{count} notifications accepted. Android notifications are left as they are."
 
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_inbox_new_count"
@@ -3823,3 +3823,69 @@ msgid "ui.notification_apply_journal_matches"
 msgid_plural "ui.notification_apply_journal_matches.plural"
 msgstr[0] "Your journal has {count} transaction on this date with this amount."
 msgstr[1] "Your journal has {count} transactions on this date with this amount."
+
+msgid "ui.notification_close"
+msgstr "Close"
+
+msgid "ui.notification_access_about"
+msgstr "About notification access"
+
+msgid "ui.notification_access_continue"
+msgstr "Continue"
+
+msgid "ui.notification_access_scope"
+msgstr "Android notification access lets TextMoney see the notifications of every app. Choosing apps in TextMoney limits only what it processes and keeps, not what Android allows."
+
+msgid "ui.notification_access_kept"
+msgstr "From the apps you choose, TextMoney keeps notification text and suggested transactions on this device, for a limited time."
+
+msgid "ui.notification_access_history"
+msgstr "Notifications you dismissed earlier cannot be recovered."
+
+msgid "ui.notification_access_untouched"
+msgstr "TextMoney never dismisses or changes other apps' notifications."
+
+msgid "ui.notification_captured_drafts"
+msgstr "Suggested transactions: {count}"
+
+msgid "ui.notification_captured_samples"
+msgstr "Other notification samples: {count}"
+
+msgid "ui.notification_captured_saving"
+msgstr "Unfinished saves: {count}"
+
+msgid "ui.notification_captured_keep"
+msgstr "Keep"
+
+msgid "ui.notification_captured_untouched"
+msgstr "Android notifications and your journal are not changed."
+
+msgid "ui.notification_captured_delete_app_help"
+msgstr "Delete the notification text and suggested transactions captured from {name}. This cannot be undone. Rules and duplicate-prevention history are kept. Android notifications and your journal are not changed."
+
+msgid "ui.notification_captured_delete_failed"
+msgstr "Could not delete the captured data. Try again."
+
+msgid "ui.notification_stopped_monitoring_title"
+msgstr "Monitoring is off"
+
+msgid "ui.notification_stopped_monitoring_kept"
+msgstr "Unless you delete this now, suggested transactions and unfinished saves keep their text for up to 30 days, and other samples for up to 7 days."
+
+msgid "ui.notification_stopped_imports_title"
+msgstr "Notification imports are off"
+
+msgid "ui.notification_stopped_imports_kept"
+msgstr "Unless you delete this now, it stays on this device: nothing is removed while imports are off. The usual time limits apply again when you turn them on."
+
+msgid "ui.notification_stopped_app_title"
+msgstr "{name} is no longer monitored"
+
+msgid "ui.notification_stopped_app_kept"
+msgstr "Unless you delete this now, suggested transactions and unfinished saves from this app keep their text for up to 30 days."
+
+msgid "ui.notification_stopped_app_removed"
+msgstr "Other notification samples from this app have been removed."
+
+msgid "ui.notification_duplicate_source_stays"
+msgstr "The notification in Android is left as it is."

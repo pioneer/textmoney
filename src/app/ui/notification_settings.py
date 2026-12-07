@@ -15,7 +15,11 @@ from app.infrastructure.notification_import import (
     open_notification_access_settings,
     set_manual_monitoring,
 )
-from app.infrastructure.notification_store import NotificationStore, NotificationStoreError
+from app.infrastructure.notification_store import (
+    CapturedData,
+    NotificationStore,
+    NotificationStoreError,
+)
 from app.infrastructure.notifications_android import (
     AndroidNotifications,
     NotificationAccess,
@@ -24,6 +28,12 @@ from app.infrastructure.notifications_android import (
 )
 from app.localization import format_epoch_compact
 from app.ui.dialogs import show_dialog
+from app.ui.notification_privacy import (
+    Stopped,
+    confirm_captured_deletion,
+    offer_captured_deletion,
+    show_access_explanation,
+)
 from app.ui.notification_rules import AIStarter, NotificationRuleEditor
 from app.ui.operation_summary import EntityIcon, no_entity_icon
 
@@ -146,6 +156,7 @@ class NotificationSettingsPanel:
         self.disable = ft.TextButton(on_click=self._disable)
         self.access_button = ft.TextButton(on_click=self._open_access)
         self.refresh = ft.TextButton(on_click=self._refresh)
+        self.about_access = ft.TextButton(on_click=self._about_access)
         self.open_transactions = ft.OutlinedButton(on_click=lambda _: on_open_transactions())
         self.choose_apps = ft.TextButton(on_click=self._open_apps)
         self.apps_dialog: ft.AlertDialog | None = None
@@ -162,7 +173,16 @@ class NotificationSettingsPanel:
                 ft.Semantics(content=self.access_status, container=True, live_region=True),
                 self.mode,
                 self.last_checked,
-                ft.Row([self.enable, self.disable, self.access_button, self.refresh], wrap=True),
+                ft.Row(
+                    [
+                        self.enable,
+                        self.disable,
+                        self.access_button,
+                        self.refresh,
+                        self.about_access,
+                    ],
+                    wrap=True,
+                ),
                 self.status,
                 self.help,
                 self.open_transactions,
@@ -222,6 +242,7 @@ class NotificationSettingsPanel:
         self.disable.visible = self.store.mode() != "off"
         self.access_button.content = self.tr("notification_settings_access_button")
         self.refresh.content = self.tr("notification_settings_refresh")
+        self.about_access.content = self.tr("notification_access_about")
         self.choose_apps.content = self.tr("notification_settings_apps")
         self.rules_heading.value = self.tr("notification_settings_rules")
         self.clear.content = self.tr("notification_settings_clear")
@@ -384,22 +405,104 @@ class NotificationSettingsPanel:
     async def _refresh(self, event: ft.Event) -> None:
         await self.load()
 
+    def _access_granted(self) -> bool:
+        return self.access is not None and self.access.granted
+
+    def _explain_access(self, then: Callable[[], Awaitable[None]]) -> None:
+        """Android's permission screen is opened only after the user has read why."""
+        show_access_explanation(
+            self.page,
+            self.tr,
+            on_continue=lambda: self._run(then),
+            busy=lambda: self.busy,
+        )
+
+    def _about_access(self, event: ft.Event) -> None:
+        show_access_explanation(self.page, self.tr)
+
     async def _enable(self, event: ft.Event) -> None:
-        async def action() -> None:
+        if self.busy:
+            return
+
+        async def check() -> None:
             await set_manual_monitoring(self.bridge, self.store, enabled=True)
             self.access = await self.bridge.status()
 
-        await self._run(action)
+        async def check_and_ask() -> None:
+            await set_manual_monitoring(self.bridge, self.store, enabled=True)
+            # The settings panel reads the status again when the app resumes.
+            await self.bridge.open_settings()
+
+        if self._access_granted():
+            await self._run(check)
+        else:
+            self._explain_access(check_and_ask)
 
     async def _disable(self, event: ft.Event) -> None:
+        if self.busy:
+            return
+
         async def action() -> None:
             await set_manual_monitoring(self.bridge, self.store, enabled=False)
             self.access = await self.bridge.status()
 
         await self._run(action)
+        try:
+            # The listener may have failed after monitoring was already stopped.
+            if self.store.mode() != "off":
+                return
+            captured = self.store.captured_data()
+        except (NotificationStoreError, sqlite3.Error):
+            logger.exception("Captured notification data could not be counted")
+            self.notice = "notification_settings_store_error"
+            self.render()
+            return
+        self.offer_deletion("monitoring", captured)
 
     async def _open_access(self, event: ft.Event) -> None:
-        await self._run(lambda: open_notification_access_settings(self.bridge))
+        if self.busy:
+            return
+
+        async def ask() -> None:
+            await open_notification_access_settings(self.bridge)
+
+        if self._access_granted():
+            await self._run(ask)
+        else:
+            self._explain_access(ask)
+
+    def offer_deletion(
+        self,
+        stopped: Stopped,
+        captured: CapturedData,
+        *,
+        app_id: str | None = None,
+        samples_removed: bool = False,
+    ) -> None:
+        """Explain what stopping left behind and offer to delete it."""
+        offer_captured_deletion(
+            self.page,
+            self.tr,
+            captured,
+            stopped=stopped,
+            app_name=self._app_name(app_id),
+            samples_removed=samples_removed,
+            on_delete=lambda: self._confirm_deletion(app_id),
+        )
+
+    def _confirm_deletion(self, app_id: str | None) -> None:
+        confirm_captured_deletion(
+            self.page,
+            self.tr,
+            self.store,
+            app_id=app_id,
+            app_name=self._app_name(app_id),
+            on_deleted=self._history_changed,
+        )
+
+    def _history_changed(self) -> None:
+        self.render()
+        self.on_changed()
 
     def _open_apps(self, event: ft.Event) -> None:
         if self.busy or self.apps_dialog is not None:
@@ -434,6 +537,11 @@ class NotificationSettingsPanel:
         self.render()
         show_dialog(self.page, dialog)
         self.page.run_task(self.load_listed_icons)
+
+    def _app_name(self, app_id: str | None) -> str:
+        if app_id is None:
+            return ""
+        return next((app.name for app in self.apps if app.id == app_id), app_id)
 
     def _app_names(self, selected: set[str]) -> dict[str, str]:
         names = {app.id: app.name for app in self.apps}
@@ -504,8 +612,14 @@ class NotificationSettingsPanel:
         if row is None or row[2] is not event.control:
             return
         self.notice = None
+        app_id, selected = event.control.data, bool(event.control.value)
+        before = after = CapturedData()
         try:
-            self.store.set_app_selected(event.control.data, bool(event.control.value))
+            if not selected:
+                before = self.store.captured_data(app_id)
+            self.store.set_app_selected(app_id, selected)
+            if before:
+                after = self.store.captured_data(app_id)
         except NotificationStoreError:
             logger.warning("Notification source selection was refused")
             self.notice = "notification_settings_store_error"
@@ -514,6 +628,10 @@ class NotificationSettingsPanel:
             self.notice = "notification_settings_store_error"
         self.render()
         self.on_changed()
+        if before and self.notice is None:
+            self.offer_deletion(
+                "app", after, app_id=app_id, samples_removed=before.samples > after.samples
+            )
 
     def _saved(self, rule: object) -> None:
         self.render()
@@ -618,12 +736,9 @@ class NotificationSettingsPanel:
         )
 
     def _confirm_clear(self, event: ft.Event) -> None:
-        self._confirm_history(reset=False)
+        self._confirm_deletion(None)
 
     def _confirm_reset(self, event: ft.Event) -> None:
-        self._confirm_history(reset=True)
-
-    def _confirm_history(self, *, reset: bool) -> None:
         error = ft.Text(color=ft.Colors.ERROR, selectable=True)
 
         async def cancel(_: ft.Event) -> None:
@@ -631,10 +746,7 @@ class NotificationSettingsPanel:
 
         async def confirm(_: ft.Event) -> None:
             try:
-                if reset:
-                    self.store.reset_history(self.now())
-                else:
-                    self.store.clear_captured()
+                self.store.reset_history(self.now())
             except NotificationStoreError:
                 logger.warning("Notification history operation was refused")
                 error.value = self.tr("notification_settings_history_failed")
@@ -645,41 +757,19 @@ class NotificationSettingsPanel:
                 error.update()
             else:
                 self.page.pop_dialog()
-                self.render()
-                self.on_changed()
+                self._history_changed()
 
         show_dialog(
             self.page,
             ft.AlertDialog(
                 modal=True,
-                title=self.tr(
-                    "notification_settings_reset_title"
-                    if reset
-                    else "notification_settings_clear_title"
-                ),
+                title=self.tr("notification_settings_reset_title"),
                 content=ft.Column(
-                    [
-                        ft.Text(
-                            self.tr(
-                                "notification_settings_reset_help"
-                                if reset
-                                else "notification_settings_clear_help"
-                            )
-                        ),
-                        error,
-                    ],
-                    tight=True,
+                    [ft.Text(self.tr("notification_settings_reset_help")), error], tight=True
                 ),
                 actions=[
                     ft.TextButton(self.tr("crud_cancel"), on_click=cancel),
-                    ft.TextButton(
-                        self.tr(
-                            "notification_settings_reset"
-                            if reset
-                            else "notification_settings_clear"
-                        ),
-                        on_click=confirm,
-                    ),
+                    ft.TextButton(self.tr("notification_settings_reset"), on_click=confirm),
                 ],
             ),
         )

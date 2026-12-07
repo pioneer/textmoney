@@ -50,6 +50,7 @@ src/app/ui/notification_rule_test.py presentation of a rule test result
 src/app/ui/notification_draft.py how a suggested transaction reads, on cards and in rule tests
 src/app/ui/operation_summary.py one money movement as both operation rows and suggestions show it
 src/app/ui/notification_settings.py source and rule settings panel
+src/app/ui/notification_privacy.py access explanation and captured-data deletion dialogs
 src/app/ui/notification_inbox.py two-tab notification review queue and its actions
 src/app/ui/notification_cards.py triage sections, notification cards and processed rows
 src/app/ui/notification_feedback.py inbox banners, empty states, results and undoable writes
@@ -451,6 +452,21 @@ access needs attention. **Open Transactions** leads to the screen where users
 open the import inbox and check notifications. The inbox connects to the rule
 editor, optional AI consent and reviewed journal saves.
 
+Notification access is a system-wide permission, and selecting apps limits only
+what TextMoney processes and keeps. While access is not granted, or its status is
+unknown, **Enable manual checking** and **Open Android settings** first explain
+this; Android's screen opens only on **Continue**. **About notification access**
+repeats the explanation at any time. No "already seen" flag is stored.
+
+**Turn off**, the Settings switch and deselecting an app apply at once, then say
+what captured data remains and offer **Delete captured data** behind a
+confirmation. Nothing is asked when nothing was captured. Deselecting covers that
+app only; its unmatched and ignored samples are already erased by deselecting.
+Nothing is pruned while the Settings switch is off, and the dialog says so.
+Deletion erases text and drafts but keeps rules, app choices and the textless
+records that suppress duplicates. No flow dismisses or changes an Android
+notification, and the Skip, Accept and duplicate texts state that.
+
 The native reader answers `active` with `{"notifications": [...], "skipped": [...]}`.
 Selection rules live in the Android-free `NotificationSelection` Java class, so
 the regular test suite compiles and runs them with a JDK: a group summary is
@@ -474,12 +490,12 @@ by a rule, and those no rule decided (unmatched and possible duplicates). The
 navigation badge counts only the first two. An item moves to **Processed** after
 a verified import, or when the user accepts or skips it or confirms it is already
 entered. A suggestion left unreviewed for 30 days also expires into Processed,
-and clearing captured content moves pending suggestions there. Processed rows are
+and deleting captured data moves pending suggestions there. Processed rows are
 read-only records grouped by the day the notification was posted. Otherwise,
 unmatched, ignored and possible-duplicate notifications stay unprocessed so rules
 or a manual review can still use them. Pruning removes their text after seven
 days, or beyond the 200 newest samples, and their record after 90 days. A sample
-left without text, including by deselecting its app or clearing captured content,
+left without text, including by deselecting its app or deleting captured data,
 moves to Processed. A notification that arrives with neither a title nor a body,
 such as the summary Android adds over bundled notifications, is not recorded.
 

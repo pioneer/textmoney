@@ -92,7 +92,7 @@ from app.infrastructure.preferences import (
     parse_default_account,
 )
 from app.infrastructure.record_files import AndroidRecordFiles, DesktopRecordFiles
-from app.journal import FILENAME, Journal
+from app.journal import FILENAME, Journal, JournalSnapshotSession
 from app.localization import (
     LANGUAGES,
     date_input,
@@ -295,6 +295,7 @@ class FinanceView(ft.Row):
     def __init__(self, *, mobile_preview: bool = False) -> None:
         super().__init__(expand=True, spacing=0, alignment=ft.MainAxisAlignment.CENTER)
         self.journal: Journal | None = None
+        self.journal_snapshots = JournalSnapshotSession(today=self._today)
         # The attached Android data folder's name, for notification suggestions.
         self.journal_label: str | None = None
         self.icons: IconStore | None = None
@@ -4566,6 +4567,7 @@ class FinanceView(ft.Row):
             if self.bridge is not None
             else DesktopFolder(location, FILENAME)
         )
+        self.journal_snapshots.select(folder)
         await folder.status()
         label = await self._folder_label(folder)
         self.journal = Journal(folder, today=self._today)
@@ -4650,6 +4652,7 @@ class FinanceView(ft.Row):
                 return
             if not isinstance(selected, str):
                 raise StorageError("Invalid folder picker response.")
+            self.journal_snapshots.select(None)
             self.journal = None
             try:
                 await self._attach(selected)

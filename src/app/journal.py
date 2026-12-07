@@ -2,10 +2,11 @@
 
 import asyncio
 from collections.abc import Callable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
 from difflib import SequenceMatcher, unified_diff
+from enum import StrEnum
 from uuid import uuid4
 
 from autobean_refactor import models
@@ -59,6 +60,114 @@ from app.storage import (
 )
 
 FILENAME = "textmoney.beancount"
+
+
+class JournalSnapshotState(StrEnum):
+    READABLE = "readable"
+    UNLOADABLE = "unloadable"
+    MISSING = "missing"
+    EMPTY = "empty"
+    ACCESS_LOST = "access_lost"
+    INVALID_UTF8 = "invalid_utf8"
+    RECOVERY_REQUIRED = "recovery_required"
+
+
+@dataclass(frozen=True)
+class JournalSnapshot:
+    state: JournalSnapshotState
+    source: str = ""
+    diagnostic: str = ""
+
+
+class JournalSnapshotSession:
+    """Read-only journal snapshots isolated from the accounting and save baseline."""
+
+    def __init__(self, *, today: Callable[[], date] = date.today) -> None:
+        self.today = today
+        self._folder: Folder | None = None
+        self._snapshot: JournalSnapshot | None = None
+        self._selection = 0
+        self._request = 0
+
+    @property
+    def snapshot(self) -> JournalSnapshot | None:
+        return self._snapshot
+
+    def select(self, folder: Folder | None) -> None:
+        self._selection += 1
+        self._request += 1
+        self._folder = folder
+        self._snapshot = None
+
+    async def read(self) -> JournalSnapshot | None:
+        folder = self._folder
+        if folder is None:
+            raise StorageError("Select a folder first.")
+        selection = self._selection
+        self._request += 1
+        request = self._request
+
+        try:
+            if isinstance(folder, RecoveryFolder):
+                recovery = await folder.inspect_recovery()
+                if recovery.required:
+                    return self._publish(
+                        selection,
+                        request,
+                        folder,
+                        JournalSnapshot(JournalSnapshotState.RECOVERY_REQUIRED),
+                    )
+            data = await folder.read()
+        except (StorageError, TimeoutError) as exc:
+            diagnostic = str(exc) or "Journal access failed. Check the selected folder."
+            return self._publish(
+                selection,
+                request,
+                folder,
+                JournalSnapshot(JournalSnapshotState.ACCESS_LOST, diagnostic=diagnostic),
+            )
+
+        if data is None:
+            return self._publish(
+                selection, request, folder, JournalSnapshot(JournalSnapshotState.MISSING)
+            )
+        if not data:
+            return self._publish(
+                selection, request, folder, JournalSnapshot(JournalSnapshotState.EMPTY)
+            )
+        try:
+            source = data.decode("utf-8")
+        except UnicodeDecodeError:
+            return self._publish(
+                selection,
+                request,
+                folder,
+                JournalSnapshot(
+                    JournalSnapshotState.INVALID_UTF8,
+                    diagnostic="File is not UTF-8. Original bytes were not modified.",
+                ),
+            )
+        try:
+            await asyncio.to_thread(JournalCodec(today=self.today).parse, source)
+        except LedgerError as exc:
+            result = JournalSnapshot(
+                JournalSnapshotState.UNLOADABLE, source=source, diagnostic=str(exc)
+            )
+        else:
+            result = JournalSnapshot(JournalSnapshotState.READABLE, source=source)
+        return self._publish(selection, request, folder, result)
+
+    def _publish(
+        self,
+        selection: int,
+        request: int,
+        folder: Folder,
+        snapshot: JournalSnapshot,
+    ) -> JournalSnapshot | None:
+        if selection != self._selection or request != self._request or folder is not self._folder:
+            return None
+        self._snapshot = snapshot
+        return snapshot
 
 
 class Journal:

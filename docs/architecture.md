@@ -64,7 +64,7 @@ src/app/ui/operations.py   one Operations page, reusable row slots and paging
 src/app/domain/budgets.py  Fava-compatible daily allocation, calendar ranges and budget reports
 src/app/domain/category_migration.py source-bound subtree migration plan and path remapping
 src/app/ui/budgets.py      localized budget overview, report controls and definition management
-src/app/journal.py         one-journal load/append/save coordination, no Flet
+src/app/journal.py         load/save coordination and isolated read-only journal snapshots, no Flet
 src/app/infrastructure/beancount_journal.py lossless reading, directive splices and generation
 src/app/storage.py         shared read/backup/conflict/write policy and draft
 src/app/infrastructure/    desktop I/O and Android bridge transport
@@ -82,6 +82,9 @@ session owns its `Folder` protocol and accepts desktop or Android adapters, plus
 test fakes. It is intentionally a single module, not a service framework. Do not create empty
 packages, generic repositories, dependency injection containers, or abstract
 base classes in anticipation of features.
+`JournalSnapshotSession` reads the selected adapter directly and records an immutable
+state/source snapshot without touching the journal load/save baseline. Folder and read
+generations discard stale results after a folder change or overlapping refresh.
 
 Category code/parent migrations are planned through the lossless journal codec,
 validated and rechecked against their reviewed source by `Journal`, then require

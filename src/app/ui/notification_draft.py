@@ -23,6 +23,7 @@ from app.ui.operation_summary import (
 _KINDS = ("expense", "income", "transfer")
 _FEE_MODES = ("added", "deducted")
 _UNKNOWN = "—"
+_CATEGORY = "notification_rule_category"
 
 
 @dataclass(frozen=True)
@@ -128,12 +129,26 @@ def draft_lines(
     # Income flows from its category into the account, as its row will show it.
     if kind == "income":
         source, target, source_id, target_id = target, source, other, account
+    category_missing = kind in ("expense", "income") and not other
+    source_missing = kind == "income" and category_missing
+    target_missing = kind == "expense" and category_missing
+    if source_missing:
+        source = translate(_CATEGORY)
+    if target_missing:
+        target = translate(_CATEGORY)
     route: Route | None = None
     if complete or kind in _KINDS or source is not None or target is not None:
         # Both ends of a known type are marked, so a missing one cannot go unnoticed.
         if complete or kind in _KINDS:
             target = target or _UNKNOWN
-        route = Route(source or _UNKNOWN, target, source_id, target_id)
+        route = Route(
+            source or _UNKNOWN,
+            target,
+            source_id,
+            target_id,
+            missing_source=source_missing,
+            missing_target=target_missing,
+        )
 
     fee = _text(draft, "fee")
     fee_line: str | None = None

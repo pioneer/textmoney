@@ -1088,14 +1088,14 @@ def test_pending_card_is_compact_named_and_leads_with_the_signed_amount(tmp_path
 @pytest.mark.parametrize(
     ("kind", "shown", "route", "colored"),
     [
-        ("expense", "−12.40 EUR", "— → —", False),
-        ("income", "+12.40 EUR", "— → —", True),
-        ("transfer", "12.40 EUR", "— → —", False),
+        ("expense", "−12.40 EUR", ("—", "→", "notification_rule_category"), False),
+        ("income", "+12.40 EUR", ("notification_rule_category", "→", "—"), True),
+        ("transfer", "12.40 EUR", ("— → —",), False),
         (None, "12.40 EUR", None, False),
     ],
 )
 def test_pending_amount_sign_colour_and_spoken_type_follow_the_kind(
-    tmp_path: Path, kind: str | None, shown: str, route: str | None, colored: bool
+    tmp_path: Path, kind: str | None, shown: str, route: tuple[str, ...] | None, colored: bool
 ) -> None:
     with closing(_configured_store(tmp_path)) as store:
         draft: dict[str, object] = {"kind": kind, "amount": "12.40", "currency": "EUR"}
@@ -1113,7 +1113,11 @@ def test_pending_amount_sign_colour_and_spoken_type_follow_the_kind(
         assert amount.semantics_label == (f"kind_{kind}, {shown}" if kind else None)
         arrows = {ft.Icons.NORTH_EAST, ft.Icons.SOUTH_WEST, ft.Icons.SWAP_HORIZ}
         assert not arrows & set(_icons(card))
-        assert ("— → —" in _texts(card)) == (route is not None)
+        texts = _texts(card)
+        if route is None:
+            assert "→" not in texts
+        else:
+            assert all(value in texts for value in route)
 
 
 def test_transfer_names_both_accounts_and_the_received_amount(tmp_path: Path) -> None:

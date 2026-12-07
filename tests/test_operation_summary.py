@@ -248,10 +248,16 @@ def test_payee_names_a_split_operation_without_a_description() -> None:
 @pytest.mark.parametrize(
     ("draft", "expected"),
     [
-        (draft_of("expense", account="Assets:Pocket"), ["−12.50 EUR", "Pocket → —"]),
-        (draft_of("income", account="Assets:Pocket"), ["+12.50 EUR", "— → Pocket"]),
+        (
+            draft_of("expense", account="Assets:Pocket"),
+            ["−12.50 EUR", "Pocket", "→", "Category"],
+        ),
+        (
+            draft_of("income", account="Assets:Pocket"),
+            ["+12.50 EUR", "Category", "→", "Pocket"],
+        ),
         (draft_of("transfer", account="Assets:Pocket"), ["12.50 EUR", "Pocket → —"]),
-        ({"kind": "expense", "account": "Assets:Pocket"}, ["—", "Pocket → —"]),
+        ({"kind": "expense", "account": "Assets:Pocket"}, ["—", "Pocket", "→", "Category"]),
         (
             {"amount": "12.50", "currency": "EUR", "account": "Assets:Pocket"},
             ["12.50 EUR", "Pocket"],
@@ -270,6 +276,25 @@ def test_incomplete_draft_marks_what_is_missing(
     shown = block(draft)
     assert sorted(texts(shown)) == sorted(expected)
     assert not shown.intrinsic_height
+
+
+@pytest.mark.parametrize(
+    ("kind", "language", "placeholder"),
+    [
+        ("expense", "en", "Category"),
+        ("expense", "uk", "Категорія"),
+        ("income", "en", "Category"),
+        ("income", "ru", "Категория"),
+    ],
+)
+def test_missing_category_is_a_named_error_placeholder(
+    kind: str, language: str, placeholder: str
+) -> None:
+    shown = block(draft_of(kind, account="Assets:Pocket"), language=language)
+    label = next(
+        item for item in walk(shown) if isinstance(item, ft.Text) and item.value == placeholder
+    )
+    assert label.color == ft.Colors.ERROR
 
 
 def test_card_adds_the_payee_below_a_described_operation() -> None:

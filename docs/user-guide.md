@@ -250,7 +250,8 @@ These leading icons are not repeated beside their movement label.
 Expense amounts carry a minus sign and income amounts a plus sign; income is
 also tinted. Transfers have neither. An operation without a description is named
 by its payee. Suggested transactions in the notification import inbox read the
-same way, with `—` for a value that is still missing.
+same way. A still-unset category is named in the error colour; other values that
+are still missing use `—`.
 
 Home also previews the current month's budgets below balances in the wide left
 column, or after recent activity in a single column. The heading arrows open

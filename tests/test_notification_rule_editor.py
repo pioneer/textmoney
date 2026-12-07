@@ -1017,7 +1017,7 @@ def test_result_separates_review_questions_from_rule_mistakes(tmp_path: Path) ->
         shown = _visible(preview)
         assert "Account · Account currency does not match the extracted currency." in shown
         assert "Category · you will choose it when reviewing" in shown
-        assert any(value.endswith("→ —") for value in shown) and ".." not in " ".join(shown)
+        assert "→" in shown and "Category" in shown and ".." not in " ".join(shown)
         colors = {
             cast(tuple, row.data)[0]: next(
                 c.color for c in _controls(row) if isinstance(c, ft.Text)

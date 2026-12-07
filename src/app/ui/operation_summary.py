@@ -32,6 +32,9 @@ class Route:
     target: str | None
     source_id: str = ""
     target_id: str = ""
+    # A required end still to complete: its placeholder is drawn as an error.
+    missing_source: bool = False
+    missing_target: bool = False
 
     @property
     def text(self) -> str:
@@ -89,8 +92,10 @@ def operation_row(
             overflow=ft.TextOverflow.ELLIPSIS,
         )
 
-    def entity(identifier: str, value: str) -> ft.Control:
+    def entity(identifier: str, value: str, *, missing: bool = False) -> ft.Control:
         label = text(value, DETAIL_SIZE, expand=True)
+        if missing:
+            label.color = ft.Colors.ERROR
         # The leading artwork is not repeated beside the same entity's name.
         artwork = entity_icon(identifier) if identifier and identifier != leading else None
         if artwork is None:
@@ -98,12 +103,20 @@ def operation_row(
         return ft.Row([artwork, label], spacing=8, expand=True)
 
     def route_line(shown: Route, *trailing: ft.Control) -> ft.Control:
-        if not route_icons and debited is None:
+        if (
+            not route_icons
+            and debited is None
+            and not shown.missing_source
+            and not shown.missing_target
+        ):
             return text(shown.text, DETAIL_SIZE)
         destination: list[ft.Control] = []
         if shown.target is not None:
-            destination = [ft.Text("→", size=DETAIL_SIZE), entity(shown.target_id, shown.target)]
-        source = entity(shown.source_id, shown.source)
+            destination = [
+                ft.Text("→", size=DETAIL_SIZE),
+                entity(shown.target_id, shown.target, missing=shown.missing_target),
+            ]
+        source = entity(shown.source_id, shown.source, missing=shown.missing_source)
         # The source gets 2/5 of the line, or 1/3 when an amount shares the other side.
         source_share, destination_share = (1, 2) if trailing else (2, 3)
         source.expand = source_share
@@ -125,7 +138,7 @@ def operation_row(
         lines = [heading(text(exchange_name, DETAIL_SIZE, expand=True))]
     elif route is None:
         lines = [heading(ft.Container(expand=True))]
-    elif route_icons:
+    elif route_icons or route.missing_source or route.missing_target:
         lines = [route_line(route, amount)]
     else:
         lines = [heading(text(route.text, DETAIL_SIZE, expand=True))]

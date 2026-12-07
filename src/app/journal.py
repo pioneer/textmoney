@@ -93,6 +93,10 @@ class JournalSnapshotSession:
     def snapshot(self) -> JournalSnapshot | None:
         return self._snapshot
 
+    @property
+    def has_selection(self) -> bool:
+        return self._folder is not None
+
     def select(self, folder: Folder | None) -> None:
         self._selection += 1
         self._request += 1

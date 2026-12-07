@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.30\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-08 00:37+0200\n"
-"PO-Revision-Date: 2026-12-08 00:37+0200\n"
+"POT-Creation-Date: 2026-12-08 01:35+0200\n"
+"PO-Revision-Date: 2026-12-08 01:35+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -1369,6 +1369,66 @@ msgstr ""
 
 #. Stable TextMoney key: ui.advanced; do not translate this identifier.
 msgid "ui.advanced"
+msgstr ""
+
+msgid "ui.journal_viewer_setting"
+msgstr ""
+
+msgid "ui.journal_viewer_open"
+msgstr ""
+
+msgid "ui.journal_viewer_title"
+msgstr ""
+
+msgid "ui.journal_viewer_read_only"
+msgstr ""
+
+msgid "ui.journal_viewer_back"
+msgstr ""
+
+msgid "ui.journal_viewer_refresh"
+msgstr ""
+
+msgid "ui.journal_viewer_selection_help"
+msgstr ""
+
+msgid "ui.journal_viewer_lines"
+msgstr ""
+
+msgid "ui.journal_viewer_more"
+msgstr ""
+
+msgid "ui.journal_viewer_loading"
+msgstr ""
+
+msgid "ui.journal_viewer_ready"
+msgstr ""
+
+msgid "ui.journal_viewer_unloadable"
+msgstr ""
+
+msgid "ui.journal_viewer_missing"
+msgstr ""
+
+msgid "ui.journal_viewer_empty"
+msgstr ""
+
+msgid "ui.journal_viewer_access_lost"
+msgstr ""
+
+msgid "ui.journal_viewer_invalid_utf8"
+msgstr ""
+
+msgid "ui.journal_viewer_recovery"
+msgstr ""
+
+msgid "ui.journal_viewer_setting_invalid"
+msgstr ""
+
+msgid "ui.journal_viewer_setting_failed"
+msgstr ""
+
+msgid "ui.journal_viewer_refresh_failed"
 msgstr ""
 
 #. Stable TextMoney key: ui.payee_help; do not translate this identifier.

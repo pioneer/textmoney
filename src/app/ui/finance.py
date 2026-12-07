@@ -129,6 +129,7 @@ from app.ui.icons import (
     IconTarget,
     icon_image,
 )
+from app.ui.journal_viewer import JournalViewer
 from app.ui.layout import (
     HoverRow,
     action_toolbar,
@@ -188,6 +189,7 @@ MOTION_KEY = "textmoney.motion.v1"
 TIMEZONE_KEY = "textmoney.timezone.v1"
 BACKUP_CLEANUP_KEY = "textmoney.backup-cleanup.v1"
 HOME_BUDGETS_KEY = "textmoney.home-budgets.v1"
+JOURNAL_VIEWER_KEY = "textmoney.journal-viewer.v1"
 NOTIFICATION_IMPORT_KEY = "textmoney.notification-import.v1"
 DEFAULT_FEE_KEY = "textmoney.default-fee-category.v1"
 DEFAULT_ACCOUNT_KEY = "textmoney.default-account.v1"
@@ -368,6 +370,7 @@ class FinanceView(ft.Row):
         self.timezone_name = "system"
         self.auto_backup_cleanup = True
         self.show_home_budgets = True
+        self.journal_viewer_enabled = False
         self.show_codes = False
         self.default_account_id: str | None = None
         self.default_account_original: str | None = None
@@ -391,6 +394,14 @@ class FinanceView(ft.Row):
         self.possible_conflict_copies: list[str] = []
         self.sibling_scan_failed = False
         self.system_zone = "system"
+        self.journal_viewer = JournalViewer(
+            translate=self.tr,
+            read=self.journal_snapshots.read,
+            back=self._journal_viewer_back,
+            recovery=self._review_recovery,
+            report_error=lambda exc: self._error(exc, notify=True),
+            update=self._journal_viewer_update,
+        )
         self.screen_class = ScreenClass.COMPACT
         self.current_screen = "home"
         self._history = [NavigationVisit("home")]
@@ -500,6 +511,18 @@ class FinanceView(ft.Row):
         self.operating_currencies = ft.TextField(width=320, margin=ft.Margin.only(top=8))
         self.operating_save = ft.Button(on_click=self._save_operating_currencies)
         self.operating_cancel = ft.TextButton(on_click=self._reset_operating_currencies)
+        self.journal_viewer_toggle_label = ft.Text()
+        self.journal_viewer_toggle = ft.Switch(on_change=self._journal_viewer_changed)
+        self.journal_viewer_toggle_tile = ft.ListTile(
+            title=self.journal_viewer_toggle_label,
+            trailing=self.journal_viewer_toggle,
+            toggle_inputs=True,
+            content_padding=0,
+            shape=ft.RoundedRectangleBorder(radius=8),
+        )
+        self.journal_viewer_open = ft.TextButton(
+            icon=ft.Icons.DESCRIPTION_OUTLINED, on_click=self._open_journal_viewer
+        )
         self.advanced_settings = ft.ExpansionTile(
             title=self.tr("advanced"),
             controls=[
@@ -507,6 +530,9 @@ class FinanceView(ft.Row):
                 self.operating_currencies,
                 ft.Text(self.tr("display_currency_codes"), size=12),
                 action_toolbar(self.operating_cancel, self.operating_save),
+                ft.Divider(),
+                ft.MergeSemantics(content=self.journal_viewer_toggle_tile),
+                self.journal_viewer_open,
             ],
             maintain_state=True,
             controls_padding=16,
@@ -1051,6 +1077,7 @@ class FinanceView(ft.Row):
                 "reports": "nav_reports",
                 "budgets": "budget_title",
                 "settings": "nav_settings",
+                "journal": "journal_viewer_title",
             }[self.current_screen]
         )
         self._refresh_message()
@@ -1076,11 +1103,20 @@ class FinanceView(ft.Row):
             self.operating_currencies,
             ft.Text(self.tr("display_currency_codes"), size=12),
             action_toolbar(self.operating_cancel, self.operating_save),
+            ft.Divider(),
+            ft.MergeSemantics(content=self.journal_viewer_toggle_tile),
+            self.journal_viewer_open,
         ]
         self.operating_save.content = self.tr("crud_save")
         self.operating_save.disabled = not (self.journal and self.journal.ready)
         self.operating_cancel.content = self.tr("crud_cancel")
         self.operating_cancel.disabled = self.operating_save.disabled
+        self.journal_viewer_toggle_label.value = self.tr("journal_viewer_setting")
+        self.journal_viewer_toggle.value = self.journal_viewer_enabled
+        self.journal_viewer_open.content = self.tr("journal_viewer_open")
+        self.journal_viewer_open.visible = self.journal_viewer_enabled
+        self.journal_viewer_open.disabled = not self.journal_snapshots.has_selection
+        self.journal_viewer.render_labels()
         self.account_save.content = self.tr("create_account")
         self.category_save.content = self.tr("create_category")
         self.select_button.content = self.tr(
@@ -1236,7 +1272,8 @@ class FinanceView(ft.Row):
             for screen in RAIL_DESTINATIONS
             for label, icon, selected_icon in [destinations[screen]]
         ]
-        self.nav_rail.selected_index = RAIL_DESTINATIONS.index(self.current_screen)
+        navigation_screen = self._navigation_screen()
+        self.nav_rail.selected_index = RAIL_DESTINATIONS.index(navigation_screen)
         if self._desktop_pointer:
             if tuple(button.data for button in self.desktop_rail_buttons) != RAIL_DESTINATIONS:
                 self.desktop_rail_buttons = [
@@ -1268,7 +1305,7 @@ class FinanceView(ft.Row):
                 strict=True,
             ):
                 label, icon, selected_icon = destinations[screen]
-                is_selected = screen == self.current_screen
+                is_selected = screen == self._navigation_screen()
                 indicator = ft.Container(
                     content=ft.Icon(
                         selected_icon if is_selected else icon,
@@ -1624,6 +1661,7 @@ class FinanceView(ft.Row):
             "reports": self.reports_screen,
             "budgets": self.budgets_screen,
             "settings": self.settings_screen,
+            "journal": self.journal_viewer,
         }
         self.screen_host.content = screens[self.current_screen]
 
@@ -1637,15 +1675,20 @@ class FinanceView(ft.Row):
         return self.current_screen == "transactions" and self._open_inbox() is not None
 
     def _selected_index(self) -> int | None:
+        screen = self._navigation_screen()
         if self.screen_class != ScreenClass.COMPACT:
-            return RAIL_DESTINATIONS.index(self.current_screen)
+            return RAIL_DESTINATIONS.index(screen)
         return self._compact_selected_index()
 
     def _compact_selected_index(self) -> int | None:
         bottom, overflow = mobile_destination_groups()
-        if self.current_screen in overflow:
+        screen = self._navigation_screen()
+        if screen in overflow:
             return len(bottom)
-        return bottom.index(self.current_screen) if self.current_screen in bottom else None
+        return bottom.index(screen) if screen in bottom else None
+
+    def _navigation_screen(self) -> str:
+        return "settings" if self.current_screen == "journal" else self.current_screen
 
     def _apply_layout(self, width: float | None) -> None:
         self.screen_class = screen_class(width)
@@ -1658,7 +1701,7 @@ class FinanceView(ft.Row):
         self._set_category_menu_row(self.default_fee_row, self.default_fee)
         self.budgets.update_category_menu_layout()
         _bottom, overflow = mobile_destination_groups()
-        secondary = self.current_screen in overflow
+        secondary = self._navigation_screen() in overflow
         if not self.startup_complete:
             self.controls = [self.startup_spinner]
             if self.page:
@@ -3655,6 +3698,10 @@ class FinanceView(ft.Row):
             if saved_home_budgets not in {None, "on", "off"}:
                 raise PreferencesError(self.tr("home_budgets_invalid_setting"))
             self.show_home_budgets = saved_home_budgets != "off"
+            saved_journal_viewer = await self.preferences.get(JOURNAL_VIEWER_KEY)
+            if saved_journal_viewer not in {None, "on", "off"}:
+                raise PreferencesError(self.tr("journal_viewer_setting_invalid"))
+            self.journal_viewer_enabled = saved_journal_viewer == "on"
             try:
                 fee_settings = await self.preferences.get(FEE_CATEGORIES_KEY)
                 if fee_settings is not None:
@@ -4562,6 +4609,7 @@ class FinanceView(ft.Row):
         self.page.pop_dialog()
 
     async def _attach(self, location: str) -> None:
+        self.journal_viewer.clear()
         folder = (
             AndroidFolder(self.bridge, location, FILENAME)
             if self.bridge is not None
@@ -4652,6 +4700,7 @@ class FinanceView(ft.Row):
                 return
             if not isinstance(selected, str):
                 raise StorageError("Invalid folder picker response.")
+            self.journal_viewer.clear()
             self.journal_snapshots.select(None)
             self.journal = None
             try:
@@ -4895,6 +4944,45 @@ class FinanceView(ft.Row):
                 raise
 
         await self._action(save)
+
+    async def _journal_viewer_changed(self, event: ft.Event[ft.Switch]) -> None:
+        enabled = bool(event.control.value)
+        previous = self.journal_viewer_enabled
+        self.journal_viewer_enabled = enabled
+        if not enabled:
+            self.journal_viewer.clear()
+        self.journal_viewer_toggle_tile.disabled = True
+        self._refresh_labels()
+        self.page.update()
+        try:
+            if self.preferences is None or not await self.preferences.set(
+                JOURNAL_VIEWER_KEY, "on" if enabled else "off"
+            ):
+                raise PreferencesError(self.tr("journal_viewer_setting_failed"))
+        except Exception as exc:
+            self.journal_viewer_enabled = previous
+            if previous:
+                self.journal_viewer.clear()
+            self._error(exc, notify=True)
+        finally:
+            self.journal_viewer_toggle_tile.disabled = False
+            self._refresh_labels()
+            self.page.update()
+
+    def _open_journal_viewer(self, event: ft.Event[ft.TextButton]) -> None:
+        if not self.journal_viewer_enabled or not self.journal_snapshots.has_selection:
+            return
+        self._navigate("journal")
+
+    def _journal_viewer_back(self) -> None:
+        if self.history_index > 0 and self._history[self.history_index - 1].screen == "settings":
+            self._back()
+        else:
+            self._navigate("settings")
+
+    def _journal_viewer_update(self) -> None:
+        if self.page:
+            self.page.update()
 
     def _home_transactions(self, event: ft.Event[ft.TextButton]) -> None:
         self._navigate(
@@ -8813,6 +8901,8 @@ class FinanceView(ft.Row):
                 and self.notification_settings is not None
             ):
                 self.page.run_task(self.notification_settings.load)
+            if screen == "journal":
+                self.page.run_task(self.journal_viewer.refresh)
         if self.page:
             self.page.update()
         if self.notification_inbox is not None and not self._inbox_shown():

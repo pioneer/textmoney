@@ -1421,6 +1421,66 @@ msgstr "Часовой пояс"
 msgid "ui.advanced"
 msgstr "Дополнительные настройки"
 
+msgid "ui.journal_viewer_setting"
+msgstr "Показывать просмотр журнала"
+
+msgid "ui.journal_viewer_open"
+msgstr "Просмотреть файл журнала"
+
+msgid "ui.journal_viewer_title"
+msgstr "Файл журнала"
+
+msgid "ui.journal_viewer_read_only"
+msgstr "Только чтение"
+
+msgid "ui.journal_viewer_back"
+msgstr "Назад к настройкам"
+
+msgid "ui.journal_viewer_refresh"
+msgstr "Обновить"
+
+msgid "ui.journal_viewer_selection_help"
+msgstr "Выделите исходный текст, чтобы скопировать фрагмент. Номера строк не копируются."
+
+msgid "ui.journal_viewer_lines"
+msgstr "Показано {shown} из {total} строк"
+
+msgid "ui.journal_viewer_more"
+msgstr "Показать больше строк"
+
+msgid "ui.journal_viewer_loading"
+msgstr "Чтение снимка журнала…"
+
+msgid "ui.journal_viewer_ready"
+msgstr "Снимок прочитан. Он не изменится, пока вы не обновите его или заново не откроете этот экран."
+
+msgid "ui.journal_viewer_unloadable"
+msgstr "Файл можно прочитать, но TextMoney не смог загрузить его для учёта. Текст показан ниже и не был изменён."
+
+msgid "ui.journal_viewer_missing"
+msgstr "Файл журнала отсутствует. Восстановите его в этой папке или выберите папку снова, затем нажмите Обновить."
+
+msgid "ui.journal_viewer_empty"
+msgstr "Файл журнала пуст. Восстановите журнал UTF-8 в выбранной папке, затем нажмите Обновить."
+
+msgid "ui.journal_viewer_access_lost"
+msgstr "Доступ к выбранной папке потерян. Вернитесь в настройки, выберите папку снова, затем нажмите Обновить."
+
+msgid "ui.journal_viewer_invalid_utf8"
+msgstr "Файл не является корректным UTF-8. TextMoney его не изменял. Восстановите или преобразуйте файл во внешнем редакторе, затем нажмите Обновить."
+
+msgid "ui.journal_viewer_recovery"
+msgstr "Сохранение Android требует восстановления, прежде чем можно будет прочитать этот снимок. Проверьте прерванное сохранение ниже."
+
+msgid "ui.journal_viewer_setting_invalid"
+msgstr "Сохранённая настройка просмотра журнала некорректна."
+
+msgid "ui.journal_viewer_setting_failed"
+msgstr "Не удалось сохранить настройку просмотра журнала."
+
+msgid "ui.journal_viewer_refresh_failed"
+msgstr "Не удалось обновить снимок. Проверьте сообщение приложения и повторите попытку."
+
 #. Stable TextMoney key: ui.payee_help; do not translate this identifier.
 msgid "ui.payee_help"
 msgstr ""

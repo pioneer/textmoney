@@ -1,0 +1,322 @@
+import asyncio
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock
+
+import flet as ft
+import pytest
+from flet.controls.device_info import DeviceInfo
+from form_controls import click
+
+from app.infrastructure.preferences import DesktopPreferences
+from app.journal import JournalSnapshot, JournalSnapshotState
+from app.localization import translate
+from app.ui import finance
+from app.ui.finance import JOURNAL_VIEWER_KEY, RAIL_DESTINATIONS, FinanceView
+from app.ui.journal_viewer import INITIAL_LINES, JournalViewer, highlight_spans
+
+
+def make_viewer(
+    read: AsyncMock | None = None,
+) -> tuple[JournalViewer, AsyncMock, MagicMock, MagicMock]:
+    read = read or AsyncMock()
+    report = MagicMock()
+    update = MagicMock()
+    viewer = JournalViewer(
+        translate=lambda key, **values: translate("en", key, **values),
+        read=read,
+        back=MagicMock(),
+        recovery=AsyncMock(),
+        report_error=report,
+        update=update,
+    )
+    return viewer, read, report, update
+
+
+def span_text(spans: list[ft.TextSpan]) -> str:
+    return "".join(span.text or "" for span in spans)
+
+
+def source_text(control: ft.Control) -> str:
+    assert isinstance(control, ft.Row)
+    source = control.controls[1]
+    assert isinstance(source, ft.Text)
+    return span_text(source.spans or [])
+
+
+def test_syntax_highlighting_preserves_every_character_and_gives_tokens_styles() -> None:
+    line = '  2026-01-02 open Assets:Cash "Synthetic" 12.34 TRUE ; private example'
+
+    spans = highlight_spans(line)
+
+    assert span_text(spans) == line
+    assert any(span.style is not None for span in spans)
+    assert any(
+        span.style is not None and span.style.color == ft.Colors.PRIMARY
+        for span in spans
+        if span.text == "open"
+    )
+    assert any(span.style is not None and span.style.italic for span in spans)
+
+
+@pytest.mark.parametrize(
+    ("state", "source", "status_key", "source_visible", "recovery_visible"),
+    [
+        (
+            JournalSnapshotState.READABLE,
+            "1970-01-01 open Assets:Cash USD\n",
+            "journal_viewer_ready",
+            True,
+            False,
+        ),
+        (
+            JournalSnapshotState.UNLOADABLE,
+            'include "unsupported.beancount"\n',
+            "journal_viewer_unloadable",
+            True,
+            False,
+        ),
+        (JournalSnapshotState.MISSING, "", "journal_viewer_missing", False, False),
+        (JournalSnapshotState.EMPTY, "", "journal_viewer_empty", False, False),
+        (
+            JournalSnapshotState.ACCESS_LOST,
+            "",
+            "journal_viewer_access_lost",
+            False,
+            False,
+        ),
+        (
+            JournalSnapshotState.INVALID_UTF8,
+            "",
+            "journal_viewer_invalid_utf8",
+            False,
+            False,
+        ),
+        (
+            JournalSnapshotState.RECOVERY_REQUIRED,
+            "",
+            "journal_viewer_recovery",
+            False,
+            True,
+        ),
+    ],
+)
+def test_snapshot_states_are_distinct_and_only_readable_states_expose_source(
+    state: JournalSnapshotState,
+    source: str,
+    status_key: str,
+    source_visible: bool,
+    recovery_visible: bool,
+) -> None:
+    viewer, *_ = make_viewer()
+
+    viewer.show(JournalSnapshot(state=state, source=source))
+
+    assert viewer.status.value == translate("en", status_key)
+    assert viewer.source.visible is source_visible
+    assert viewer.recovery_button.visible is recovery_visible
+    assert viewer.displayed_source == source
+    assert [source_text(row) for row in viewer.line_controls.controls] == source.splitlines()
+
+
+def test_line_numbers_are_outside_selectable_source() -> None:
+    viewer, *_ = make_viewer()
+
+    viewer.show(
+        JournalSnapshot(
+            state=JournalSnapshotState.READABLE,
+            source='option "title" "Synthetic"\n  metadata: "kept"\n',
+        )
+    )
+
+    for index, row in enumerate(viewer.line_controls.controls, 1):
+        assert isinstance(row, ft.Row)
+        gutter = row.controls[0]
+        source = row.controls[1]
+        assert isinstance(gutter, ft.Container)
+        assert isinstance(gutter.content, ft.Text)
+        assert gutter.content.value == str(index)
+        assert gutter.content.selectable is False
+        assert isinstance(source, ft.Text)
+        assert source.selectable is True
+        assert str(index) not in source_text(row)
+
+
+def test_large_source_starts_bounded_and_explicitly_reaches_every_line() -> None:
+    source = "\n".join(f"; synthetic line {number}" for number in range(1, 1202)) + "\n"
+    viewer, *_ = make_viewer()
+
+    viewer.show(JournalSnapshot(JournalSnapshotState.READABLE, source))
+
+    assert len(viewer.line_controls.controls) == INITIAL_LINES
+    assert viewer.more.visible
+    while viewer.more.visible:
+        previous = len(viewer.line_controls.controls)
+        viewer._show_more()
+        assert len(viewer.line_controls.controls) > previous
+    assert len(viewer.line_controls.controls) == 1201
+    assert source_text(viewer.line_controls.controls[-1]) == "; synthetic line 1201"
+    assert viewer.displayed_source == source
+
+
+def test_refresh_replaces_the_snapshot_without_polling_or_silently_reusing_old_text() -> None:
+    read = AsyncMock(
+        side_effect=[
+            JournalSnapshot(JournalSnapshotState.READABLE, 'option "title" "First"\n'),
+            JournalSnapshot(JournalSnapshotState.READABLE, 'option "title" "Second"\n'),
+        ]
+    )
+    viewer, *_ = make_viewer(read)
+
+    async def scenario() -> None:
+        await viewer.refresh()
+        assert source_text(viewer.line_controls.controls[0]) == 'option "title" "First"'
+        await viewer.refresh()
+
+    asyncio.run(scenario())
+    assert source_text(viewer.line_controls.controls[0]) == 'option "title" "Second"'
+    assert "First" not in viewer.displayed_source
+    assert read.await_count == 2
+
+
+def test_clear_and_stale_read_cannot_publish_or_copy_a_previous_folder() -> None:
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def delayed() -> JournalSnapshot:
+        started.set()
+        await release.wait()
+        return JournalSnapshot(JournalSnapshotState.READABLE, "old folder\n")
+
+    viewer, *_ = make_viewer(AsyncMock(side_effect=delayed))
+
+    async def scenario() -> None:
+        pending = asyncio.create_task(viewer.refresh())
+        await started.wait()
+        viewer.clear()
+        release.set()
+        await pending
+
+    asyncio.run(scenario())
+    assert viewer.snapshot is None
+    assert viewer.displayed_source == ""
+    assert not viewer.line_controls.controls
+    assert not viewer.source.visible
+
+
+@pytest.fixture
+def host(monkeypatch: pytest.MonkeyPatch) -> tuple[FinanceView, MagicMock]:
+    page = MagicMock(spec=ft.Page)
+    page.width = 390
+    page.height = 844
+    page._dialogs = MagicMock(controls=[])
+    page.pop_dialog.return_value = None
+    page.run_task = MagicMock()
+    monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+    view = FinanceView()
+    view.startup_complete = True
+    view._apply_layout(page.width)
+    return view, page
+
+
+def test_opt_in_defaults_off_persists_and_hides_entry_when_disabled(
+    host: tuple[FinanceView, MagicMock],
+) -> None:
+    view, _ = host
+    preferences = MagicMock()
+    preferences.set = AsyncMock(return_value=True)
+    view.preferences = preferences
+
+    assert not view.journal_viewer_enabled
+    assert not view.journal_viewer_open.visible
+    view.journal_viewer_toggle.value = True
+    asyncio.run(view._journal_viewer_changed(MagicMock(control=view.journal_viewer_toggle)))
+    assert view.journal_viewer_enabled
+    assert view.journal_viewer_open.visible
+    preferences.set.assert_awaited_once_with(JOURNAL_VIEWER_KEY, "on")
+
+    view.journal_viewer.show(
+        JournalSnapshot(JournalSnapshotState.READABLE, 'option "title" "Synthetic"\n')
+    )
+    view.journal_viewer_toggle.value = False
+    preferences.set.reset_mock()
+    asyncio.run(view._journal_viewer_changed(MagicMock(control=view.journal_viewer_toggle)))
+    assert not view.journal_viewer_enabled
+    assert not view.journal_viewer_open.visible
+    assert viewer_source_empty(view)
+    preferences.set.assert_awaited_once_with(JOURNAL_VIEWER_KEY, "off")
+
+
+def test_opt_in_save_failure_rolls_back_without_hiding_an_error(
+    host: tuple[FinanceView, MagicMock],
+) -> None:
+    view, _ = host
+    preferences = MagicMock()
+    preferences.set = AsyncMock(return_value=False)
+    view.preferences = preferences
+    view.journal_viewer_toggle.value = True
+
+    asyncio.run(view._journal_viewer_changed(MagicMock(control=view.journal_viewer_toggle)))
+
+    assert not view.journal_viewer_enabled
+    assert not view.journal_viewer_open.visible
+    assert not view.journal_viewer_toggle_tile.disabled
+    assert view.message_key == ""
+    assert view.error_message is not None
+
+
+def viewer_source_empty(view: FinanceView) -> bool:
+    return (
+        view.journal_viewer.snapshot is None
+        and view.journal_viewer.displayed_source == ""
+        and not view.journal_viewer.line_controls.controls
+    )
+
+
+def test_saved_opt_in_is_restored_on_a_new_finance_view(
+    host: tuple[FinanceView, MagicMock],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def scenario() -> None:
+        _view, page = host
+        preferences = DesktopPreferences(tmp_path / "preferences.json")
+        monkeypatch.setattr(finance, "DesktopPreferences", lambda: preferences)
+        page.platform = ft.PagePlatform.LINUX
+        page.get_device_info = AsyncMock(
+            return_value=DeviceInfo(locales=[ft.Locale(language_code="en")])
+        )
+        monkeypatch.setattr(asyncio, "sleep", AsyncMock(side_effect=asyncio.CancelledError))
+        await preferences.set(JOURNAL_VIEWER_KEY, "on")
+
+        restarted = FinanceView()
+        with pytest.raises(asyncio.CancelledError):
+            await restarted._lifecycle()
+        assert restarted.journal_viewer_enabled is True
+        assert restarted.journal_viewer_toggle.value is True
+
+    asyncio.run(scenario())
+
+
+def test_journal_screen_uses_settings_navigation_and_back_returns_to_settings(
+    host: tuple[FinanceView, MagicMock],
+) -> None:
+    view, page = host
+    view.journal_viewer_enabled = True
+    view.journal_snapshots.select(MagicMock())
+    view.journal = None
+    view._navigate("settings")
+    assert not view.journal_viewer_open.disabled
+
+    click(view.journal_viewer_open)
+
+    assert view.current_screen == "journal"
+    assert view._navigation_screen() == "settings"
+    assert view.nav_rail.selected_index == RAIL_DESTINATIONS.index("settings")
+    assert view.screen_host.content is view.journal_viewer
+    assert view.page_title.value == translate("en", "journal_viewer_title")
+    page.run_task.assert_any_call(view.journal_viewer.refresh)
+    root = MagicMock(spec=ft.View)
+    root.confirm_pop = AsyncMock()
+    asyncio.run(view._system_back(MagicMock(control=root)))
+    assert view.current_screen == "settings"
+    root.confirm_pop.assert_awaited_once_with(False)

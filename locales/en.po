@@ -1420,6 +1420,66 @@ msgstr "Timezone"
 msgid "ui.advanced"
 msgstr "Advanced"
 
+msgid "ui.journal_viewer_setting"
+msgstr "Show journal viewer"
+
+msgid "ui.journal_viewer_open"
+msgstr "View journal file"
+
+msgid "ui.journal_viewer_title"
+msgstr "Journal file"
+
+msgid "ui.journal_viewer_read_only"
+msgstr "Read-only"
+
+msgid "ui.journal_viewer_back"
+msgstr "Back to Settings"
+
+msgid "ui.journal_viewer_refresh"
+msgstr "Refresh"
+
+msgid "ui.journal_viewer_selection_help"
+msgstr "Select source text to copy an excerpt. Line numbers are not included."
+
+msgid "ui.journal_viewer_lines"
+msgstr "{shown} of {total} lines shown"
+
+msgid "ui.journal_viewer_more"
+msgstr "Show more lines"
+
+msgid "ui.journal_viewer_loading"
+msgstr "Reading the journal snapshot…"
+
+msgid "ui.journal_viewer_ready"
+msgstr "Snapshot read. It will not change until you refresh or reopen this screen."
+
+msgid "ui.journal_viewer_unloadable"
+msgstr "The file is readable, but TextMoney could not load it for accounting. Its source is shown below and has not been changed."
+
+msgid "ui.journal_viewer_missing"
+msgstr "The journal file is missing. Restore it in this folder, or choose the folder again, then Refresh."
+
+msgid "ui.journal_viewer_empty"
+msgstr "The journal file is empty. Restore a UTF-8 journal in the selected folder, then Refresh."
+
+msgid "ui.journal_viewer_access_lost"
+msgstr "Access to the selected folder was lost. Return to Settings, choose the folder again, then Refresh."
+
+msgid "ui.journal_viewer_invalid_utf8"
+msgstr "The file is not valid UTF-8. TextMoney did not modify it. Restore or convert it with an external editor, then Refresh."
+
+msgid "ui.journal_viewer_recovery"
+msgstr "An Android save needs recovery before this snapshot can be read. Review the interrupted save below."
+
+msgid "ui.journal_viewer_setting_invalid"
+msgstr "The saved journal viewer preference is invalid."
+
+msgid "ui.journal_viewer_setting_failed"
+msgstr "The journal viewer preference could not be saved."
+
+msgid "ui.journal_viewer_refresh_failed"
+msgstr "The snapshot could not be refreshed. Check the app message and try again."
+
 #. Stable TextMoney key: ui.payee_help; do not translate this identifier.
 msgid "ui.payee_help"
 msgstr ""

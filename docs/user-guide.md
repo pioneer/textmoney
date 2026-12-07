@@ -326,6 +326,15 @@ section order and how compatible apps organize amounts. Account currencies not
 listed appear afterward alphabetically; currencies without accounts do not add
 empty sections. Save to apply it. This does not exchange currencies or combine
 balances. See [journal display settings](journal-format.md#journal-display-settings-and-preserved-directives).
+
+For a read-only source view, turn on **Settings → Advanced → Show journal
+viewer**, then choose **View journal file**. The preference is local to the
+device and off by default. **Journal file** shows `textmoney.beancount` with line
+numbers and syntax highlighting; select source text with the platform's normal
+controls to copy an excerpt without the line numbers. Refresh reads a new
+snapshot. The screen never edits the journal, and normal background loading does
+not replace the displayed snapshot.
+
 The app version/build appear in screen headers and Settings.
 Translation maintenance is documented in [localization](localization.md).
 

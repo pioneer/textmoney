@@ -618,30 +618,40 @@ financial data. These are checks to perform, not claims of completed device test
 1. Set journal display currencies under **Settings → Advanced**; restart and
    confirm persistence. Create an account with another currency and check that
    it is appended without losing existing choices or converting balances.
-2. Create and rename accounts/categories. Check declaration/opening effective
+2. Keep **Show journal viewer** off at first; enable it, restart, and confirm
+   **View journal file** remains available only while enabled. Open and refresh
+   synthetic readable, unloadable, missing, empty, invalid-UTF-8 and Android
+   recovery states. Select and copy an excerpt in both themes and confirm line
+   numbers are excluded. Replace the journal externally and verify Refresh shows
+   the new snapshot without poll-driven movement; switch folders and confirm the
+   previous source disappears. Open a large synthetic journal and reach its last
+   line through the explicit loading control without an initial full render.
+   Verify keyboard navigation on Linux and Windows, tap feedback and Android
+   Back to Settings on a narrow SAF layout.
+3. Create and rename accounts/categories. Check declaration/opening effective
    dates and guarded deletion/deactivation. Lower an opening balance enough to
    make historical asset balances negative: a valid save must remain allowed
    with a warning, not an insufficient-funds rejection.
-3. Edit a supported hand-written transaction with no ID. Check amounts,
+4. Edit a supported hand-written transaction with no ID. Check amounts,
    dates/times, comments, tags, native links, unrelated metadata and the previous
    backup. Confirm new entries use `name`/`time`, not legacy generated metadata.
-4. Cancel a delete, then confirm one. It must physically remove the selected
+5. Cancel a delete, then confirm one. It must physically remove the selected
    transaction, not add a reversal. Split/unrecognized and `@` transactions must
    remain read-only while their postings are available for inspection.
-5. Add a transaction with a blank payee, then one with a payee under Advanced.
+6. Add a transaction with a blank payee, then one with a payee under Advanced.
    Edit its amount while Advanced is collapsed; the payee must remain.
    Exercise multiline descriptions, quotes and backslashes; failure/conflict
    must retain all draft fields.
-6. Try System, `Europe/Kyiv` and `UTC` default clock settings and restart.
+7. Try System, `Europe/Kyiv` and `UTC` default clock settings and restart.
    Existing journal times and bytes must not change. Manually entered DST-gap
    and overlap wall times must be accepted without selecting an offset.
-7. Exercise manual date/time entry and calendar/clock pickers in all languages,
+8. Exercise manual date/time entry and calendar/clock pickers in all languages,
    near midnight and after phone timezone changes. A selected date must not
    shift through device-timezone transport. Expand **Advanced** in new and edited
    transactions at phone and desktop widths: the floating time label must have
    clear space below the payee field, whether the payee is blank or filled.
    Switch expense/income/transfer and verify the spacing and unsaved input remain.
-8. Recheck language/theme persistence, rotation and compact/wide navigation.
+9. Recheck language/theme persistence, rotation and compact/wide navigation.
    On Android, exercise retained grants, permission failures and the
    [interrupted-save checklist](android-storage-validation.md#limits-and-verification).
    On Windows, perform actual folder selection and CRUD; CI installer/startup

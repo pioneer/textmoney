@@ -1,0 +1,302 @@
+"""Read-only, line-numbered journal snapshots."""
+
+import re
+from collections.abc import Awaitable, Callable
+from typing import Final
+
+import flet as ft
+
+from app.journal import FILENAME, JournalSnapshot, JournalSnapshotState
+
+INITIAL_LINES = 400
+NEXT_LINES = 400
+_TOKEN = re.compile(
+    r"(?P<comment>[;#].*$)|"
+    r'(?P<string>"(?:\\.|[^"\\])*")|'
+    r"(?P<keyword>\b(?:open|close|commodity|option|plugin|include|"
+    r"custom|event|note|document|query|balance|pad|price|pushtag|poptag)\b)|"
+    r"(?P<date>\b\d{4}-\d{2}-\d{2}\b)|"
+    r"(?P<number>[+-]?(?:\d[\d,]*(?:\.\d+)?|\.\d+)\b)|"
+    r"(?P<literal>\b(?:TRUE|FALSE|NULL)\b)|"
+    r"(?P<metadata>\b[A-Za-z_][\w-]*(?=:))",
+)
+_KEYWORDS: Final = frozenset(
+    {
+        "open",
+        "close",
+        "commodity",
+        "option",
+        "plugin",
+        "include",
+        "custom",
+        "event",
+        "note",
+        "document",
+        "query",
+        "balance",
+        "pad",
+        "price",
+        "pushtag",
+        "poptag",
+    }
+)
+
+
+def highlight_spans(line: str) -> list[ft.TextSpan]:
+    """Highlight conservative Beancount tokens without changing their text."""
+    spans: list[ft.TextSpan] = []
+    offset = 0
+    for match in _TOKEN.finditer(line):
+        if match.start() > offset:
+            spans.append(ft.TextSpan(line[offset : match.start()]))
+        text = match.group()
+        kind = match.lastgroup
+        if kind == "comment":
+            style = ft.TextStyle(color=ft.Colors.OUTLINE, italic=True)
+        elif kind == "string":
+            style = ft.TextStyle(color=ft.Colors.SECONDARY)
+        elif kind == "keyword" and text in _KEYWORDS:
+            style = ft.TextStyle(color=ft.Colors.PRIMARY, weight=ft.FontWeight.W_600)
+        elif kind in {"date", "literal", "metadata"}:
+            style = ft.TextStyle(color=ft.Colors.TERTIARY)
+        elif kind == "number":
+            style = ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT)
+        else:
+            style = None
+        spans.append(ft.TextSpan(text, style=style))
+        offset = match.end()
+    if offset < len(line):
+        spans.append(ft.TextSpan(line[offset:]))
+    return spans
+
+
+class JournalViewer(ft.Column):
+    """A snapshot view with bounded control construction and native text selection."""
+
+    def __init__(
+        self,
+        *,
+        translate: Callable[..., str],
+        read: Callable[[], Awaitable[JournalSnapshot | None]],
+        back: Callable[[], None],
+        recovery: Callable[[ft.Event[ft.TextButton]], Awaitable[None]],
+        report_error: Callable[[Exception], None],
+        update: Callable[[], None],
+    ) -> None:
+        self.tr = translate
+        self.read = read
+        self.back = back
+        self.recovery = recovery
+        self.report_error = report_error
+        self.request_update = update
+        self.snapshot: JournalSnapshot | None = None
+        self._lines: list[str] = []
+        self._shown = 0
+        self._generation = 0
+        self.filename = ft.Text(
+            FILENAME,
+            selectable=True,
+            weight=ft.FontWeight.W_600,
+        )
+        self.read_only_text = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.read_only = ft.Container(
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=16,
+            padding=ft.Padding.symmetric(horizontal=10, vertical=5),
+            content=self.read_only_text,
+        )
+        self.back_button = ft.TextButton(icon=ft.Icons.ARROW_BACK, on_click=self._back)
+        self.refresh_button = ft.Button(icon=ft.Icons.REFRESH, on_click=self.refresh_clicked)
+        self.status = ft.Text(color=ft.Colors.ON_SURFACE_VARIANT, selectable=True)
+        self.selection_help = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.line_controls = ft.Column(spacing=0, tight=True)
+        self.source = ft.Container(
+            visible=False,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=12,
+            padding=ft.Padding.symmetric(horizontal=10, vertical=8),
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            content=self.line_controls,
+        )
+        self.line_count = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.more = ft.TextButton(on_click=self._show_more, visible=False)
+        self.recovery_button = ft.TextButton(icon=ft.Icons.HEALING, on_click=self._recovery)
+        self.recovery_button.visible = False
+        super().__init__(
+            [
+                ft.Row([self.back_button], alignment=ft.MainAxisAlignment.START),
+                ft.Row(
+                    [ft.Icon(ft.Icons.DESCRIPTION_OUTLINED), self.filename, self.read_only],
+                    wrap=True,
+                    spacing=8,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+                ft.Row(
+                    [self.refresh_button],
+                    alignment=ft.MainAxisAlignment.END,
+                ),
+                self.status,
+                self.recovery_button,
+                self.selection_help,
+                self.source,
+                ft.Row(
+                    [self.line_count, self.more],
+                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+            ],
+            spacing=12,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+        self.render_labels()
+
+    @staticmethod
+    def displayed_lines(source: str) -> list[str]:
+        return source.splitlines()
+
+    @property
+    def displayed_source(self) -> str:
+        return self.snapshot.source if self.snapshot is not None else ""
+
+    def render_labels(self) -> None:
+        self.back_button.content = self.tr("journal_viewer_back")
+        self.read_only_text.value = self.tr("journal_viewer_read_only")
+        self.refresh_button.content = self.tr("journal_viewer_refresh")
+        self.selection_help.value = self.tr("journal_viewer_selection_help")
+        self.more.content = self.tr("journal_viewer_more")
+        self.recovery_button.content = self.tr("recovery_review")
+        self.line_count.value = self.tr(
+            "journal_viewer_lines", shown=self._shown, total=len(self._lines)
+        )
+        if self.snapshot is not None:
+            self._render_status()
+
+    def clear(self) -> None:
+        self._generation += 1
+        self.snapshot = None
+        self._lines = []
+        self._shown = 0
+        self.line_controls.controls = []
+        self.source.visible = False
+        self.recovery_button.visible = False
+        self.more.visible = False
+        self.line_count.value = ""
+        self.status.value = ""
+        self.selection_help.visible = False
+        self.refresh_button.disabled = False
+
+    async def refresh(self) -> None:
+        self._generation += 1
+        generation = self._generation
+        self.refresh_button.disabled = True
+        self.status.value = self.tr("journal_viewer_loading")
+        self.status.color = ft.Colors.ON_SURFACE_VARIANT
+        self.request_update()
+        try:
+            snapshot = await self.read()
+        except Exception as exc:
+            self.report_error(exc)
+            if generation == self._generation:
+                self.status.value = self.tr("journal_viewer_refresh_failed")
+                self.status.color = ft.Colors.ERROR
+        else:
+            if generation == self._generation and snapshot is not None:
+                self.show(snapshot)
+        finally:
+            if generation == self._generation:
+                self.refresh_button.disabled = False
+                self.request_update()
+
+    async def refresh_clicked(self, event: ft.Event[ft.Button]) -> None:
+        await self.refresh()
+
+    def show(self, snapshot: JournalSnapshot) -> None:
+        self.snapshot = snapshot
+        self._lines = self.displayed_lines(snapshot.source)
+        self._shown = 0
+        self.line_controls.controls = []
+        self.selection_help.visible = snapshot.state in {
+            JournalSnapshotState.READABLE,
+            JournalSnapshotState.UNLOADABLE,
+        }
+        self.recovery_button.visible = snapshot.state == JournalSnapshotState.RECOVERY_REQUIRED
+        self.source.visible = bool(self._lines)
+        if self.source.visible:
+            self._show_more()
+        else:
+            self.line_count.value = ""
+            self.more.visible = False
+        self._render_status()
+
+    def _render_status(self) -> None:
+        if self.snapshot is None:
+            return
+        state = self.snapshot.state
+        key = {
+            JournalSnapshotState.READABLE: "journal_viewer_ready",
+            JournalSnapshotState.UNLOADABLE: "journal_viewer_unloadable",
+            JournalSnapshotState.MISSING: "journal_viewer_missing",
+            JournalSnapshotState.EMPTY: "journal_viewer_empty",
+            JournalSnapshotState.ACCESS_LOST: "journal_viewer_access_lost",
+            JournalSnapshotState.INVALID_UTF8: "journal_viewer_invalid_utf8",
+            JournalSnapshotState.RECOVERY_REQUIRED: "journal_viewer_recovery",
+        }[state]
+        self.status.value = self.tr(key)
+        self.status.color = (
+            ft.Colors.ON_SURFACE_VARIANT
+            if state == JournalSnapshotState.READABLE
+            else ft.Colors.ERROR
+        )
+
+    def _line(self, number: int, text: str, gutter_width: int) -> ft.Row:
+        return ft.Row(
+            [
+                ft.Container(
+                    width=gutter_width,
+                    padding=ft.Padding.only(right=10),
+                    alignment=ft.Alignment.TOP_RIGHT,
+                    content=ft.Text(
+                        str(number),
+                        font_family="monospace",
+                        size=13,
+                        color=ft.Colors.OUTLINE,
+                        selectable=False,
+                        text_align=ft.TextAlign.RIGHT,
+                    ),
+                ),
+                ft.Text(
+                    spans=highlight_spans(text),
+                    font_family="monospace",
+                    size=13,
+                    selectable=True,
+                    enable_interactive_selection=True,
+                    show_selection_cursor=False,
+                    expand=True,
+                ),
+            ],
+            spacing=0,
+            vertical_alignment=ft.CrossAxisAlignment.START,
+        )
+
+    def _show_more(self, event: ft.Event[ft.TextButton] | None = None) -> None:
+        end = min(len(self._lines), max(INITIAL_LINES, self._shown + NEXT_LINES))
+        gutter_width = max(42, 9 * len(str(len(self._lines))) + 12)
+        self.line_controls.controls.extend(
+            self._line(number, self._lines[number - 1], gutter_width)
+            for number in range(self._shown + 1, end + 1)
+        )
+        self._shown = end
+        self.more.visible = self._shown < len(self._lines)
+        self.line_count.value = self.tr(
+            "journal_viewer_lines", shown=self._shown, total=len(self._lines)
+        )
+        if event is not None:
+            self.request_update()
+
+    def _back(self, event: ft.Event[ft.TextButton]) -> None:
+        self.back()
+
+    async def _recovery(self, event: ft.Event[ft.TextButton]) -> None:
+        await self.recovery(event)

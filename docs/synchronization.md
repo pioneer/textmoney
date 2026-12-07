@@ -21,6 +21,12 @@ merge financial changes, resolve journal conflicts or certify synchronization co
    save, stop editing and pause synchronization. Compare copies externally and
    follow [backup and recovery steps](data-safety.md#recover-from-an-interrupted-or-uncertain-save).
 
+For manual source edits, use one writer: back up and verify the journal, close
+TextMoney, edit `textmoney.beancount` with an external UTF-8 editor, let any
+synchronization client finish, and only then reopen TextMoney. The optional
+read-only journal viewer is an inspection aid, not an editor or a synchronization
+check.
+
 Keep independent backups; cloud version history depends on provider retention.
 TextMoney cannot tell you that a sync client has finished, and a possible-conflict
 notice is not proof that every conflict has been found.

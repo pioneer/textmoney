@@ -1532,15 +1532,29 @@ class FinanceView(ft.Row):
                         ft.Text(self.tr("timezone_help")),
                         settings_field(ft.Row([self.timezone_choice])),
                         action_toolbar(self.timezone_save),
-                        ft.Divider(),
+                    ],
+                    spacing=12,
+                ),
+            ),
+            settings_section(
+                ft.Column(
+                    [
+                        ft.Text(self.tr("show_codes_section"), size=18),
+                        self.show_codes_toggle,
+                        self.show_codes_help,
+                    ],
+                    spacing=12,
+                ),
+            ),
+            settings_section(
+                ft.Column(
+                    [
                         ft.Text(self.tr("journal_defaults"), size=18),
                         ft.Text(self.tr("shared_settings_help"), size=12),
                         self.shared_summary,
                         self.shared_draft_note,
                         self.shared_legacy_notice,
                         self.shared_review,
-                        self.show_codes_toggle,
-                        self.show_codes_help,
                         settings_field(ft.Row([self.default_account])),
                         ft.Text(self.tr("default_account_help"), size=12),
                         action_toolbar(self.default_account_save),
@@ -1590,7 +1604,7 @@ class FinanceView(ft.Row):
                     ),
                     self.notification_retry,
                 ]
-            self.settings_screen.controls.insert(2, self.notification_section)
+            self.settings_screen.controls.insert(4, self.notification_section)
         self.backup_cleanup.label = self.tr("backups_automatic")
         self.backup_cleanup.value = self.auto_backup_cleanup
         self.home_budgets_label.value = self.tr("home_budgets_show")

@@ -120,8 +120,11 @@ msgstr "View accounts"
 msgid "ui.show_codes_setting"
 msgstr "Show account and category codes"
 
+msgid "ui.show_codes_section"
+msgstr "Account and category codes"
+
 msgid "ui.show_codes_help"
-msgstr "Shows the internal codes next to names in lists, selectors and rule choices. Creating and editing an account or category always shows its code. The setting is saved with the journal folder."
+msgstr "Shows the internal codes next to names in lists, selectors and rule choices. Creating and editing an account or category always shows its code. This choice belongs to the journal folder and follows it to other devices."
 
 msgid "ui.root_assets"
 msgstr "Assets"

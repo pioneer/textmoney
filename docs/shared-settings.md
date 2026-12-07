@@ -50,11 +50,13 @@ every candidate. **Review shared defaults** shows the same panel.
 ## Showing codes
 
 Account and category codes (for example `Expenses:Food`) are hidden by default;
-the app shows display names. **Show account and category codes** in Settings
-publishes one boolean to the shared `show_codes` group in `textmoney-settings/`,
-so the choice follows the journal folder to other devices. It is saved when
-toggled, with the same stale-save, conflict and write-uncertainty rules as the
-other groups; a conflicting history is treated as off until the switch is used.
+the app shows display names. **Show account and category codes**, in its own
+**Account and category codes** section directly before **Journal-shared defaults**
+in Settings, publishes one boolean to the shared `show_codes` group in
+`textmoney-settings/`, so the choice follows the journal folder to other devices.
+It is saved when toggled, with the same stale-save, conflict and
+write-uncertainty rules as the other groups; a conflicting history is treated as
+off until the switch is used.
 
 - Creating and editing an account or category always shows the code (the editable
   code field, or the code heading of the edit dialog), whatever the setting.

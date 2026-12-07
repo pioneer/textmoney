@@ -309,6 +309,7 @@ Settings offers system/light/dark appearance and system or explicit timezones.
 Translations are English, Ukrainian and Russian. Language, theme, motion, clock timezone,
 backup cleanup and the Home-budget toggle remain device-local.
 The Settings page labels device settings separately from journal-shared defaults;
+account and category code visibility has its own section before journal-shared defaults.
 AI and Advanced settings are expandable sections.
 Timezone selection affects the default clock and current report/budget periods,
 not saved transaction dates or times.

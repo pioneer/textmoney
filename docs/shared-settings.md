@@ -38,6 +38,15 @@ with an arbitrary account/category. New forms leave that default unselected.
 A later journal reload can make the reference available again. This covers
 journal and settings arriving in either order.
 
+## Current values in Settings
+
+Settings shows the published account, default fee category and the branches
+offered in fee lists in a tinted, read-only panel headed **Shared now**; the
+selectors below it hold the draft for the next Save. Values appear by display
+name under the [code rules](#showing-codes). Equal names get their parent names,
+missing or inactive references are marked unavailable, and a conflict lists
+every candidate. **Review shared defaults** shows the same panel.
+
 ## Showing codes
 
 Account and category codes (for example `Expenses:Food`) are hidden by default;

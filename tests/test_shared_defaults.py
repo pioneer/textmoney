@@ -364,7 +364,7 @@ def test_missing_references_conflicts_and_corruption_do_not_disable_journal(
         await view._load_shared_defaults()
         view._refresh()
         assert view.default_fee.value is None and view.shared_notice.visible
-        assert "Expenses:Missing" in (view.shared_details.value or "")
+        assert view.shared_summary.visible and view.shared_review.visible
         view.default_fee.value = FEES.default
         view.fee_branches_draft = FEES.branches
         await view._save_default_fee(MagicMock())

@@ -714,7 +714,7 @@ msgid "ui.default_account_save_failed"
 msgstr "Could not save the default account. The previous setting is unchanged; your selection is retained. Check device storage and try again."
 
 msgid "ui.default_account_saved"
-msgstr "Default transaction account saved on this device."
+msgstr "Default transaction account saved and shared with this journal folder."
 
 msgid "ui.category_migration_advanced"
 msgstr "Advanced: change category code or hierarchy"
@@ -1186,6 +1186,18 @@ msgstr "Journal-shared defaults"
 
 msgid "ui.shared_settings_help"
 msgstr "These defaults belong to this journal folder. Synchronize the complete textmoney-settings/ directory. Existing device choices are drafts only: Save explicitly publishes each setting. No defaults are published on startup. Finish editing and let synchronization complete before using another device."
+
+msgid "ui.shared_settings_now"
+msgstr "Shared now"
+
+msgid "ui.shared_settings_draft_note"
+msgstr "The account and fee choices below are published only when you Save."
+
+msgid "ui.shared_settings_conflict_choices"
+msgstr "Conflicting choices"
+
+msgid "ui.shared_settings_fee_offered"
+msgstr "Offered in fee lists"
 
 msgid "ui.shared_settings_unpublished"
 msgstr "Not shared yet. Choose a value and Save to publish it."
@@ -1813,13 +1825,13 @@ msgid "ui.conflict_copy_scan_failed"
 msgstr "Could not check sibling filenames for possible conflict copies. The current journal is still usable."
 
 msgid "ui.default_fee_saved"
-msgstr "Commission categories and default saved on this device only."
+msgstr "Commission categories and default saved and shared with this journal folder."
 
 msgid "ui.default_fee_save_failed"
 msgstr "Could not save local commission settings. The previous settings are unchanged."
 
 msgid "ui.default_fee_unavailable"
-msgstr "The locally preferred fee category is unavailable or inactive in this journal. Choose an active expense category; the local preference has not been changed."
+msgstr "The default fee category is unavailable or inactive in this journal. New transactions will have no fee category selected. Choose an active expense category, then save."
 
 msgid "ui.default_fee_invalid"
 msgstr "The local default fee category preference is invalid. Check this device's settings."

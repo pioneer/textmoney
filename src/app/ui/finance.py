@@ -158,6 +158,7 @@ from app.ui.operation_summary import (
     transaction_title,
 )
 from app.ui.operations import OperationsLocation, OperationsView
+from app.ui.shared_summary import summary_content, summary_panel
 from app.ui.theme import (
     DARK_NAVIGATION_SURFACE,
     NAVIGATION_SURFACE,
@@ -378,7 +379,10 @@ class FinanceView(ft.Row):
         self.legacy_fee_preferences = FeePreferences()
         self.legacy_defaults_invalid = False
         self.shared_notice = ft.Text("", visible=False, color=ft.Colors.ERROR, selectable=True)
-        self.shared_details = ft.Text("", selectable=True)
+        self.shared_summary = summary_panel(480)
+        self.shared_summary.visible = False
+        self.shared_draft_note = ft.Text(size=12, visible=False)
+        self.shared_legacy_notice = ft.Text(size=12, visible=False)
         self.shared_review = ft.TextButton(on_click=self._review_shared_defaults)
         self.fee_preferences = FeePreferences()
         self.fee_branches_draft = self.fee_preferences.branches
@@ -1531,7 +1535,9 @@ class FinanceView(ft.Row):
                         ft.Divider(),
                         ft.Text(self.tr("journal_defaults"), size=18),
                         ft.Text(self.tr("shared_settings_help"), size=12),
-                        self.shared_details,
+                        self.shared_summary,
+                        self.shared_draft_note,
+                        self.shared_legacy_notice,
                         self.shared_review,
                         self.show_codes_toggle,
                         self.show_codes_help,
@@ -2997,33 +3003,38 @@ class FinanceView(ft.Row):
                 self.default_fee.value = self.legacy_fee_preferences.default
         self._shared_defaults_labels()
 
+    def _shared_summary_content(self) -> ft.Column | None:
+        store, journal = self.shared_defaults, self.journal
+        if (
+            store is None
+            or not store.loaded
+            or journal is None
+            or not journal.ready
+            or self.shared_defaults_journal is not journal
+        ):
+            return None
+        return summary_content(
+            store, journal.ledger, self.tr, show_codes=self.show_codes, icon=self._entity_icon
+        )
+
     def _shared_defaults_labels(self) -> None:
         store = self.shared_defaults
-        lines: list[str] = []
         stale = False
         if store is not None and store.loaded:
             stale = self.default_account_heads != store.heads.get(
                 "account", ()
             ) or self.default_fee_heads != store.heads.get("commission", ())
-            for group, label in (
-                ("account", "default_account"),
-                ("commission", "transfer_fee_category"),
-            ):
-                choices = store.conflicts.get(group, (store.values.get(group),))
-                if group not in store.heads:
-                    lines.append(f"{self.tr(label)}: {self.tr('shared_settings_unpublished')}")
-                    continue
-                formatted = []
-                for choice in choices:
-                    if isinstance(choice, FeePreferences):
-                        formatted.append(f"{choice.default} ({', '.join(choice.branches)})")
-                    else:
-                        formatted.append(
-                            choice if isinstance(choice, str) else self.tr("default_account_none")
-                        )
-                lines.append(f"{self.tr(label)}: {' / '.join(formatted)}")
-            if self.legacy_defaults_invalid and not {"account", "commission"} <= set(store.heads):
-                lines.append(self.tr("shared_settings_legacy_invalid"))
+        content = self._shared_summary_content()
+        self.shared_summary.content = content
+        self.shared_summary.visible = self.shared_draft_note.visible = content is not None
+        self.shared_draft_note.value = self.tr("shared_settings_draft_note")
+        self.shared_legacy_notice.value = self.tr("shared_settings_legacy_invalid")
+        self.shared_legacy_notice.visible = bool(
+            content is not None
+            and store is not None
+            and self.legacy_defaults_invalid
+            and not {"account", "commission"} <= set(store.heads)
+        )
         key = self.shared_defaults_error
         if key is None and store is not None and store.conflicts:
             key = "shared_settings_conflicts"
@@ -3031,7 +3042,6 @@ class FinanceView(ft.Row):
             key = "shared_settings_stale"
         self.shared_notice.value = self.tr(key) if key else ""
         self.shared_notice.visible = key is not None
-        self.shared_details.value = "\n".join(lines)
         self.shared_review.content = self.tr("shared_settings_review")
         self.shared_review.visible = bool(stale or (store and store.conflicts))
         self.shared_review.disabled = self.shared_defaults_error is not None
@@ -3042,7 +3052,8 @@ class FinanceView(ft.Row):
             await self._load_shared_defaults()
             store = self._require_shared_defaults()
             heads, source = dict(store.heads), journal.source
-            details = self.shared_details.value or ""
+            panel = summary_panel(440)
+            panel.content = self._shared_summary_content()
 
             async def accept(event: ft.Event[ft.TextButton]) -> None:
                 async def acknowledge() -> None:
@@ -3065,7 +3076,7 @@ class FinanceView(ft.Row):
                     scrollable=True,
                     content=ft.Column(
                         [
-                            ft.Text(details, selectable=True),
+                            panel,
                             ft.Text(self.tr("shared_settings_review_help")),
                         ],
                         tight=True,

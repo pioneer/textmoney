@@ -144,7 +144,13 @@ from app.ui.notification_recovery import NotificationRecovery
 from app.ui.notification_rules import AIStarter, DraftCallback, NotificationRuleEditor
 from app.ui.notification_settings import NotificationSettingsPanel
 from app.ui.notification_text import compact_notification_text
-from app.ui.operation_summary import Route, amount_text, movement_amount, operation_row
+from app.ui.operation_summary import (
+    Route,
+    amount_text,
+    movement_amount,
+    operation_row,
+    transaction_title,
+)
 from app.ui.operations import OperationsLocation, OperationsView
 from app.ui.theme import (
     DARK_NAVIGATION_SURFACE,
@@ -3372,7 +3378,7 @@ class FinanceView(ft.Row):
             "adjustment": "kind_adjustment",
         }.get(transaction.kind, "kind_external")
         # A payee names an operation that has no description.
-        summary = " ".join(transaction.narration.split()) or " ".join(transaction.payee.split())
+        summary = transaction_title(transaction)
         display = (
             self.tr(kind_key) if transaction.kind == "opening" else summary or self.tr(kind_key)
         )

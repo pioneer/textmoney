@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import flet as ft
 
+from app.domain.ledger import Transaction
 from app.icons import DISPLAY_SIZE
 from app.localization import format_amount
 
@@ -22,6 +23,11 @@ EntityIcon = Callable[..., ft.Control | None]
 
 def no_entity_icon(identifier: str, *, size: float = DISPLAY_SIZE) -> None:
     return None
+
+
+def transaction_title(transaction: Transaction) -> str:
+    """The operation's own description, with its payee only as a fallback."""
+    return " ".join(transaction.narration.split()) or " ".join(transaction.payee.split())
 
 
 @dataclass(frozen=True)

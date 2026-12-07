@@ -14,6 +14,7 @@ from app.infrastructure.notification_store import (
 )
 from app.localization import format_date_compact
 from app.ui.entity_labels import entity_display_name
+from app.ui.operation_summary import transaction_title
 
 logger = logging.getLogger(__name__)
 
@@ -86,8 +87,7 @@ class NotificationDuplicateSheet:
                     content=ft.Column(
                         [
                             ft.Text(
-                                transaction.payee
-                                or transaction.narration
+                                transaction_title(transaction)
                                 or self.tr("notification_duplicate_entry"),
                                 weight=ft.FontWeight.W_600,
                             ),

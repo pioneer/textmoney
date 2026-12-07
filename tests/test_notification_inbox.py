@@ -1627,7 +1627,7 @@ def test_duplicate_sheet_marks_entered_or_continues_import(tmp_path: Path) -> No
             date(2026, 11, 28),
             "2026-11-28T23:52:00",
             "YouTube Premium",
-            "",
+            "Subscription renewal",
             (
                 Posting("Assets:Bank:UAH", Decimal("-299"), "UAH"),
                 Posting("Expenses:Subscriptions", Decimal("299"), "UAH"),
@@ -1692,6 +1692,12 @@ def test_duplicate_sheet_marks_entered_or_continues_import(tmp_path: Path) -> No
             and isinstance(control.content, ft.Column)
         ]
         assert len(candidate_cards) == 2
+        titles = [
+            next(control.value for control in _walk(card) if isinstance(control, ft.Text))
+            for card in candidate_cards
+        ]
+        # The heading an operation row uses: description first, payee only as a fallback.
+        assert titles == ["YouTube", "Subscription renewal"]
         asyncio.run(sheet._mark_entered(MagicMock()))
         assert store.count(("skipped",)) == 1
         changed.assert_called_once_with()

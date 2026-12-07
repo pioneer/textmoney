@@ -166,6 +166,22 @@ copy notification content into logs or notes:
     ones: the check completes, the normal ones are imported, and the result says
     how many were skipped as too large.
 11. Every control used above shows visible tap feedback inside the touched element.
+12. With a synthetic test app that posts under a fixed notification ID, post the
+    same text twice and check after each: one card with **Posted again**. Tap the
+    row, confirm the acknowledgement is required, cancel, then add it separately:
+    two cards.
+13. Post different text under the same ID and check after each: two suggestions,
+    the later one naming the one it replaced. Make both share date, amount and
+    currency, import the first, and **Review** on the second opens the duplicate
+    choices.
+14. Import one, post its text again and check: a possible-duplicate card that says
+    why, with **Apply rules** and **Skip**, and **Create rule** in its menu.
+15. Use **Reset import history** in settings, then **Recover old notifications** on one
+    still visible: it is sorted by the current rules and marked recovered.
+16. At 360 dp in light and dark themes, in English, Ukrainian and Russian, the
+    reason lines and the **Posted again** row wrap without overflow. The row and
+    **Apply rules** show a ripple inside their bounds, and scrolling from the row
+    opens nothing.
 
 Record each run below: date, device model, Android version, the numbered checks that
 passed, and any that failed or could not be run, with the limitation. Android

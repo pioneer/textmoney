@@ -1,13 +1,16 @@
 import asyncio
 from contextlib import closing
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
+from typing import cast
 from unittest.mock import MagicMock
 
 import flet as ft
 import pytest
 
-from app.domain.ledger import Account, Category, Ledger
+import app.infrastructure.notification_store as notification_store
+from app.domain.ledger import Account, Category, Ledger, Posting, Transaction
 from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Value
 from app.infrastructure.notification_store import (
     Evaluation,
@@ -26,6 +29,15 @@ def _walk(control: ft.Control):
     elif isinstance(control, ft.Column | ft.Row):
         for child in control.controls:
             yield from _walk(child)
+
+
+def _recover(store: NotificationStore, item: IncomingNotification) -> int:
+    return store.recover_old(
+        item,
+        now=201,
+        confirm_possible_duplicate=True,
+        evaluate=lambda _: Evaluation("unmatched"),
+    )
 
 
 def _pending(store: NotificationStore, key: str) -> None:
@@ -164,8 +176,10 @@ def test_rule_application_rejects_stale_preview_and_unconfirmed_duplicate(tmp_pa
         callback.assert_not_called()
 
         store.reset_history(200)
+        # Only a second recovery under one key stays a possible duplicate.
+        _recover(store, IncomingNotification("bank.app", "old", 99, "v1", "Bank", "Other"))
         old = IncomingNotification("bank.app", "old", 100, "v1", "Bank", "Paid 5")
-        item_id = store.recover_old(old, now=201, confirm_possible_duplicate=True)
+        item_id = _recover(store, old)
         uncertain = store.items(("uncertain",))[0]
         assert uncertain.id == item_id
         view, callback = _view(store, uncertain)
@@ -222,3 +236,204 @@ def test_rule_application_from_a_card_shows_the_transition_and_the_new_fee(
         assert not any(value.startswith("notification_apply_replaces_edit") for value in texts)
         assert not any(value.startswith("notification_apply_changes_section") for value in texts)
         assert store.count(("unmatched",)) == 1
+
+
+def _texts(view: NotificationRuleApplication) -> list[str]:
+    return [control.value or "" for control in _walk(view.form) if isinstance(control, ft.Text)]
+
+
+def _dated_purchase_rule(store: NotificationStore) -> None:
+    store.save_rule(
+        "purchase",
+        Rule(
+            "Card purchase",
+            "bank.app",
+            "suggest",
+            body=Pattern("Paid {amount}"),
+            mapping=TransactionMapping(
+                amount=Value("amount", captured=True),
+                currency=Value("EUR"),
+                date=Value("2026-11-20"),
+            ),
+        ),
+    )
+
+
+def _ledger_with(count: int) -> Ledger:
+    opened = date(2020, 1, 1)
+    return Ledger(
+        accounts=(Account("Assets:Bank", "Bank", "EUR", opened),),
+        categories=(Category("Expenses:Food", "Food", opened),),
+        transactions=tuple(
+            Transaction(
+                f"entry-{index}",
+                date(2026, 11, 20),
+                "2026-11-20T00:00:00",
+                "Shop",
+                "Purchase",
+                (
+                    Posting("Assets:Bank", Decimal("-5"), "EUR"),
+                    Posting("Expenses:Food", Decimal("5"), "EUR"),
+                ),
+                "expense",
+            )
+            for index in range(count)
+        ),
+    )
+
+
+@pytest.mark.parametrize("matches", [0, 1, 2])
+def test_possible_duplicate_applies_an_existing_rule_only_after_acknowledgement(
+    tmp_path: Path, matches: int
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        _dated_purchase_rule(store)
+        store.reset_history(200)
+        _recover(store, IncomingNotification("bank.app", "key", 99, "v1", "Bank", "Other"))
+        _recover(store, IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid 5"))
+        (item,) = store.items(("uncertain",))
+
+        view, callback = _view(store, item, ledger=_ledger_with(matches))
+        texts = _texts(view)
+
+        assert any(value.startswith("notification_apply_duplicate_section") for value in texts)
+        assert any(value.startswith("notification_inbox_recovered_seen") for value in texts)
+        if matches:
+            noun = "transaction" if matches == 1 else "transactions"
+            assert f"Your journal has {matches} {noun} on this date with this amount." in texts
+        else:
+            assert any(value.startswith("notification_apply_journal_no_matches") for value in texts)
+        assert view.confirm_duplicate.visible and view.apply.disabled
+        asyncio.run(view._apply(MagicMock()))
+        assert store.count(("uncertain",)) == 1
+        view.confirm_duplicate.value = True
+        view._changed(MagicMock())
+        assert not view.apply.disabled
+        asyncio.run(view._apply(MagicMock()))
+        (suggestion,) = store.items(("pending",))
+        assert suggestion.id == item.id and suggestion.rule_name == "Card purchase"
+        callback.assert_called_once_with(item.id, "pending")
+
+
+def test_journal_is_not_reported_on_when_the_draft_cannot_be_searched(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        store.save_rule(
+            "purchase",
+            Rule(
+                "Card purchase",
+                "bank.app",
+                "suggest",
+                body=Pattern("Paid {amount}"),
+                mapping=TransactionMapping(amount=Value("amount", captured=True)),
+            ),
+        )
+        store.reset_history(200)
+        _recover(store, IncomingNotification("bank.app", "key", 99, "v1", "Bank", "Other"))
+        _recover(store, IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid 5"))
+        (item,) = store.items(("uncertain",))
+
+        view, _callback = _view(store, item, ledger=_ledger_with(1))
+
+        assert not any("journal" in value for value in _texts(view))
+
+
+def _reposted(store: NotificationStore) -> QueueItem:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    _dated_purchase_rule(store)
+    for posted in (99, 100):
+        store.intake(
+            IncomingNotification("bank.app", "key", posted, "v1", "Bank", "Paid 5"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation("pending", "Card purchase", draft={"amount": "5"}),
+        )
+    (item,) = store.items(("pending",))
+    assert item.repost_count == 1
+    return item
+
+
+def _split_view(
+    store: NotificationStore, item: QueueItem
+) -> tuple[NotificationRuleApplication, MagicMock]:
+    callback = MagicMock()
+    page = MagicMock(spec=ft.Page)
+    page.width = 360
+    view = NotificationRuleApplication(
+        page,
+        lambda key, **values: f"{key} {values}",
+        store,
+        item,
+        ledger=_ledger_with(1),
+        today=date(2026, 11, 23),
+        journal_id=None,
+        current_fields=None,
+        on_applied=callback,
+        split=True,
+        now=lambda: 102,
+    )
+    return view, callback
+
+
+def test_split_adds_a_separate_item_only_after_acknowledged_confirmation(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        item = _reposted(store)
+        view, callback = _split_view(store, item)
+        dialog = view.open()
+        texts = _texts(view)
+
+        assert str(dialog.title).startswith("notification_split_title")
+        assert any(value.startswith("notification_split_help") for value in texts)
+        assert not any(value.startswith("notification_apply_help") for value in texts)
+        assert not any(value.startswith("notification_apply_outcome_change") for value in texts)
+        assert any(value.startswith("notification_inbox_posted_again") for value in texts)
+        assert "Your journal has 1 transaction on this date with this amount." in texts
+        assert str(view.apply.content).startswith("notification_split_confirm")
+        assert view.confirm_duplicate.visible and view.apply.disabled
+        asyncio.run(view._apply(MagicMock()))
+        asyncio.run(view._cancel(MagicMock()))
+        assert store.items(("pending",)) == (item,)
+        callback.assert_not_called()
+
+        view, callback = _split_view(store, item)
+        view.confirm_duplicate.value = True
+        asyncio.run(view._apply(MagicMock()))
+
+        original, added = store.items(("pending",))
+        assert original.id == item.id and original.repost_count == 0
+        assert added.previous_id == item.id and added.draft is not None
+        assert added.draft["amount"] == "5"
+        callback.assert_called_once_with(added.id, "pending")
+
+
+@pytest.mark.parametrize(
+    ("change", "status"),
+    [("link", "notification_apply_failed"), ("capacity", "notification_inbox_capacity")],
+)
+def test_split_refusals_keep_the_dialog_and_write_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str, status: str
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        item = _reposted(store)
+        view, callback = _split_view(store, item)
+        view.confirm_duplicate.value = True
+        if change == "link":
+            store.intake(
+                IncomingNotification("bank.app", "key", 101, "v1", "Bank", "Paid 5"),
+                now=102,
+                source="manual",
+                evaluate=lambda _: Evaluation("unmatched"),
+            )
+        else:
+            monkeypatch.setattr(notification_store, "MAX_PENDING", 1)
+
+        asyncio.run(view._apply(MagicMock()))
+
+        assert str(view.status.value).startswith(status)
+        assert store.count(("pending",)) == 1
+        callback.assert_not_called()
+        cast(MagicMock, view.page).pop_dialog.assert_not_called()

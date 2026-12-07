@@ -12,8 +12,10 @@ from app.infrastructure.notification_store import (
     DAY,
     Evaluation,
     IncomingNotification,
+    NotificationCapacityError,
     NotificationStore,
     NotificationStoreError,
+    QueueItem,
 )
 
 NOW = 200 * DAY
@@ -174,6 +176,17 @@ def test_notification_pages_are_bounded_and_newest_first(store: NotificationStor
         store.items(("pending",), limit=0)
 
 
+def recover(
+    store: NotificationStore,
+    item: IncomingNotification,
+    *,
+    confirm: bool = True,
+    now: int = NOW + 1,
+    evaluate=pending,
+) -> int:
+    return store.recover_old(item, now=now, confirm_possible_duplicate=confirm, evaluate=evaluate)
+
+
 def test_old_history_recovery_requires_explicit_duplicate_review(store: NotificationStore) -> None:
     store.set_mode("manual")
     store.set_app_selected("bank.app", True)
@@ -181,18 +194,39 @@ def test_old_history_recovery_requires_explicit_duplicate_review(store: Notifica
     item = incoming(posted=NOW - 10)
     assert intake(store, item, now=NOW + 1) == "too_old"
     with pytest.raises(NotificationStoreError, match="possible duplicate"):
-        store.recover_old(item, now=NOW + 1, confirm_possible_duplicate=False)
-    item_id = store.recover_old(item, now=NOW + 1, confirm_possible_duplicate=True)
-    recovered = store.items(("uncertain",))[0]
+        recover(store, item, confirm=False)
+    item_id = recover(store, item)
+    (recovered,) = store.items(("pending",))
     assert recovered.id == item_id and recovered.body == item.body
+    assert recovered.origin == "recovered" and recovered.previous_id is None
+    assert recovered.rule_name == "Purchases" and not recovered.stale_rule
     with pytest.raises(NotificationStoreError, match="retained"):
-        store.recover_old(item, now=NOW + 1, confirm_possible_duplicate=True)
+        recover(store, item)
+
+
+def test_recovery_of_a_seen_key_stays_a_possible_duplicate(store: NotificationStore) -> None:
+    selected(store)
+    store.reset_history(NOW)
+    first = recover(store, incoming(posted=NOW - 20))
+    evaluated: list[IncomingNotification] = []
+
+    def evaluate(item: IncomingNotification) -> Evaluation:
+        evaluated.append(item)
+        return pending(item)
+
+    item = incoming(posted=NOW - 10)
+    item_id = recover(store, item, evaluate=evaluate)
+
+    (recovered,) = store.items(("uncertain",))
+    assert recovered.id == item_id and recovered.draft is None and evaluated == []
+    assert recovered.origin == "recovered" and recovered.previous_id == first
+    assert recovered.previous_status == "pending" and recovered.previous_posted == NOW - 20
     with pytest.raises(NotificationStoreError, match="possible duplicate"):
         store.apply_evaluation(recovered.id, recovered.snapshot, pending(item))
     store.apply_evaluation(
         recovered.id, recovered.snapshot, pending(item), confirm_possible_duplicate=True
     )
-    assert len(store.items(("pending",))) == 1
+    assert len(store.items(("pending",))) == 2
 
 
 def test_old_recovery_candidates_are_visible_selected_and_not_already_retained(
@@ -202,7 +236,7 @@ def test_old_recovery_candidates_are_visible_selected_and_not_already_retained(
     store.set_app_selected("bank.app", True)
     store.reset_history(NOW)
     retained = incoming(key="retained", posted=NOW - 20)
-    store.recover_old(retained, now=NOW + 1, confirm_possible_duplicate=True)
+    recover(store, retained)
     old = incoming(key="old", posted=NOW - 10)
     new = incoming(key="new", posted=NOW + 1)
     other = incoming(key="other", app="other.app", posted=NOW - 10)
@@ -210,12 +244,32 @@ def test_old_recovery_candidates_are_visible_selected_and_not_already_retained(
     blank = replace(old, key="blank", title=" ", body="")
     candidates = (old, retained, old, new, other, empty, blank)
     assert store.old_recovery_candidates(candidates, now=NOW + 1) == (old,)
-    assert len(store.items(("uncertain",))) == 1
-    store.recover_old(old, now=NOW + 1, confirm_possible_duplicate=True)
+    assert len(store.items(("pending",))) == 1
+    recover(store, old)
     assert store.old_recovery_candidates((old,), now=NOW + 1) == ()
     store.set_mode("off")
     with pytest.raises(NotificationStoreError, match="Enable"):
         store.old_recovery_candidates((old,), now=NOW + 1)
+
+
+def test_recovery_refuses_a_linked_repost_and_exhausted_capacity(
+    store: NotificationStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    selected(store)
+    first, again = incoming(posted=NOW - 20), incoming(posted=NOW - 10)
+    intake(store, first)
+    assert intake(store, again) == "reposted"
+    # Another notification's forgotten record can leave a linked one behind the cutoff.
+    store._db.execute("UPDATE notification_apps SET cutoff = ?", (NOW,))
+
+    assert store.old_recovery_candidates((again,), now=NOW + 1) == ()
+    with pytest.raises(NotificationStoreError, match="retained"):
+        recover(store, again)
+
+    monkeypatch.setattr(notification_store, "MAX_PENDING", 1)
+    with pytest.raises(NotificationCapacityError):
+        recover(store, incoming("other", posted=NOW - 10))
+    assert store.count(("pending",)) == 1
 
 
 def test_duplicate_checks_precede_evaluation_and_distinct_occurrences_are_kept(
@@ -239,45 +293,49 @@ def test_duplicate_checks_precede_evaluation_and_distinct_occurrences_are_kept(
     assert len(store.items(("pending",))) == 2
 
 
-def test_reused_key_with_new_post_time_is_flagged_instead_of_duplicated(
+def test_reused_key_with_new_post_time_is_a_linked_new_occurrence(
     store: NotificationStore,
 ) -> None:
-    store.set_mode("manual")
-    store.set_app_selected("bank.app", True)
+    selected(store)
     assert intake(store, incoming()) == "recorded"
-    second = incoming(posted=NOW, version="v2")
-    assert intake(store, second) == "uncertain"
-    items = store.items(("pending",))
-    assert len(items) == 1 and items[0].changed
-    suspect = store.items(("uncertain",))[0]
-    with pytest.raises(NotificationStoreError, match="possible duplicate"):
-        store.apply_evaluation(suspect.id, suspect.snapshot, pending(second))
-    store.apply_evaluation(
-        suspect.id, suspect.snapshot, pending(second), confirm_possible_duplicate=True
-    )
-    assert len(store.items(("pending",))) == 2
+    assert intake(store, incoming(posted=NOW, version="v2")) == "recorded"
+    first, second = store.items(("pending",))
+    assert not first.changed and not second.changed
+    assert first.origin is None and first.previous_id is None
+    assert second.origin == "reposted" and second.previous_id == first.id
+    assert second.previous_status == "pending" and second.previous_posted == NOW - 1
+    assert not second.previous_same_text
 
 
-def test_separate_occurrences_within_a_second_are_not_silently_merged(
+def test_separate_occurrences_within_a_second_are_linked_and_stay_importable(
     store: NotificationStore,
 ) -> None:
-    store.set_mode("manual")
-    store.set_app_selected("bank.app", True)
+    selected(store)
     first = replace(incoming(posted=NOW), posted_millis=NOW * 1000)
     second = replace(first, posted_millis=NOW * 1000 + 1)
     assert intake(store, first) == "recorded"
-    assert intake(store, second) == "uncertain"
-    assert len(store.items(("pending",))) == 1
-    assert len(store.items(("uncertain",))) == 1
+    assert intake(store, second) == "reposted"
+    (item,) = store.items(("pending", "uncertain"))
+    assert item.repost_count == 1 and item.last_repost_millis == NOW * 1000 + 1
+
+    new_id = split(store, item)
+
+    assert [entry.posted_millis for entry in store.items(("pending",))] == [
+        NOW * 1000,
+        NOW * 1000 + 1,
+    ]
+    assert intake(store, first) == "duplicate"
+    assert intake(store, second) == "duplicate"
+    assert new_id != item.id
 
 
 def test_uncertain_update_refreshes_sample_without_reviving_cleared_content(
     store: NotificationStore,
 ) -> None:
-    store.set_mode("manual")
-    store.set_app_selected("bank.app", True)
+    selected(store)
     assert intake(store, incoming()) == "recorded"
-    second = incoming(posted=NOW, version="v2")
+    store.skip(store.items(("pending",))[0].id)
+    second = incoming(posted=NOW)
     assert intake(store, second) == "uncertain"
     original = store.items(("uncertain",))[0]
     changed = replace(second, version="v3", body="Paid 7 EUR")
@@ -588,7 +646,8 @@ def test_samples_that_lose_their_text_move_to_processed(store: NotificationStore
         incoming("declined"), now=NOW, source="manual", evaluate=lambda _: Evaluation("ignored")
     )
     assert intake(store, incoming("suggested")) == "recorded"
-    assert intake(store, incoming("unknown", posted=NOW, version="v2")) == "uncertain"
+    # Posted before the occurrence already seen under its key: a possible duplicate.
+    assert intake(store, incoming("unknown", posted=NOW - 2)) == "uncertain"
 
     store.prune(NOW + notification_store.SAMPLE_AGE - 1)
     assert store.count(("unmatched", "ignored", "uncertain")) == 3
@@ -853,3 +912,447 @@ def test_change_marker_grows_with_writes_but_not_reads(store: NotificationStore)
     assert not wrote()
     store.skip(item.id)
     assert wrote()
+
+
+def selected(store: NotificationStore) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+
+
+def test_identical_repost_of_pending_creates_no_second_card(store: NotificationStore) -> None:
+    selected(store)
+    assert intake(store, incoming(posted=NOW - 2)) == "recorded"
+    assert intake(store, incoming()) == "reposted"
+    (item,) = store.items(("pending", "uncertain"))
+    assert item.status == "pending" and not item.changed
+
+
+def test_reused_key_with_new_text_is_a_new_suggestion(store: NotificationStore) -> None:
+    selected(store)
+    assert intake(store, incoming(posted=NOW - 2)) == "recorded"
+    assert intake(store, incoming(version="v2", body="Paid 6 EUR")) == "recorded"
+    assert [item.body for item in store.items(("pending",))] == ["Paid 5 EUR", "Paid 6 EUR"]
+    assert store.items(("uncertain",)) == ()
+    assert not any(item.changed for item in store.items(("pending",)))
+
+
+def ignored(_: IncomingNotification) -> Evaluation:
+    return Evaluation("ignored", "Declined")
+
+
+def bound(item: IncomingNotification) -> Evaluation:
+    return Evaluation("pending", "Purchases", pending(item).draft, JOURNAL)
+
+
+def split(
+    store: NotificationStore,
+    item: QueueItem,
+    evaluation: Evaluation | None = None,
+    *,
+    repost_millis: int | None = None,
+    confirm: bool = True,
+    now: int = NOW,
+) -> int:
+    millis = repost_millis if repost_millis is not None else item.last_repost_millis
+    assert millis is not None
+    return store.split_repost(
+        item.id,
+        repost_millis=millis,
+        snapshot=item.snapshot,
+        evaluation=evaluation or pending(incoming()),
+        now=now,
+        confirm_possible_duplicate=confirm,
+    )
+
+
+def only(store: NotificationStore, status: str) -> QueueItem:
+    (item,) = store.items((status,))
+    return item
+
+
+def test_repeated_identical_reposts_are_counted_and_read_once(store: NotificationStore) -> None:
+    selected(store)
+    calls: list[IncomingNotification] = []
+
+    def evaluate(item: IncomingNotification) -> Evaluation:
+        calls.append(item)
+        return pending(item)
+
+    results = [
+        store.intake(incoming(posted=posted), now=NOW, source="manual", evaluate=evaluate)
+        for posted in (NOW - 3, NOW - 2, NOW - 2, NOW - 1)
+    ]
+
+    assert results == ["recorded", "reposted", "duplicate", "reposted"]
+    assert len(calls) == 1
+    item = only(store, "pending")
+    assert item.repost_count == 2 and item.last_repost_millis == (NOW - 1) * 1000
+    assert store.count(("uncertain",)) == 0
+
+
+@pytest.mark.parametrize("status", ["unmatched", "ignored", "uncertain", "editing"])
+def test_identical_repost_of_any_unprocessed_record_is_linked(
+    store: NotificationStore, status: str
+) -> None:
+    selected(store)
+    if status == "uncertain":
+        store.reset_history(NOW - 10)
+        recover(store, incoming(posted=NOW - 20), now=NOW - 5)
+        recover(store, incoming(posted=NOW - 15), now=NOW - 5)
+        store.skip(only(store, "pending").id)
+        posted = NOW - 5
+    else:
+        outcome = {"unmatched": unmatched, "ignored": ignored, "editing": bound}[status]
+        store.intake(incoming(posted=NOW - 5), now=NOW, source="manual", evaluate=outcome)
+        posted = NOW - 1
+    if status == "editing":
+        store.set_editing(only(store, "pending").id, True)
+    shown = "pending" if status == "editing" else status
+    before = only(store, shown)
+
+    assert intake(store, incoming(posted=posted)) == "reposted"
+
+    after = only(store, shown)
+    assert after.repost_count == 1
+    assert (after.id, after.draft, after.changed, after.snapshot, after.review_snapshot) == (
+        before.id,
+        before.draft,
+        before.changed,
+        before.snapshot,
+        before.review_snapshot,
+    )
+    if status == "editing":
+        store.begin_import(before.id, journal_id=JOURNAL, snapshot=before.review_snapshot)
+
+
+def processed(store: NotificationStore, status: str) -> int:
+    """One record for the shared key in a processed or saving state."""
+    store.intake(incoming(posted=NOW - 5), now=NOW, source="manual", evaluate=bound)
+    item_id = only(store, "pending").id
+    if status in ("imported", "saving"):
+        store.begin_import(item_id, journal_id=JOURNAL)
+        if status == "imported":
+            store.finish_import(item_id, saved=True)
+    elif status == "skipped":
+        store.skip(item_id)
+    elif status == "cleared":
+        store.clear_captured()
+    else:
+        store.prune(NOW + 30 * DAY)
+    return item_id
+
+
+@pytest.mark.parametrize("status", ["imported", "saving", "skipped", "cleared", "expired"])
+def test_identical_repost_of_a_processed_record_is_a_possible_duplicate(
+    store: NotificationStore, status: str
+) -> None:
+    selected(store)
+    item_id = processed(store, status)
+    before = only(store, status)
+    now = NOW + 30 * DAY if status == "expired" else NOW
+
+    assert intake(store, incoming(posted=NOW), now=now) == "uncertain"
+
+    after = only(store, status)
+    assert (after.status, after.body, after.draft, after.changed) == (
+        status,
+        before.body,
+        before.draft,
+        False,
+    )
+    suspect = only(store, "uncertain")
+    assert suspect.origin == "reposted" and suspect.previous_id == item_id
+    assert suspect.previous_status == status and suspect.previous_same_text
+    assert suspect.draft is None and suspect.journal_id is None and not suspect.changed
+    assert store.count(("pending",)) == 0
+    assert intake(store, incoming(posted=NOW), now=now) == "duplicate"
+
+
+@pytest.mark.parametrize("status", ["imported", "skipped"])
+def test_ignored_repost_of_a_processed_record_needs_no_warning(
+    store: NotificationStore, status: str
+) -> None:
+    selected(store)
+    item_id = processed(store, status)
+
+    result = store.intake(incoming(posted=NOW), now=NOW, source="manual", evaluate=ignored)
+
+    assert result == "recorded"
+    sample = only(store, "ignored")
+    assert sample.origin == "reposted" and sample.previous_id == item_id
+    assert sample.rule_name == "Declined"
+    assert store.count(("uncertain",)) == 0
+
+
+def test_new_text_after_an_import_is_suggested_and_leaves_the_record_alone(
+    store: NotificationStore,
+) -> None:
+    selected(store)
+    processed(store, "imported")
+    before = only(store, "imported")
+
+    assert intake(store, incoming(version="v2", body="Paid 6 EUR")) == "recorded"
+
+    assert only(store, "imported") == before
+    suggestion = only(store, "pending")
+    assert suggestion.previous_id == before.id and suggestion.previous_status == "imported"
+
+
+def test_changed_text_of_a_linked_repost_becomes_its_own_occurrence(
+    store: NotificationStore,
+) -> None:
+    selected(store)
+    intake(store, incoming(posted=NOW - 2))
+    assert intake(store, incoming()) == "reposted"
+    first = only(store, "pending")
+
+    assert intake(store, incoming(version="v2", body="Paid 6 EUR")) == "recorded"
+
+    unchanged, newer = store.items(("pending",))
+    assert (unchanged.id, unchanged.body, unchanged.changed) == (first.id, "Paid 5 EUR", False)
+    assert unchanged.repost_count == 0
+    assert newer.previous_id == first.id and newer.posted_millis == (NOW - 1) * 1000
+    assert intake(store, incoming(version="v2", body="Paid 6 EUR")) == "duplicate"
+
+
+def test_changed_linked_repost_stays_linked_while_the_queue_is_full(
+    store: NotificationStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    selected(store)
+    intake(store, incoming(posted=NOW - 2))
+    intake(store, incoming())
+    monkeypatch.setattr(notification_store, "MAX_PENDING", 1)
+
+    assert intake(store, incoming(version="v2", body="Paid 6 EUR")) == "capacity"
+
+    assert only(store, "pending").repost_count == 1
+
+
+@pytest.mark.parametrize(
+    ("evaluate", "result", "status"),
+    [(pending, "uncertain", "uncertain"), (ignored, "recorded", "ignored")],
+)
+def test_out_of_order_occurrence_is_a_possible_duplicate_unless_ignored(
+    store: NotificationStore, evaluate, result: str, status: str
+) -> None:
+    selected(store)
+    intake(store, incoming(posted=NOW - 5))
+    intake(store, incoming(posted=NOW - 1))
+    first = only(store, "pending")
+    item = incoming(posted=NOW - 3, version="v2", body="Paid 6 EUR")
+
+    assert store.intake(item, now=NOW, source="manual", evaluate=evaluate) == result
+
+    other = only(store, status)
+    assert other.origin == "reposted" and other.previous_id == first.id
+    assert only(store, "pending").repost_count == 1
+
+
+def test_split_refuses_without_changing_anything(
+    store: NotificationStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    selected(store)
+    intake(store, incoming(posted=NOW - 3))
+    intake(store, incoming(posted=NOW - 2))
+    stale = only(store, "pending")
+    intake(store, incoming(posted=NOW - 1))
+    item = only(store, "pending")
+
+    with pytest.raises(NotificationStoreError, match="possible duplicate"):
+        split(store, item, confirm=False)
+    with pytest.raises(NotificationStoreError, match="preview again"):
+        split(store, item, repost_millis=stale.last_repost_millis)
+    with pytest.raises(NotificationStoreError, match="preview again"):
+        split(store, replace(item, snapshot="0" * 64))
+    with pytest.raises(NotificationStoreError, match="clock moved backwards"):
+        split(store, item, now=NOW - 1)
+    monkeypatch.setattr(notification_store, "MAX_PENDING", 1)
+    with pytest.raises(NotificationCapacityError):
+        split(store, item)
+    store.set_app_selected("bank.app", False)
+    with pytest.raises(NotificationStoreError, match="not selected"):
+        split(store, item)
+    assert only(store, "pending").repost_count == 2
+
+    store.set_app_selected("bank.app", True)
+    store._db.execute("UPDATE notification_items SET title = NULL, body = NULL")
+    with pytest.raises(NotificationStoreError, match="content is unavailable"):
+        split(store, only(store, "pending"))
+    store.skip(item.id)
+    with pytest.raises(NotificationStoreError, match="unavailable"):
+        split(store, only(store, "skipped"))
+    assert store.count(("pending", "unmatched", "ignored", "uncertain")) == 0
+
+
+def test_split_refuses_a_preview_made_under_other_rules(store: NotificationStore) -> None:
+    selected(store)
+    intake(store, incoming(posted=NOW - 2))
+    intake(store, incoming())
+    item = only(store, "pending")
+    store.save_rule("new", Rule("New", "bank.app", "ignore", body=Pattern("Paid")))
+
+    with pytest.raises(NotificationStoreError, match="preview again"):
+        split(store, item)
+
+
+def test_splits_take_the_newest_link_and_both_purchases_can_be_imported(
+    store: NotificationStore,
+) -> None:
+    selected(store)
+    for posted in (NOW - 3, NOW - 2, NOW - 1):
+        store.intake(incoming(posted=posted), now=NOW, source="manual", evaluate=bound)
+    original = only(store, "pending")
+
+    new_id = split(store, original, bound(incoming()))
+
+    first, second = store.items(("pending",))
+    assert second.id == new_id
+    assert (second.posted, second.posted_millis) == (NOW - 1, (NOW - 1) * 1000)
+    assert (second.key, second.version, second.title, second.body) == (
+        first.key,
+        first.version,
+        first.title,
+        first.body,
+    )
+    assert second.origin == "reposted" and second.previous_id == first.id
+    assert second.previous_same_text and second.journal_id == JOURNAL
+    assert not second.stale_rule and second.first_seen == NOW
+    assert first.repost_count == 1 and first.last_repost_millis == (NOW - 2) * 1000
+    assert intake(store, incoming(posted=NOW - 1)) == "duplicate"
+
+    split(store, first, bound(incoming()))
+
+    items = store.items(("pending",))
+    assert len(items) == 3 and [item.repost_count for item in items] == [0, 0, 0]
+    for item in items:
+        store.begin_import(item.id, journal_id=JOURNAL)
+        store.finish_import(item.id, saved=True)
+    assert store.count(("imported",)) == 3
+
+
+@pytest.mark.parametrize("outcome", ["ignored", "unmatched"])
+def test_split_stores_the_previewed_outcome(store: NotificationStore, outcome) -> None:
+    selected(store)
+    intake(store, incoming(posted=NOW - 2))
+    intake(store, incoming())
+    rule_name = "Declined" if outcome == "ignored" else None
+
+    new_id = split(store, only(store, "pending"), Evaluation(outcome, rule_name))
+
+    sample = only(store, outcome)
+    assert sample.id == new_id and sample.rule_name == rule_name
+    assert sample.body == "Paid 5 EUR"
+
+
+def test_forgetting_a_record_advances_the_cutoff_past_its_reposts(
+    store: NotificationStore,
+) -> None:
+    selected(store)
+    intake(store, incoming(posted=NOW - 5))
+    intake(store, incoming(posted=NOW - 1))
+    store.skip(only(store, "pending").id)
+
+    store.prune(NOW + 90 * DAY)
+
+    assert store.count(("skipped",)) == 0
+    assert intake(store, incoming(posted=NOW - 1), now=NOW + 90 * DAY) == "too_old"
+    assert store._db.execute("SELECT COUNT(*) FROM notification_reposts").fetchone()[0] == 0
+
+
+def test_reset_removes_links_and_clearing_or_deselecting_keeps_them(
+    store: NotificationStore,
+) -> None:
+    selected(store)
+    intake(store, incoming(posted=NOW - 2))
+    intake(store, incoming())
+    store.set_app_selected("bank.app", False)
+    store.set_app_selected("bank.app", True)
+    assert only(store, "pending").repost_count == 1
+    store.clear_captured()
+    assert only(store, "cleared").repost_count == 1
+    assert intake(store, incoming()) == "duplicate"
+
+    store.reset_history(NOW)
+
+    assert store._db.execute("SELECT COUNT(*) FROM notification_reposts").fetchone()[0] == 0
+
+
+def test_linked_reposts_are_bounded_per_record(
+    store: NotificationStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(notification_store, "MAX_REPOSTS", 2)
+    selected(store)
+    for posted in (NOW - 4, NOW - 3, NOW - 2, NOW - 1):
+        intake(store, incoming(posted=posted))
+
+    item = only(store, "pending")
+
+    assert item.repost_count == 2 and item.last_repost_millis == (NOW - 1) * 1000
+    links = store._db.execute("SELECT posted_millis FROM notification_reposts")
+    assert sorted(row[0] for row in links) == [(NOW - 2) * 1000, (NOW - 1) * 1000]
+
+
+def test_forgetting_the_earlier_record_unlinks_it_without_changing_the_later_one(
+    store: NotificationStore,
+) -> None:
+    selected(store)
+    intake(store, incoming(posted=NOW - 5))
+    store.skip(only(store, "pending").id)
+    later = NOW + 85 * DAY
+    intake(store, incoming(posted=later), now=later)
+    before = only(store, "uncertain")
+    assert before.previous_id is not None
+
+    store.prune(NOW + 90 * DAY)
+
+    after = only(store, "uncertain")
+    assert after.previous_id is None and after.previous_status is None
+    assert after.previous_posted is None and not after.previous_same_text
+    assert after.origin == "reposted"
+    assert (after.snapshot, after.review_snapshot) == (before.snapshot, before.review_snapshot)
+
+
+def test_store_from_before_reposts_migrates_and_keeps_possible_duplicates(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "notifications.sqlite"
+    with sqlite3.connect(path) as database:
+        database.executescript(
+            """
+            CREATE TABLE notification_apps (
+                app_id TEXT PRIMARY KEY, selected INTEGER NOT NULL,
+                cutoff INTEGER NOT NULL DEFAULT 0
+            );
+            INSERT INTO notification_apps (app_id, selected) VALUES ('bank.app', 1);
+            CREATE TABLE notification_items (
+                id INTEGER PRIMARY KEY,
+                app_id TEXT NOT NULL REFERENCES notification_apps(app_id),
+                notification_key TEXT NOT NULL, posted INTEGER NOT NULL,
+                posted_millis INTEGER NOT NULL, version TEXT NOT NULL,
+                first_seen INTEGER NOT NULL, status TEXT NOT NULL, rule_name TEXT,
+                rule_revision TEXT, title TEXT, body TEXT, draft TEXT, journal_id TEXT,
+                editing INTEGER NOT NULL DEFAULT 0, changed INTEGER NOT NULL DEFAULT 0,
+                UNIQUE (app_id, notification_key, posted_millis)
+            );
+            """
+        )
+        database.execute(
+            "INSERT INTO notification_items (app_id, notification_key, posted, posted_millis, "
+            "version, first_seen, status, title, body, changed) "
+            "VALUES ('bank.app', 'key', ?, ?, 'v1', ?, 'uncertain', 'Bank', 'Paid 5 EUR', 1)",
+            (NOW - 1, (NOW - 1) * 1000, NOW),
+        )
+    store = NotificationStore(path)
+    try:
+        legacy = only(store, "uncertain")
+        assert legacy.origin is None and legacy.previous_id is None
+        assert legacy.repost_count == 0 and legacy.changed
+        store.apply_evaluation(
+            legacy.id, legacy.snapshot, pending(incoming()), confirm_possible_duplicate=True
+        )
+        store.set_mode("manual")
+        assert intake(store, incoming(posted=NOW)) == "reposted"
+        assert only(store, "pending").repost_count == 1
+    finally:
+        store.close()
+    NotificationStore(path).close()

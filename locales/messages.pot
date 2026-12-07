@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.29\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-07 03:38+0200\n"
-"PO-Revision-Date: 2026-12-07 03:38+0200\n"
+"POT-Creation-Date: 2026-12-07 04:31+0200\n"
+"PO-Revision-Date: 2026-12-07 04:31+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3659,6 +3659,78 @@ msgstr[1] ""
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_inbox_skipped_count"
 msgid_plural "ui.notification_inbox_skipped_count.plural"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ui.notification_inbox_apply_rules"
+msgstr ""
+
+msgid "ui.notification_inbox_posted_again"
+msgstr ""
+
+msgid "ui.notification_inbox_posted_again_earlier"
+msgstr ""
+
+msgid "ui.notification_inbox_reposted_imported"
+msgstr ""
+
+msgid "ui.notification_inbox_reposted_skipped"
+msgstr ""
+
+msgid "ui.notification_inbox_reposted_expired"
+msgstr ""
+
+msgid "ui.notification_inbox_reposted_cleared"
+msgstr ""
+
+msgid "ui.notification_inbox_reposted_saving"
+msgstr ""
+
+msgid "ui.notification_inbox_reposted_unknown"
+msgstr ""
+
+msgid "ui.notification_inbox_recovered_seen"
+msgstr ""
+
+msgid "ui.notification_inbox_recovered_note"
+msgstr ""
+
+msgid "ui.notification_inbox_replaced"
+msgstr ""
+
+msgid "ui.notification_inbox_same_text"
+msgstr ""
+
+msgid "ui.notification_split_title"
+msgstr ""
+
+msgid "ui.notification_split_help"
+msgstr ""
+
+msgid "ui.notification_split_confirm"
+msgstr ""
+
+msgid "ui.notification_apply_duplicate_section"
+msgstr ""
+
+msgid "ui.notification_apply_journal_no_matches"
+msgstr ""
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_posted_again_count"
+msgid_plural "ui.notification_inbox_posted_again_count.plural"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_posted_again_count_earlier"
+msgid_plural "ui.notification_inbox_posted_again_count_earlier.plural"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_apply_journal_matches"
+msgid_plural "ui.notification_apply_journal_matches.plural"
 msgstr[0] ""
 msgstr[1] ""
 

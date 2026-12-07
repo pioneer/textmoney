@@ -21,6 +21,8 @@ MAX_SAMPLES = 200
 MAX_RECORDS = 10_000
 MAX_PAYLOAD_BYTES = 64 * 1024
 MAX_SELECTED_APPS = 200
+# Linked identical re-posts kept per notification, newest first.
+MAX_REPOSTS = 20
 _STATUSES = frozenset(
     {
         "pending",
@@ -34,6 +36,8 @@ _STATUSES = frozenset(
         "cleared",
     }
 )
+# Statuses no journal save or user decision has closed yet.
+_UNPROCESSED = ("pending", "unmatched", "ignored", "uncertain")
 
 Mode = Literal["off", "manual", "background"]
 Outcome = Literal["pending", "ignored", "unmatched"]
@@ -45,6 +49,7 @@ IntakeResult = Literal[
     "updated",
     "changed",
     "uncertain",
+    "reposted",
     "capacity",
     "recorded",
     "empty",
@@ -102,6 +107,16 @@ class QueueItem:
     snapshot: str
     review_snapshot: str
     stale_rule: bool
+    # How a record that is not a plain first sighting arrived: "reposted" or "recovered".
+    origin: str | None = None
+    # The record that already held this Android notification key, while it is retained.
+    previous_id: int | None = None
+    previous_status: str | None = None
+    previous_posted: int | None = None
+    previous_same_text: bool = False
+    # Identical re-posts linked to this record instead of becoming records of their own.
+    repost_count: int = 0
+    last_repost_millis: int | None = None
 
 
 @dataclass(frozen=True)
@@ -166,6 +181,14 @@ class NotificationStore:
             );
             CREATE INDEX IF NOT EXISTS notification_rule_order
                 ON notification_rules (app_id, position, id);
+            CREATE TABLE IF NOT EXISTS notification_reposts (
+                item_id INTEGER NOT NULL
+                    REFERENCES notification_items(id) ON DELETE CASCADE,
+                posted_millis INTEGER NOT NULL,
+                PRIMARY KEY (item_id, posted_millis)
+            );
+            CREATE INDEX IF NOT EXISTS notification_repost_time
+                ON notification_reposts (posted_millis);
             """
         )
         with self._transaction():
@@ -181,6 +204,23 @@ class NotificationStore:
             }
             if "rule_revision" not in item_columns:
                 self._db.execute("ALTER TABLE notification_items ADD COLUMN rule_revision TEXT")
+            if "origin" not in item_columns:
+                self._db.execute(
+                    "ALTER TABLE notification_items ADD COLUMN origin TEXT "
+                    "CHECK (origin IS NULL OR origin IN ('reposted', 'recovered'))"
+                )
+            if "previous_id" not in item_columns:
+                # A real reference: row ids are reused, so a bare number could come to
+                # point at an unrelated notification.
+                self._db.execute(
+                    "ALTER TABLE notification_items ADD COLUMN previous_id INTEGER "
+                    "REFERENCES notification_items(id) ON DELETE SET NULL"
+                )
+            # Without it every deleted record scans the table for references to it.
+            self._db.execute(
+                "CREATE INDEX IF NOT EXISTS notification_previous "
+                "ON notification_items (previous_id)"
+            )
 
     def close(self) -> None:
         self._db.close()
@@ -545,9 +585,15 @@ class NotificationStore:
 
     def _forget(self, rows: list[sqlite3.Row]) -> None:
         for row in rows:
+            reposted = self._db.execute(
+                "SELECT MAX(posted_millis) FROM notification_reposts WHERE item_id = ?",
+                (row["id"],),
+            ).fetchone()[0]
+            # A linked occurrence that is still visible must not come back as new.
+            latest = row["posted"] if reposted is None else max(row["posted"], reposted // 1000)
             self._db.execute(
                 "UPDATE notification_apps SET cutoff = MAX(cutoff, ?) WHERE app_id = ?",
-                (row["posted"], row["app_id"]),
+                (latest, row["app_id"]),
             )
             self._db.execute("DELETE FROM notification_items WHERE id = ?", (row["id"],))
 
@@ -594,148 +640,257 @@ class NotificationStore:
                 (item.app_id, item.key, posted_millis),
             ).fetchone()
             if old is not None:
-                if old["version"] == item.version:
+                return self._update_retained(item, old, now=now, evaluate=evaluate)
+            linked = self._linked_repost(item.app_id, item.key, posted_millis)
+            if linked is not None:
+                if linked["version"] == item.version:
                     return "duplicate"
-                if old["status"] == "uncertain":
-                    self._db.execute(
-                        """
-                        UPDATE notification_items
-                        SET version = ?, changed = 1,
-                            title = CASE WHEN title IS NOT NULL OR body IS NOT NULL
-                                         THEN ? ELSE NULL END,
-                            body = CASE WHEN title IS NOT NULL OR body IS NOT NULL
-                                        THEN ? ELSE NULL END
-                        WHERE id = ?
-                        """,
-                        (item.version, item.title, item.body, old["id"]),
-                    )
-                    return "changed"
-                if old["status"] in (
-                    "saving",
-                    "imported",
-                    "skipped",
-                    "expired",
-                    "cleared",
-                ):
-                    self._db.execute(
-                        "UPDATE notification_items SET version = ?, changed = 1 WHERE id = ?",
-                        (item.version, old["id"]),
-                    )
-                    return "changed"
-                if old["status"] == "pending" and old["editing"]:
-                    self._db.execute(
-                        "UPDATE notification_items SET changed = 1 WHERE id = ?", (old["id"],)
-                    )
-                    return "changed"
-            elif item.posted <= app["cutoff"]:
-                return "too_old"
-            elif self._db.execute(
-                """
-                SELECT 1 FROM notification_items
-                WHERE app_id = ? AND notification_key = ? LIMIT 1
-                """,
-                (item.app_id, item.key),
-            ).fetchone():
-                # Without a removal event, an updated post time cannot be
-                # distinguished safely from reuse of the same notification key.
-                self._db.execute(
-                    """
-                    UPDATE notification_items SET changed = 1
-                    WHERE app_id = ? AND notification_key = ?
-                    """,
-                    (item.app_id, item.key),
-                )
-                self._db.execute(
-                    """
-                    INSERT INTO notification_items
-                    (app_id, notification_key, posted, posted_millis, version, first_seen, status,
-                     title, body, changed)
-                    VALUES (?, ?, ?, ?, ?, ?, 'uncertain', ?, ?, 1)
-                    """,
-                    (
-                        item.app_id,
-                        item.key,
-                        item.posted,
-                        posted_millis,
-                        item.version,
-                        now,
-                        item.title,
-                        item.body,
-                    ),
-                )
-                self._prune(now)
-                return "uncertain"
-            result = evaluate(item)
-            draft = self._encode(result)
-            rule_revision = self.rule_revision(item.app_id) if result.outcome == "pending" else None
-            if (
-                old is not None
-                and old["status"] == "pending"
-                and old["journal_id"] is not None
-                and old["journal_id"] != result.journal_id
-            ):
-                self._db.execute(
-                    "UPDATE notification_items SET changed = 1 WHERE id = ?", (old["id"],)
-                )
-                return "changed"
-            if old is not None and old["status"] == "pending" and result.outcome != "pending":
-                self._db.execute(
-                    "UPDATE notification_items SET version = ?, changed = 1 WHERE id = ?",
-                    (item.version, old["id"]),
-                )
-                return "changed"
-            if result.outcome == "pending" and (old is None or old["status"] != "pending"):
-                count = self._db.execute(
-                    "SELECT COUNT(*) FROM notification_items WHERE status IN ('pending', 'saving')"
-                ).fetchone()[0]
-                if count >= MAX_PENDING:
-                    return "capacity"
-            if old is None:
-                self._db.execute(
-                    """
-                    INSERT INTO notification_items
-                    (app_id, notification_key, posted, posted_millis, version, first_seen, status,
-                     rule_name, title, body, draft, journal_id, rule_revision)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        item.app_id,
-                        item.key,
-                        item.posted,
-                        posted_millis,
-                        item.version,
-                        now,
-                        result.outcome,
-                        result.rule_name,
-                        item.title,
-                        item.body,
-                        draft,
-                        result.journal_id,
-                        rule_revision,
-                    ),
-                )
+                previous = linked
             else:
-                self._db.execute(
-                    """
-                    UPDATE notification_items
-                    SET version = ?, status = ?, rule_name = ?, title = ?, body = ?, draft = ?,
-                        journal_id = COALESCE(journal_id, ?), rule_revision = ?, changed = 0
-                    WHERE id = ?
-                    """,
-                    (
-                        item.version,
-                        result.outcome,
-                        result.rule_name,
-                        item.title,
-                        item.body,
-                        draft,
-                        result.journal_id,
-                        rule_revision,
-                        old["id"],
-                    ),
-                )
-            self._prune(now)
-            return "recorded" if old is None else "updated"
+                if item.posted <= app["cutoff"]:
+                    return "too_old"
+                previous = self._latest_occurrence(item.app_id, item.key)
+            return self._record_occurrence(
+                item,
+                posted_millis,
+                previous,
+                linked=linked is not None,
+                now=now,
+                evaluate=evaluate,
+            )
+
+    def _update_retained(
+        self,
+        item: IncomingNotification,
+        old: sqlite3.Row,
+        *,
+        now: int,
+        evaluate: Callable[[IncomingNotification], Evaluation],
+    ) -> IntakeResult:
+        """Handle another reading of an occurrence that already has its own record."""
+        if old["version"] == item.version:
+            return "duplicate"
+        if old["status"] == "uncertain":
+            self._db.execute(
+                """
+                UPDATE notification_items
+                SET version = ?, changed = 1,
+                    title = CASE WHEN title IS NOT NULL OR body IS NOT NULL
+                                 THEN ? ELSE NULL END,
+                    body = CASE WHEN title IS NOT NULL OR body IS NOT NULL
+                                THEN ? ELSE NULL END
+                WHERE id = ?
+                """,
+                (item.version, item.title, item.body, old["id"]),
+            )
+            return "changed"
+        if old["status"] in ("saving", "imported", "skipped", "expired", "cleared"):
+            self._db.execute(
+                "UPDATE notification_items SET version = ?, changed = 1 WHERE id = ?",
+                (item.version, old["id"]),
+            )
+            return "changed"
+        if old["status"] == "pending" and old["editing"]:
+            self._db.execute("UPDATE notification_items SET changed = 1 WHERE id = ?", (old["id"],))
+            return "changed"
+        result = evaluate(item)
+        draft = self._encode(result)
+        rule_revision = self.rule_revision(item.app_id) if result.outcome == "pending" else None
+        if (
+            old["status"] == "pending"
+            and old["journal_id"] is not None
+            and old["journal_id"] != result.journal_id
+        ):
+            self._db.execute("UPDATE notification_items SET changed = 1 WHERE id = ?", (old["id"],))
+            return "changed"
+        if old["status"] == "pending" and result.outcome != "pending":
+            self._db.execute(
+                "UPDATE notification_items SET version = ?, changed = 1 WHERE id = ?",
+                (item.version, old["id"]),
+            )
+            return "changed"
+        if result.outcome == "pending" and old["status"] != "pending" and self._pending_full():
+            return "capacity"
+        self._db.execute(
+            """
+            UPDATE notification_items
+            SET version = ?, status = ?, rule_name = ?, title = ?, body = ?, draft = ?,
+                journal_id = COALESCE(journal_id, ?), rule_revision = ?, changed = 0
+            WHERE id = ?
+            """,
+            (
+                item.version,
+                result.outcome,
+                result.rule_name,
+                item.title,
+                item.body,
+                draft,
+                result.journal_id,
+                rule_revision,
+                old["id"],
+            ),
+        )
+        self._prune(now)
+        return "updated"
+
+    def _record_occurrence(
+        self,
+        item: IncomingNotification,
+        posted_millis: int,
+        previous: sqlite3.Row | None,
+        *,
+        linked: bool,
+        now: int,
+        evaluate: Callable[[IncomingNotification], Evaluation],
+    ) -> IntakeResult:
+        """Place an occurrence that has no record of its own.
+
+        `previous` is the record already holding this Android key, and `linked` says
+        the occurrence is currently attached to it as a re-post. Without removal
+        events, a re-post cannot be told from a new notification that reuses the
+        key, so no earlier record is ever changed or reopened here.
+        """
+        # Posted before the newest occurrence seen: a clock change or out of order.
+        out_of_order = (
+            previous is not None and not linked and posted_millis < previous["latest_millis"]
+        )
+        same_text = previous is not None and previous["version"] == item.version
+        previous_id: int | None = None if previous is None else previous["id"]
+        if (
+            previous is not None
+            and same_text
+            and not out_of_order
+            and previous["status"] in _UNPROCESSED
+        ):
+            self._link_repost(previous["id"], posted_millis)
+            return "reposted"
+        result = evaluate(item)
+        draft = self._encode(result)
+        # An ignored result can never become a transaction, so it needs no warning.
+        if (out_of_order or same_text) and result.outcome != "ignored":
+            status, rule_name, draft, journal_id = "uncertain", None, None, None
+        else:
+            status, rule_name, journal_id = result.outcome, result.rule_name, result.journal_id
+            if status == "pending" and self._pending_full():
+                return "capacity"
+        if linked:
+            self._db.execute(
+                "DELETE FROM notification_reposts WHERE item_id = ? AND posted_millis = ?",
+                (previous_id, posted_millis),
+            )
+        self._insert_item(
+            item,
+            posted_millis,
+            now=now,
+            status=status,
+            rule_name=rule_name,
+            draft=draft,
+            journal_id=journal_id,
+            origin=None if previous is None else "reposted",
+            previous_id=previous_id,
+        )
+        self._prune(now)
+        return "uncertain" if status == "uncertain" else "recorded"
+
+    def _insert_item(
+        self,
+        item: IncomingNotification,
+        posted_millis: int,
+        *,
+        now: int,
+        status: str,
+        rule_name: str | None = None,
+        draft: str | None = None,
+        journal_id: str | None = None,
+        origin: str | None = None,
+        previous_id: int | None = None,
+    ) -> int:
+        cursor = self._db.execute(
+            """
+            INSERT INTO notification_items
+            (app_id, notification_key, posted, posted_millis, version, first_seen, status,
+             rule_name, title, body, draft, journal_id, rule_revision, origin, previous_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                item.app_id,
+                item.key,
+                item.posted,
+                posted_millis,
+                item.version,
+                now,
+                status,
+                rule_name,
+                item.title,
+                item.body,
+                draft,
+                journal_id,
+                self.rule_revision(item.app_id) if status == "pending" else None,
+                origin,
+                previous_id,
+            ),
+        )
+        if cursor.lastrowid is None:
+            raise NotificationStoreError("Could not retain the notification for review.")
+        return cursor.lastrowid
+
+    def _pending_full(self) -> bool:
+        return self.count(("pending", "saving")) >= MAX_PENDING
+
+    def _linked_repost(self, app_id: str, key: str, posted_millis: int) -> sqlite3.Row | None:
+        """The record this occurrence is attached to as an identical re-post."""
+        return self._db.execute(
+            """
+            SELECT item.* FROM notification_reposts AS repost
+            JOIN notification_items AS item ON item.id = repost.item_id
+            WHERE repost.posted_millis = ? AND item.app_id = ? AND item.notification_key = ?
+            """,
+            (posted_millis, app_id, key),
+        ).fetchone()
+
+    def _latest_occurrence(self, app_id: str, key: str) -> sqlite3.Row | None:
+        """The record holding the newest occurrence of an Android notification key."""
+        return self._db.execute(
+            """
+            SELECT item.*, MAX(item.posted_millis, COALESCE(
+                    (SELECT MAX(posted_millis) FROM notification_reposts
+                     WHERE item_id = item.id), 0)
+                ) AS latest_millis
+            FROM notification_items AS item
+            WHERE item.app_id = ? AND item.notification_key = ?
+            ORDER BY latest_millis DESC, item.id DESC LIMIT 1
+            """,
+            (app_id, key),
+        ).fetchone()
+
+    def _link_repost(self, item_id: int, posted_millis: int) -> None:
+        self._db.execute(
+            "INSERT INTO notification_reposts (item_id, posted_millis) VALUES (?, ?)",
+            (item_id, posted_millis),
+        )
+        # Android shows only the newest occurrence per key, so a dropped one cannot return.
+        self._db.execute(
+            """
+            DELETE FROM notification_reposts
+            WHERE item_id = ? AND posted_millis NOT IN (
+                SELECT posted_millis FROM notification_reposts
+                WHERE item_id = ? ORDER BY posted_millis DESC LIMIT ?
+            )
+            """,
+            (item_id, item_id, MAX_REPOSTS),
+        )
+
+    def _is_retained(self, app_id: str, key: str, posted_millis: int) -> bool:
+        """Whether an occurrence has its own record or is linked to one."""
+        return (
+            self._db.execute(
+                "SELECT 1 FROM notification_items WHERE app_id = ? "
+                "AND notification_key = ? AND posted_millis = ?",
+                (app_id, key, posted_millis),
+            ).fetchone()
+            is not None
+            or self._linked_repost(app_id, key, posted_millis) is not None
+        )
 
     def old_recovery_candidates(
         self, notifications: tuple[IncomingNotification, ...], *, now: int
@@ -764,21 +919,23 @@ class NotificationStore:
             if identity in seen or item.posted > cutoffs[item.app_id] or not item.has_text:
                 continue
             seen.add(identity)
-            if (
-                self._db.execute(
-                    "SELECT 1 FROM notification_items WHERE app_id = ? "
-                    "AND notification_key = ? AND posted_millis = ?",
-                    identity,
-                ).fetchone()
-                is None
-            ):
+            if not self._is_retained(*identity):
                 candidates.append(item)
         return tuple(candidates)
 
     def recover_old(
-        self, item: IncomingNotification, *, now: int, confirm_possible_duplicate: bool
+        self,
+        item: IncomingNotification,
+        *,
+        now: int,
+        confirm_possible_duplicate: bool,
+        evaluate: Callable[[IncomingNotification], Evaluation],
     ) -> int:
-        """Retain one explicitly selected old notification for duplicate-aware review."""
+        """Retain one explicitly selected old notification.
+
+        The acknowledgement covers a notification whose Android key is unseen: the
+        current rules sort it at once. A seen key stays a possible duplicate.
+        """
         if confirm_possible_duplicate is not True:
             raise NotificationStoreError("Confirm review of a possible duplicate.")
         self._validate_identity(item.app_id, "App identity")
@@ -800,35 +957,93 @@ class NotificationStore:
             posted_millis = (
                 item.posted_millis if item.posted_millis is not None else item.posted * 1000
             )
-            if self._db.execute(
-                "SELECT 1 FROM notification_items WHERE app_id = ? "
-                "AND notification_key = ? AND posted_millis = ?",
-                (item.app_id, item.key, posted_millis),
-            ).fetchone():
+            if self._is_retained(item.app_id, item.key, posted_millis):
                 raise NotificationStoreError("Notification already has a retained record.")
-            cursor = self._db.execute(
-                """
-                INSERT INTO notification_items
-                    (app_id, notification_key, posted, posted_millis, version, first_seen, status,
-                     title, body, changed)
-                VALUES (?, ?, ?, ?, ?, ?, 'uncertain', ?, ?, 1)
-                """,
-                (
-                    item.app_id,
-                    item.key,
-                    item.posted,
+            previous = self._latest_occurrence(item.app_id, item.key)
+            if previous is not None:
+                item_id = self._insert_item(
+                    item,
                     posted_millis,
-                    item.version,
-                    now,
-                    item.title,
-                    item.body,
-                ),
-            )
-            item_id = cursor.lastrowid
-            if item_id is None:
-                raise NotificationStoreError("Could not retain the notification for review.")
+                    now=now,
+                    status="uncertain",
+                    origin="recovered",
+                    previous_id=previous["id"],
+                )
+            else:
+                result = evaluate(item)
+                draft = self._encode(result)
+                if result.outcome == "pending" and self._pending_full():
+                    raise NotificationCapacityError("Pending notification capacity is exhausted.")
+                item_id = self._insert_item(
+                    item,
+                    posted_millis,
+                    now=now,
+                    status=result.outcome,
+                    rule_name=result.rule_name,
+                    draft=draft,
+                    journal_id=result.journal_id,
+                    origin="recovered",
+                )
             self._prune(now)
             return item_id
+
+    def split_repost(
+        self,
+        item_id: int,
+        *,
+        repost_millis: int,
+        snapshot: str,
+        evaluation: Evaluation,
+        now: int,
+        confirm_possible_duplicate: bool,
+    ) -> int:
+        """Give the newest linked re-post a record of its own, as previewed."""
+        if confirm_possible_duplicate is not True:
+            raise NotificationStoreError("Confirm review of a possible duplicate.")
+        draft = self._encode(evaluation)
+        with self._transaction():
+            self.check_clock(now)
+            row = self._db.execute(
+                "SELECT * FROM notification_items WHERE id = ?", (item_id,)
+            ).fetchone()
+            if row is None or row["status"] not in _UNPROCESSED:
+                raise NotificationStoreError("Notification is unavailable.")
+            if self._snapshot(row) != snapshot:
+                raise NotificationStoreError("Notification changed; preview again.")
+            newest = self._db.execute(
+                "SELECT MAX(posted_millis) FROM notification_reposts WHERE item_id = ?",
+                (item_id,),
+            ).fetchone()[0]
+            if newest is None or newest != repost_millis:
+                raise NotificationStoreError("Notification changed; preview again.")
+            if row["app_id"] not in self.selected_apps():
+                raise NotificationStoreError("The notification's source app is not selected.")
+            if row["title"] is None and row["body"] is None:
+                raise NotificationStoreError("The original notification content is unavailable.")
+            if evaluation.outcome == "pending" and self._pending_full():
+                raise NotificationCapacityError("Pending notification capacity is exhausted.")
+            self._db.execute(
+                "DELETE FROM notification_reposts WHERE item_id = ? AND posted_millis = ?",
+                (item_id, newest),
+            )
+            return self._insert_item(
+                IncomingNotification(
+                    row["app_id"],
+                    row["notification_key"],
+                    newest // 1000,
+                    row["version"],
+                    row["title"],
+                    row["body"],
+                ),
+                newest,
+                now=now,
+                status=evaluation.outcome,
+                rule_name=evaluation.rule_name,
+                draft=draft,
+                journal_id=evaluation.journal_id,
+                origin="reposted",
+                previous_id=item_id,
+            )
 
     @staticmethod
     def _status_filter(statuses: tuple[str, ...]) -> str:
@@ -866,8 +1081,8 @@ class NotificationStore:
         ):
             raise NotificationStoreError("Invalid notification page.")
         order = "DESC" if newest_first else "ASC"
-        source = " AND app_id = ?" if app_id is not None else ""
-        content = " AND (title IS NOT NULL OR body IS NOT NULL)" if with_content else ""
+        source = " AND item.app_id = ?" if app_id is not None else ""
+        content = " AND (item.title IS NOT NULL OR item.body IS NOT NULL)" if with_content else ""
         paging = " LIMIT ? OFFSET ?" if limit is not None else ""
         parameters: tuple[object, ...] = statuses
         if app_id is not None:
@@ -875,8 +1090,16 @@ class NotificationStore:
         if limit is not None:
             parameters += (limit, offset)
         rows = self._db.execute(
-            f"SELECT * FROM notification_items WHERE status IN ({placeholders}){source}{content} "
-            f"ORDER BY first_seen {order}, id {order}{paging}",
+            "SELECT item.*, previous.status AS previous_status, "
+            "previous.posted AS previous_posted, previous.version AS previous_version, "
+            "(SELECT COUNT(*) FROM notification_reposts WHERE item_id = item.id) "
+            "AS repost_count, "
+            "(SELECT MAX(posted_millis) FROM notification_reposts WHERE item_id = item.id) "
+            "AS last_repost_millis "
+            "FROM notification_items AS item "
+            "LEFT JOIN notification_items AS previous ON previous.id = item.previous_id "
+            f"WHERE item.status IN ({placeholders}){source}{content} "
+            f"ORDER BY item.first_seen {order}, item.id {order}{paging}",
             parameters,
         ).fetchall()
         items: list[QueueItem] = []
@@ -913,6 +1136,13 @@ class NotificationStore:
                     self._snapshot(row),
                     self._snapshot(row, include_rules=False),
                     stale_rule,
+                    origin=row["origin"],
+                    previous_id=row["previous_id"],
+                    previous_status=row["previous_status"],
+                    previous_posted=row["previous_posted"],
+                    previous_same_text=row["previous_version"] == row["version"],
+                    repost_count=row["repost_count"],
+                    last_repost_millis=row["last_repost_millis"],
                 )
             )
         return tuple(items)
@@ -1030,12 +1260,8 @@ class NotificationStore:
             and row["journal_id"] != evaluation.journal_id
         ):
             raise NotificationStoreError("Draft targets another journal.")
-        if evaluation.outcome == "pending" and row["status"] != "pending":
-            count = self._db.execute(
-                "SELECT COUNT(*) FROM notification_items WHERE status IN ('pending', 'saving')"
-            ).fetchone()[0]
-            if count >= MAX_PENDING:
-                raise NotificationCapacityError("Pending notification capacity is exhausted.")
+        if evaluation.outcome == "pending" and row["status"] != "pending" and self._pending_full():
+            raise NotificationCapacityError("Pending notification capacity is exhausted.")
         self._db.execute(
             """
             UPDATE notification_items

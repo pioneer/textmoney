@@ -488,8 +488,14 @@ with its signed amount, lists any fields still to complete inline and offers
 **Review** or **Complete** beside **Skip**. Skipping a suggestion asks for
 confirmation and offers review instead; with a possible journal duplicate it
 opens the duplicate choices. A notification ignored by a rule offers **Accept**,
-and two or more offer **Accept all**. Undecided ones offer **Create rule** and
-**Skip**. Accepting and skipping both erase the item's captured text and write
+and two or more offer **Accept all**. Unmatched ones offer **Create rule** and
+**Skip**. Possible duplicates say why they are uncertain and offer **Apply
+rules** and **Skip**, with **Create rule** in their menu. **Apply rules** previews
+the current rules, shows how many journal transactions share the suggested date
+and amount, and changes nothing until the duplicate risk is acknowledged. A card
+with linked re-posts has a **Posted again** row that opens the same preview to add
+the newest one as a separate purchase; ignored cards show no row. Accepting and
+skipping both erase the item's captured text and write
 nothing to the journal, so they wait behind a five-second **Undo**: the cards
 leave at once, and the queue is written only when the snackbar closes. Accepting
 or skipping something else, re-evaluating, leaving the inbox, pausing the app or
@@ -553,6 +559,33 @@ expired or cleared notifications, and writes nothing to the journal.
 A check does evaluate what it reads: a new notification, or a new version of a
 stored one with changed text, is new content and is sorted by the current rules.
 The check summary reports it.
+
+An occurrence is identified by its app, Android notification key and post time.
+Android sets a new post time on every post under a key, so a later one is either
+the same notification posted again or a new one reusing the key, and the two
+cannot be told apart without removal events. Equal text or amount alone links
+nothing; the key decides which records are compared.
+
+- Identical text while the newest record for the key is still unprocessed is
+  linked to that record: no new card, and its draft and text stay as they are.
+  An identical second purchase stays inside that card until the user splits it
+  off. Up to 20 links are kept per record.
+- Different text is a new occurrence, sorted by the current rules, with a note
+  naming the notification it replaced.
+- Identical text after a record was imported, skipped, accepted, expired, cleared
+  or left saving, and an occurrence older than one already seen under its key,
+  become possible duplicates. If an ignore rule matches, they are ordinary
+  ignored samples instead, since those can never become a transaction.
+
+No earlier record is reopened or marked changed by a later occurrence, and none
+of this writes to the journal. A status update with new text can therefore yield
+a second suggestion; the journal-duplicate check by date, amount and currency is
+what catches it before a second import. Forgetting a record advances the app's
+replay cutoff past its newest linked re-post, so a still-visible one does not
+return as new. **Recover old notifications** sorts an item with an unseen key by
+the current rules at once and marks it recovered; one whose key already has a
+record stays a possible duplicate. Multi-line notifications are keyed by line
+position, so an app that adds a line can still make an old one look new.
 
 Pending drafts retain their reviewed values when source-app rules change; a
 warning identifies changed or unknown rule revisions without invalidating an open

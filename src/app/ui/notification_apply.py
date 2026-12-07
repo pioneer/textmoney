@@ -2,27 +2,32 @@
 
 import logging
 import sqlite3
+import time
 from collections.abc import Callable, Mapping
 from datetime import date
 
 import flet as ft
 
 from app.domain.ledger import Ledger
+from app.domain.notification_duplicates import notification_duplicates
 from app.domain.notification_review import field_changes
 from app.domain.notification_rules import Draft
 from app.infrastructure.notification_import import (
     RulePreview,
     decode_review_draft,
     preview_re_evaluation,
+    preview_split,
 )
 from app.infrastructure.notification_store import (
+    NotificationCapacityError,
     NotificationStore,
     NotificationStoreError,
     QueueItem,
 )
-from app.localization import format_date_compact
+from app.localization import format_date_compact, translate_plural
 from app.ui.dialogs import EditorDialog, show_dialog
 from app.ui.entity_labels import entity_display_name
+from app.ui.notification_cards import duplicate_reason, reposted_label
 from app.ui.notification_rules import describe_draft_errors
 
 logger = logging.getLogger(__name__)
@@ -51,6 +56,8 @@ _KINDS = frozenset({"expense", "income", "transfer", "reimbursement", "adjustmen
 
 
 class NotificationRuleApplication:
+    """Preview the current rules for one notification, or for a re-post split off it."""
+
     def __init__(
         self,
         page: ft.Page,
@@ -67,6 +74,8 @@ class NotificationRuleApplication:
         on_applied: Callable[[int, str], None],
         language: Callable[[], str] = lambda: "en",
         show_codes: Callable[[], bool] = lambda: False,
+        split: bool = False,
+        now: Callable[[], int] = lambda: int(time.time()),
     ) -> None:
         self.page = page
         self.tr = translate
@@ -74,7 +83,11 @@ class NotificationRuleApplication:
         self.store = store
         self.on_applied = on_applied
         self.language = language
+        self.split = split
+        self.now = now
         self.overwrite_edits = current_fields is not None
+        if split and current_fields is not None:
+            raise ValueError("A split has no open draft to replace.")
         if (current_fields is None) != (proposed_fields is None):
             raise ValueError("An open draft needs its current and its proposed values.")
         for fields in (current_fields, prefilled_fields):
@@ -100,19 +113,22 @@ class NotificationRuleApplication:
         if current is None or current.review_snapshot != item.review_snapshot:
             raise NotificationStoreError("Notification changed; review it again.")
         self.item = current
-        self.preview: RulePreview = preview_re_evaluation(
+        preview = preview_split if split else preview_re_evaluation
+        self.preview: RulePreview = preview(
             store, current, ledger, today=today, journal_id=journal_id
         )
+        # Either may add a transaction the journal already holds.
+        self.needs_acknowledgement = split or current.status == "uncertain"
         self.confirm_duplicate = ft.Checkbox(
             label=self.tr("notification_apply_duplicate_ack"),
-            visible=current.status == "uncertain",
+            visible=self.needs_acknowledgement,
             on_change=self._changed,
         )
         self.status = ft.Text(color=ft.Colors.ERROR, selectable=True)
         self.cancel = ft.TextButton(self.tr("crud_cancel"), on_click=self._cancel)
         self.apply = ft.TextButton(
-            self.tr("notification_apply_confirm"),
-            disabled=current.status == "uncertain",
+            self.tr("notification_split_confirm" if split else "notification_apply_confirm"),
+            disabled=self.needs_acknowledgement,
             on_click=self._apply,
         )
         evaluation = self.preview.evaluation
@@ -144,7 +160,8 @@ class NotificationRuleApplication:
                 color=ft.Colors.ON_SURFACE_VARIANT,
             ),
         ]
-        if evaluation.outcome != current.status:
+        # A split record is new, so it has no status to change from.
+        if not split and evaluation.outcome != current.status:
             rule_lines.append(
                 ft.Text(
                     self.tr(
@@ -155,7 +172,9 @@ class NotificationRuleApplication:
                 )
             )
         details: list[ft.Control] = [
-            ft.Text(self.tr("notification_apply_help"), size=12),
+            ft.Text(
+                self.tr("notification_split_help" if split else "notification_apply_help"), size=12
+            ),
             self._section(self.tr("notification_apply_rule_section"), rule_lines),
         ]
         if current_fields is not None and proposed_fields is not None:
@@ -183,9 +202,41 @@ class NotificationRuleApplication:
                     error=True,
                 )
             )
+        if self.needs_acknowledgement:
+            details.append(self._duplicate_section(ledger))
         details.extend([self.confirm_duplicate, self.status])
         self.form = ft.Column(details, spacing=10)
         self.dialog: EditorDialog | None = None
+
+    def _duplicate_section(self, ledger: Ledger | None) -> ft.Container:
+        """Why this could be a duplicate, and what the journal holds that day."""
+        reason = reposted_label if self.split else duplicate_reason
+        lines: list[ft.Control] = [
+            ft.Text(reason(self.tr, self.language(), self.item, self.now()), size=13)
+        ]
+        draft = self.preview.evaluation.draft
+        # Without all three the journal was not searched, so say nothing about it.
+        if (
+            ledger is not None
+            and draft is not None
+            and all(draft.get(field) for field in ("date", "amount", "currency"))
+        ):
+            count = len(notification_duplicates(ledger, draft))
+            lines.append(
+                ft.Text(
+                    translate_plural(
+                        self.language(),
+                        "notification_apply_journal_matches",
+                        "notification_apply_journal_matches.plural",
+                        count,
+                    )
+                    if count
+                    else self.tr("notification_apply_journal_no_matches"),
+                    size=13,
+                    weight=ft.FontWeight.W_600 if count else None,
+                )
+            )
+        return self._section(self.tr("notification_apply_duplicate_section"), lines)
 
     @staticmethod
     def _section(title: str, controls: list[ft.Control], *, error: bool = False) -> ft.Container:
@@ -352,7 +403,7 @@ class NotificationRuleApplication:
 
     def open(self) -> EditorDialog:
         self.dialog = EditorDialog(
-            self.tr("notification_apply_title"),
+            self.tr("notification_split_title" if self.split else "notification_apply_title"),
             self.form,
             [self.cancel, self.apply],
             compact=lambda: (self.page.width or 600) <= 599,
@@ -362,7 +413,7 @@ class NotificationRuleApplication:
         return self.dialog
 
     def _changed(self, event: ft.Event) -> None:
-        self.apply.disabled = self.item.status == "uncertain" and not self.confirm_duplicate.value
+        self.apply.disabled = self.needs_acknowledgement and not self.confirm_duplicate.value
         if self.dialog and self.dialog.parent is not None:
             self.dialog.update()
 
@@ -373,26 +424,47 @@ class NotificationRuleApplication:
         self._close()
 
     async def _apply(self, event: ft.Event) -> None:
-        if self.item.status == "uncertain" and not self.confirm_duplicate.value:
+        if self.needs_acknowledgement and not self.confirm_duplicate.value:
             return
         try:
+            item_id = self._write()
+        except NotificationCapacityError:
+            logger.warning("Notification rule application found the queue full")
+            self._refused("notification_inbox_capacity")
+        except NotificationStoreError:
+            logger.warning("Notification rule application was refused")
+            self._refused("notification_apply_failed")
+        except sqlite3.Error:
+            logger.exception("Notification rule application storage failed")
+            self._refused("notification_apply_failed")
+        else:
+            self.page.pop_dialog()
+            self.on_applied(item_id, self.preview.evaluation.outcome)
+
+    def _write(self) -> int:
+        """Store the previewed evaluation and say which record now holds it."""
+        confirmed = bool(self.confirm_duplicate.value)
+        if not self.split:
             self.store.apply_evaluation(
                 self.item.id,
                 self.preview.snapshot,
                 self.preview.evaluation,
                 overwrite_edits=self.overwrite_edits,
-                confirm_possible_duplicate=bool(self.confirm_duplicate.value),
+                confirm_possible_duplicate=confirmed,
             )
-        except NotificationStoreError:
-            logger.warning("Notification rule application was refused")
-            self.status.value = self.tr("notification_apply_failed")
-            if self.status.parent is not None:
-                self.status.update()
-        except sqlite3.Error:
-            logger.exception("Notification rule application storage failed")
-            self.status.value = self.tr("notification_apply_failed")
-            if self.status.parent is not None:
-                self.status.update()
-        else:
-            self.page.pop_dialog()
-            self.on_applied(self.item.id, self.preview.evaluation.outcome)
+            return self.item.id
+        # The preview refused an item without a linked re-post.
+        assert self.item.last_repost_millis is not None
+        return self.store.split_repost(
+            self.item.id,
+            repost_millis=self.item.last_repost_millis,
+            snapshot=self.preview.snapshot,
+            evaluation=self.preview.evaluation,
+            now=self.now(),
+            confirm_possible_duplicate=confirmed,
+        )
+
+    def _refused(self, key: str) -> None:
+        self.status.value = self.tr(key)
+        if self.status.parent is not None:
+            self.status.update()

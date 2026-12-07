@@ -276,14 +276,48 @@ def preview_re_evaluation(
     journal_id: str | None = None,
 ) -> RulePreview:
     """Preview the current winning rule without changing the saved item."""
+    _check_previewable(store, item)
+    if item.journal_id is not None and journal_id != item.journal_id:
+        raise NotificationStoreError("Draft targets another journal.")
+    return _preview(store, item, ledger, today=today, journal_id=journal_id)
+
+
+def preview_split(
+    store: NotificationStore,
+    item: QueueItem,
+    ledger: Ledger | None,
+    *,
+    today: date,
+    journal_id: str | None = None,
+) -> RulePreview:
+    """Preview a linked re-post as a notification of its own; write nothing.
+
+    The split record is new, so it targets the current journal whatever the record
+    it is linked to is bound to.
+    """
+    _check_previewable(store, item)
+    if not item.repost_count:
+        raise NotificationStoreError("Notification has no linked re-post.")
+    return _preview(store, item, ledger, today=today, journal_id=journal_id)
+
+
+def _check_previewable(store: NotificationStore, item: QueueItem) -> None:
     if item.status not in ("pending", "unmatched", "ignored", "uncertain"):
         raise NotificationStoreError("Notification is unavailable for re-evaluation.")
     if item.app_id not in store.selected_apps():
         raise NotificationStoreError("The notification's source app is not selected.")
     if item.title is None and item.body is None:
         raise NotificationStoreError("The original notification content is unavailable.")
-    if item.journal_id is not None and journal_id != item.journal_id:
-        raise NotificationStoreError("Draft targets another journal.")
+
+
+def _preview(
+    store: NotificationStore,
+    item: QueueItem,
+    ledger: Ledger | None,
+    *,
+    today: date,
+    journal_id: str | None,
+) -> RulePreview:
     rules = tuple(entry.rule for entry in store.rules(item.app_id))
     evaluation, captures = _evaluate(
         rules, item.app_id, item.title, item.body, ledger, today=today, journal_id=journal_id
@@ -430,6 +464,50 @@ async def resolve_reviewed_import(
     )
 
 
+def _evaluator(
+    store: NotificationStore,
+    ledger: Ledger | None,
+    *,
+    today: date,
+    journal_id: str | None,
+) -> Callable[[IncomingNotification], Evaluation]:
+    """Sort incoming notifications by each source app's current rules."""
+    rules: dict[str, tuple[Rule, ...]] = {}
+
+    def evaluate(item: IncomingNotification) -> Evaluation:
+        if item.app_id not in rules:
+            rules[item.app_id] = tuple(entry.rule for entry in store.rules(item.app_id))
+        return _evaluate(
+            rules[item.app_id],
+            item.app_id,
+            item.title,
+            item.body,
+            ledger,
+            today=today,
+            journal_id=journal_id,
+        )[0]
+
+    return evaluate
+
+
+def recover_old_notification(
+    store: NotificationStore,
+    item: IncomingNotification,
+    ledger: Ledger | None,
+    *,
+    now: int,
+    today: date,
+    journal_id: str | None = None,
+) -> int:
+    """Retain one old notification the user has acknowledged as a possible duplicate."""
+    return store.recover_old(
+        item,
+        now=now,
+        confirm_possible_duplicate=True,
+        evaluate=_evaluator(store, ledger, today=today, journal_id=journal_id),
+    )
+
+
 async def check_notifications(
     bridge: AndroidNotifications,
     store: NotificationStore,
@@ -453,28 +531,17 @@ async def check_notifications(
     reading = await bridge.read(selected)
     notifications = reading.notifications
     before_intake()
-    rules = {app_id: tuple(entry.rule for entry in store.rules(app_id)) for app_id in selected}
-
-    def evaluate(item: IncomingNotification) -> Evaluation:
-        return _evaluate(
-            rules[item.app_id],
-            item.app_id,
-            item.title,
-            item.body,
-            ledger,
-            today=today,
-            journal_id=journal_id,
-        )[0]
-
+    evaluate = _evaluator(store, ledger, today=today, journal_id=journal_id)
     results: list[IntakeResult] = [
         store.intake(item, now=now, source="manual", evaluate=evaluate) for item in notifications
     ]
     store.record_check(now, selected)
     return CheckResult(
-        recorded=results.count("recorded"),
+        # A possible duplicate is a new card; a linked re-post is the same notification.
+        recorded=results.count("recorded") + results.count("uncertain"),
         updated=results.count("updated"),
-        changed=results.count("changed") + results.count("uncertain"),
-        duplicates=results.count("duplicate"),
+        changed=results.count("changed"),
+        duplicates=results.count("duplicate") + results.count("reposted"),
         excluded=sum(results.count(kind) for kind in ("off", "unselected", "too_old", "empty")),
         capacity=results.count("capacity"),
         skipped=reading.skipped,
@@ -490,16 +557,5 @@ def capture_background_notification(
 ) -> IntakeResult:
     """Evaluate one eligible listener event without opening or writing a journal."""
 
-    def evaluate(notification: IncomingNotification) -> Evaluation:
-        rules = tuple(entry.rule for entry in store.rules(notification.app_id))
-        return _evaluate(
-            rules,
-            notification.app_id,
-            notification.title,
-            notification.body,
-            None,
-            today=today,
-            journal_id=None,
-        )[0]
-
+    evaluate = _evaluator(store, None, today=today, journal_id=None)
     return store.intake(item, now=now, source="background", evaluate=evaluate)

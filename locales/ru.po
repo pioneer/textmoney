@@ -3100,7 +3100,7 @@ msgid "ui.notification_old_empty"
 msgstr "Сейчас нет видимых старых уведомлений, которые можно восстановить."
 
 msgid "ui.notification_old_recovered"
-msgstr "Уведомление добавлено в необработанные для проверки правил и возможных дубликатов."
+msgstr "Уведомление — в «Необработанных». Проверьте журнал, прежде чем импортировать его."
 
 msgid "ui.notification_inbox_title"
 msgstr "Импорт из уведомлений"
@@ -3764,3 +3764,78 @@ msgid_plural "ui.notification_inbox_skipped_count.plural"
 msgstr[0] "Пропущено {count} уведомление: его текст слишком большой."
 msgstr[1] "Пропущены {count} уведомления: их текст слишком большой."
 msgstr[2] "Пропущено {count} уведомлений: их текст слишком большой."
+
+msgid "ui.notification_inbox_apply_rules"
+msgstr "Применить правила"
+
+msgid "ui.notification_inbox_posted_again"
+msgstr "Отправлено повторно в {time}"
+
+msgid "ui.notification_inbox_posted_again_earlier"
+msgstr "Отправлено повторно: {time}"
+
+msgid "ui.notification_inbox_reposted_imported"
+msgstr "Отправлено повторно с тем же текстом, что и импортированное вами уведомление ({time})."
+
+msgid "ui.notification_inbox_reposted_skipped"
+msgstr "Отправлено повторно с тем же текстом, что и пропущенное или принятое вами уведомление ({time})."
+
+msgid "ui.notification_inbox_reposted_expired"
+msgstr "Отправлено повторно с тем же текстом, что и просроченное предложение ({time})."
+
+msgid "ui.notification_inbox_reposted_cleared"
+msgstr "Отправлено повторно с тем же текстом, что и уведомление с очищенным текстом ({time})."
+
+msgid "ui.notification_inbox_reposted_saving"
+msgstr "Отправлено повторно с тем же текстом, что и уведомление с незавершённым сохранением ({time})."
+
+msgid "ui.notification_inbox_reposted_unknown"
+msgstr "Приложение отправило его повторно. Возможно, оно уже есть в вашем журнале."
+
+msgid "ui.notification_inbox_recovered_seen"
+msgstr "Восстановленное старое уведомление. Уведомление с тем же идентификатором уже встречалось ({time})."
+
+msgid "ui.notification_inbox_recovered_note"
+msgstr "Восстановленное старое уведомление. Проверьте журнал перед импортом."
+
+msgid "ui.notification_inbox_replaced"
+msgstr "Заменило предыдущее уведомление этого приложения ({time})."
+
+msgid "ui.notification_inbox_same_text"
+msgstr "Тот же текст, что и у предыдущего уведомления ({time})."
+
+msgid "ui.notification_split_title"
+msgstr "Добавить как отдельную покупку?"
+
+msgid "ui.notification_split_help"
+msgstr "Приложение повторно отправило это уведомление с тем же текстом. Обычно это то же самое уведомление. Добавляйте его отдельным элементом, только если это отдельная покупка. В журнал ничего не запишется."
+
+msgid "ui.notification_split_confirm"
+msgstr "Добавить отдельно"
+
+msgid "ui.notification_apply_duplicate_section"
+msgstr "Возможный дубликат"
+
+msgid "ui.notification_apply_journal_no_matches"
+msgstr "В вашем журнале нет операций с этой датой и суммой."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_posted_again_count"
+msgid_plural "ui.notification_inbox_posted_again_count.plural"
+msgstr[0] "Отправлено повторно {count} раз, последний в {time}"
+msgstr[1] "Отправлено повторно {count} раза, последний в {time}"
+msgstr[2] "Отправлено повторно {count} раз, последний в {time}"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_posted_again_count_earlier"
+msgid_plural "ui.notification_inbox_posted_again_count_earlier.plural"
+msgstr[0] "Отправлено повторно {count} раз, последний: {time}"
+msgstr[1] "Отправлено повторно {count} раза, последний: {time}"
+msgstr[2] "Отправлено повторно {count} раз, последний: {time}"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_apply_journal_matches"
+msgid_plural "ui.notification_apply_journal_matches.plural"
+msgstr[0] "В вашем журнале есть {count} операция с этой датой и суммой."
+msgstr[1] "В вашем журнале есть {count} операции с этой датой и суммой."
+msgstr[2] "В вашем журнале есть {count} операций с этой датой и суммой."

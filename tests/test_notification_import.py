@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import sqlite3
+from contextlib import closing
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -30,8 +31,10 @@ from app.infrastructure.notification_import import (
     open_notification_access_settings,
     preview_re_evaluation,
     preview_recent_re_evaluation,
+    preview_split,
     read_review_draft,
     recent_outcome_changes,
+    recover_old_notification,
     resolve_reviewed_import,
     save_reviewed_notification,
     set_manual_monitoring,
@@ -926,11 +929,17 @@ def test_recent_preview_excludes_old_and_possible_duplicate_samples(tmp_path: Pa
             evaluate=lambda _: Evaluation("unmatched"),
         )
         store.reset_history(101)
-        store.recover_old(
-            IncomingNotification("bank.app", "uncertain", 100, "v1", "Bank", "Paid"),
-            now=102,
-            confirm_possible_duplicate=True,
-        )
+        # The second recovery under one key is the one that stays a possible duplicate.
+        for key, posted in (("seen", 99), ("uncertain", 98), ("uncertain", 100)):
+            recover_old_notification(
+                store,
+                IncomingNotification("bank.app", key, posted, "v1", "Bank", "Paid"),
+                None,
+                now=102,
+                today=date(2026, 11, 23),
+            )
+        for item in store.items(("unmatched",)):
+            store.skip(item.id)
         store.intake(
             IncomingNotification("bank.app", "recent", 103, "v1", "Bank", "Paid"),
             now=103,
@@ -940,6 +949,20 @@ def test_recent_preview_excludes_old_and_possible_duplicate_samples(tmp_path: Pa
         store.save_rule("ignore", Rule("Ignore", "bank.app", "ignore", body=Pattern("Paid")))
         previews = preview_recent_re_evaluation(store, None, now=103, today=date(2026, 11, 23))
         assert [entry.item.key for entry in previews] == ["recent"]
+        # A reused key with new text is a new sample, which rules can still re-sort.
+        store.intake(
+            IncomingNotification("bank.app", "recent", 104, "v2", "Bank", "Paid again"),
+            now=103,
+            source="manual",
+            evaluate=lambda _: Evaluation("unmatched"),
+        )
+        store.save_rule("all", Rule("All", "bank.app", "ignore", body=Pattern.parse("{text}")))
+        assert [
+            (entry.item.body, entry.item.origin)
+            for entry in preview_recent_re_evaluation(
+                store, None, now=103, today=date(2026, 11, 23)
+            )
+        ] == [("Paid again", "reposted"), ("Paid", None)]
         with pytest.raises(NotificationStoreError, match="clock moved backwards"):
             preview_recent_re_evaluation(store, None, now=102, today=date(2026, 11, 23))
         assert (
@@ -1778,3 +1801,176 @@ def test_an_ignore_rule_from_review_names_discarded_edits_and_saves_nothing(
             store.close()
 
     asyncio.run(scenario())
+
+
+def _purchase_rule(store: NotificationStore) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    store.save_rule(
+        "purchase",
+        Rule(
+            "Purchase",
+            "bank.app",
+            "suggest",
+            body=Pattern.parse("Paid {amount} EUR"),
+            mapping=TransactionMapping(amount=Value("amount", captured=True)),
+        ),
+    )
+
+
+def _check(
+    store: NotificationStore, *notifications: IncomingNotification, now: int = 200
+) -> notification_import.CheckResult:
+    bridge = MagicMock()
+    bridge.read = AsyncMock(return_value=NotificationReading(notifications))
+    return asyncio.run(
+        check_notifications(
+            bridge, store, None, now=now, today=date(2026, 11, 23), journal_id="a" * 64
+        )
+    )
+
+
+def _paid(posted: int, amount: int = 5, *, key: str = "key") -> IncomingNotification:
+    return IncomingNotification(
+        "bank.app", key, posted, f"version-{amount}", "Bank", f"Paid {amount} EUR"
+    )
+
+
+def test_check_summary_counts_reposts_as_known_and_possible_duplicates_as_new(
+    tmp_path: Path,
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _purchase_rule(store)
+        assert _check(store, _paid(100)).recorded == 1
+
+        linked = _check(store, _paid(101))
+        assert (linked.recorded, linked.changed, linked.duplicates) == (0, 0, 1)
+        reused = _check(store, _paid(102, 6))
+        assert (reused.recorded, reused.changed, reused.duplicates) == (1, 0, 0)
+        for item in store.items(("pending",)):
+            store.skip(item.id)
+        again = _check(store, _paid(103, 6))
+        assert (again.recorded, again.changed, again.duplicates) == (1, 0, 0)
+        assert store.count(("uncertain",)) == 1
+        updated = _check(store, _paid(103, 7))
+        assert (updated.recorded, updated.changed) == (0, 1)
+
+
+@pytest.mark.parametrize(
+    ("decision", "later"),
+    [
+        (None, _paid(100)),
+        (None, _paid(101)),
+        ("import", _paid(101)),
+        ("skip", _paid(101)),
+        (None, _paid(101, 6)),
+        ("import", _paid(99)),
+        ("skip", _paid(99)),
+    ],
+    ids=[
+        "re-delivery",
+        "identical re-post",
+        "re-post after import",
+        "re-post after skip",
+        "key reuse",
+        "out of order after import",
+        "out of order after skip",
+    ],
+)
+def test_no_check_creates_a_second_suggestion_for_the_same_notification(
+    tmp_path: Path, decision: str | None, later: IncomingNotification
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _purchase_rule(store)
+
+        def verify() -> None:
+            open_items = store.items(("pending", "saving", "imported"))
+            identities = [(item.app_id, item.key, item.version) for item in open_items]
+            assert len(identities) == len(set(identities))
+
+        _check(store, _paid(100))
+        (first,) = store.items(("pending",))
+        if decision == "import":
+            store.begin_import(first.id, journal_id="a" * 64)
+            store.finish_import(first.id, saved=True)
+        elif decision == "skip":
+            store.skip(first.id)
+        for _ in range(2):
+            _check(store, later)
+            verify()
+        if decision is not None:
+            # Nothing the check did reopened the decision or suggested it again.
+            assert store.count(("pending",)) == 0
+            assert store.count(("imported",)) == (decision == "import")
+
+
+def test_recovery_sorts_an_unseen_key_and_binds_the_current_journal(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _purchase_rule(store)
+        store.reset_history(200)
+
+        item_id = recover_old_notification(
+            store,
+            _paid(100),
+            None,
+            now=201,
+            today=date(2026, 11, 23),
+            journal_id="a" * 64,
+        )
+
+        (item,) = store.items(("pending",))
+        assert item.id == item_id and item.origin == "recovered"
+        assert item.journal_id == "a" * 64 and item.rule_name == "Purchase"
+        assert item.draft is not None and item.draft["amount"] == "5"
+
+
+def test_split_preview_needs_a_link_and_targets_the_current_journal(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _purchase_rule(store)
+        _check(store, _paid(100))
+        (item,) = store.items(("pending",))
+        with pytest.raises(NotificationStoreError, match="no linked re-post"):
+            preview_split(store, item, None, today=date(2026, 11, 23), journal_id="a" * 64)
+        _check(store, _paid(101))
+        (item,) = store.items(("pending",))
+
+        preview = preview_split(store, item, None, today=date(2026, 11, 23), journal_id="b" * 64)
+
+        assert preview.snapshot == item.snapshot
+        assert preview.evaluation.outcome == "pending"
+        assert preview.evaluation.journal_id == "b" * 64
+        assert store.items(("pending",)) == (item,)
+        with pytest.raises(NotificationStoreError, match="another journal"):
+            preview_re_evaluation(store, item, None, today=date(2026, 11, 23), journal_id="b" * 64)
+
+
+def test_card_actions_open_the_rule_preview_and_the_split(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    previews = _capture_applications(monkeypatch)
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _purchase_rule(store)
+        bridge = MagicMock()
+        for posted in (100, 101):
+            bridge.read = AsyncMock(return_value=NotificationReading((_paid(posted),)))
+            asyncio.run(check_notifications(bridge, store, None, now=200, today=date(2026, 11, 23)))
+        (item,) = store.items(("pending",))
+        page = MagicMock(spec=ft.Page)
+        page.platform, page.web, page.width = ft.PagePlatform.ANDROID, False, 390
+        monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+        view = FinanceView()
+        view.notification_store = store
+        monkeypatch.setattr(view, "_notification_changed", MagicMock())
+        errors = MagicMock()
+        monkeypatch.setattr(view, "_error", errors)
+
+        view._notification_apply_rules(item)
+        view._notification_split(item)
+
+        errors.assert_not_called()
+        assert [preview.split for preview in previews] == [False, True]
+        assert all(preview.item.id == item.id for preview in previews)
+        store.skip(item.id)
+        view._notification_split(item)
+        errors.assert_called_once()
+        assert len(previews) == 2

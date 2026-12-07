@@ -3966,6 +3966,8 @@ class FinanceView(ft.Row):
                 on_review=self._notification_review,
                 on_rules=self._notification_rules,
                 on_recovery=self._notification_recovery,
+                on_apply_rules=self._notification_apply_rules,
+                on_split=self._notification_split,
                 on_settings=self._notification_open_settings,
                 on_changed=self._notification_changed,
                 on_operations=self._notification_open_transactions,
@@ -4154,6 +4156,41 @@ class FinanceView(ft.Row):
     def _notification_rules(self, item: QueueItem) -> None:
         self._notification_rule_editor(item)
 
+    def _notification_apply_rules(self, item: QueueItem) -> None:
+        self._notification_rule_preview(item)
+
+    def _notification_split(self, item: QueueItem) -> None:
+        self._notification_rule_preview(item, split=True)
+
+    def _notification_rule_preview(self, item: QueueItem, *, split: bool = False) -> None:
+        """Preview the current rules for one queued notification or its re-post."""
+        store = self.notification_store
+        if store is None:
+            return
+        try:
+            # Cancelling the preview below must still leave the inbox recounted.
+            self._notification_changed()
+            journal = self.journal
+            NotificationRuleApplication(
+                self.page,
+                self.tr,
+                store,
+                item,
+                ledger=journal.ledger if journal and journal.ready else None,
+                today=journal.today() if journal and journal.ready else self._today(),
+                journal_id=journal_identity(journal) if journal and journal.ready else None,
+                current_fields=None,
+                on_applied=lambda _id, _outcome: self._notification_changed(),
+                language=lambda: self.language,
+                show_codes=lambda: self.show_codes,
+                split=split,
+            ).open()
+        except (NotificationStoreError, ValueError) as exc:
+            self._error(exc, notify=True)
+        except sqlite3.Error:
+            logger.exception("Notification rule application preview storage failed")
+            self._error(NotificationStoreError("Notification storage is unavailable."), notify=True)
+
     def _notification_rule_editor(
         self,
         item: QueueItem,
@@ -4168,29 +4205,7 @@ class FinanceView(ft.Row):
         journal = self.journal
 
         def saved(rule: object) -> None:
-            try:
-                # Cancelling the preview below must still leave the inbox recounted.
-                self._notification_changed()
-                journal = self.journal
-                NotificationRuleApplication(
-                    self.page,
-                    self.tr,
-                    store,
-                    item,
-                    ledger=journal.ledger if journal and journal.ready else None,
-                    today=journal.today() if journal and journal.ready else self._today(),
-                    journal_id=journal_identity(journal) if journal and journal.ready else None,
-                    current_fields=None,
-                    on_applied=lambda _id, _outcome: self._notification_changed(),
-                    show_codes=lambda: self.show_codes,
-                ).open()
-            except (NotificationStoreError, ValueError) as exc:
-                self._error(exc, notify=True)
-            except sqlite3.Error:
-                logger.exception("Notification rule application preview storage failed")
-                self._error(
-                    NotificationStoreError("Notification storage is unavailable."), notify=True
-                )
+            self._notification_rule_preview(item)
 
         try:
             NotificationRuleEditor(

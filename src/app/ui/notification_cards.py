@@ -10,7 +10,7 @@ from app.domain.ledger import Ledger
 from app.domain.notification_duplicates import DuplicateMatch, notification_duplicates
 from app.infrastructure.notification_store import DAY, PENDING_AGE, QueueItem
 from app.infrastructure.notifications_android import NotificationApp
-from app.localization import format_date_compact, format_epoch_compact
+from app.localization import format_date_compact, format_epoch_compact, translate_plural
 from app.ui.layout import menu_item
 from app.ui.notification_draft import draft_lines, info_line, local_moment
 from app.ui.notification_rules import describe_draft_errors
@@ -20,6 +20,52 @@ from app.ui.operation_summary import EntityIcon, no_entity_icon
 # Notifications no rule turned into a transaction, and those no rule decided at all.
 _SAMPLES = ("ignored", "unmatched", "uncertain")
 _UNDECIDED = ("unmatched", "uncertain")
+# A re-post of one of these has its own reason line on a possible duplicate.
+_CLOSED = ("imported", "skipped", "expired", "cleared", "saving")
+
+
+def posted_label(translate: Callable[..., str], language: str, seconds: int, now: int) -> str:
+    """A notification time: the clock alone today, otherwise with its day."""
+    moment = local_moment(seconds)
+    age = (local_moment(now).date() - moment.date()).days
+    if age == 0:
+        return f"{moment:%H:%M}"
+    if age == 1:
+        return translate("notification_inbox_yesterday_at", time=f"{moment:%H:%M}")
+    return format_epoch_compact(seconds, language)
+
+
+def reposted_label(translate: Callable[..., str], language: str, item: QueueItem, now: int) -> str:
+    """How often, and when last, an identical re-post was linked to this record."""
+    seconds = (item.last_repost_millis or 0) // 1000
+    time = posted_label(translate, language, seconds, now)
+    # "at" reads only before a bare clock, not before "Yesterday" or a date.
+    suffix = "" if local_moment(seconds).date() == local_moment(now).date() else "_earlier"
+    if item.repost_count == 1:
+        return translate(f"notification_inbox_posted_again{suffix}", time=time)
+    key = f"notification_inbox_posted_again_count{suffix}"
+    return translate_plural(language, key, f"{key}.plural", item.repost_count, time=time)
+
+
+def duplicate_reason(
+    translate: Callable[..., str], language: str, item: QueueItem, now: int
+) -> str:
+    """Why a possible duplicate is one, as far as the retained records can say."""
+    time = (
+        None
+        if item.previous_posted is None
+        else posted_label(translate, language, item.previous_posted, now)
+    )
+    if item.origin == "recovered":
+        if time is None:
+            return translate("notification_inbox_recovered_note")
+        return translate("notification_inbox_recovered_seen", time=time)
+    if item.origin == "reposted":
+        if time is not None and item.previous_same_text and item.previous_status in _CLOSED:
+            return translate(f"notification_inbox_reposted_{item.previous_status}", time=time)
+        return translate("notification_inbox_reposted_unknown")
+    # Recorded before the reason was stored.
+    return translate("notification_inbox_uncertain")
 
 
 @dataclass(frozen=True)
@@ -34,6 +80,8 @@ class CardHandlers:
     ai: Callable | None
     recover: Callable
     show_duplicates: Callable
+    apply_rules: Callable
+    split: Callable
 
 
 @dataclass(frozen=True)
@@ -114,7 +162,7 @@ class NotificationCards:
         textless = sample and item.title is None and item.body is None
         unselected = sample and not textless and not selected
         menu: list[ft.PopupMenuItem] = []
-        if item.status == "ignored" and not textless and not unselected:
+        if item.status in ("ignored", "uncertain") and not textless and not unselected:
             menu.append(
                 self._menu_item(
                     ft.Icons.POST_ADD, "notification_inbox_rule", item, self.handlers.rules
@@ -149,6 +197,10 @@ class NotificationCards:
             duplicates = notification_duplicates(context.ledger, item.draft)
             if duplicates:
                 details.append(self._duplicate_row(item, duplicates))
+        # An ignored notification involves no money, so its re-posts need no attention.
+        if item.status in ("pending", "unmatched", "uncertain") and item.repost_count:
+            splittable = selected and (item.title is not None or item.body is not None)
+            details.append(self._repost_row(item, splittable=splittable))
         if item.status != "saving":
             if item.body is None and not textless:
                 details.append(
@@ -292,13 +344,7 @@ class NotificationCards:
         return ft.Icon(ft.Icons.APPS, size=24, color=ft.Colors.ON_SURFACE_VARIANT)
 
     def _posted(self, seconds: int) -> str:
-        moment = local_moment(seconds)
-        age = (local_moment(self.now()).date() - moment.date()).days
-        if age == 0:
-            return f"{moment:%H:%M}"
-        if age == 1:
-            return self.tr("notification_inbox_yesterday_at", time=f"{moment:%H:%M}")
-        return format_epoch_compact(seconds, self.language())
+        return posted_label(self.tr, self.language(), seconds, self.now())
 
     def _header(
         self, item: QueueItem, context: CardContext, menu: list[ft.PopupMenuItem]
@@ -369,7 +415,7 @@ class NotificationCards:
                     color=ft.Colors.TERTIARY,
                 )
             )
-        # An uncertain notification is changed by definition; its own flag says more.
+        # A possible duplicate's own reason says more, and older versions flagged them all.
         if item.changed and item.status != "uncertain":
             flags.append(
                 info_line(
@@ -390,10 +436,14 @@ class NotificationCards:
             flags.append(
                 info_line(
                     ft.Icons.WARNING_AMBER,
-                    self.tr("notification_inbox_uncertain"),
+                    duplicate_reason(self.tr, self.language(), item, self.now()),
                     color=ft.Colors.TERTIARY,
                 )
             )
+        elif item.status in ("pending", "unmatched", "ignored"):
+            note = self._origin_note(item)
+            if note is not None:
+                flags.append(note)
         if unselected:
             flags.append(
                 info_line(ft.Icons.INFO_OUTLINE, self.tr("notification_inbox_not_selected"))
@@ -403,6 +453,50 @@ class NotificationCards:
                 info_line(ft.Icons.INFO_OUTLINE, self.tr("notification_inbox_body_unavailable"))
             )
         return flags
+
+    def _origin_note(self, item: QueueItem) -> ft.Control | None:
+        """What a suggestion or sample that is not a plain first sighting follows."""
+        if item.origin == "recovered":
+            return info_line(
+                ft.Icons.RESTORE,
+                self.tr("notification_inbox_recovered_note"),
+                color=ft.Colors.TERTIARY,
+            )
+        # A forgotten earlier record cannot be named.
+        if item.origin != "reposted" or item.previous_posted is None:
+            return None
+        time = self._posted(item.previous_posted)
+        if item.previous_same_text:
+            return info_line(ft.Icons.REPEAT, self.tr("notification_inbox_same_text", time=time))
+        # An out-of-order arrival replaced nothing.
+        if item.previous_posted > item.posted:
+            return None
+        return info_line(ft.Icons.SWAP_HORIZ, self.tr("notification_inbox_replaced", time=time))
+
+    def _repost_row(self, item: QueueItem, *, splittable: bool) -> ft.Control:
+        """Linked re-posts; tapping offers to add one as a separate purchase."""
+        label = reposted_label(self.tr, self.language(), item, self.now())
+        if not splittable:
+            return info_line(ft.Icons.REPEAT, label)
+        color = ft.Colors.ON_SURFACE_VARIANT
+        return ft.Container(
+            content=ft.Row(
+                [
+                    ft.Icon(ft.Icons.REPEAT, size=20, color=color),
+                    ft.Text(label, color=color, weight=ft.FontWeight.W_600, expand=True),
+                    ft.Icon(ft.Icons.CHEVRON_RIGHT, size=18, color=color),
+                ],
+                spacing=8,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            data=item,
+            on_click=self.handlers.split,
+            ink=True,
+            padding=ft.Padding.symmetric(horizontal=10, vertical=14),
+            border_radius=8,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        )
 
     def _duplicate_row(self, item: QueueItem, matches: tuple[DuplicateMatch, ...]) -> ft.Container:
         color = ft.Colors.ON_TERTIARY_CONTAINER
@@ -518,6 +612,17 @@ class NotificationCards:
             ]
         elif textless:
             controls = [skip]
+        elif item.status == "uncertain":
+            controls = [
+                skip,
+                ft.FilledTonalButton(
+                    self.tr("notification_inbox_apply_rules"),
+                    icon=ft.Icons.PLAYLIST_ADD_CHECK,
+                    data=item,
+                    on_click=self.handlers.apply_rules,
+                    disabled=unselected,
+                ),
+            ]
         elif item.status == "ignored" and not unselected:
             return ft.Row(
                 [

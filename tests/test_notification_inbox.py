@@ -6,6 +6,7 @@ from contextlib import closing
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from functools import partial
 from pathlib import Path
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
@@ -34,8 +35,14 @@ from app.infrastructure.notifications_android import (
     NotificationReading,
 )
 from app.infrastructure.preferences import DesktopPreferences
+from app.localization import translate
 from app.ui.finance import FinanceView
-from app.ui.notification_cards import CardContext, local_moment
+from app.ui.notification_cards import (
+    CardContext,
+    duplicate_reason,
+    local_moment,
+    reposted_label,
+)
 from app.ui.notification_duplicates import NotificationDuplicateSheet
 from app.ui.notification_feedback import check_summary
 from app.ui.notification_inbox import NotificationInbox, NotificationRecentPreview
@@ -66,6 +73,8 @@ def _inbox(
         on_review=review,
         on_rules=lambda item: None,
         on_recovery=lambda item: None,
+        on_apply_rules=lambda item: None,
+        on_split=lambda item: None,
         on_settings=lambda: None,
         on_changed=lambda: None,
         on_ai=on_ai,
@@ -1469,12 +1478,19 @@ def _every_card_state(store: NotificationStore) -> None:
 def test_each_card_state_offers_exactly_its_own_actions(tmp_path: Path) -> None:
     with closing(_configured_store(tmp_path)) as store:
         _every_card_state(store)
-        rules, recover = MagicMock(), MagicMock()
+        rules, recover, apply_rules = MagicMock(), MagicMock(), MagicMock()
         inbox, _bridge, review = _inbox(store, on_ai=AsyncMock())
         inbox.on_rules, inbox.on_recovery = rules, recover
+        inbox.on_apply_rules = apply_rules
         skip = ("notification_inbox_skip", "TextButton", None, False)
         create = ("notification_inbox_rule", "FilledTonalButton", ft.Icons.POST_ADD, False)
         ai = "notification_inbox_ai_short"
+        apply = (
+            "notification_inbox_apply_rules",
+            "FilledTonalButton",
+            ft.Icons.PLAYLIST_ADD_CHECK,
+            False,
+        )
         expected = {
             "saving": (
                 [("notification_inbox_recover_short", "FilledButton", ft.Icons.HISTORY, False)],
@@ -1492,7 +1508,7 @@ def test_each_card_state_offers_exactly_its_own_actions(tmp_path: Path) -> None:
                 ["notification_inbox_rule", ai],
             ),
             "other": ([skip, create], [ai]),
-            "maybe": ([skip, create], [ai]),
+            "maybe": ([skip, apply], ["notification_inbox_rule", ai]),
         }
         assert sorted(card.data.key for card in _cards(inbox)) == sorted(expected)
         for key, (actions, menu) in expected.items():
@@ -1509,7 +1525,7 @@ def test_each_card_state_offers_exactly_its_own_actions(tmp_path: Path) -> None:
             assert card.bgcolor == ft.Colors.SURFACE
         assert "notification_inbox_status_saving" in _texts(_card(inbox, "saving"))
         assert ft.Icons.SYNC_PROBLEM in _icons(_card(inbox, "saving"))
-        assert "notification_inbox_uncertain" in _texts(_card(inbox, "maybe"))
+        assert "notification_inbox_reposted_skipped" in _texts(_card(inbox, "maybe"))
         assert "notification_inbox_changed_source" not in _texts(_card(inbox, "maybe"))
         declined = _card(inbox, "declined")
         assert "Declined" in _texts(declined)
@@ -1527,7 +1543,10 @@ def test_each_card_state_offers_exactly_its_own_actions(tmp_path: Path) -> None:
         recover.assert_called_once_with(_card(inbox, "saving").data)
         _click(_buttons(_card(inbox, "other"), "notification_inbox_rule")[0])
         _click(_menu(_card(inbox, "declined"))[0])
-        assert [call.args[0].key for call in rules.call_args_list] == ["other", "declined"]
+        _click(_menu(_card(inbox, "maybe"))[0])
+        assert [call.args[0].key for call in rules.call_args_list] == ["other", "declined", "maybe"]
+        _click(_buttons(_card(inbox, "maybe"), "notification_inbox_apply_rules")[0])
+        apply_rules.assert_called_once_with(_card(inbox, "maybe").data)
         review.assert_not_called()
 
 
@@ -2457,11 +2476,11 @@ def test_old_history_checks_only_on_request_and_recovers_one_selected_item(
         asyncio.run(inbox._old_history(MagicMock()))
         assert bridge.active.await_count == 1
         assert len(opened) == 1
-        assert store.count(("uncertain",)) == 0
+        assert store.count(("unmatched",)) == 0
         view = opened[0]
         assert len(view.selection.options) == 2
         asyncio.run(view._confirm(MagicMock()))
-        assert store.count(("uncertain",)) == 0
+        assert store.count(("unmatched",)) == 0
         view.selection.value = "0"
         view._selected(MagicMock())
         assert view.sample.value == "Bank\nPaid 5 EUR"
@@ -2469,7 +2488,7 @@ def test_old_history_checks_only_on_request_and_recovers_one_selected_item(
         view._changed(MagicMock())
         assert not view.confirm.disabled
         asyncio.run(view._confirm(MagicMock()))
-        assert store.count(("uncertain",)) == 1
+        assert store.count(("unmatched",)) == 1
         assert inbox.tab == "unprocessed"
         assert _message(_snackbars(inbox)[-1]) == "notification_old_recovered"
         asyncio.run(inbox._old_history(MagicMock()))
@@ -2482,7 +2501,9 @@ def test_old_history_checks_only_on_request_and_recovers_one_selected_item(
         remaining.acknowledge.value = True
         remaining._changed(MagicMock())
         asyncio.run(remaining._confirm(MagicMock()))
-        assert store.count(("uncertain",)) == 2
+        assert store.count(("unmatched",)) == 2
+        assert [item.origin for item in store.items(("unmatched",))] == ["recovered"] * 2
+        assert all("notification_inbox_recovered_note" in _texts(card) for card in _cards(inbox))
         asyncio.run(inbox._old_history(MagicMock()))
         assert _message(_snackbars(inbox)[-1]) == "notification_old_empty"
     finally:
@@ -2501,9 +2522,13 @@ def test_old_history_requires_fresh_source_selection_and_pages_results(tmp_path:
         view = NotificationOldHistory(
             MagicMock(),
             lambda key, **values: key,
-            store,
             candidates,
-            now=lambda: 101,
+            recover=lambda item: store.recover_old(
+                item,
+                now=101,
+                confirm_possible_duplicate=True,
+                evaluate=lambda _: Evaluation("unmatched"),
+            ),
             on_recovered=MagicMock(),
         )
         assert len(view.selection.options) == 20
@@ -2519,7 +2544,10 @@ def test_old_history_requires_fresh_source_selection_and_pages_results(tmp_path:
         store.set_app_selected("bank.app", False)
         asyncio.run(view._confirm(MagicMock()))
         assert view.status.value == "notification_old_failed"
-        assert store.count(("uncertain",)) == 0
+        assert store.count(("unmatched", "uncertain")) == 0
+        view.recover = MagicMock(side_effect=notification_store.NotificationCapacityError("full"))
+        asyncio.run(view._confirm(MagicMock()))
+        assert view.status.value == "notification_inbox_capacity"
     finally:
         store.close()
 
@@ -2785,3 +2813,232 @@ def test_completed_check_reports_its_counts_and_keeps_a_capacity_banner(
 
         assert _message(_snackbars(inbox)[-1]) == "No new notifications."
         assert not _banners(inbox)
+
+
+def test_uncertain_card_offers_apply_rules(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record_uncertain(store, "maybe", now=101)
+        inbox, _bridge, _review = _inbox(store)
+        assert _actions(_card(inbox, "maybe")) == [
+            ("notification_inbox_skip", "TextButton", None, False),
+            (
+                "notification_inbox_apply_rules",
+                "FilledTonalButton",
+                ft.Icons.PLAYLIST_ADD_CHECK,
+                False,
+            ),
+        ]
+
+
+def _post(
+    store: NotificationStore,
+    key: str,
+    posted: int,
+    evaluation: Evaluation,
+    *,
+    body: str | None = None,
+    now: int = 101,
+) -> None:
+    store.intake(
+        IncomingNotification("bank.app", key, posted, body or key, "Bank", body or key),
+        now=now,
+        source="manual",
+        evaluate=lambda _: evaluation,
+    )
+
+
+def _repost_rows(card: ft.Control) -> list[ft.Container]:
+    return [
+        child
+        for child in _walk(card)
+        if isinstance(child, ft.Container) and ft.Icons.REPEAT in _icons(child) and child.ink
+    ]
+
+
+def test_linked_reposts_show_one_tappable_row_where_money_may_be_involved(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        outcomes = {
+            "suggested": Evaluation("pending", "Rule", {"amount": "5"}),
+            "unknown": Evaluation("unmatched"),
+            "declined": Evaluation("ignored", "Declined"),
+        }
+        _record_uncertain(store, "maybe", now=101)
+        # An identical later post of the possible duplicate is linked to it.
+        store.intake(
+            IncomingNotification("bank.app", "maybe", 101, "v1", "Bank", "maybe"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation("unmatched"),
+        )
+        for key, outcome in outcomes.items():
+            _post(store, key, 99, outcome)
+            _post(store, key, 100, outcome)
+        split = MagicMock()
+        inbox, _bridge, _review = _inbox(store)
+        inbox.on_split = split
+
+        assert len(_cards(inbox)) == 4
+        assert _repost_rows(_card(inbox, "declined")) == []
+        for key in ("suggested", "unknown", "maybe"):
+            (row,) = _repost_rows(_card(inbox, key))
+            assert row.data == _card(inbox, key).data
+            assert row.on_click == inbox._split
+            assert row.clip_behavior == ft.ClipBehavior.ANTI_ALIAS and row.border_radius == 8
+            assert row.bgcolor == ft.Colors.SURFACE_CONTAINER_HIGHEST
+            assert "notification_inbox_posted_again" in _texts(row)
+            assert _card(inbox, key).on_click is None
+        _click(_repost_rows(_card(inbox, "unknown"))[0])
+        split.assert_called_once_with(_card(inbox, "unknown").data)
+
+        # Without a selected source there is nothing to split, so nothing to tap.
+        store.set_app_selected("bank.app", False)
+        inbox.render()
+        card = _card(inbox, "suggested")
+        assert _repost_rows(card) == []
+        assert "notification_inbox_posted_again" in _texts(card)
+
+
+@pytest.mark.parametrize("action", ["_apply_rules", "_split"])
+def test_card_previews_write_a_held_undo_first(tmp_path: Path, action: str) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "noise", Evaluation("ignored", "Promotions"))
+        _record(store, "unknown", Evaluation("unmatched"))
+        inbox, _bridge, _review = _inbox(store)
+        opened: list[int] = []
+        inbox.on_apply_rules = inbox.on_split = lambda item: opened.append(
+            store.count(("skipped",))
+        )
+        noise = _card(inbox, "noise").data
+        _click(_buttons(_card(inbox, "unknown"), "notification_inbox_skip")[0])
+        assert store.count(("skipped",)) == 0
+
+        getattr(inbox, action)(MagicMock(control=MagicMock(data=noise)))
+
+        assert opened == [1]
+
+
+def test_notes_name_what_a_later_arrival_followed(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        suggestion = Evaluation("pending", "Rule", {"amount": "5"})
+        _post(store, "reused", 99, suggestion, body="first")
+        _post(store, "reused", 100, suggestion, body="second")
+        _post(store, "again", 99, suggestion)
+        store.skip(next(item for item in store.items(("pending",)) if item.key == "again").id)
+        _post(store, "again", 100, Evaluation("ignored", "Declined"))
+        inbox, _bridge, _review = _inbox(store)
+        cards = {card.data.body: card for card in _cards(inbox)}
+
+        notes = ("notification_inbox_replaced", "notification_inbox_same_text")
+        shown = {
+            body: [text for text in _texts(card) if text in notes] for body, card in cards.items()
+        }
+
+        assert shown == {
+            "first": [],
+            "second": ["notification_inbox_replaced"],
+            "again": ["notification_inbox_same_text"],
+        }
+        assert ft.Icons.SWAP_HORIZ in _icons(cards["second"])
+        assert ft.Icons.REPEAT in _icons(cards["again"])
+
+
+def _uncertain_item(**values) -> QueueItem:
+    item = QueueItem(
+        1,
+        "bank.app",
+        "key",
+        100,
+        100_000,
+        101,
+        "uncertain",
+        None,
+        "Bank",
+        "Paid",
+        None,
+        False,
+        None,
+        "v1",
+        "",
+        "",
+        False,
+    )
+    return replace(item, **values)
+
+
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        ({}, "notification_inbox_uncertain"),
+        ({"origin": "reposted"}, "notification_inbox_reposted_unknown"),
+        ({"origin": "recovered"}, "notification_inbox_recovered_note"),
+        (
+            {"origin": "recovered", "previous_posted": 99},
+            "notification_inbox_recovered_seen",
+        ),
+        *(
+            (
+                {
+                    "origin": "reposted",
+                    "previous_posted": 99,
+                    "previous_status": status,
+                    "previous_same_text": True,
+                },
+                f"notification_inbox_reposted_{status}",
+            )
+            for status in ("imported", "skipped", "expired", "cleared", "saving")
+        ),
+        # Out of order: other text, or an earlier record still open.
+        (
+            {"origin": "reposted", "previous_posted": 99, "previous_status": "imported"},
+            "notification_inbox_reposted_unknown",
+        ),
+        (
+            {
+                "origin": "reposted",
+                "previous_posted": 99,
+                "previous_status": "pending",
+                "previous_same_text": True,
+            },
+            "notification_inbox_reposted_unknown",
+        ),
+    ],
+)
+def test_possible_duplicate_names_its_reason(values: dict, expected: str) -> None:
+    item = _uncertain_item(**values)
+    assert duplicate_reason(lambda key, **_: key, "en", item, 101) == expected
+
+
+def test_every_reason_and_repost_wording_exists_in_each_language() -> None:
+    day = 24 * 60 * 60
+    now = 20 * day + day // 2
+    for language in ("en", "uk", "ru"):
+        tr = partial(translate, language)
+
+        for status in ("imported", "skipped", "expired", "cleared", "saving"):
+            item = _uncertain_item(
+                origin="reposted",
+                previous_posted=now,
+                previous_status=status,
+                previous_same_text=True,
+            )
+            assert "{" not in duplicate_reason(tr, language, item, now)
+        for count in (1, 2, 5, 21):
+            for seconds in (now, now - day, now - 5 * day):
+                item = _uncertain_item(repost_count=count, last_repost_millis=seconds * 1000)
+                label = reposted_label(tr, language, item, now)
+                assert "{" not in label and (count == 1 or str(count) in label)
+
+
+def test_repost_wording_says_at_only_before_a_bare_clock() -> None:
+    day = 24 * 60 * 60
+    now = 20 * day + day // 2
+
+    def label(count: int, seconds: int) -> str:
+        item = _uncertain_item(repost_count=count, last_repost_millis=seconds * 1000)
+        return reposted_label(lambda key, **values: translate("en", key, **values), "en", item, now)
+
+    clock = f"{local_moment(now):%H:%M}"
+    assert label(1, now) == f"Posted again at {clock}"
+    assert label(3, now) == f"Posted again 3 times, last at {clock}"
+    assert label(1, now - day) == f"Posted again: Yesterday {clock}"
+    assert label(2, now - day) == f"Posted again 2 times, last: Yesterday {clock}"

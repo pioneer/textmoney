@@ -3093,7 +3093,7 @@ msgid "ui.notification_old_empty"
 msgstr "No recoverable old notifications are currently visible."
 
 msgid "ui.notification_old_recovered"
-msgstr "The notification is in Not processed for duplicate-aware rule review."
+msgstr "The notification is in Not processed. Check your journal before importing it."
 
 msgid "ui.notification_inbox_title"
 msgstr "Import notifications"
@@ -3751,3 +3751,75 @@ msgid "ui.notification_inbox_skipped_count"
 msgid_plural "ui.notification_inbox_skipped_count.plural"
 msgstr[0] "{count} notification skipped: its text is too large."
 msgstr[1] "{count} notifications skipped: their text is too large."
+
+msgid "ui.notification_inbox_apply_rules"
+msgstr "Apply rules"
+
+msgid "ui.notification_inbox_posted_again"
+msgstr "Posted again at {time}"
+
+msgid "ui.notification_inbox_posted_again_earlier"
+msgstr "Posted again: {time}"
+
+msgid "ui.notification_inbox_reposted_imported"
+msgstr "Posted again with the same text as a notification you imported ({time})."
+
+msgid "ui.notification_inbox_reposted_skipped"
+msgstr "Posted again with the same text as a notification you skipped or accepted ({time})."
+
+msgid "ui.notification_inbox_reposted_expired"
+msgstr "Posted again with the same text as a suggestion that expired ({time})."
+
+msgid "ui.notification_inbox_reposted_cleared"
+msgstr "Posted again with the same text as a notification whose text was cleared ({time})."
+
+msgid "ui.notification_inbox_reposted_saving"
+msgstr "Posted again with the same text as a notification whose save is unresolved ({time})."
+
+msgid "ui.notification_inbox_reposted_unknown"
+msgstr "Posted again by the app. It may already be in your journal."
+
+msgid "ui.notification_inbox_recovered_seen"
+msgstr "Recovered old notification. A notification with the same identity was already seen ({time})."
+
+msgid "ui.notification_inbox_recovered_note"
+msgstr "Recovered old notification. Check your journal before importing."
+
+msgid "ui.notification_inbox_replaced"
+msgstr "Replaced an earlier notification from this app ({time})."
+
+msgid "ui.notification_inbox_same_text"
+msgstr "Same text as an earlier notification ({time})."
+
+msgid "ui.notification_split_title"
+msgstr "Add as a separate purchase?"
+
+msgid "ui.notification_split_help"
+msgstr "The app posted this notification again with the same text. Usually it is the same notification. Add it as its own item only if it is a separate purchase. Nothing is saved to the journal."
+
+msgid "ui.notification_split_confirm"
+msgstr "Add separately"
+
+msgid "ui.notification_apply_duplicate_section"
+msgstr "Possible duplicate"
+
+msgid "ui.notification_apply_journal_no_matches"
+msgstr "No transaction in your journal has this date and amount."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_posted_again_count"
+msgid_plural "ui.notification_inbox_posted_again_count.plural"
+msgstr[0] "Posted again {count} time, last at {time}"
+msgstr[1] "Posted again {count} times, last at {time}"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_posted_again_count_earlier"
+msgid_plural "ui.notification_inbox_posted_again_count_earlier.plural"
+msgstr[0] "Posted again {count} time, last: {time}"
+msgstr[1] "Posted again {count} times, last: {time}"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_apply_journal_matches"
+msgid_plural "ui.notification_apply_journal_matches.plural"
+msgstr[0] "Your journal has {count} transaction on this date with this amount."
+msgstr[1] "Your journal has {count} transactions on this date with this amount."

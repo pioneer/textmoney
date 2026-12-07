@@ -8,7 +8,7 @@ import flet as ft
 
 from app.infrastructure.notification_store import (
     IncomingNotification,
-    NotificationStore,
+    NotificationCapacityError,
     NotificationStoreError,
 )
 from app.localization import format_epoch_compact
@@ -24,18 +24,16 @@ class NotificationOldHistory:
         self,
         page: ft.Page,
         translate: Callable[..., str],
-        store: NotificationStore,
         candidates: tuple[IncomingNotification, ...],
         *,
-        now: Callable[[], int],
+        recover: Callable[[IncomingNotification], int],
         on_recovered: Callable[[], None],
         language: Callable[[], str] = lambda: "en",
     ) -> None:
         self.page = page
         self.tr = translate
-        self.store = store
         self.candidates = candidates
-        self.now = now
+        self.recover = recover
         self.on_recovered = on_recovered
         self.language = language
         self.page_index = 0
@@ -148,10 +146,11 @@ class NotificationOldHistory:
         ):
             return
         try:
-            self.store.recover_old(
-                self.candidates[int(index)], now=self.now(), confirm_possible_duplicate=True
-            )
-        except NotificationStoreError:
+            self.recover(self.candidates[int(index)])
+        except NotificationCapacityError:
+            logger.warning("Old notification recovery found the queue full")
+            self.status.value = self.tr("notification_inbox_capacity")
+        except (NotificationStoreError, ValueError):
             logger.warning("Old notification recovery was refused")
             self.status.value = self.tr("notification_old_failed")
         except sqlite3.Error:

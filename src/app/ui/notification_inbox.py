@@ -19,8 +19,10 @@ from app.infrastructure.notification_import import (
     journal_identity,
     preview_recent_re_evaluation,
     recent_outcome_changes,
+    recover_old_notification,
 )
 from app.infrastructure.notification_store import (
+    IncomingNotification,
     NotificationCapacityError,
     NotificationStore,
     NotificationStoreError,
@@ -83,6 +85,8 @@ class NotificationInbox:
         on_review: Callable[[QueueItem], None],
         on_rules: Callable[[QueueItem], None],
         on_recovery: Callable[[QueueItem], None],
+        on_apply_rules: Callable[[QueueItem], None],
+        on_split: Callable[[QueueItem], None],
         on_settings: Callable[[], None],
         on_changed: Callable[[], None],
         on_operations: Callable[[], None] = lambda: None,
@@ -108,6 +112,8 @@ class NotificationInbox:
         self.on_review = on_review
         self.on_rules = on_rules
         self.on_recovery = on_recovery
+        self.on_apply_rules = on_apply_rules
+        self.on_split = on_split
         self.on_settings = on_settings
         self.on_changed = on_changed
         self.on_operations = on_operations
@@ -239,6 +245,8 @@ class NotificationInbox:
                 ai=self._ai if on_ai is not None else None,
                 recover=self._recover,
                 show_duplicates=self._show_duplicates,
+                apply_rules=self._apply_rules,
+                split=self._split,
             ),
             language=lambda: self.language(),
             now=lambda: self.now(),
@@ -728,9 +736,8 @@ class NotificationInbox:
                 NotificationOldHistory(
                     self.page,
                     self.tr,
-                    self.store,
                     candidates,
-                    now=self.now,
+                    recover=self._recover_notification,
                     language=self.language,
                     on_recovered=self._old_recovered,
                 ).open()
@@ -746,6 +753,19 @@ class NotificationInbox:
         finally:
             self.busy = False
             self.render()
+
+    def _recover_notification(self, notification: IncomingNotification) -> int:
+        """Recover against the journal as it is when the user confirms."""
+        journal = self.journal()
+        ready = journal is not None and journal.ready
+        return recover_old_notification(
+            self.store,
+            notification,
+            journal.ledger if ready and journal else None,
+            now=self.now(),
+            today=journal.today() if ready and journal else self.today(),
+            journal_id=journal_identity(journal) if ready and journal else None,
+        )
 
     def _old_recovered(self) -> None:
         self.tab = "unprocessed"
@@ -865,6 +885,17 @@ class NotificationInbox:
 
     def _recover(self, event: ft.Event) -> None:
         self.on_recovery(event.control.data)
+
+    def _apply_rules(self, event: ft.Event) -> None:
+        item: QueueItem = event.control.data
+        # Re-evaluating writes what an Undo is still holding.
+        self.snackbar.flush()
+        self.on_apply_rules(item)
+
+    def _split(self, event: ft.Event) -> None:
+        item: QueueItem = event.control.data
+        self.snackbar.flush()
+        self.on_split(item)
 
     def _acknowledge_expired(self, event: ft.Event[ft.TextButton]) -> None:
         try:

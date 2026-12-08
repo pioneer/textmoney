@@ -2984,21 +2984,6 @@ msgstr "Модель для правил сповіщень"
 msgid "ui.notification_ai_consent"
 msgstr "Перегляньте й за потреби відредагуйте це одне сповіщення перед надсиланням до {model}. Постачальник може стягувати плату. Нічого не буде імпортовано чи увімкнено автоматично."
 
-msgid "ui.notification_ai_context"
-msgstr "Також надсилається (зніміть позначку, щоб не надсилати)"
-
-msgid "ui.notification_ai_currencies"
-msgstr "Операційні валюти: {currencies}"
-
-msgid "ui.notification_ai_language"
-msgstr "Мова назви правила: {name}"
-
-msgid "ui.notification_ai_language_omitted"
-msgstr "Запропонована назва може бути іншою мовою."
-
-msgid "ui.notification_ai_instructions"
-msgstr "Повний текст інструкцій, що надсилаються"
-
 msgid "ui.notification_ai_send"
 msgstr "Надіслати цей зразок"
 

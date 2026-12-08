@@ -650,11 +650,11 @@ transaction, the dialog says the suggestion is removed and which edits are
 discarded. Nothing is replaced before confirmation.
 The rule editor starts from an example notification, picked from the saved ones
 or typed in. The AI consent dialog names a prefilled example the same way, by the
-saved notification it came from, and treats edited text as the user's own. Beside
-the sample it lists the extra context, the journal's operating currencies and the
-interface language, each included unless unticked, and can unfold the exact
-instructions sent. Both values are fixed when the dialog opens, and the choice is
-not remembered. A rule
+saved notification it came from, and treats edited text as the user's own. Its
+request always includes the journal's operating currencies, when there are any,
+and the interface language. Both values are fixed when the dialog opens; the
+dialog neither shows the instructions nor offers choices about that context. A
+rule
 test says what the proposed rule would do with it at its priority and how that
 differs from the saved rules, previewing a suggested transaction as its card
 would read. Fields the review asks for anyway are listed
@@ -667,9 +667,8 @@ Refreshing the provider's model list is an explicit action. Drafting still
 requires confirmation of the sample. An AI-generated rule
 draft opens full screen; cancelling it preserves its parent editor, and saving it
 returns to the originating flow. Its drafted name follows the interface language
-listed in the consent dialog, unless that was left out, while title and body
-patterns keep the sample's own words; an existing or manually edited name is never
-rewritten. Its
+sent with the request, while title and body patterns keep the sample's own words;
+an existing or manually edited name is never rewritten. Its
 `saving` state blocks duplicate retries until a journal outcome is explicitly
 resolved. Device validation and the remaining feature flows are unfinished; do
 not treat this as a completed import feature.

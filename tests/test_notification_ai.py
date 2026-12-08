@@ -12,7 +12,6 @@ from app.infrastructure.ai import AIError, AIService, AISettings, Capability, Mo
 from app.infrastructure.notification_ai import draft_notification_rule
 from app.infrastructure.notification_store import IncomingNotification
 from app.infrastructure.preferences import DesktopPreferences
-from app.localization import LANGUAGES, translate
 from app.ui.notification_ai import NotificationAIConsent
 
 
@@ -362,6 +361,7 @@ def test_ai_dialog_sends_only_edited_sample_after_explicit_action(
         title="Bank",
         body="Private value",
         on_draft=callback,
+        currencies=("UAH", "usd", "UAH", "EURO", "USD"),
         language=lambda: language[0],
     )
     send.assert_not_awaited()
@@ -376,7 +376,7 @@ def test_ai_dialog_sends_only_edited_sample_after_explicit_action(
         body="Redacted",
         confirmed=True,
         expected_model_id="openai:gpt-5.4-mini",
-        currencies=(),
+        currencies=("UAH", "USD"),
         language="en",
     )
     callback.assert_called_once_with(rule, "Bank", "Redacted")
@@ -526,11 +526,6 @@ def _ignore_answer() -> httpx.Response:
     )
 
 
-def _text(control: object) -> str:
-    assert isinstance(control, ft.Text) and isinstance(control.value, str)
-    return control.value
-
-
 def _consent(service: AIService, **kwargs: object) -> NotificationAIConsent:
     options: dict = {
         "title": None,
@@ -550,10 +545,21 @@ def _consent(service: AIService, **kwargs: object) -> NotificationAIConsent:
     )
 
 
-@pytest.mark.parametrize("send_currencies", [True, False])
-@pytest.mark.parametrize("send_language", [True, False])
-def test_ai_dialog_sends_exactly_the_context_it_shows(
-    tmp_path, send_currencies: bool, send_language: bool
+@pytest.mark.parametrize(
+    ("currencies", "language", "currency_marker", "language_marker"),
+    [
+        (("UAH",), "en", True, True),
+        ((), "en", False, True),
+        (("UAH",), None, True, False),
+        ((), None, False, False),
+    ],
+)
+def test_ai_rule_request_can_leave_each_context_item_out(
+    tmp_path,
+    currencies: tuple[str, ...],
+    language: str | None,
+    currency_marker: bool,
+    language_marker: bool,
 ) -> None:
     requests: list[dict] = []
     settings = AISettings(DesktopPreferences(tmp_path / "settings.json"), Credentials())
@@ -562,11 +568,56 @@ def test_ai_dialog_sends_exactly_the_context_it_shows(
         requests.append(json.loads(request.content))
         return _ignore_answer()
 
+    async def exercise() -> None:
+        await settings.select(Capability.NOTIFICATION_RULE, "openai:gpt-5.4-mini")
+        service = AIService(settings, transport=httpx.MockTransport(handle))
+        await draft_notification_rule(
+            service,
+            app_id="bank.app",
+            title=None,
+            body="Payment declined",
+            confirmed=True,
+            expected_model_id="openai:gpt-5.4-mini",
+            currencies=currencies,
+            language=language,
+        )
+
+    asyncio.run(exercise())
+    instructions = requests[0]["input"][0]["content"][0]["text"]
+    assert ("operating currencies" in instructions) is currency_marker
+    assert ("interface language" in instructions) is language_marker
+    assert ("English (en)" in instructions) is language_marker
+
+
+def test_ai_dialog_has_no_context_or_instruction_controls() -> None:
+    dialog = _consent(MagicMock(spec=AIService))
+
+    for attribute in (
+        "currencies_row",
+        "language_row",
+        "send_currencies",
+        "send_language",
+        "instructions",
+        "instructions_section",
+    ):
+        assert not hasattr(dialog, attribute)
+    assert not any(
+        isinstance(control, (ft.Checkbox, ft.ExpansionTile, ft.ListTile))
+        for control in dialog.form.controls
+    )
+
+
+def test_ai_dialog_sends_currencies_and_language_without_choices(tmp_path) -> None:
+    requests: list[dict] = []
+    settings = AISettings(DesktopPreferences(tmp_path / "settings.json"), Credentials())
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        return _ignore_answer()
+
     dialog = _consent(AIService(settings, transport=httpx.MockTransport(handle)))
-    dialog.send_currencies.value = send_currencies
-    dialog.send_language.value = send_language
-    dialog._context_changed(MagicMock())
-    shown = dialog.instructions.value
+    assert dialog.currencies == ("UAH", "USD")
+    assert dialog.language == "uk"
     assert not requests
 
     async def exercise() -> None:
@@ -576,70 +627,47 @@ def test_ai_dialog_sends_exactly_the_context_it_shows(
     asyncio.run(exercise())
     assert len(requests) == 1
     instructions, sample = (item["content"][0]["text"] for item in requests[0]["input"])
-    assert instructions == shown
+    assert "UAH, USD" in instructions
+    assert "Українська (uk)" in instructions
+    assert "Only the name follows that language" in instructions
     assert json.loads(sample) == {"title": None, "body": "Payment declined"}
-    sent = json.dumps(requests[0], ensure_ascii=False)
-    for marker in ("UAH", "USD", "operating currencies"):
-        assert (marker in sent) is send_currencies
-    for marker in ("Українська", "(uk)", "interface language"):
-        assert (marker in sent) is send_language
 
 
-def test_ai_dialog_lists_the_extra_context_as_removable_rows() -> None:
-    dialog = _consent(MagicMock(spec=AIService), currencies=("UAH", "usd", "UAH", "EURO"))
+def test_ai_dialog_without_operating_currencies_still_drafts(tmp_path) -> None:
+    requests: list[dict] = []
+    settings = AISettings(DesktopPreferences(tmp_path / "settings.json"), Credentials())
 
-    assert dialog.currencies == ("UAH",)
-    assert dialog.currencies_row.visible
-    assert dialog.send_currencies.value and dialog.send_language.value
-    assert _text(dialog.currencies_tile.title) == "notification_ai_currencies UAH"
-    assert _text(dialog.language_tile.title) == "notification_ai_language Українська (uk)"
-    for row, tile, checkbox in (
-        (dialog.currencies_row, dialog.currencies_tile, dialog.send_currencies),
-        (dialog.language_row, dialog.language_tile, dialog.send_language),
-    ):
-        # The whole row is the tap target and is announced as one control.
-        assert row.content is tile and tile.leading is checkbox and tile.toggle_inputs
-        assert row in dialog.form.controls
-    assert dialog.instructions_section in dialog.form.controls
-    assert dialog.instructions_section.controls == [dialog.instructions]
+    def handle(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        return _ignore_answer()
 
-    assert dialog.language_tile.subtitle is None
-    dialog.send_language.value = False
-    dialog._context_changed(MagicMock())
-    assert _text(dialog.language_tile.subtitle) == "notification_ai_language_omitted"
-    dialog.send_language.value = True
-    dialog._context_changed(MagicMock())
-    assert dialog.language_tile.subtitle is None
+    dialog = _consent(
+        AIService(settings, transport=httpx.MockTransport(handle)),
+        currencies=(),
+        language=lambda: "en",
+    )
+    assert dialog.currencies == ()
+    assert not requests
 
+    async def exercise() -> None:
+        await settings.select(Capability.NOTIFICATION_RULE, "openai:gpt-5.4-mini")
+        await dialog._send(MagicMock())
 
-def test_ai_dialog_without_currencies_offers_and_sends_none() -> None:
-    dialog = _consent(MagicMock(spec=AIService), currencies=())
-
-    assert not dialog.currencies_row.visible
-    assert not dialog.send_currencies.value
-    assert "operating currencies" not in _text(dialog.instructions)
+    asyncio.run(exercise())
+    assert len(requests) == 1
+    instructions = requests[0]["input"][0]["content"][0]["text"]
+    assert "operating currencies" not in instructions
+    assert "English (en)" in instructions
 
 
-def test_ai_dialog_failure_keeps_removed_context_removed(
+def test_ai_dialog_failure_retries_with_the_same_fixed_context(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     dialog = _consent(MagicMock(spec=AIService))
-    dialog.send_currencies.value = False
-    dialog.send_language.value = False
-    dialog._context_changed(MagicMock())
-    locked: list[bool] = []
 
     async def fail(*args: object, **kwargs: object) -> Rule:
-        locked.extend(
-            control.disabled
-            for control in (
-                dialog.currencies_tile,
-                dialog.send_currencies,
-                dialog.language_tile,
-                dialog.send_language,
-            )
-        )
-        assert kwargs["currencies"] == () and kwargs["language"] is None
+        assert kwargs["currencies"] == ("UAH", "USD")
+        assert kwargs["language"] == "uk"
         raise AIError("provider_rate_limit", provider=Provider.OPENAI)
 
     send = AsyncMock(side_effect=fail)
@@ -648,29 +676,5 @@ def test_ai_dialog_failure_keeps_removed_context_removed(
         asyncio.run(dialog._send(MagicMock()))
 
     assert send.await_count == 2
-    assert locked == [True] * 8
-    assert not dialog.send_currencies.value and not dialog.send_language.value
-    assert not dialog.send_currencies.disabled and not dialog.language_tile.disabled
-
-
-@pytest.mark.parametrize("language", LANGUAGES)
-def test_ai_dialog_context_renders_with_the_real_translations(language: str) -> None:
-    dialog = NotificationAIConsent(
-        MagicMock(spec=ft.Page),
-        # The same call shape as the app's translator.
-        lambda key, **values: translate(language, key, **values),
-        MagicMock(spec=AIService),
-        Model(Provider.OPENAI, "gpt-5.4-mini"),
-        "bank.app",
-        title=None,
-        body="Payment declined",
-        on_draft=MagicMock(),
-        currencies=("UAH", "USD"),
-        language=lambda: language,
-    )
-    dialog.send_language.value = False
-    dialog._context_changed(MagicMock())
-
-    assert "UAH, USD" in _text(dialog.currencies_tile.title)
-    assert f"({language})" in _text(dialog.language_tile.title)
-    assert _text(dialog.language_tile.subtitle)
+    assert dialog.currencies == ("UAH", "USD")
+    assert dialog.language == "uk"

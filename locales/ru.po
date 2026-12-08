@@ -2985,21 +2985,6 @@ msgstr "Модель для правил уведомлений"
 msgid "ui.notification_ai_consent"
 msgstr "Проверьте и при необходимости отредактируйте это одно уведомление перед отправкой в {model}. Поставщик может взимать плату. Ничего не будет импортировано или включено автоматически."
 
-msgid "ui.notification_ai_context"
-msgstr "Также отправляется (снимите отметку, чтобы не отправлять)"
-
-msgid "ui.notification_ai_currencies"
-msgstr "Операционные валюты: {currencies}"
-
-msgid "ui.notification_ai_language"
-msgstr "Язык названия правила: {name}"
-
-msgid "ui.notification_ai_language_omitted"
-msgstr "Предложенное название может быть на другом языке."
-
-msgid "ui.notification_ai_instructions"
-msgstr "Полный текст отправляемых инструкций"
-
 msgid "ui.notification_ai_send"
 msgstr "Отправить этот пример"
 

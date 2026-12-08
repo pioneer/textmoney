@@ -33,6 +33,7 @@ from app.infrastructure.notification_store import (
 )
 from app.infrastructure.notifications_android import AndroidNotifications
 from app.journal import Journal
+from app.notification_sharing import NotificationSharing
 
 logger = logging.getLogger(__name__)
 
@@ -427,6 +428,28 @@ def preview_recent_re_evaluation(
     )
 
 
+class SharedHistoryIncomplete(LedgerError):
+    """Some shared files are missing; saving needs the user's acknowledgement."""
+
+
+class NotificationProcessedElsewhere(LedgerError):
+    """Another install decided the notification while it was being reviewed."""
+
+
+async def _check_shared_history(
+    store: NotificationStore,
+    sharing: NotificationSharing,
+    item_id: int,
+    *,
+    acknowledged_incomplete: bool,
+) -> None:
+    status = await sharing.sync()
+    if store.decided_elsewhere(item_id):
+        raise NotificationProcessedElsewhere("notification_sharing_processed_elsewhere")
+    if not status.complete and not acknowledged_incomplete:
+        raise SharedHistoryIncomplete("notification_sharing_save_incomplete")
+
+
 def journal_identity(journal: Journal) -> str:
     """Bind drafts to the exact selected Android document without storing its URI."""
     folder = journal.storage.folder
@@ -444,10 +467,17 @@ async def save_reviewed_notification(
     *,
     snapshot: str,
     now: Callable[[], int] = lambda: int(time.time()),
+    sharing: NotificationSharing | None = None,
+    acknowledged_incomplete: bool = False,
 ) -> str | None:
     """Reserve one candidate and resolve it only after the journal save succeeds."""
     if not journal.ready or not journal.storage.loaded or journal.storage.draft != journal.source:
         raise LedgerError("Reload a valid journal first. Unsaved form input is retained.")
+    if sharing is not None:
+        # What another install has done by now must stop a second import.
+        await _check_shared_history(
+            store, sharing, item_id, acknowledged_incomplete=acknowledged_incomplete
+        )
     identity = journal_identity(journal)
     item = next((entry for entry in store.items(("pending",)) if entry.id == item_id), None)
     rule_id = None if item is None else deciding_rule_id(store, item)

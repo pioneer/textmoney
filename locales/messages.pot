@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.30\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-08 04:45+0200\n"
-"PO-Revision-Date: 2026-12-08 04:45+0200\n"
+"POT-Creation-Date: 2026-12-08 06:18+0200\n"
+"PO-Revision-Date: 2026-12-08 06:18+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -4233,5 +4233,175 @@ msgstr ""
 #. Stable TextMoney key: ui.notification_undo_unsettled; do not translate this
 #. identifier.
 msgid "ui.notification_undo_unsettled"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_title; do not translate this
+#. identifier.
+msgid "ui.notification_sharing_title"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_help; do not translate this
+#. identifier.
+msgid "ui.notification_sharing_help"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_no_folder; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_no_folder"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_current; do not translate this
+#. identifier.
+msgid "ui.notification_sharing_current"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_problem_unreadable; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_problem_unreadable"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_problem_storage; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_problem_storage"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_unpublished; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_unpublished"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_not_combined; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_not_combined"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_others; do not translate this
+#. identifier.
+msgid "ui.notification_sharing_others"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_alone; do not translate this
+#. identifier.
+msgid "ui.notification_sharing_alone"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_refresh; do not translate this
+#. identifier.
+msgid "ui.notification_sharing_refresh"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_unmonitored; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_unmonitored"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_conflict_copy; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_conflict_copy"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_acknowledge; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_acknowledge"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_save_incomplete; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_save_incomplete"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_sharing_processed_elsewhere; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_processed_elsewhere"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_combine_title; do not translate this
+#. identifier.
+msgid "ui.notification_combine_title"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_share_title; do not translate this
+#. identifier.
+msgid "ui.notification_share_title"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_combine_review; do not translate this
+#. identifier.
+msgid "ui.notification_combine_review"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_share_review; do not translate this
+#. identifier.
+msgid "ui.notification_share_review"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_combine_confirm; do not translate this
+#. identifier.
+msgid "ui.notification_combine_confirm"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_share_confirm; do not translate this
+#. identifier.
+msgid "ui.notification_share_confirm"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_combine_not_now; do not translate this
+#. identifier.
+msgid "ui.notification_combine_not_now"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_combine_source_shared; do not
+#. translate this identifier.
+msgid "ui.notification_combine_source_shared"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_combine_source_local; do not translate
+#. this identifier.
+msgid "ui.notification_combine_source_local"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_combine_source_duplicate; do not
+#. translate this identifier.
+msgid "ui.notification_combine_source_duplicate"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_combine_order_note; do not translate
+#. this identifier.
+msgid "ui.notification_combine_order_note"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_combine_history_note; do not translate
+#. this identifier.
+msgid "ui.notification_combine_history_note"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_combine_failed; do not translate this
+#. identifier.
+msgid "ui.notification_combine_failed"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_processed_elsewhere; do not translate
+#. this identifier.
+msgid "ui.notification_processed_elsewhere"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_processed_twice; do not translate this
+#. identifier.
+msgid "ui.notification_processed_twice"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_delete_refused_title; do not translate
+#. this identifier.
+msgid "ui.notification_delete_refused_title"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_undo_refused_incomplete; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_incomplete"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_undo_refused_combine; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_combine"
 msgstr ""
 

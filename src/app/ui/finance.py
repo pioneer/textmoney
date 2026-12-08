@@ -23,6 +23,7 @@ from finance_saf import FinanceSaf
 from notification_bridge import NotificationBridge
 from popup_keyboard import CategoryMenuConnector
 
+from app.config import APP_NAME
 from app.domain.category_migration import CategoryMigration, migrated_category
 from app.domain.code_suggestions import (
     CodeCandidate,
@@ -70,11 +71,14 @@ from app.infrastructure.android_storage import AndroidFolder, unwrap
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.icon_files import AndroidIconFiles, DesktopIconFiles
 from app.infrastructure.notification_import import (
+    NotificationProcessedElsewhere,
+    SharedHistoryIncomplete,
     journal_identity,
     matching_rule_id,
     read_review_draft,
     save_reviewed_notification,
 )
+from app.infrastructure.notification_share_files import AndroidSharingFiles
 from app.infrastructure.notification_store import (
     IncomingNotification,
     NotificationJournalMismatch,
@@ -105,6 +109,7 @@ from app.localization import (
     translate,
     translate_plural,
 )
+from app.notification_sharing import NotificationSharing
 from app.shared_defaults import POLICY as DEFAULTS_POLICY
 from app.shared_defaults import DefaultValue, SharedDefaults, SharedDefaultsError
 from app.storage import Folder, RecoveryRequired, StorageError
@@ -315,6 +320,7 @@ class FinanceView(ft.Row):
         )
         self.bridge: FinanceSaf | None = None
         self.notification_store: NotificationStore | None = None
+        self.notification_sharing: NotificationSharing | None = None
         self.notification_inbox: NotificationInbox | None = None
         self.notification_settings: NotificationSettingsPanel | None = None
         self.notification_supported = False
@@ -3783,6 +3789,7 @@ class FinanceView(ft.Row):
                 self.next_icon_poll = time.monotonic() + 30
                 await self._load_icons()
                 await self._load_shared_defaults()
+                await self._sync_notification_sharing()
         finally:
             if self._refresh_key() != self._rendered_key:
                 self._refresh()
@@ -4051,6 +4058,10 @@ class FinanceView(ft.Row):
                 return
             store = NotificationStore(directory / "notification-import.sqlite")
             store.prune(int(time.time()))
+            # Side-by-side installs are told apart by Android's application directory.
+            development = any(part.endswith(".dev") for part in directory.parts)
+            store.replica.set_label(f"{APP_NAME} Dev" if development else APP_NAME)
+            sharing = NotificationSharing(store)
             panel = NotificationSettingsPanel(
                 self.page,
                 self.tr,
@@ -4066,6 +4077,8 @@ class FinanceView(ft.Row):
                 language=lambda: self.language,
                 entity_icon=self._entity_icon,
                 show_codes=lambda: self.show_codes,
+                sharing=sharing,
+                on_sync=self._sync_notification_sharing,
             )
             inbox = NotificationInbox(
                 self.tr,
@@ -4094,6 +4107,9 @@ class FinanceView(ft.Row):
                 today=self._today,
                 journal_label=lambda: self.journal_label,
                 journal_task=self._action,
+                sharing=sharing,
+                on_sync=self._sync_notification_sharing,
+                on_combine=panel.open_combine,
             )
         except NotificationBridgeError as exc:
             logger.warning("Notification setup failed (code=%s)", exc.code)
@@ -4109,12 +4125,15 @@ class FinanceView(ft.Row):
             self.notification_store = store
             self.notification_settings = panel
             self.notification_inbox = inbox
+            self.notification_sharing = sharing
             self._remember_journal()
+            self._attach_notification_sharing()
         finally:
             self.notification_initializing = False
             self._refresh_labels()
             self.page.update()
         if self.notification_store is not None:
+            await self._sync_notification_sharing()
             await self._refresh_notification_ai()
         if (
             self.notification_available
@@ -4122,6 +4141,46 @@ class FinanceView(ft.Row):
             and self.current_screen == "settings"
         ):
             await self.notification_settings.load()
+
+    def _attach_notification_sharing(self) -> None:
+        """Share through the open data folder; only Android has the feature."""
+        sharing, journal = self.notification_sharing, self.journal
+        if sharing is None:
+            return
+        folder = journal.storage.folder if journal is not None else None
+        try:
+            if journal is None or not isinstance(folder, AndroidFolder):
+                sharing.detach()
+            else:
+                sharing.attach(journal_identity(journal), AndroidSharingFiles(folder))
+        except sqlite3.Error:
+            logger.exception("Notification sharing could not use the data folder")
+            sharing.detach()
+
+    def _schedule_notification_sharing(self) -> None:
+        if self.notification_sharing is not None and self.notification_sharing.files is not None:
+            self.page.run_task(self._sync_notification_sharing)
+
+    async def _sync_notification_sharing(self) -> None:
+        """Take in and publish shared notification state, redrawing what changed."""
+        sharing = self.notification_sharing
+        if sharing is None or not self.notification_available:
+            return
+        previous = replace(sharing.status, changed=False)
+        try:
+            status = await sharing.sync()
+        except Exception:
+            # Callers include the journal poll, which must not fail because of this.
+            logger.exception("Notification sharing failed")
+            return
+        if status.changed:
+            self._notification_changed()
+        elif replace(status, changed=False) != previous:
+            if self.notification_inbox is not None:
+                self.notification_inbox.render()
+            if self.notification_settings is not None:
+                self.notification_settings.render()
+            self.page.update()
 
     async def _retry_notification_setup(self, event: ft.Event) -> None:
         await self._initialize_notifications()
@@ -4154,6 +4213,7 @@ class FinanceView(ft.Row):
             self._error(exc, notify=True)
             return
         self._notification_changed()
+        self._schedule_notification_sharing()
         self.page.run_task(self._refresh_notification_ai)
         if self.notification_settings is not None and (
             self.current_screen == "settings" or self.notification_inbox_open
@@ -4177,6 +4237,8 @@ class FinanceView(ft.Row):
                     item.posted_millis,
                 ) != (review.item.app_id, review.item.key, review.item.posted_millis):
                     del self.notification_reviews[item_id]
+        if self.notification_sharing is not None and self.notification_sharing.pending():
+            self._schedule_notification_sharing()
         self._build_navigation()
         if self.page:
             self.page.update()
@@ -4215,6 +4277,7 @@ class FinanceView(ft.Row):
         self.notification_inbox.focus_available()
         self._navigate("transactions", notification_inbox=True)
         self.page.run_task(self.notification_inbox.processed.settle)
+        self._schedule_notification_sharing()
         self.page.run_task(self._refresh_notification_ai)
         if self.notification_settings is not None:
             self.page.run_task(self.notification_settings.load_status)
@@ -4665,6 +4728,8 @@ class FinanceView(ft.Row):
         await self._load_icons()
         await self._apply_default_fee()
         await self._scan_conflict_copies()
+        self._attach_notification_sharing()
+        await self._sync_notification_sharing()
         self.folder_label.value = (
             location if isinstance(folder, DesktopFolder) else self.tr("folder_selected")
         )
@@ -7451,10 +7516,19 @@ class FinanceView(ft.Row):
             visible=not self.notification_ai_ready,
         )
 
+        # Shown while some shared history is missing: the save then needs this tick.
+        shared_ack = ft.Checkbox(
+            label=self.tr("notification_sharing_acknowledge"),
+            visible=review is not None
+            and self.notification_sharing is not None
+            and not self.notification_sharing.status.complete,
+        )
+
         controls: list[ft.Control] = [
             *(
                 [
                     saves_to_line(self.tr, self.journal_label),
+                    shared_ack,
                     ft.ExpansionTile(
                         title=self.tr("notification_source"),
                         controls=[
@@ -7566,9 +7640,19 @@ class FinanceView(ft.Row):
                 return await save()
             try:
                 return await save_reviewed_notification(
-                    review.store, review.item.id, journal, save, snapshot=review.snapshot
+                    review.store,
+                    review.item.id,
+                    journal,
+                    save,
+                    snapshot=review.snapshot,
+                    sharing=self.notification_sharing,
+                    acknowledged_incomplete=shared_ack.visible and bool(shared_ack.value),
                 )
-            except LedgerError:
+            except LedgerError as exc:
+                if isinstance(exc, SharedHistoryIncomplete):
+                    shared_ack.visible = True
+                elif isinstance(exc, NotificationProcessedElsewhere):
+                    self._notification_changed()
                 if journal.ready and journal.storage.loaded and journal.storage.draft == source:
                     pending = next(
                         (

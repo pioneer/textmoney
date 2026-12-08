@@ -3,14 +3,15 @@
 import hashlib
 import json
 import sqlite3
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
 from app.domain.notification_rules import MAX_NOTIFICATION_LENGTH, Rule
 from app.domain.storage import folder_label
+from app.infrastructure.notification_replica import Replica, transaction
 from app.infrastructure.notification_rule_codec import decode_rule, encode_rule
 
 DAY = 24 * 60 * 60
@@ -53,6 +54,13 @@ _DECISION_COLUMNS = (
     ("txn_fp", "TEXT"),
     ("txn_date", "TEXT"),
     ("hidden", "INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1))"),
+    # Set when another install made the decision: the name that install goes by.
+    ("decided_by", "TEXT"),
+    ("import_count", "INTEGER NOT NULL DEFAULT 0"),
+    # Whether the decision is in the shared copy.
+    ("shared", "INTEGER NOT NULL DEFAULT 0"),
+    # Whether the record came from another install and has no content version yet.
+    ("shared_version", "INTEGER NOT NULL DEFAULT 0"),
 )
 
 Mode = Literal["off", "manual", "background"]
@@ -181,6 +189,9 @@ class QueueItem:
     transaction_date: str | None = None
     # An import undo that still has to be completed or dropped.
     undoing: bool = False
+    # The other install that made the decision, and how many imports installs recorded.
+    decided_by: str | None = None
+    import_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -301,19 +312,14 @@ class NotificationStore:
                 "CREATE INDEX IF NOT EXISTS notification_previous "
                 "ON notification_items (previous_id)"
             )
+        # Shared decisions and rules; a local change is recorded there with its write.
+        self.replica = Replica(self._db)
 
     def close(self) -> None:
         self._db.close()
 
-    @contextmanager
-    def _transaction(self) -> Iterator[None]:
-        self._db.execute("BEGIN IMMEDIATE")
-        try:
-            yield
-            self._db.commit()
-        finally:
-            if self._db.in_transaction:
-                self._db.rollback()
+    def _transaction(self) -> AbstractContextManager[None]:
+        return transaction(self._db)
 
     def set_mode(self, mode: Mode) -> None:
         if mode not in ("off", "manual", "background"):
@@ -479,6 +485,7 @@ class NotificationStore:
                     "UPDATE notification_rules SET position = ? WHERE id = ? AND app_id = ?",
                     ((index, entry_id, rule.app_id) for index, entry_id in enumerate(order)),
                 )
+            self.replica.share_rules(rule.app_id)
 
     def reorder_rules(
         self,
@@ -503,6 +510,7 @@ class NotificationStore:
                 "UPDATE notification_rules SET position = ? WHERE id = ? AND app_id = ?",
                 ((position, rule_id, app_id) for position, rule_id in enumerate(rule_ids)),
             )
+            self.replica.share_rules(app_id)
 
     def delete_rule(self, rule_id: str, *, expected_revision: str | None = None) -> None:
         self._validate_identity(rule_id, "Rule identity")
@@ -522,6 +530,18 @@ class NotificationStore:
                 != 1
             ):
                 raise NotificationStoreError("Rule is unavailable.")
+            self.replica.share_rules(row["app_id"])
+
+    def unmonitored_rules(self) -> tuple[tuple[str, int], ...]:
+        """Apps that have rules here but are not selected, such as shared ones."""
+        rows = self._db.execute(
+            """
+            SELECT rule.app_id, COUNT(*) AS total FROM notification_rules AS rule
+            JOIN notification_apps AS app ON app.app_id = rule.app_id
+            WHERE app.selected = 0 GROUP BY rule.app_id ORDER BY rule.app_id
+            """
+        )
+        return tuple((row["app_id"], row["total"]) for row in rows)
 
     @staticmethod
     def _validate_identity(value: str, label: str) -> None:
@@ -771,12 +791,17 @@ class NotificationStore:
                 return self._update_retained(item, old, now=now, evaluate=evaluate)
             linked = self._linked_repost(item.app_id, item.key, posted_millis)
             if linked is not None:
-                if linked["version"] == item.version:
+                if linked["shared_version"] or linked["version"] == item.version:
                     return "duplicate"
                 previous = linked
             else:
                 if item.posted <= app["cutoff"]:
                     return "too_old"
+                found = self.replica.resolve(item.app_id, item.key, frozenset({posted_millis}))
+                if found is not None and found[1].closed:
+                    # Another install, or an earlier history here, already decided it.
+                    self.replica.apply(found[0], found[1], now)
+                    return "duplicate"
                 previous = self._latest_occurrence(item.app_id, item.key)
             return self._record_occurrence(
                 item,
@@ -796,6 +821,13 @@ class NotificationStore:
         evaluate: Callable[[IncomingNotification], Evaluation],
     ) -> IntakeResult:
         """Handle another reading of an occurrence that already has its own record."""
+        if old["shared_version"]:
+            # The first reading here of a notification another install decided.
+            self._db.execute(
+                "UPDATE notification_items SET version = ?, shared_version = 0 WHERE id = ?",
+                (item.version, old["id"]),
+            )
+            return "duplicate"
         if old["version"] == item.version:
             return "duplicate"
         if old["status"] == "uncertain":
@@ -882,7 +914,10 @@ class NotificationStore:
         out_of_order = (
             previous is not None and not linked and posted_millis < previous["latest_millis"]
         )
-        same_text = previous is not None and previous["version"] == item.version
+        # A record known only from another install cannot rule out the same text.
+        same_text = previous is not None and bool(
+            previous["shared_version"] or previous["version"] == item.version
+        )
         previous_id: int | None = None if previous is None else previous["id"]
         if (
             previous is not None
@@ -1018,6 +1053,10 @@ class NotificationStore:
             ).fetchone()
             is not None
             or self._linked_repost(app_id, key, posted_millis) is not None
+            or (
+                (found := self.replica.resolve(app_id, key, frozenset({posted_millis}))) is not None
+                and found[1].closed
+            )
         )
 
     def old_recovery_candidates(
@@ -1281,6 +1320,8 @@ class NotificationStore:
                     transaction_fingerprint=row["txn_fp"],
                     transaction_date=row["txn_date"],
                     undoing=bool(row["undoing"]),
+                    decided_by=row["decided_by"],
+                    import_count=row["import_count"],
                 )
             )
         return tuple(items)
@@ -1551,6 +1592,10 @@ class NotificationStore:
                 self._record_decision(
                     item_id, "imported", now=now, rule_id=rule_id, transaction=transaction
                 )
+                self.replica.share_item(item_id)
+            else:
+                # Another install may have decided it while the save was unresolved.
+                self.replica.reapply(item_id)
 
     def _record_decision(
         self,
@@ -1612,6 +1657,25 @@ class NotificationStore:
             if updated != 1:
                 raise NotificationStoreError("Notification is unavailable.")
             self._record_decision(item_id, decision, now=now, rule_id=rule_id)
+            self.replica.share_item(item_id)
+
+    def imports_recorded(self, item_id: int) -> int:
+        """How many installs are known to have imported this notification."""
+        row = self._db.execute(
+            "SELECT import_count FROM notification_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        return 0 if row is None else row["import_count"]
+
+    def decided_elsewhere(self, item_id: int) -> bool:
+        """Whether another install has closed this record, deleted entries included."""
+        return (
+            self._db.execute(
+                "SELECT 1 FROM notification_items WHERE id = ? AND decided_by IS NOT NULL "
+                "AND status IN ('imported', 'skipped', 'cleared')",
+                (item_id,),
+            ).fetchone()
+            is not None
+        )
 
     def _processed_record(self, item_id: int, snapshot: str) -> sqlite3.Row:
         """The listed processed record exactly as the user last saw it."""
@@ -1634,6 +1698,7 @@ class NotificationStore:
             if self._pending_undo(item_id) is not None:
                 raise NotificationStoreError("Finish undoing this import first.")
             self._db.execute("UPDATE notification_items SET hidden = 1 WHERE id = ?", (item_id,))
+            self.replica.share_item(item_id)
 
     def check_revertible(self, item_id: int, *, snapshot: str, now: int) -> None:
         """Refuse an undo that could not return the notification; write nothing."""
@@ -1659,11 +1724,12 @@ class NotificationStore:
 
     def import_claims(self, fingerprint: str, journal_id: str) -> int:
         """How many imports, deleted entries included, recorded this transaction."""
-        return self._db.execute(
+        local = self._db.execute(
             "SELECT COUNT(*) FROM notification_items "
             "WHERE status = 'imported' AND txn_fp = ? AND journal_id = ?",
             (fingerprint, journal_id),
         ).fetchone()[0]
+        return max(local, self.replica.import_claims(journal_id, fingerprint))
 
     def revert(
         self,
@@ -1713,7 +1779,7 @@ class NotificationStore:
         draft = self._encode(result)
         status, rule_name, journal_id = result.outcome, result.rule_name, result.journal_id
         previous = self._db.execute(
-            "SELECT version, posted_millis FROM notification_items WHERE id = ?",
+            "SELECT version, shared_version, posted_millis FROM notification_items WHERE id = ?",
             (row["previous_id"],),
         ).fetchone()
         # What made it a possible duplicate when it arrived still does.
@@ -1721,7 +1787,8 @@ class NotificationStore:
             previous is not None
             and result.outcome != "ignored"
             and (
-                previous["version"] == reading.version
+                previous["shared_version"]
+                or previous["version"] == reading.version
                 or previous["posted_millis"] > row["posted_millis"]
                 or row["origin"] == "recovered"
             )
@@ -1735,7 +1802,7 @@ class NotificationStore:
             SET status = ?, version = ?, first_seen = ?, rule_name = ?, rule_revision = ?,
                 title = ?, body = ?, draft = ?, journal_id = ?, editing = 0, changed = 0,
                 decision = NULL, processed_at = NULL, rule_id = NULL, txn_fp = NULL,
-                txn_date = NULL
+                txn_date = NULL, decided_by = NULL, import_count = 0, shared_version = 0
             WHERE id = ?
             """,
             (
@@ -1751,6 +1818,8 @@ class NotificationStore:
                 item_id,
             ),
         )
+        self.replica.share_item(item_id, reverted=True)
+        self.replica.reapply(item_id)
         return status
 
     def _pending_undo(self, item_id: int) -> PendingUndo | None:
@@ -1814,11 +1883,12 @@ class NotificationStore:
                 """
                 UPDATE notification_items
                 SET status = 'cleared', decision = NULL, processed_at = ?, txn_fp = NULL,
-                    txn_date = NULL
+                    txn_date = NULL, import_count = 0
                 WHERE id = ?
                 """,
                 (now, item_id),
             )
+            self.replica.share_item(item_id)
             return "cleared"
 
     def captured_data(self, app_id: str | None = None) -> CapturedData:

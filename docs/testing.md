@@ -214,6 +214,33 @@ copy notification content into logs or notes:
 27. At 360 dp in light and dark themes, every mismatch dialog button shows a ripple
     inside its bounds, and TalkBack reads each journal line as one phrase.
 
+### Two installs sharing one data folder
+
+Automated coverage: `tests/test_notification_sharing.py` runs two installs with
+separate private stores against one folder on disk, and
+`tests/test_notification_sharing_ui.py` covers what they show. Neither exercises
+the Android folder provider. Install TextMoney and TextMoney Dev side by side,
+select the same disposable folder and the same synthetic source app in both:
+
+1. Give each install a rule of its own, one of them identical in both. Settings
+   shows **Share rules** in the first and, after it is confirmed, **Combine rules**
+   in the second. The preview lists the resulting order and marks the identical
+   rule; nothing changes before confirmation, and afterwards both list the same
+   rules in the same order.
+2. Create, edit, disable, reorder and delete a rule in one; return to the other.
+3. Check notifications in both, skip one in the first and open the inbox in the
+   second: its card is gone and **Processed** names the first install.
+4. Open a review in the second, import the same notification in the first, then
+   save in the second: nothing is written.
+5. **Undo import** in the second for the first's import while the notification is
+   still shown: one transaction is removed and the notification returns to both.
+6. **Delete entry** in one; check notifications in both, then restart both: it
+   does not return.
+7. Put a damaged `.json` file into `textmoney-notifications/`: both screens warn,
+   **Undo** is refused and saving an import asks for the acknowledgement. Remove
+   the file and use **Check again**.
+8. Select another folder, then the first again: each shows its own rules.
+
 Record each run below: date, device model, Android version, the numbered checks that
 passed, and any that failed or could not be run, with the limitation. Android
 versions and devices not listed here are untested.

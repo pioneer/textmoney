@@ -26,6 +26,7 @@ from app.infrastructure.notification_undo import (
 from app.infrastructure.notifications_android import AndroidNotifications
 from app.journal import Journal
 from app.localization import format_date_compact
+from app.notification_sharing import NotificationSharing
 from app.storage import StorageError
 from app.ui.dialogs import deletion_title, show_dialog
 from app.ui.entity_labels import entity_display_name
@@ -140,8 +141,10 @@ class ProcessedActions:
         report: Callable[[str, bool], None],
         failed: Callable[[], None],
         open_operations: Callable[[], None],
+        sharing: NotificationSharing | None = None,
     ) -> None:
         self.page = page
+        self.sharing = sharing
         self.tr = translate
         self.bridge = bridge
         self.store = store
@@ -189,6 +192,17 @@ class ProcessedActions:
         if not self._available():
             return
         self.flush()
+        # Until the rules are combined nothing is published, so the install that made
+        # the decision would keep listing it.
+        if (
+            item.decided_by is not None
+            and self.sharing is not None
+            and not self.sharing.store.replica.joined
+        ):
+            self._message(
+                "notification_delete_refused_title", ["notification_undo_refused_combine"]
+            )
+            return
         body: list[ft.Control] = [ft.Text(self.tr("notification_delete_body"))]
         if item.status == "imported" and item.transaction_fingerprint is not None:
             body.append(ft.Text(self.tr("notification_delete_import_body")))
@@ -232,6 +246,7 @@ class ProcessedActions:
                 self.journal(),
                 now=self.now,
                 today=self.today,
+                sharing=self.sharing,
             )
         except UndoRefused as exc:
             self._refused(exc.reason, imported=False)
@@ -245,7 +260,12 @@ class ProcessedActions:
             try:
                 plans.append(
                     await prepare_import_undo(
-                        self.store, self.bridge, item, self.journal(), now=self.now
+                        self.store,
+                        self.bridge,
+                        item,
+                        self.journal(),
+                        now=self.now,
+                        sharing=self.sharing,
                     )
                 )
             except UndoRefused as exc:
@@ -281,7 +301,14 @@ class ProcessedActions:
 
     async def _undo_import(self, plan: ImportUndo) -> None:
         try:
-            await undo_import(self.store, self.bridge, plan, self.journal(), now=self.now)
+            await undo_import(
+                self.store,
+                self.bridge,
+                plan,
+                self.journal(),
+                now=self.now,
+                sharing=self.sharing,
+            )
         except UndoRefused as exc:
             self._refused(exc.reason, imported=True)
             return

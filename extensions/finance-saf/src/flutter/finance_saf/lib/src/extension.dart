@@ -150,6 +150,91 @@ class FinanceSafService extends FletService {
     };
   }
 
+  /// Shared notification state: immutable files in one directory, each written
+  /// by a single install, which also removes the ones it has superseded.
+  Future<dynamic> _notifications(String uri, String method, dynamic args) async {
+    const directoryName = 'textmoney-notifications';
+    const maxFile = 8388608;
+    const maxFiles = 256;
+    final validName = RegExp(r'^[a-f0-9]{16}-[0-9]{8}\.json$');
+    var directory = await _util.child(uri, [directoryName]);
+    if (directory != null && !directory.isDir) {
+      throw StateError('Shared notification storage is not a directory.');
+    }
+    if (method == 'notifications_list') {
+      if (directory == null) return <String>[];
+      final names = (await _util.list(directory.uri))
+          .map((file) => file.name)
+          .where((name) => !name.startsWith('.') && !name.endsWith('.tmp'))
+          .toList();
+      if (names.length > maxFiles) {
+        throw StateError('Too many shared notification files.');
+      }
+      return names;
+    }
+    final name = args['name'] as String;
+    if (!validName.hasMatch(name)) {
+      throw StateError('Invalid shared notification filename.');
+    }
+    if (method == 'notifications_create') {
+      final encoded = args['data'] as String;
+      if (encoded.length > (maxFile + 2) ~/ 3 * 4) {
+        throw StateError('Shared notification file is too large.');
+      }
+      final bytes = base64Decode(encoded);
+      if (bytes.length > maxFile) {
+        throw StateError('Shared notification file is too large.');
+      }
+      directory ??= await _util.mkdirp(uri, [directoryName]);
+      final existing = await _readDocument(directory.uri, name);
+      if (existing != null && existing != encoded) {
+        throw StateError('A shared notification file already differs.');
+      }
+      if (existing == null) {
+        final saved = await _stream.writeFileBytes(
+          directory.uri,
+          name,
+          'application/json',
+          bytes,
+          overwrite: false,
+          append: false,
+        );
+        if (saved.fileName != name) {
+          throw StateError('Provider changed the shared notification filename.');
+        }
+      }
+      if (await _readDocument(directory.uri, name) != encoded) {
+        throw StateError('Shared notification write verification failed.');
+      }
+      return true;
+    }
+    final matches = directory == null
+        ? []
+        : (await _util.list(
+            directory.uri,
+          )).where((file) => file.name == name).toList();
+    if (method == 'notifications_read') {
+      if (matches.length != 1 || matches.single.isDir) {
+        throw StateError('Shared notification file is missing or ambiguous.');
+      }
+      final file = matches.single;
+      if (file.length < 0 || file.length > maxFile) {
+        throw StateError('Shared notification file is too large.');
+      }
+      return base64Encode(await _stream.readFileBytes(file.uri));
+    }
+    if (method == 'notifications_delete') {
+      for (final file in matches) {
+        if (file.isDir) {
+          throw StateError('Shared notification file is a directory.');
+        }
+        await _util.delete(file.uri, false);
+      }
+      return true;
+    }
+    throw StateError('Unsupported SAF operation.');
+  }
+
   Future<dynamic> _execute(String method, dynamic args) async {
     if (method == 'timezone') {
       return (await FlutterTimezone.getLocalTimezone()).identifier;
@@ -253,6 +338,9 @@ class FinanceSafService extends FletService {
         records[file.name] = base64Encode(bytes);
       }
       return records;
+    }
+    if (method.startsWith('notifications_')) {
+      return _notifications(uri, method, args);
     }
     final pendingName = RegExp(
       '^$prefix-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-pending\\.beancount\$',

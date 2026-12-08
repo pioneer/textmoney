@@ -39,6 +39,7 @@ from app.infrastructure.notifications_android import (
 )
 from app.journal import Journal
 from app.localization import format_date_compact, format_epoch_compact, translate_plural
+from app.notification_sharing import NotificationSharing
 from app.ui.dialogs import EditorDialog, show_dialog
 from app.ui.layout import menu_item
 from app.ui.notification_cards import (
@@ -121,8 +122,14 @@ class NotificationInbox:
         entity_icon: EntityIcon = no_entity_icon,
         journal_label: Callable[[], str | None] = lambda: None,
         journal_task: Callable[[Callable[[], Awaitable[None]]], Awaitable[None]] = _run_directly,
+        sharing: NotificationSharing | None = None,
+        on_sync: Callable[[], Awaitable[None]] | None = None,
+        on_combine: Callable[[], None] = lambda: None,
     ) -> None:
         self.tr = translate
+        self.sharing = sharing
+        self.on_sync = on_sync
+        self.on_combine = on_combine
         self.minimum_check_seconds = minimum_check_seconds
         self.bridge = bridge
         self.store = store
@@ -193,6 +200,7 @@ class NotificationInbox:
             report=self._report_undo,
             failed=self._storage_failed,
             open_operations=on_operations,
+            sharing=sharing,
         )
         self.check = ft.IconButton(ft.Icons.REFRESH, on_click=self._check)
         # Takes the check button's place, so the app bar never shifts while busy.
@@ -567,6 +575,7 @@ class NotificationInbox:
             )
         if self.failure is not None:
             banners.append(self._failure_banner())
+        banners.extend(self._sharing_banners())
         recent = self._recent_banner()
         if recent is not None:
             banners.append(recent)
@@ -589,6 +598,56 @@ class NotificationInbox:
                 )
             )
         return banners
+
+    def _sharing_banners(self) -> list[ft.Control]:
+        if self.sharing is None or not self.sharing.status.attached:
+            return []
+        status = self.sharing.status
+        banners: list[ft.Control] = []
+        if status.problem is not None:
+            key = f"notification_sharing_problem_{status.problem}"
+            banners.append(
+                banner(
+                    key,
+                    self.tr(key),
+                    ft.Icons.SYNC_PROBLEM,
+                    "warning",
+                    [(self.tr("notification_sharing_refresh"), self._retry_sharing, None)],
+                    disabled=self.busy,
+                )
+            )
+        elif status.unpublished:
+            banners.append(
+                banner(
+                    "notification_sharing_unpublished",
+                    self.tr("notification_sharing_unpublished"),
+                    ft.Icons.SYNC_PROBLEM,
+                    "warning",
+                    [(self.tr("notification_inbox_retry"), self._retry_sharing, None)],
+                    disabled=self.busy,
+                )
+            )
+        # Another install shares here; until combining, this one publishes nothing.
+        if status.others and self.store.replica.needs_combine():
+            banners.append(
+                banner(
+                    "notification_sharing_not_combined",
+                    self.tr("notification_sharing_not_combined"),
+                    ft.Icons.MERGE,
+                    "info",
+                    [(self.tr("notification_combine_review"), self._combine, None)],
+                    disabled=self.busy or status.problem is not None,
+                )
+            )
+        return banners
+
+    async def _retry_sharing(self, event: ft.Event) -> None:
+        if self.on_sync is not None:
+            await self.on_sync()
+        self.render()
+
+    def _combine(self, event: ft.Event) -> None:
+        self.on_combine()
 
     def _failure_banner(self) -> ft.Container:
         key = self.failure
@@ -736,6 +795,9 @@ class NotificationInbox:
         """Check once, turning each expected failure into its persistent notice."""
         result: CheckResult | None = None
         try:
+            if self.sharing is not None:
+                # Decisions made elsewhere must be known before anything is recorded.
+                await self.sharing.sync()
             journal = self.journal()
             ready = journal is not None and journal.ready
             result = await check_notifications(

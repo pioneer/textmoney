@@ -31,6 +31,7 @@ from app.infrastructure.notification_store import (
 )
 from app.infrastructure.notifications_android import AndroidNotifications
 from app.journal import FILENAME, Journal
+from app.notification_sharing import NotificationSharing, SharingStatus
 from app.ui.datetime_fields import DateTimeFields
 from app.ui.finance import FinanceView
 from app.ui.notification_inbox import NotificationInbox
@@ -519,12 +520,12 @@ def test_a_refused_save_binds_the_draft_and_the_same_form_can_retry(
     real = finance_ui.save_reviewed_notification
     refusals = [True]
 
-    async def refuse_once(store, item_id, journal, save, *, snapshot):
+    async def refuse_once(store, item_id, journal, save, *, snapshot, **shared):
         async def refused() -> str | None:
             raise LedgerError("synthetic refusal")
 
         attempt = refused if refusals and refusals.pop() else save
-        return await real(store, item_id, journal, attempt, snapshot=snapshot)
+        return await real(store, item_id, journal, attempt, snapshot=snapshot, **shared)
 
     monkeypatch.setattr(finance_ui, "save_reviewed_notification", refuse_once)
 
@@ -541,6 +542,40 @@ def test_a_refused_save_binds_the_draft_and_the_same_form_can_retry(
         assert len(opened.journal.ledger.transactions) == 2
 
     _run(tmp_path, monkeypatch, scenario, journal_id=None)
+
+
+def test_incomplete_shared_history_needs_a_tick_before_saving(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario(opened: Harness) -> None:
+        sharing = MagicMock(spec=NotificationSharing)
+        sharing.status = SharingStatus(attached=True, problem="unreadable")
+        sharing.sync = AsyncMock(return_value=sharing.status)
+        sharing.pending.return_value = False
+        sharing.files = None
+        opened.view.notification_sharing = sharing
+        opened.view._notification_review(_item(opened.store))
+        assert opened.dialog.content is not None
+        tick = next(
+            control
+            for control in _walk(opened.dialog.content)
+            if isinstance(control, ft.Checkbox)
+            and control.label == opened.view.tr("notification_sharing_acknowledge")
+        )
+        assert tick.visible and not tick.value
+        save = opened.dialog.actions[-1]
+
+        await _click_async(save)
+        assert _item(opened.store).status == "pending"
+        assert len(opened.journal.ledger.transactions) == 1
+
+        # The refusal is explained on top of the form, which stays as it was.
+        tick.value = True
+        await _click_async(save)
+        assert opened.store.count(("imported",)) == 1
+        assert len(opened.journal.ledger.transactions) == 2
+
+    _run(tmp_path, monkeypatch, scenario)
 
 
 def test_a_preview_against_another_journal_is_a_mismatch(tmp_path: Path) -> None:

@@ -47,6 +47,11 @@ src/app/infrastructure/notification_store.py private bounded notification/rule s
 src/app/infrastructure/notification_rule_codec.py strict local rule serialization
 src/app/infrastructure/notifications_android.py validated Android notification bridge
 src/app/infrastructure/notification_import.py manual checks and guarded reviewed journal saves
+src/app/domain/notification_sharing.py what installs share about notifications and how copies merge
+src/app/notification_sharing.py reading, merging and publishing the shared copy
+src/app/infrastructure/notification_replica.py this install's copy of the shared state, in the private store
+src/app/infrastructure/notification_share_files.py bounded desktop/SAF access to the shared directory
+src/app/ui/notification_combine.py preview and confirmation of the first rule combination
 src/app/ui/notification_rules.py named-rule editor and sample testing
 src/app/ui/notification_rule_test.py presentation of a rule test result
 src/app/ui/notification_draft.py how a suggested transaction reads, on cards and in rule tests
@@ -514,7 +519,9 @@ no fingerprint and cannot be undone.
 
 **Delete entry** hides a processed record behind the five-second **Undo**. The
 record stays under the usual retention and replay cutoff, so the notification is
-not offered again, and the journal is not changed.
+not offered again, and the journal is not changed. Deletions, like other
+decisions, reach the installs that
+[share the data folder](#sharing-notification-state-between-installs).
 
 **Undo** and **Undo import** retain no extra notification text. They read that one
 notification from Android again, matched by app, key and post time or a linked
@@ -689,6 +696,57 @@ suggestions after a folder is moved or renamed, which can change its URI. An
 unresolved save is never re-targeted, because only the journal where it started
 can show whether it was written. A review's remembered form values are dropped
 when it is reopened against another journal.
+
+### Sharing notification state between installs
+
+Installs that open the same data folder share rules, their order and what was
+decided about each notification through `textmoney-notifications/` beside the
+journal. The journal itself is not changed. The files are not encrypted and hold
+source app identifiers, hashed Android notification keys, post times, decisions,
+rule names and patterns (which can contain literal wording from notifications),
+the fingerprints and dates of imported transactions and each install's name.
+They never hold notification titles or text, drafts or API keys.
+
+Each install writes one file, `<install>-<sequence>.json`, holding its whole
+merged copy. A change is written under the next sequence and read back before the
+install removes its own older files; no install writes or removes another's.
+Merging is commutative and idempotent, so files may arrive late, twice or in any
+order. A local decision or rule change is recorded in the private store in the
+same transaction as the change itself, so publishing can be retried after any
+interruption. The folder is read when it is opened, on the journal poll, on
+resume, when the inbox opens, and before an import is saved or undone.
+
+- A notification is identified by app, key and post time, or a linked re-post.
+  Installs on one phone read the same identity. Another phone posts its own
+  notification with its own, so rules reach other devices but decisions do not
+  suppress duplicates there. A decision made in one install closes the card in the others, keeps no text and
+  is never offered again. A later post under a key known only from another
+  install is a possible duplicate, since its text cannot be compared.
+- Every entry carries a version vector. A change made knowing another replaces
+  it. Between changes made apart, an import beats a dismissal and a dismissal
+  beats an undo. A deletion always holds. Two imports of one notification are
+  both kept, shown as **Imported more than once**, and cannot be undone.
+- **Undo** and **Undo import** work for another install's decision with the same
+  guards, and need that notification still in Android. Undo is refused while any
+  shared file cannot be read. Saving an import then needs an explicit
+  acknowledgement, and a review made stale by another install's decision saves
+  nothing.
+- Rules are kept per data folder. An install without rules joins a folder by
+  itself, and one that shares takes the rules of whichever folder is open; the
+  rules of the previous folder are kept. An install with rules of its own
+  publishes nothing until the user confirms a preview of the combined order, in
+  which identical rules are added once. It reads others' decisions before that.
+- A rule edited differently in two installs keeps the later version, and the
+  other one as a disabled copy. An edit outlives a deletion. Between two orders
+  changed apart the later one wins, with other rules after it.
+- Decisions are kept for 90 days, and at most 10,000. A dropped one raises the
+  app's replay cutoff, which is shared, so it cannot return.
+- **Reset import history** and **Delete captured data** act on this install.
+  Decisions already shared still suppress their notifications.
+
+A file that is damaged, unknown or still arriving is reported on the inbox and in
+Settings and read again later. If both installs save one notification before
+either sees the other's decision, both transactions stay in the journal.
 
 Android does not bind notification listeners on low-RAM devices running Android
 10 or earlier, and ignores listeners in work profiles. Work-profile policy can

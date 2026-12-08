@@ -356,6 +356,22 @@ class NotificationCards:
                 spacing=6,
             ),
         ]
+        if item.decided_by is not None:
+            lines.append(
+                ft.Text(
+                    self.tr("notification_processed_elsewhere", name=item.decided_by),
+                    size=12,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                )
+            )
+        if item.status == "imported" and item.import_count > 1:
+            lines.append(
+                info_line(
+                    ft.Icons.WARNING_AMBER,
+                    self.tr("notification_processed_twice"),
+                    color=ft.Colors.ERROR,
+                )
+            )
         if item.undoing:
             lines.append(
                 info_line(

@@ -11,6 +11,7 @@ import flet as ft
 
 from app.domain.ledger import Ledger
 from app.domain.notification_rules import Rule
+from app.domain.notification_sharing import CONFLICT_PREFIX
 from app.infrastructure.notification_import import (
     open_notification_access_settings,
     set_manual_monitoring,
@@ -28,7 +29,9 @@ from app.infrastructure.notifications_android import (
     NotificationBridgeError,
 )
 from app.localization import format_epoch_compact
+from app.notification_sharing import NotificationSharing
 from app.ui.dialogs import show_dialog
+from app.ui.notification_combine import show_combine
 from app.ui.notification_privacy import (
     Stopped,
     confirm_captured_deletion,
@@ -118,8 +121,12 @@ class NotificationSettingsPanel:
         now: Callable[[], int] = lambda: int(time.time()),
         entity_icon: EntityIcon = no_entity_icon,
         show_codes: Callable[[], bool] = lambda: False,
+        sharing: NotificationSharing | None = None,
+        on_sync: Callable[[], Awaitable[None]] | None = None,
     ) -> None:
         self.page = page
+        self.sharing = sharing
+        self.on_sync = on_sync
         self.entity_icon = entity_icon
         self.show_codes = show_codes
         self.tr = translate
@@ -173,6 +180,23 @@ class NotificationSettingsPanel:
         self.app_rows: dict[str, tuple[ft.MergeSemantics, ft.ListTile, ft.Checkbox]] = {}
         self.rules_heading = ft.Text(size=18)
         self.rules = ft.Column(spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
+        self.sharing_heading = ft.Text(size=18)
+        self.sharing_help = ft.Text()
+        self.sharing_state = ft.Text(weight=ft.FontWeight.W_600)
+        self.sharing_others = ft.Text()
+        self.combine = ft.OutlinedButton(on_click=lambda _: self.open_combine())
+        self.sharing_refresh = ft.TextButton(on_click=self._check_sharing)
+        self.sharing_section = ft.Column(
+            [
+                self.sharing_heading,
+                self.sharing_help,
+                ft.Semantics(content=self.sharing_state, container=True, live_region=True),
+                self.sharing_others,
+                ft.Row([self.combine, self.sharing_refresh], wrap=True),
+            ],
+            spacing=8,
+            visible=sharing is not None,
+        )
         self.clear = ft.TextButton(on_click=self._confirm_clear)
         self.reset = ft.TextButton(on_click=self._confirm_reset)
         self.control = ft.Column(
@@ -196,6 +220,7 @@ class NotificationSettingsPanel:
                 self.choose_apps,
                 self.rules_heading,
                 self.rules,
+                self.sharing_section,
                 ft.Row([self.clear, self.reset], wrap=True),
             ],
             spacing=8,
@@ -290,6 +315,8 @@ class NotificationSettingsPanel:
                     ft.PagePlatform.IOS,
                 }
                 row_height = 240 if mobile else 184
+                if any(entry.id.startswith(CONFLICT_PREFIX) for entry in entries):
+                    row_height += 48
                 listing = ft.ReorderableListView(
                     data=app_id,
                     controls=[
@@ -315,9 +342,71 @@ class NotificationSettingsPanel:
             )
         if not controls:
             controls.append(ft.Text(self.tr("notification_settings_choose_apps")))
+        if unmonitored := self.store.unmonitored_rules():
+            listed = ", ".join(
+                f"{self._app_name(app_id)} ({total})" for app_id, total in unmonitored
+            )
+            controls.append(
+                ft.Text(self.tr("notification_sharing_unmonitored", apps=listed), size=12)
+            )
         self.rules.controls = controls
+        self._render_sharing()
         if self.control.parent is not None:
             self.control.update()
+
+    def _render_sharing(self) -> None:
+        sharing = self.sharing
+        if sharing is None:
+            return
+        status = sharing.status
+        self.sharing_heading.value = self.tr("notification_sharing_title")
+        self.sharing_help.value = self.tr(
+            "notification_sharing_help", name=self.store.replica.label
+        )
+        if not status.attached:
+            state = "notification_sharing_no_folder"
+        elif status.problem is not None:
+            state = f"notification_sharing_problem_{status.problem}"
+        elif self.store.replica.needs_combine():
+            state = "notification_sharing_not_combined"
+        elif status.unpublished:
+            state = "notification_sharing_unpublished"
+        else:
+            state = "notification_sharing_current"
+        self.sharing_state.value = self.tr(state)
+        self.sharing_state.color = (
+            ft.Colors.ERROR if status.problem is not None or status.unpublished else None
+        )
+        self.sharing_others.value = (
+            self.tr("notification_sharing_others", names=", ".join(status.others))
+            if status.others
+            else self.tr("notification_sharing_alone")
+        )
+        self.sharing_others.visible = status.attached
+        self.combine.content = self.tr(
+            "notification_combine_review" if status.others else "notification_share_review"
+        )
+        self.combine.visible = status.attached and self.store.replica.needs_combine()
+        self.combine.disabled = self.busy or status.problem is not None
+        self.sharing_refresh.content = self.tr("notification_sharing_refresh")
+        self.sharing_refresh.visible = status.attached and self.on_sync is not None
+        self.sharing_refresh.disabled = self.busy
+
+    def open_combine(self) -> None:
+        if self.sharing is None or self.busy:
+            return
+        show_combine(
+            self.page,
+            self.tr,
+            self.sharing,
+            app_name=self._app_name,
+            on_done=self._history_changed,
+        )
+
+    async def _check_sharing(self, event: ft.Event) -> None:
+        if self.on_sync is not None:
+            await self.on_sync()
+        self.render()
 
     def _rule_card(
         self,
@@ -434,6 +523,11 @@ class NotificationSettingsPanel:
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     ),
                     _rule_traits(entry.rule, self.tr),
+                    *(
+                        [ft.Text(self.tr("notification_sharing_conflict_copy"), size=12)]
+                        if entry.id.startswith(CONFLICT_PREFIX) and not entry.rule.enabled
+                        else []
+                    ),
                     ft.Row(actions, wrap=True, spacing=4, run_spacing=0),
                 ],
                 spacing=8,

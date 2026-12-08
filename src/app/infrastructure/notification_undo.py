@@ -28,6 +28,7 @@ from app.infrastructure.notifications_android import (
     NotificationBridgeError,
 )
 from app.journal import Journal
+from app.notification_sharing import NotificationSharing
 from app.storage import StorageError
 
 logger = logging.getLogger(__name__)
@@ -47,6 +48,8 @@ Refusal = Literal[
     "ambiguous",
     "conflict",
     "unfinished",
+    "incomplete",
+    "combine",
 ]
 
 
@@ -83,6 +86,26 @@ class UndoSettlement:
     item_id: int
     # "kept": the transaction is still there. "returned" and "closed": it is gone.
     result: Literal["kept", "returned", "closed"]
+
+
+async def _check_shared(sharing: NotificationSharing | None, item: QueueItem) -> None:
+    """Take in what other installs did; refuse when that cannot be known or shared."""
+    if sharing is None:
+        return
+    status = await sharing.sync()
+    if not status.complete:
+        raise UndoRefused("incomplete")
+    # Until the rules are combined nothing is published, so the install that made
+    # the decision would never learn that it was taken back.
+    if item.decided_by is not None and not sharing.store.replica.joined:
+        raise UndoRefused("combine")
+
+
+def _check_single_import(store: NotificationStore, item: QueueItem) -> None:
+    # Two installs saved it: which transaction to remove cannot be told. Read now,
+    # because the other import may have arrived after the entry was listed.
+    if store.imports_recorded(item.id) > 1:
+        raise UndoRefused("ambiguous")
 
 
 def _check_record(store: NotificationStore, item: QueueItem, *, now: int) -> None:
@@ -149,10 +172,12 @@ async def undo_dismissal(
     *,
     now: Callable[[], int],
     today: Callable[[], date],
+    sharing: NotificationSharing | None = None,
 ) -> str:
     """Return an accepted, skipped or already entered notification to Not processed."""
     if item.status != "skipped":
         raise UndoRefused("changed")
+    await _check_shared(sharing, item)
     _check_record(store, item, now=now())
     reading = await _live_reading(store, bridge, item.id, item.app_id, item.key)
     ready = journal is not None and journal.ready
@@ -194,12 +219,15 @@ async def prepare_import_undo(
     journal: Journal | None,
     *,
     now: Callable[[], int],
+    sharing: NotificationSharing | None = None,
 ) -> ImportUndo:
     """Run every check before anything changes, and name the transaction to remove."""
     if item.status != "imported":
         raise UndoRefused("changed")
     if item.transaction_fingerprint is None:
         raise UndoRefused("legacy")
+    await _check_shared(sharing, item)
+    _check_single_import(store, item)
     _check_record(store, item, now=now())
     journal = await _ready_journal(journal)
     identity = journal_identity(journal)
@@ -229,6 +257,7 @@ async def undo_import(
     journal: Journal | None,
     *,
     now: Callable[[], int],
+    sharing: NotificationSharing | None = None,
 ) -> tuple[str, str | None]:
     """Remove the confirmed transaction and return its notification.
 
@@ -237,6 +266,8 @@ async def undo_import(
     item = plan.item
     fingerprint = item.transaction_fingerprint
     assert fingerprint is not None
+    await _check_shared(sharing, item)
+    _check_single_import(store, item)
     _check_record(store, item, now=now())
     journal = await _ready_journal(journal)
     identity = journal_identity(journal)

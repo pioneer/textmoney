@@ -72,15 +72,16 @@
 A ticket is read by a person first. Short is the default.
 
 - Title: the outcome or the problem in plain words.
-- Start every ticket with `## TL;DR`: two to four short sentences, at most 60
-  words, saying what is wrong or missing and what should happen instead. A
-  reader who stops there must understand the ticket.
+- Open the ticket body with two to four short sentences, at most 60 words,
+  giving enough background to be understood without prior conversation. Say
+  what is wrong or missing and what should happen instead.
 - For most tickets, add only `## Done when`: up to five checks of behaviour a
-  user can observe. A small ticket may be the TL;DR alone.
+  user can observe. A small ticket may contain only this opening paragraph and
+  the title.
 - Add `## Details` only for facts the implementer cannot easily find in the code
   or docs and could get wrong without: reproduction steps, a decision already
-  made, a non-obvious limit, what is out of scope, or an open question that
-  needs the maintainer's answer. Omit the section otherwise.
+  made, a relevant constraint, a non-obvious limit, what is out of scope, or an
+  open question that needs the maintainer's answer. Omit the section otherwise.
 - Aim for under 200 words in total. Go over only when the details above need it;
   split a ticket that covers several independent changes.
 - Say each thing once. Do not restate repository conventions (tap feedback,

@@ -3657,6 +3657,15 @@ msgstr "Заповнити з ШІ ще раз"
 msgid "ui.notification_rule_ai_drafted"
 msgstr "Чернетку створив ШІ. Перегляньте шаблони й поля та перевірте правило."
 
+msgid "ui.notification_rule_ai_setup_title"
+msgstr "Налаштуйте чернетки правил за допомогою ШІ"
+
+msgid "ui.notification_rule_ai_setup_text"
+msgstr "Виберіть модель для правил сповіщень і збережіть її ключ API в налаштуваннях ШІ. Нічого не надсилається, доки ви не підтвердите текст."
+
+msgid "ui.notification_rule_ai_setup_button"
+msgstr "Налаштування ШІ"
+
 msgid "ui.notification_rule_test_title"
 msgstr "Перевірка правила"
 

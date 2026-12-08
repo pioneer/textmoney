@@ -879,8 +879,48 @@ def test_ai_controls_stay_hidden_while_ai_is_not_offered(tmp_path: Path) -> None
     with closing(_store(tmp_path / "n.sqlite")) as store:
         editor = _synthetic(store)
         assert not editor.ai_callout.visible and not editor.ai_again.visible
+        assert not editor.ai_hint.visible
         _changed(editor, editor.body_pattern, "Paid {amount}")
         assert not editor.ai_callout.visible and not editor.ai_again.visible
+        assert not editor.ai_hint.visible
+
+
+def test_unconfigured_ai_offers_settings_without_sending(tmp_path: Path) -> None:
+    opener = AsyncMock()
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store, on_ai_settings=opener)
+
+        assert editor.ai_hint.visible
+        assert not editor.ai_callout.visible and not editor.ai_again.visible
+        assert editor.ai_hint_title.value == "Set up AI rule drafting"
+        assert editor.ai_hint_text.value is not None
+        assert "Nothing is sent" in editor.ai_hint_text.value
+        assert editor.ai_hint_button.content == "AI settings"
+        assert editor.ai_hint_button.icon == ft.Icons.SETTINGS
+
+        asyncio.run(editor._open_ai_settings(MagicMock()))
+        opener.assert_awaited_once_with()
+        assert store.rules("bank.app") == ()
+
+        # Once the user starts a pattern, drafting is no longer the first step.
+        _changed(editor, editor.body_pattern, "Paid {amount}")
+        assert not editor.ai_hint.visible
+
+
+def test_setup_hint_does_not_appear_on_an_existing_rule(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _fill_minimum(editor)
+        editor.save_rule()
+        existing = _synthetic(store, rule_id=editor.rule_id, on_ai_settings=AsyncMock())
+        assert not existing.ai_hint.visible
+        assert not existing.ai_callout.visible and not existing.ai_again.visible
+
+
+def test_configured_ai_replaces_the_setup_hint(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store, on_ai=AsyncMock(), on_ai_settings=AsyncMock())
+        assert editor.ai_callout.visible and not editor.ai_hint.visible
 
 
 def test_new_rule_invites_ai_until_it_has_a_pattern(tmp_path: Path) -> None:

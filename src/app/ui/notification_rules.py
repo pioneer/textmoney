@@ -43,6 +43,7 @@ logger = logging.getLogger(__name__)
 Translate = Callable[..., str]
 DraftCallback = Callable[[Rule, str | None, str | None], None]
 AIStarter = Callable[[str | None, str | None, DraftCallback], Awaitable[None]]
+AISettingsOpener = Callable[[], Awaitable[None]]
 
 _MAPPING_FIELDS = (
     ("kind", "notification_rule_kind"),
@@ -183,7 +184,8 @@ class NotificationRuleEditor:
 
     Construct with a selected source app. New rules start disabled. The editor
     owns only the rule form; testing never changes the store or journal.
-    Pass `on_ai` only while AI is configured: without it no AI control appears.
+    Pass `on_ai` only while AI is configured. Without it, `on_ai_settings` offers
+    a quiet hint that opens AI settings instead of sending anything.
     Mark a draft that AI has just proposed with `ai_drafted`.
     """
 
@@ -202,6 +204,7 @@ class NotificationRuleEditor:
         today: Callable[[], date] = date.today,
         on_saved: Callable[[Rule], None] | None = None,
         on_ai: AIStarter | None = None,
+        on_ai_settings: AISettingsOpener | None = None,
         ai_drafted: bool = False,
         language: Callable[[], str] = lambda: "en",
         entity_icon: EntityIcon = no_entity_icon,
@@ -216,6 +219,7 @@ class NotificationRuleEditor:
         self.today = today
         self.on_saved = on_saved
         self.on_ai = on_ai
+        self.on_ai_settings = on_ai_settings
         self.ai_drafted = ai_drafted
         self.language = language
         self.entity_icon = entity_icon
@@ -398,6 +402,41 @@ class NotificationRuleEditor:
         )
         self.ai_again_button = ft.OutlinedButton(icon=ft.Icons.AUTO_AWESOME, on_click=self._ai)
         self.ai_again = ft.Row([self.ai_again_button], wrap=True)
+        self.ai_hint_title = ft.Text(size=14, weight=ft.FontWeight.W_600)
+        self.ai_hint_text = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.ai_hint_button = ft.TextButton(icon=ft.Icons.SETTINGS, on_click=self._open_ai_settings)
+        self.ai_hint = ft.Container(
+            ft.Column(
+                [
+                    ft.Row(
+                        [
+                            ft.Icon(
+                                ft.Icons.LIGHTBULB_OUTLINE,
+                                size=20,
+                                color=ft.Colors.ON_SURFACE_VARIANT,
+                            ),
+                            ft.Column(
+                                [self.ai_hint_title, self.ai_hint_text],
+                                spacing=2,
+                                tight=True,
+                                expand=True,
+                            ),
+                        ],
+                        spacing=10,
+                        vertical_alignment=ft.CrossAxisAlignment.START,
+                    ),
+                    ft.Row([self.ai_hint_button], alignment=ft.MainAxisAlignment.END, wrap=True),
+                ],
+                spacing=8,
+                tight=True,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            ),
+            padding=14,
+            border_radius=16,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            visible=False,
+        )
         note_color = ft.Colors.ON_SECONDARY_CONTAINER
         self.drafted_text = ft.Text(size=13, color=note_color, expand=True)
         self.drafted_note = ft.Container(
@@ -420,6 +459,7 @@ class NotificationRuleEditor:
             self.sample_title,
             self.sample_body,
             self.ai_callout,
+            self.ai_hint,
             self.ai_again,
             self.details_header,
             self.name,
@@ -532,14 +572,16 @@ class NotificationRuleEditor:
         self.ai_button.content = self.tr("notification_rule_ai_button")
         self.ai_again_button.content = self.tr("notification_rule_ai_again")
         self.drafted_text.value = self.tr("notification_rule_ai_drafted")
-        # A rule that is being created from nothing gets the invitation; later a quiet button.
+        self.ai_hint_title.value = self.tr("notification_rule_ai_setup_title")
+        self.ai_hint_text.value = self.tr("notification_rule_ai_setup_text")
+        self.ai_hint_button.content = self.tr("notification_rule_ai_setup_button")
+        # A rule that is being created from nothing gets the invitation or, while
+        # AI is not configured, a quiet explanation; later a quiet button.
         starting = (
-            self.on_ai is not None
-            and self.current is None
-            and not self.title_pattern.value
-            and not self.body_pattern.value
+            self.current is None and not self.title_pattern.value and not self.body_pattern.value
         )
-        self.ai_callout.visible = starting
+        self.ai_callout.visible = starting and self.on_ai is not None
+        self.ai_hint.visible = starting and self.on_ai is None and self.on_ai_settings is not None
         self.ai_again.visible = self.on_ai is not None and not starting
         self.test_button.content = self.tr("notification_rule_test")
         self.cancel_button.content = self.tr("crud_cancel")
@@ -923,6 +965,11 @@ class NotificationRuleEditor:
 
     async def _cancel(self, event: ft.Event) -> None:
         self._close()
+
+    async def _open_ai_settings(self, event: ft.Event) -> None:
+        """Point to the settings that enable drafting; send nothing from here."""
+        if self.on_ai_settings is not None:
+            await self.on_ai_settings()
 
     async def _ai(self, event: ft.Event) -> None:
         if self.on_ai is None:

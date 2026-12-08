@@ -767,6 +767,7 @@ def test_ai_actions_appear_once_ai_is_configured(
                 menu = _menu_labels(_card(inbox, "unknown"))
                 editor = editors[-1]
                 assert bool(menu) == editor.ai_callout.visible == view.notification_ai_ready
+                assert editor.ai_hint.visible == (not view.notification_ai_ready)
                 assert not editor.ai_again.visible and not editor.ai_drafted
                 return view.notification_ai_ready
 

@@ -3658,6 +3658,15 @@ msgstr "Заполнить с ИИ ещё раз"
 msgid "ui.notification_rule_ai_drafted"
 msgstr "Черновик создан ИИ. Просмотрите шаблоны и поля и проверьте правило."
 
+msgid "ui.notification_rule_ai_setup_title"
+msgstr "Настройте черновики правил с ИИ"
+
+msgid "ui.notification_rule_ai_setup_text"
+msgstr "Выберите модель для правил уведомлений и сохраните её ключ API в настройках ИИ. Ничего не отправляется, пока вы не подтвердите текст."
+
+msgid "ui.notification_rule_ai_setup_button"
+msgstr "Настройки ИИ"
+
 msgid "ui.notification_rule_test_title"
 msgstr "Проверка правила"
 

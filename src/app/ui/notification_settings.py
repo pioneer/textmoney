@@ -35,7 +35,7 @@ from app.ui.notification_privacy import (
     offer_captured_deletion,
     show_access_explanation,
 )
-from app.ui.notification_rules import AIStarter, NotificationRuleEditor
+from app.ui.notification_rules import AISettingsOpener, AIStarter, NotificationRuleEditor
 from app.ui.operation_summary import EntityIcon, no_entity_icon
 
 logger = logging.getLogger(__name__)
@@ -112,6 +112,7 @@ class NotificationSettingsPanel:
         on_changed: Callable[[], None],
         on_open_transactions: Callable[[], None],
         on_ai: Callable[[str], AIStarter | None] | None = None,
+        on_ai_settings: AISettingsOpener | None = None,
         language: Callable[[], str] = lambda: "en",
         now: Callable[[], int] = lambda: int(time.time()),
         entity_icon: EntityIcon = no_entity_icon,
@@ -127,6 +128,7 @@ class NotificationSettingsPanel:
         self.today = today
         self.on_changed = on_changed
         self.on_ai = on_ai
+        self.on_ai_settings = on_ai_settings
         self.language = language
         self.now = now
         self.busy = False
@@ -869,6 +871,7 @@ class NotificationSettingsPanel:
                 today=self.today,
                 on_saved=self._saved,
                 on_ai=self.on_ai(app_id) if self.on_ai is not None else None,
+                on_ai_settings=self.on_ai_settings,
                 language=self.language,
                 entity_icon=self.entity_icon,
                 show_codes=self.show_codes,

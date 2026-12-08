@@ -3650,6 +3650,15 @@ msgstr "Fill in again with AI"
 msgid "ui.notification_rule_ai_drafted"
 msgstr "Drafted by AI. Look over the patterns and fields, then test the rule."
 
+msgid "ui.notification_rule_ai_setup_title"
+msgstr "Set up AI rule drafting"
+
+msgid "ui.notification_rule_ai_setup_text"
+msgstr "Choose a notification rule model and save its API key in AI settings. Nothing is sent until you confirm the text."
+
+msgid "ui.notification_rule_ai_setup_button"
+msgstr "AI settings"
+
 msgid "ui.notification_rule_test_title"
 msgstr "Test the rule"
 

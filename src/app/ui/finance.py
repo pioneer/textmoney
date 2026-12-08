@@ -4061,6 +4061,7 @@ class FinanceView(ft.Row):
                 on_changed=self._notification_changed,
                 on_open_transactions=self._notification_open_transactions,
                 on_ai=self._notification_ai_offer,
+                on_ai_settings=self._open_notification_ai_settings,
                 language=lambda: self.language,
                 entity_icon=self._entity_icon,
                 show_codes=lambda: self.show_codes,
@@ -4410,6 +4411,7 @@ class FinanceView(ft.Row):
                 today=self._today,
                 on_saved=saved,
                 on_ai=self._notification_ai_offer(item.app_id),
+                on_ai_settings=self._open_notification_ai_settings,
                 ai_drafted=draft is not None,
                 language=lambda: self.language,
                 entity_icon=self._entity_icon,
@@ -4513,39 +4515,43 @@ class FinanceView(ft.Row):
 
         return start
 
+    async def _open_notification_ai_settings(self) -> None:
+        """Open AI settings without sending anything or leaving the rule flow."""
+        panel = AISettingsPanel(
+            self.tr,
+            self.ai_settings,
+            notification_rules=lambda: True,
+            on_changed=self._refresh_notification_ai,
+        )
+        panel.control.expanded = True
+        panel.render()
+
+        def close() -> None:
+            panel.clear_draft()
+            self.page.pop_dialog()
+
+        async def close_clicked(_: ft.Event) -> None:
+            close()
+
+        show_dialog(
+            self.page,
+            EditorDialog(
+                self.tr("ai_settings"),
+                ft.Column([panel.control], spacing=8),
+                [ft.TextButton(self.tr("crud_cancel"), on_click=close_clicked)],
+                compact=lambda: self.screen_class == ScreenClass.COMPACT,
+                cancel_on_back=close,
+            ),
+        )
+        await panel._load(ft.Event(name="load", control=panel.control))
+
     def _notification_ai_setup_dialog(self, error: str) -> None:
         async def cancel(_: ft.Event) -> None:
             self.page.pop_dialog()
 
         async def configure(_: ft.Event) -> None:
             self.page.pop_dialog()
-            panel = AISettingsPanel(
-                self.tr,
-                self.ai_settings,
-                notification_rules=lambda: True,
-                on_changed=self._refresh_notification_ai,
-            )
-            panel.control.expanded = True
-            panel.render()
-
-            def close() -> None:
-                panel.clear_draft()
-                self.page.pop_dialog()
-
-            async def close_clicked(_: ft.Event) -> None:
-                close()
-
-            show_dialog(
-                self.page,
-                EditorDialog(
-                    self.tr("ai_settings"),
-                    ft.Column([panel.control], spacing=8),
-                    [ft.TextButton(self.tr("crud_cancel"), on_click=close_clicked)],
-                    compact=lambda: self.screen_class == ScreenClass.COMPACT,
-                    cancel_on_back=close,
-                ),
-            )
-            await panel._load(ft.Event(name="load", control=panel.control))
+            await self._open_notification_ai_settings()
 
         show_dialog(
             self.page,
@@ -7392,6 +7398,7 @@ class FinanceView(ft.Row):
                     today=journal.today,
                     on_saved=lambda _rule: apply_review_rule(),
                     on_ai=self._notification_ai_offer(review.item.app_id),
+                    on_ai_settings=self._open_notification_ai_settings,
                     ai_drafted=draft is not None,
                     language=lambda: self.language,
                     entity_icon=self._entity_icon,

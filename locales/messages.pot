@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.30\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-08 04:44+0200\n"
-"PO-Revision-Date: 2026-12-08 04:44+0200\n"
+"POT-Creation-Date: 2026-12-08 04:45+0200\n"
+"PO-Revision-Date: 2026-12-08 04:45+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3558,6 +3558,15 @@ msgid "ui.notification_rule_ai_again"
 msgstr ""
 
 msgid "ui.notification_rule_ai_drafted"
+msgstr ""
+
+msgid "ui.notification_rule_ai_setup_title"
+msgstr ""
+
+msgid "ui.notification_rule_ai_setup_text"
+msgstr ""
+
+msgid "ui.notification_rule_ai_setup_button"
 msgstr ""
 
 msgid "ui.notification_rule_test_title"

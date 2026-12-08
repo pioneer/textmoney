@@ -80,6 +80,7 @@ def show_combine(
             rows.append(_line(translate, f"{position}.", line))
     if joining:
         rows.append(ft.Text(translate("notification_combine_order_note")))
+    rows.append(ft.Text(translate("notification_combine_folder_note")))
     rows.append(ft.Text(translate("notification_combine_history_note")))
     error = ft.Text(color=ft.Colors.ERROR, visible=False)
     rows.append(error)

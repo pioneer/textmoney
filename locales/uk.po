@@ -4409,3 +4409,7 @@ msgstr "Частина спільної історії відсутня або �
 #. Stable TextMoney key: ui.notification_undo_refused_combine; do not translate this identifier.
 msgid "ui.notification_undo_refused_combine"
 msgstr "Це рішення прийнято в іншому встановленні. Спершу об'єднайте правила в налаштуваннях, щоб обидва встановлення лишалися узгодженими."
+
+#. Stable TextMoney key: ui.notification_combine_folder_note; do not translate this identifier.
+msgid "ui.notification_combine_folder_note"
+msgstr "Ці правила належатимуть відкритій теці даних. В інших тек власні правила."

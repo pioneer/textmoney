@@ -4394,3 +4394,7 @@ msgstr "Some shared history is missing or unreadable, so another install's chang
 #. Stable TextMoney key: ui.notification_undo_refused_combine; do not translate this identifier.
 msgid "ui.notification_undo_refused_combine"
 msgstr "Another install made this decision. Combine rules in Settings first, so that both installs stay in step."
+
+#. Stable TextMoney key: ui.notification_combine_folder_note; do not translate this identifier.
+msgid "ui.notification_combine_folder_note"
+msgstr "These rules will belong to the open data folder. Other folders have their own rules."

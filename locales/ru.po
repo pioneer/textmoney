@@ -4410,3 +4410,7 @@ msgstr "Часть общей истории отсутствует или не 
 #. Stable TextMoney key: ui.notification_undo_refused_combine; do not translate this identifier.
 msgid "ui.notification_undo_refused_combine"
 msgstr "Это решение принято в другой установке. Сначала объедините правила в настройках, чтобы обе установки оставались согласованными."
+
+#. Stable TextMoney key: ui.notification_combine_folder_note; do not translate this identifier.
+msgid "ui.notification_combine_folder_note"
+msgstr "Эти правила будут принадлежать открытой папке данных. У других папок свои правила."

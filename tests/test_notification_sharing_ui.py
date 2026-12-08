@@ -143,6 +143,7 @@ def test_combine_preview_shows_the_order_and_shares_only_on_confirmation(tmp_pat
             assert texts.index("Cards") < texts.index("Salary")
             assert "notification_combine_source_shared" in texts
             assert "notification_combine_source_local" in texts
+            assert "notification_combine_folder_note" in texts
             cancel, confirm = dialog.actions
             assert len(list((tmp_path / "data" / DIRECTORY).iterdir())) == 1
 

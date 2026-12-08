@@ -140,9 +140,10 @@ and budgets to make the views scrollable. Check both wide and compact layouts:
 Automated coverage: `tests/test_notification_selection.py` compiles the Android-free
 Java selection class with the installed JDK and runs synthetic scenarios (group
 summaries over children, a summary alone, groups shared across apps, oversized
-title or body, the 4,096-character boundary, key stability). It skips when no JDK
-is on `PATH`. `tests/test_notifications_android.py` covers the bridge response with
-skipped entries. They do not prove `NotificationListenerService` behavior.
+title or body, the 4,096-character boundary, key stability, what is reported as
+shown). It skips when no JDK is on `PATH`. `tests/test_notifications_android.py`
+covers the bridge response with skipped and shown entries. They do not prove
+`NotificationListenerService` behavior.
 
 Run on a physical device, with notifications posted by a test app or the system
 using synthetic text only. Never use real notifications or bank data, and never
@@ -213,6 +214,27 @@ copy notification content into logs or notes:
     check with a cloud document provider if one is available.
 27. At 360 dp in light and dark themes, every mismatch dialog button shows a ripple
     inside its bounds, and TalkBack reads each journal line as one phrase.
+28. Import one notification and skip another. Swipe the skipped one away and
+    **Check now**: it leaves **Processed**, the tab count drops by one, the
+    imported one stays and the journal is unchanged. Entries whose notification
+    is still there stay through several checks.
+29. Process a child of a bundled group: it stays while the group is there. Swipe
+    the whole group away and check: the entry leaves.
+30. Reboot, reopen and check: every processed entry leaves and the empty state
+    says why. Repeat with **Clear all** instead of a reboot.
+31. Snooze a processed notification and check: it leaves. Let it return and check
+    again: it is listed again. Note whether Android kept its post time; with a new
+    one it returns as a possible duplicate.
+32. Post a hidden entry's text again under the same ID: a possible-duplicate card,
+    never a suggestion.
+33. Revoke notification access, swipe a processed notification away and try
+    **Check now**: **Processed** is unchanged. Restore access, deselect that app,
+    keep another selected and check: the deselected app's entries stay.
+34. Process a normal notification, post one with a title over 4,096 characters
+    from the same app and check: nothing still in Android leaves **Processed**.
+35. **About notification access** explains the rule. The note above **Processed**
+    wraps at 360 dp in light and dark themes, in English, Ukrainian and Russian,
+    and shows no ripple on tap.
 
 ### Two installs sharing one data folder
 
@@ -241,6 +263,8 @@ select the same disposable folder and the same synthetic source app in both:
    **Undo** is refused and saving an import asks for the acknowledgement. Remove
    the file and use **Check again**.
 8. Select another folder, then the first again: each shows its own rules.
+9. Swipe a processed notification away and check in one app: only that app drops
+   the entry. After the other checks too, both show the same **Processed** list.
 
 Record each run below: date, device model, Android version, the numbered checks that
 passed, and any that failed or could not be run, with the limitation. Android

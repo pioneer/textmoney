@@ -61,6 +61,16 @@ _DECISION_COLUMNS = (
     ("shared", "INTEGER NOT NULL DEFAULT 0"),
     # Whether the record came from another install and has no content version yet.
     ("shared_version", "INTEGER NOT NULL DEFAULT 0"),
+    # Whether the last successful check of the record's app saw none of its occurrences
+    # in Android. Local to this install: not shared and not part of a snapshot.
+    ("absent", "INTEGER NOT NULL DEFAULT 0 CHECK (absent IN (0, 1))"),
+)
+# A record of `notification_items AS item` that is listed. A processed one leaves the
+# list while it is absent, unless an unfinished undo still needs it.
+_LISTED = (
+    "item.hidden = 0 AND (item.absent = 0 "
+    f"OR item.status NOT IN ({', '.join(repr(status) for status in _PROCESSED)}) "
+    "OR EXISTS (SELECT 1 FROM notification_undo WHERE item_id = item.id))"
 )
 
 Mode = Literal["off", "manual", "background"]
@@ -347,8 +357,17 @@ class NotificationStore:
             raise NotificationStoreError("Invalid last notification check time.")
         return value
 
-    def record_check(self, now: int, selected: tuple[str, ...]) -> None:
-        """Record a completed explicit check only if its source selection is unchanged."""
+    def record_check(
+        self,
+        now: int,
+        selected: tuple[str, ...],
+        shown: frozenset[tuple[str, str, int]] | None = None,
+    ) -> None:
+        """Record a completed explicit check only if its source selection is unchanged.
+
+        `shown` holds the occurrences Android showed for those apps. Without it
+        nothing is treated as removed.
+        """
         with self._transaction():
             if now <= 0 or self.mode() == "off" or self.selected_apps() != selected:
                 raise NotificationStoreError("Notification settings changed during the check.")
@@ -358,6 +377,39 @@ class NotificationStore:
             self._db.execute(
                 "UPDATE notification_settings SET last_checked = ? WHERE id = 1", (now,)
             )
+            if shown is not None:
+                self._mark_presence(selected, shown)
+
+    def _mark_presence(self, apps: tuple[str, ...], shown: frozenset[tuple[str, str, int]]) -> None:
+        """Note which records of these apps Android still shows, within a transaction."""
+        if not apps:
+            return
+        placeholders = ",".join("?" for _ in apps)
+        reposts: dict[int, list[int]] = {}
+        for row in self._db.execute(
+            "SELECT repost.item_id, repost.posted_millis "
+            "FROM notification_reposts AS repost "
+            "JOIN notification_items AS item ON item.id = repost.item_id "
+            f"WHERE item.app_id IN ({placeholders})",
+            apps,
+        ):
+            reposts.setdefault(row["item_id"], []).append(row["posted_millis"])
+        records = self._db.execute(
+            "SELECT id, app_id, notification_key, posted_millis, absent "
+            f"FROM notification_items WHERE app_id IN ({placeholders})",
+            apps,
+        ).fetchall()
+        changed: list[tuple[int, int]] = []
+        for row in records:
+            absent = int(
+                not any(
+                    (row["app_id"], row["notification_key"], millis) in shown
+                    for millis in (row["posted_millis"], *reposts.get(row["id"], ()))
+                )
+            )
+            if absent != row["absent"]:
+                changed.append((absent, row["id"]))
+        self._db.executemany("UPDATE notification_items SET absent = ? WHERE id = ?", changed)
 
     def set_app_selected(self, app_id: str, selected: bool) -> None:
         self._validate_identity(app_id, "App identity")
@@ -1221,8 +1273,8 @@ class NotificationStore:
     def count(self, statuses: tuple[str, ...]) -> int:
         placeholders = self._status_filter(statuses)
         return self._db.execute(
-            "SELECT COUNT(*) FROM notification_items "
-            f"WHERE hidden = 0 AND status IN ({placeholders})",
+            "SELECT COUNT(*) FROM notification_items AS item "
+            f"WHERE {_LISTED} AND item.status IN ({placeholders})",
             statuses,
         ).fetchone()[0]
 
@@ -1269,7 +1321,7 @@ class NotificationStore:
             "LEFT JOIN notification_items AS previous ON previous.id = item.previous_id "
             "LEFT JOIN notification_journals AS journal "
             "ON journal.journal_id = item.journal_id "
-            f"WHERE item.hidden = 0 AND item.status IN ({placeholders}){source}{content} "
+            f"WHERE {_LISTED} AND item.status IN ({placeholders}){source}{content} "
             f"ORDER BY item.first_seen {order}, item.id {order}{paging}",
             parameters,
         ).fetchall()

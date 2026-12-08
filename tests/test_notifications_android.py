@@ -35,6 +35,7 @@ def test_bridge_reads_only_selected_app_notifications() -> None:
                     }
                 ],
                 "skipped": [],
+                "shown": [{"app_id": "bank.app", "key": "key:1000", "posted_millis": 1000}],
             },
         }
     )
@@ -65,13 +66,39 @@ def test_bridge_reports_oversized_notifications_without_failing_the_read() -> No
                     {"app_id": "bank.app", "key": "large-1"},
                     {"app_id": "bank.app", "key": "large-2"},
                 ],
+                "shown": [
+                    {"app_id": "bank.app", "key": key, "posted_millis": 1000}
+                    for key in ("kept", "large-1", "large-2", "summary")
+                ],
             },
         }
     )
     reading = asyncio.run(AndroidNotifications(bridge).read(("bank.app",)))
     assert [item.key for item in reading.notifications] == ["kept"]
     assert reading.skipped == 2
+    assert reading.shown == frozenset(
+        ("bank.app", key, 1000) for key in ("kept", "large-1", "large-2", "summary")
+    )
     assert asyncio.run(AndroidNotifications(bridge).active(("bank.app",))) == reading.notifications
+
+
+def _shown(**changes: object) -> dict[str, object]:
+    return {"app_id": "bank.app", "key": "k", "posted_millis": 1000, **changes}
+
+
+def _answer(**changes: object) -> dict[str, object]:
+    return {"notifications": [], "skipped": [], "shown": [], **changes}
+
+
+_NOTIFICATION = {
+    "app_id": "bank.app",
+    "key": "k",
+    "posted": 1,
+    "posted_millis": 1000,
+    "version": "a" * 64,
+    "title": "Bank",
+    "body": "Paid 5 EUR",
+}
 
 
 @pytest.mark.parametrize(
@@ -79,13 +106,53 @@ def test_bridge_reports_oversized_notifications_without_failing_the_read() -> No
     [
         [],
         {"notifications": []},
-        {"notifications": [], "skipped": 1},
-        {"notifications": [], "skipped": [{"app_id": "another.app", "key": "k"}]},
-        {"notifications": [], "skipped": [{"app_id": "bank.app", "key": ""}]},
-        {"notifications": [], "skipped": [{"app_id": "bank.app", "key": "k", "body": "x"}]},
-        {"notifications": [], "skipped": ["k"]},
+        {"notifications": [], "skipped": []},
+        _answer(skipped=1),
+        _answer(skipped=[{"app_id": "another.app", "key": "k"}], shown=[_shown()]),
+        _answer(skipped=[{"app_id": "bank.app", "key": ""}], shown=[_shown()]),
+        _answer(skipped=[{"app_id": "bank.app", "key": "k", "body": "x"}], shown=[_shown()]),
+        _answer(skipped=["k"], shown=[_shown()]),
+        {"notifications": [], "skipped": []},
+        _answer(shown=1),
+        _answer(shown=[_shown()] * 10_001),
+        _answer(shown=["k"]),
+        _answer(shown=[_shown(body="x")]),
+        _answer(shown=[{"app_id": "bank.app", "key": "k"}]),
+        _answer(shown=[_shown(app_id="another.app")]),
+        _answer(shown=[_shown(key="")]),
+        _answer(shown=[_shown(key="k" * 1025)]),
+        _answer(shown=[_shown(posted_millis=True)]),
+        _answer(shown=[_shown(posted_millis=0)]),
+        _answer(shown=[_shown(posted_millis="1000")]),
+        _answer(notifications=[_NOTIFICATION]),
+        _answer(notifications=[_NOTIFICATION], shown=[_shown(posted_millis=1001)]),
+        _answer(skipped=[{"app_id": "bank.app", "key": "k"}], shown=[_shown(key="other")]),
     ],
-    ids=["old-list", "no-skipped", "skipped-count", "other-app", "empty-key", "extra", "bare-key"],
+    ids=[
+        "old-list",
+        "no-skipped",
+        "no-shown",
+        "skipped-count",
+        "other-app",
+        "empty-key",
+        "extra",
+        "bare-key",
+        "shown-missing",
+        "shown-not-a-list",
+        "shown-too-long",
+        "shown-bare-key",
+        "shown-content",
+        "shown-no-time",
+        "shown-other-app",
+        "shown-empty-key",
+        "shown-long-key",
+        "shown-bool-time",
+        "shown-zero-time",
+        "shown-text-time",
+        "notification-not-shown",
+        "notification-shown-at-another-time",
+        "skipped-not-shown",
+    ],
 )
 def test_bridge_rejects_malformed_active_responses(value: object) -> None:
     bridge = FakeBridge({"ok": True, "value": value})

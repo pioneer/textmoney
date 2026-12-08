@@ -50,7 +50,7 @@ def classes(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 def test_scenarios_are_discovered() -> None:
-    assert len(SCENARIOS) >= 12
+    assert len(SCENARIOS) >= 20
     assert "summary_over_children_is_dropped" in SCENARIOS
 
 

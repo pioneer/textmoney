@@ -295,3 +295,26 @@ def test_store_from_before_decisions_were_recorded_keeps_its_records(tmp_path: P
         item = database.items(("skipped",))[0]
         assert item.key == "key" and item.decision is None
         database.hide(item.id, snapshot=item.review_snapshot, now=NOW)
+
+
+def test_unfinished_undo_is_settled_after_its_notification_leaves_android(
+    store: NotificationStore, tmp_path: Path
+) -> None:
+    async def scenario() -> None:
+        journal, _ = await _imported(store, tmp_path)
+        item = _processed(store)
+        identity = "a" * 64
+        store.begin_undo(item.id, snapshot=item.review_snapshot, journal_id=identity, now=NOW)
+        plan = item.transaction_fingerprint
+        assert plan is not None
+        await journal.delete_fingerprinted(plan, journal.source)
+        store.record_check(NOW, store.selected_apps(), frozenset())
+        assert _processed(store).undoing
+
+        settled = await settle_undos(store, _bridge(), journal, now=_now)
+
+        assert [entry.result for entry in settled] == ["closed"]
+        # With the undo finished, the absent entry leaves the list like any other.
+        assert not store.pending_undos() and store.count(("imported", "cleared")) == 0
+
+    asyncio.run(scenario())

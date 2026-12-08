@@ -57,6 +57,7 @@ from app.ui.notification_feedback import (
     banner,
     check_summary,
     empty_state,
+    note,
 )
 from app.ui.notification_journal import open_identity, targets_elsewhere
 from app.ui.notification_old_history import NotificationOldHistory
@@ -410,6 +411,8 @@ class NotificationInbox:
         )
         rows = self._unprocessed(context) if self.tab == "unprocessed" else self._processed(context)
         controls = self._banners(has_items=bool(rows))
+        if self.tab == "processed" and rows:
+            controls.append(note("processed_note", self.tr("notification_processed_shade_note")))
         controls.extend(rows)
         if not rows:
             controls.append(self._empty())

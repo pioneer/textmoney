@@ -243,6 +243,7 @@ public final class NotificationBridgePlugin
             Map<String, Object> value = new HashMap<>();
             value.put("notifications", selection.notifications);
             value.put("skipped", selection.skipped);
+            value.put("shown", selection.shown);
             result.success(value);
         } catch (SecurityException error) {
             result.error("access_required", "Notification access is required.", null);

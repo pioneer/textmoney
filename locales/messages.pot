@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.31\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-09 00:14+0200\n"
-"PO-Revision-Date: 2026-12-09 00:14+0200\n"
+"POT-Creation-Date: 2026-12-09 01:18+0200\n"
+"PO-Revision-Date: 2026-12-09 01:18+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3125,6 +3125,9 @@ msgstr ""
 msgid "ui.notification_inbox_empty_processed"
 msgstr ""
 
+msgid "ui.notification_processed_shade_note"
+msgstr ""
+
 msgid "ui.notification_inbox_expired"
 msgstr ""
 
@@ -3840,6 +3843,9 @@ msgid "ui.notification_access_kept"
 msgstr ""
 
 msgid "ui.notification_access_history"
+msgstr ""
+
+msgid "ui.notification_access_processed"
 msgstr ""
 
 msgid "ui.notification_access_untouched"

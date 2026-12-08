@@ -3,6 +3,7 @@ package com.pioneer.notification_bridge;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,12 @@ public final class NotificationSelectionCheck {
         List<String> bodies = new ArrayList<>();
         for (Map<String, Object> entry : result.notifications) bodies.add((String) entry.get("body"));
         return bodies;
+    }
+
+    private static List<String> shownKeys(NotificationSelection.Result result) {
+        List<String> keys = new ArrayList<>();
+        for (Map<String, Object> entry : result.shown) keys.add((String) entry.get("key"));
+        return keys;
     }
 
     private static NotificationSelection.Result select(
@@ -172,6 +179,77 @@ public final class NotificationSelectionCheck {
                 expect(NotificationSelection.version(null, null).equals(
                         "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7"),
                         "null digest");
+                return;
+            }
+            case "shown_lists_every_emitted_entry": {
+                NotificationSelection.Result result = select(BANK,
+                        candidate("bank.app", "a", false, null, "Bank", "one"),
+                        candidate("bank.app", "inbox", false, null, "Bank", "two", "three"));
+                expect(result.shown.size() == result.notifications.size(), "one shown per entry");
+                for (Map<String, Object> entry : result.notifications) {
+                    Map<String, Object> identity = new HashMap<>();
+                    for (String field : new String[] {"app_id", "key", "posted_millis"}) {
+                        identity.put(field, entry.get(field));
+                    }
+                    expect(result.shown.contains(identity), "an emitted entry is not shown");
+                }
+                return;
+            }
+            case "shown_keeps_a_dropped_summary": {
+                NotificationSelection.Result result = select(BANK,
+                        candidate("bank.app", "s", true, "g", "Bank", "summary"),
+                        candidate("bank.app", "a", false, "g", "Bank", "child"));
+                expect(result.notifications.size() == 1, "the summary is not an entry");
+                expect(shownKeys(result).equals(Arrays.asList(
+                        NotificationSelection.version("s", null),
+                        NotificationSelection.version("a", null))),
+                        "the summary is still shown by Android");
+                return;
+            }
+            case "shown_keeps_an_oversized_title_with_its_lines": {
+                NotificationSelection.Result result = select(BANK,
+                        candidate("bank.app", "big", false, null, text(4097), "line one", "line two"));
+                expect(result.notifications.isEmpty(), "nothing is read");
+                expect(new HashSet<>(shownKeys(result)).equals(new HashSet<>(Arrays.asList(
+                        NotificationSelection.version("big", null),
+                        NotificationSelection.version("big", "0"),
+                        NotificationSelection.version("big", "1")))),
+                        "the skipped key and every line key are shown");
+                NotificationSelection.Result single = select(BANK,
+                        candidate("bank.app", "one", false, null, text(4097), "body"));
+                expect(shownKeys(single).equals(Collections.singletonList(
+                        NotificationSelection.version("one", null))), "listed once");
+                return;
+            }
+            case "shown_keeps_an_oversized_line": {
+                NotificationSelection.Result result = select(BANK,
+                        candidate("bank.app", "inbox", false, null, "Bank", "one", text(4097)));
+                expect(result.notifications.size() == 1, "one line is read");
+                expect(shownKeys(result).equals(Arrays.asList(
+                        NotificationSelection.version("inbox", "0"),
+                        NotificationSelection.version("inbox", "1"))),
+                        "the oversized line is shown");
+                return;
+            }
+            case "shown_ignores_unselected_apps": {
+                NotificationSelection.Result result = select(BANK,
+                        candidate("other.app", "a", false, null, "Other", "one"),
+                        candidate("other.app", "b", false, null, text(4097), "two"));
+                expect(result.shown.isEmpty(), "an unselected app is never reported");
+                return;
+            }
+            case "shown_carries_no_content": {
+                NotificationSelection.Result result = select(BANK,
+                        candidate("bank.app", "s", true, "g", "Bank", "summary"),
+                        candidate("bank.app", "a", false, "g", "Bank", "child"),
+                        candidate("bank.app", "big", false, null, text(4097), "body"));
+                expect(result.shown.size() == 3, "three occurrences");
+                for (Map<String, Object> entry : result.shown) {
+                    expect(entry.keySet().equals(new HashSet<>(Arrays.asList(
+                            "app_id", "key", "posted_millis"))), "fields " + entry.keySet());
+                    expect(Long.valueOf(1_800_000_000_000L).equals(entry.get("posted_millis")),
+                            "posted millis");
+                }
                 return;
             }
             default:

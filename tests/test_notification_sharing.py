@@ -1074,3 +1074,41 @@ def test_second_import_arriving_while_undo_is_confirmed_refuses_it(
         assert other.source == before
 
     asyncio.run(scenario())
+
+
+def test_leaving_android_is_never_shared(installs: tuple[Install, Install]) -> None:
+    first, second = installs
+    first.check(_reading())
+    second.check(_reading())
+    first.skip()
+    first.sync()
+    second.sync()
+    assert len(second.processed()) == 1
+
+    def shared_rows() -> list[tuple[object, ...]]:
+        return [
+            tuple(row) for row in second.store._db.execute("SELECT * FROM notification_replica")
+        ]
+
+    def shared_files() -> dict[str, bytes]:
+        return {path.name: path.read_bytes() for path in (second.folder / DIRECTORY).iterdir()}
+
+    rows, files = shared_rows(), shared_files()
+    second.store.set_mode("manual")
+
+    second.store.record_check(NOW, second.store.selected_apps(), frozenset())
+    second.sync()
+
+    assert second.processed() == ()
+    assert shared_rows() == rows and shared_files() == files
+    first.sync()
+    assert len(first.processed()) == 1
+    # A deletion still reaches the other install, and absence does not undo it.
+    (item,) = first.processed()
+    first.store.hide(item.id, snapshot=item.review_snapshot, now=NOW)
+    first.sync()
+    second.sync()
+    second.store.record_check(
+        NOW, second.store.selected_apps(), frozenset({(APP, "key", (NOW - 100) * 1000)})
+    )
+    assert second.processed() == () and first.processed() == ()

@@ -1544,3 +1544,241 @@ def test_captured_data_is_counted_and_deleted_per_app(store: NotificationStore) 
     assert store.count(("saving",)) == 1
     # The records remain, so the same notifications are not suggested again.
     assert intake(store, incoming("draft")) == "duplicate"
+
+
+PROCESSED = ("imported", "skipped", "expired", "cleared")
+
+
+def occurrence(item: IncomingNotification) -> tuple[str, str, int]:
+    return item.app_id, item.key, item.posted * 1000
+
+
+def check_shade(store: NotificationStore, *shown: IncomingNotification) -> None:
+    store.record_check(NOW, store.selected_apps(), frozenset(map(occurrence, shown)))
+
+
+def skipped(store: NotificationStore, key: str = "key", *, app: str = "bank.app") -> QueueItem:
+    store.set_mode("manual")
+    store.set_app_selected(app, True)
+    assert intake(store, incoming(key, app=app)) == "recorded"
+    item = next(entry for entry in store.items(("pending",)) if entry.key == key)
+    store.skip(item.id)
+    return next(entry for entry in store.items(("skipped",)) if entry.key == key)
+
+
+def processed_keys(store: NotificationStore) -> list[str]:
+    keys = sorted(item.key for item in store.items(PROCESSED))
+    assert store.count(PROCESSED) == len(keys)
+    return keys
+
+
+def absent_flags(store: NotificationStore) -> dict[str, int]:
+    rows = store._db.execute("SELECT notification_key, absent FROM notification_items")
+    return {row[0]: row[1] for row in rows}
+
+
+def test_processed_records_are_listed_only_while_android_shows_them(
+    store: NotificationStore,
+) -> None:
+    skipped(store, "kept")
+    skipped(store, "gone")
+
+    check_shade(store, incoming("kept"))
+
+    assert processed_keys(store) == ["kept"]
+    assert absent_flags(store) == {"kept": 0, "gone": 1}
+    # A notification that comes back with the same identity is listed again.
+    check_shade(store, incoming("kept"), incoming("gone"))
+    assert processed_keys(store) == ["gone", "kept"]
+
+
+@pytest.mark.parametrize(
+    "shown",
+    [("bank.app", "key", NOW * 1000), ("other.app", "key", (NOW - 1) * 1000)],
+    ids=["another-post-time", "another-app"],
+)
+def test_presence_needs_the_whole_identity(
+    store: NotificationStore, shown: tuple[str, str, int]
+) -> None:
+    skipped(store)
+
+    store.record_check(NOW, store.selected_apps(), frozenset({shown}))
+
+    assert processed_keys(store) == []
+
+
+def test_a_linked_repost_keeps_its_record_listed(store: NotificationStore) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    assert intake(store, incoming()) == "recorded"
+    assert intake(store, incoming(posted=NOW)) == "reposted"
+    store.skip(only(store, "pending").id)
+
+    check_shade(store, incoming(posted=NOW))
+
+    assert processed_keys(store) == ["key"]
+
+
+@pytest.mark.parametrize("status", PROCESSED)
+def test_every_processed_status_leaves_the_list_alike(
+    store: NotificationStore, status: str
+) -> None:
+    skipped(store)
+    store._db.execute("UPDATE notification_items SET status = ?", (status,))
+    assert processed_keys(store) == ["key"]
+
+    check_shade(store)
+
+    assert processed_keys(store) == []
+    assert absent_flags(store) == {"key": 1}
+
+
+def test_deselected_apps_records_are_not_touched(store: NotificationStore) -> None:
+    skipped(store, "listed", app="other.app")
+    skipped(store, "gone", app="other.app")
+    check_shade(store, incoming("listed", app="other.app"))
+    skipped(store, "bank")
+    store.set_app_selected("other.app", False)
+
+    # Neither the listed record nor the absent one can be judged by this check.
+    check_shade(store)
+
+    assert absent_flags(store) == {"listed": 0, "gone": 1, "bank": 1}
+    assert processed_keys(store) == ["listed"]
+
+
+def test_a_check_without_a_shade_changes_nothing(store: NotificationStore) -> None:
+    skipped(store, "listed")
+    skipped(store, "gone")
+    check_shade(store, incoming("listed"))
+
+    store.record_check(NOW, store.selected_apps())
+
+    assert absent_flags(store) == {"listed": 0, "gone": 1}
+
+
+@pytest.mark.parametrize("change", ["selection", "mode", "clock"])
+def test_a_refused_check_marks_nothing(store: NotificationStore, change: str) -> None:
+    skipped(store)
+    store.record_check(NOW, store.selected_apps())
+    selected_before = store.selected_apps()
+    if change == "selection":
+        store.set_app_selected("other.app", True)
+    elif change == "mode":
+        store.set_mode("off")
+
+    with pytest.raises(NotificationStoreError):
+        store.record_check(NOW - 1 if change == "clock" else NOW, selected_before, frozenset())
+
+    assert absent_flags(store) == {"key": 0}
+
+
+def test_a_failure_while_marking_rolls_the_check_back(
+    store: NotificationStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    skipped(store)
+
+    def fail(*_: object) -> None:
+        raise sqlite3.OperationalError("synthetic")
+
+    monkeypatch.setattr(store, "_mark_presence", fail)
+    with pytest.raises(sqlite3.OperationalError):
+        check_shade(store)
+
+    assert store.last_checked() is None and absent_flags(store) == {"key": 0}
+
+
+@pytest.mark.parametrize("outcome", ["pending", "unmatched", "ignored"])
+def test_not_processed_is_unaffected_until_the_record_is_decided(
+    store: NotificationStore, outcome: notification_store.Outcome
+) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    draft: dict[str, object] | None = {"amount": "5"} if outcome == "pending" else None
+    store.intake(
+        incoming(),
+        now=NOW,
+        source="manual",
+        evaluate=lambda _: Evaluation(outcome, draft=draft),
+    )
+
+    check_shade(store)
+
+    assert store.count((outcome,)) == 1
+    item = only(store, outcome)
+    store.skip(item.id, snapshot=item.review_snapshot)
+    assert processed_keys(store) == []
+
+
+def test_an_unfinished_undo_stays_listed_while_absent(store: NotificationStore) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    intake(store, incoming())
+    pending_item = only(store, "pending")
+    store.begin_import(pending_item.id, journal_id=JOURNAL)
+    store.finish_import(
+        pending_item.id,
+        saved=True,
+        now=NOW,
+        transaction=notification_store.ImportedTransaction("c" * 64, "2026-01-01"),
+    )
+    item = only(store, "imported")
+    store.begin_undo(item.id, snapshot=item.review_snapshot, journal_id=JOURNAL, now=NOW)
+
+    check_shade(store)
+
+    assert processed_keys(store) == ["key"]
+    store.cancel_undo(item.id)
+    assert processed_keys(store) == []
+
+
+def test_deletion_and_absence_are_independent(store: NotificationStore) -> None:
+    deleted = skipped(store, "deleted")
+    skipped(store, "gone")
+    store.hide(deleted.id, snapshot=deleted.review_snapshot, now=NOW)
+
+    check_shade(store, incoming("deleted"))
+
+    assert processed_keys(store) == []
+    check_shade(store, incoming("deleted"), incoming("gone"))
+    assert processed_keys(store) == ["gone"]
+
+
+def test_presence_does_not_change_what_a_review_saw(store: NotificationStore) -> None:
+    before = skipped(store)
+    check_shade(store)
+    check_shade(store, incoming())
+
+    after = only(store, "skipped")
+    assert (after.snapshot, after.review_snapshot) == (before.snapshot, before.review_snapshot)
+    check_shade(store)
+    # A row shown before the check can still be acted on.
+    store.hide(before.id, snapshot=before.review_snapshot, now=NOW)
+
+
+def test_an_absent_notification_is_never_offered_again(store: NotificationStore) -> None:
+    skipped(store)
+    check_shade(store)
+
+    assert intake(store, incoming()) == "duplicate"
+    assert intake(store, incoming(posted=NOW)) == "uncertain"
+    assert store.count(("pending",)) == 0
+
+
+def test_a_store_from_before_presence_was_recorded_lists_everything(tmp_path: Path) -> None:
+    path = tmp_path / "notifications.sqlite"
+    store = NotificationStore(path)
+    skipped(store)
+    store.close()
+    database = sqlite3.connect(path)
+    with database:
+        database.execute("ALTER TABLE notification_items DROP COLUMN absent")
+    database.close()
+
+    store = NotificationStore(path)
+    try:
+        assert processed_keys(store) == ["key"] and absent_flags(store) == {"key": 0}
+        check_shade(store)
+        assert processed_keys(store) == []
+    finally:
+        store.close()

@@ -811,7 +811,9 @@ def _capture(
     )
 
 
-_EXPLANATION = [f"notification_access_{part}" for part in ("scope", "kept", "history", "untouched")]
+_EXPLANATION = [
+    f"notification_access_{part}" for part in ("scope", "kept", "history", "processed", "untouched")
+]
 
 
 @pytest.mark.parametrize("button", ["enable", "access_button"])

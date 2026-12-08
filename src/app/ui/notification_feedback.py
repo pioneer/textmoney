@@ -88,6 +88,29 @@ def empty_state(
     )
 
 
+def note(key: str, message: str) -> ft.Container:
+    """A standing, muted explanation above a list; nothing in it can be tapped."""
+    return ft.Container(
+        ft.Row(
+            [
+                ft.Icon(ft.Icons.INFO_OUTLINE, size=18, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Text(
+                    message,
+                    size=12,
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                    selectable=True,
+                    expand=True,
+                ),
+            ],
+            spacing=8,
+            vertical_alignment=ft.CrossAxisAlignment.START,
+        ),
+        data=key,
+        padding=ft.Padding.symmetric(horizontal=8, vertical=4),
+        margin=ft.Margin.only(bottom=4),
+    )
+
+
 def check_summary(language: str, result: CheckResult) -> str:
     """Say what a completed manual check brought in, and what it could not."""
 

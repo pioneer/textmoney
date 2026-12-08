@@ -3219,7 +3219,10 @@ msgid "ui.notification_inbox_waiting"
 msgstr "Очікування відповідних сповіщень."
 
 msgid "ui.notification_inbox_empty_processed"
-msgstr "Немає оброблених сповіщень."
+msgstr "Імпортовані й пропущені сповіщення з'являються тут, доки вони є в Android. Після перезавантаження або якщо очистити їх там, список спорожніє після наступної перевірки."
+
+msgid "ui.notification_processed_shade_note"
+msgstr "Записи лишаються тут, доки їхнє сповіщення є в Android. Якщо закрити сповіщення там, його запис зникне з цього списку після наступної перевірки."
 
 msgid "ui.notification_inbox_expired"
 msgstr "Термін зберігання неперевірених пропозицій ({count}) минув, їхній вміст видалено."
@@ -3796,7 +3799,7 @@ msgid "ui.notification_inbox_setup_title"
 msgstr "Імпорт не налаштовано"
 
 msgid "ui.notification_inbox_processed_title"
-msgstr "Поки нічого не оброблено"
+msgstr "Немає оброблених сповіщень для показу"
 
 msgid "ui.notification_inbox_not_selected"
 msgstr "Програму-джерело не вибрано для імпорту"
@@ -3946,6 +3949,9 @@ msgstr "Для вибраних вами застосунків TextMoney обм
 
 msgid "ui.notification_access_history"
 msgstr "Сповіщення, які ви закрили раніше, відновити неможливо."
+
+msgid "ui.notification_access_processed"
+msgstr "Оброблені сповіщення показуються, лише доки вони є в Android. Якщо закрити сповіщення там або перезавантажити телефон, його запис зникне з «Оброблені» після наступної перевірки. Журнал не змінюється, і сповіщення не пропонується знову."
 
 msgid "ui.notification_access_untouched"
 msgstr "TextMoney ніколи не закриває й не змінює сповіщення інших застосунків."

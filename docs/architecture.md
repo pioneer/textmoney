@@ -477,14 +477,18 @@ Deletion erases text and drafts but keeps rules, app choices and the textless
 records that suppress duplicates. No flow dismisses or changes an Android
 notification, and the Skip, Accept and duplicate texts state that.
 
-The native reader answers `active` with `{"notifications": [...], "skipped": [...]}`.
+The native reader answers `active` with
+`{"notifications": [...], "skipped": [...], "shown": [...]}`.
 Selection rules live in the Android-free `NotificationSelection` Java class, so
 the regular test suite compiles and runs them with a JDK: a group summary is
 dropped only when its group has individual notifications from the same app, and
 a title or body over 4,096 characters is left out instead of failing the read. A
-skipped entry carries only the app id and key, never content. Python validates
-the shape strictly, `AndroidNotifications.read` returns the entries with the
-skipped count, and **Check now** tells the user how many were skipped.
+skipped entry carries only the app id and key, never content. `shown` lists what
+Android shows for the selected apps, dropped summaries and oversized entries
+included, as app id, key and post time only. Python validates the shape strictly
+and requires every notification and skipped key to be in `shown`.
+`AndroidNotifications.read` returns the entries with the skipped count and what
+was shown, and **Check now** tells the user how many were skipped.
 
 The inbox has its own fixed app bar and tabs above the only scrolling list;
 while it is open the shared page header and the add-operation button are hidden,
@@ -510,6 +514,16 @@ left without text, including by deselecting its app or deleting captured data,
 moves to Processed. A notification that arrives with neither a title nor a body,
 such as the summary Android adds over bundled notifications, is not recorded.
 
+A processed entry is listed only while its notification is still in Android,
+matched by app, key and post time or a linked re-post. TextMoney gets no removal
+event: a successful check marks the records of the selected apps that Android no
+longer shows, and one that reappears is listed again. A failed or incomplete
+check, an app that is not selected and a notification left out as too large
+change nothing. The record is only hidden: it stays under the usual retention,
+and its notification is not offered again. **Not processed** ignores the mark,
+and an unfinished import undo stays listed. A note on the tab, its empty state
+and **About notification access** say so.
+
 Each decision records how and when it was made and the deciding rule. A reviewed
 import also records a fingerprint of the transaction it appended: every token of
 the directive except layout, so reformatting keeps it and any edit, including a
@@ -519,8 +533,9 @@ no fingerprint and cannot be undone.
 
 **Delete entry** hides a processed record behind the five-second **Undo**. The
 record stays under the usual retention and replay cutoff, so the notification is
-not offered again, and the journal is not changed. Deletions, like other
-decisions, reach the installs that
+not offered again, and the journal is not changed. Unlike leaving Android, which
+is local and reversed when the notification reappears, a deletion is permanent
+and, like other decisions, reaches the installs that
 [share the data folder](#sharing-notification-state-between-installs).
 
 **Undo** and **Undo import** retain no extra notification text. They read that one
@@ -704,7 +719,9 @@ journal. The journal itself is not changed. The files are not encrypted and hold
 source app identifiers, hashed Android notification keys, post times, decisions,
 rule names and patterns (which can contain literal wording from notifications),
 the fingerprints and dates of imported transactions and each install's name.
-They never hold notification titles or text, drafts or API keys.
+They never hold notification titles or text, drafts or API keys. Whether an entry
+is still in Android is not shared: each install's own check decides, so a
+decision received from another install is listed until the next check.
 
 Each install writes one file, `<install>-<sequence>.json`, holding its whole
 merged copy. A change is written under the next sequence and read back before the

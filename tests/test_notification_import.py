@@ -708,6 +708,13 @@ def test_manual_check_creates_review_draft_and_rechecks_do_not_duplicate(tmp_pat
                             }
                         ],
                         "skipped": [],
+                        "shown": [
+                            {
+                                "app_id": "bank.app",
+                                "key": "key",
+                                "posted_millis": 1_800_000_000_000,
+                            }
+                        ],
                     },
                 }
             )
@@ -1161,6 +1168,13 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
                                 }
                             ],
                             "skipped": [],
+                            "shown": [
+                                {
+                                    "app_id": "bank.app",
+                                    "key": "key",
+                                    "posted_millis": 1_800_000_000_000,
+                                }
+                            ],
                         },
                     }
                 )
@@ -2042,3 +2056,84 @@ def test_card_actions_open_the_rule_preview_and_the_split(
         view._notification_split(item)
         errors.assert_called_once()
         assert len(previews) == 2
+
+
+def _shade_check(
+    store: NotificationStore, reading: NotificationReading | Exception, *, now: int = 200
+) -> notification_import.CheckResult:
+    bridge = MagicMock()
+    bridge.read = AsyncMock(side_effect=[reading])
+    return asyncio.run(
+        check_notifications(
+            bridge, store, None, now=now, today=date(2026, 11, 23), journal_id="a" * 64
+        )
+    )
+
+
+def _skipped_pair(store: NotificationStore) -> None:
+    """Two processed records, posted at 100 and 101."""
+    _purchase_rule(store)
+    _check(store, _paid(100, key="first"), _paid(101, key="second"))
+    for item in store.items(("pending",)):
+        store.skip(item.id)
+
+
+def _listed(store: NotificationStore) -> list[str]:
+    return sorted(item.key for item in store.items(("skipped",)))
+
+
+def test_check_lists_only_processed_notifications_android_still_shows(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _skipped_pair(store)
+        first = _paid(100, key="first")
+
+        result = _shade_check(
+            store,
+            NotificationReading((first,), shown=frozenset({("bank.app", "first", 100_000)})),
+        )
+
+        assert _listed(store) == ["first"]
+        assert result == notification_import.CheckResult(
+            recorded=0, updated=0, changed=0, duplicates=1, excluded=0, capacity=0, skipped=0
+        )
+
+
+def test_check_keeps_a_notification_left_out_as_too_large(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _skipped_pair(store)
+        shown = frozenset({("bank.app", "first", 100_000), ("bank.app", "second", 101_000)})
+
+        _shade_check(store, NotificationReading((), skipped=2, shown=shown))
+
+        assert _listed(store) == ["first", "second"]
+
+
+@pytest.mark.parametrize("code", ["access_required", "listener_unavailable", "invalid_response"])
+def test_a_failed_read_keeps_processed_notifications(tmp_path: Path, code: str) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _skipped_pair(store)
+
+        with pytest.raises(NotificationBridgeError, match=code):
+            _shade_check(store, NotificationBridgeError(code), now=201)
+
+        assert _listed(store) == ["first", "second"]
+        assert store.last_checked() == 200
+
+
+def test_a_check_that_fails_part_way_keeps_processed_notifications(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _skipped_pair(store)
+
+        def fail(*_: object, **__: object) -> str:
+            raise NotificationStoreError("synthetic")
+
+        monkeypatch.setattr(store, "intake", fail)
+        reading = NotificationReading((_paid(150, key="new"),), shown=frozenset())
+
+        with pytest.raises(NotificationStoreError, match="synthetic"):
+            _shade_check(store, reading, now=201)
+
+        assert _listed(store) == ["first", "second"]
+        assert store.last_checked() == 200

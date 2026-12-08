@@ -60,8 +60,11 @@ def _inbox(
         return_value=(IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid 5 EUR"),)
     )
 
+    # None, the default, reports no shade, so a check removes nothing from Processed.
+    bridge.shown = None
+
     async def read(selected: tuple[str, ...]) -> NotificationReading:
-        return NotificationReading(await bridge.active(selected))
+        return NotificationReading(await bridge.active(selected), shown=bridge.shown)
 
     bridge.read = AsyncMock(side_effect=read)
     review = MagicMock()
@@ -3107,3 +3110,59 @@ def test_repost_wording_says_at_only_before_a_bare_clock() -> None:
     assert label(3, now) == f"Posted again 3 times, last at {clock}"
     assert label(1, now - day) == f"Posted again: Yesterday {clock}"
     assert label(2, now - day) == f"Posted again 2 times, last: Yesterday {clock}"
+
+
+def _processed_note(inbox: NotificationInbox) -> list[ft.Control]:
+    return [control for control in inbox.content.controls if control.data == "processed_note"]
+
+
+def test_check_removes_processed_rows_whose_notification_left_android(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        for key in ("kept", "swiped"):
+            _record(store, key, Evaluation("unmatched"))
+            store.skip(next(item for item in store.items(("unmatched",)) if item.key == key).id)
+        inbox, bridge, _review = _inbox(store)
+        inbox.tab = "processed"
+        inbox.render()
+        assert len(_cards(inbox)) == 2 and _tab(inbox, "processed")[1] == "2"
+        bridge.active.return_value = ()
+        bridge.shown = frozenset({("bank.app", "kept", 100_000)})
+
+        asyncio.run(inbox._check(MagicMock()))
+
+        assert [cast(QueueItem, card.data).key for card in _cards(inbox)] == ["kept"]
+        assert _tab(inbox, "processed")[1] == "1"
+
+        bridge.shown = frozenset()
+        asyncio.run(inbox._check(MagicMock()))
+
+        assert _cards(inbox) == [] and _tab(inbox, "processed")[1] is None
+        assert _empty(inbox)[1] == [
+            "notification_inbox_processed_title",
+            "notification_inbox_empty_processed",
+        ]
+        assert _processed_note(inbox) == []
+
+
+def test_processed_note_explains_the_list_without_being_tappable(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        _record(store, "unknown", Evaluation("unmatched"))
+        inbox, _bridge, _review = _inbox(store)
+        assert _processed_note(inbox) == []
+        inbox.tab = "processed"
+        inbox.render()
+        assert _processed_note(inbox) == []
+
+        store.skip(store.items(("unmatched",))[0].id)
+        inbox.render()
+
+        (note,) = _processed_note(inbox)
+        assert inbox.content.controls.index(note) < inbox.content.controls.index(_cards(inbox)[0])
+        assert isinstance(note, ft.Container)
+        assert note.on_click is None and note.ink is False and note.bgcolor is None
+        assert [child.value for child in _walk(note) if isinstance(child, ft.Text)] == [
+            "notification_processed_shade_note"
+        ]
+        inbox.tab = "unprocessed"
+        inbox.render()
+        assert _processed_note(inbox) == []

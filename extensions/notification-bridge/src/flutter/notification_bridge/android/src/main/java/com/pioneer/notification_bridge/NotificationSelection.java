@@ -13,6 +13,9 @@ import java.util.Set;
 /**
  * Chooses which active notifications become entries of one manual check.
  *
+ * <p>It also reports what Android shows for the allowed apps, left out or not, so a check can
+ * tell what was removed.
+ *
  * <p>This class has no Android dependency so the regular test suite can compile and run it
  * with a plain JDK. It never logs, and a skipped notification reports only its app and key.
  */
@@ -49,10 +52,14 @@ final class NotificationSelection {
         }
     }
 
-    /** Entries ready for the Python bridge, and the notifications left out as too large. */
+    /**
+     * Entries ready for the Python bridge, the notifications left out as too large, and the
+     * occurrences Android shows, without content.
+     */
     static final class Result {
         final List<Map<String, Object>> notifications = new ArrayList<>();
         final List<Map<String, Object>> skipped = new ArrayList<>();
+        final List<Map<String, Object>> shown = new ArrayList<>();
     }
 
     private NotificationSelection() {}
@@ -68,19 +75,20 @@ final class NotificationSelection {
         Result result = new Result();
         for (Candidate item : candidates) {
             if (!allowed.contains(item.appId)) continue;
+            // Before anything is left out: what is not read must not look removed.
+            List<String> keys = entryKeys(item);
+            for (String key : keys) result.shown.add(shown(item, key));
             // Android adds a summary over bundled notifications; the children carry the text.
             if (item.groupSummary && groupsWithChildren.contains(groupIdentity(item))) continue;
             if (tooLarge(item.title)) {
-                result.skipped.add(skipped(item.appId, version(item.key, null)));
+                String whole = version(item.key, null);
+                if (!keys.contains(whole)) result.shown.add(shown(item, whole));
+                result.skipped.add(skipped(item.appId, whole));
                 continue;
             }
             for (int index = 0; index < item.bodies.size(); index++) {
                 String body = item.bodies.get(index);
-                // Stored notifications are identified by this key; keep its derivation stable.
-                String key =
-                        version(
-                                item.key,
-                                item.bodies.size() == 1 ? null : Integer.toString(index));
+                String key = keys.get(index);
                 if (tooLarge(body)) {
                     result.skipped.add(skipped(item.appId, key));
                     continue;
@@ -99,6 +107,19 @@ final class NotificationSelection {
         return result;
     }
 
+    /** One key per body. */
+    private static List<String> entryKeys(Candidate item) throws NoSuchAlgorithmException {
+        List<String> keys = new ArrayList<>();
+        for (int index = 0; index < item.bodies.size(); index++) {
+            // Stored notifications are identified by this key; keep its derivation stable.
+            keys.add(
+                    version(
+                            item.key,
+                            item.bodies.size() == 1 ? null : Integer.toString(index)));
+        }
+        return keys;
+    }
+
     private static boolean tooLarge(String text) {
         return text != null && text.length() > MAX_TEXT_LENGTH;
     }
@@ -107,6 +128,14 @@ final class NotificationSelection {
         Map<String, Object> value = new HashMap<>();
         value.put("app_id", appId);
         value.put("key", key);
+        return value;
+    }
+
+    private static Map<String, Object> shown(Candidate item, String key) {
+        Map<String, Object> value = new HashMap<>();
+        value.put("app_id", item.appId);
+        value.put("key", key);
+        value.put("posted_millis", item.postTime);
         return value;
     }
 

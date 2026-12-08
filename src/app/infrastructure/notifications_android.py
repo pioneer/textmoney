@@ -41,10 +41,14 @@ class NotificationReading:
 
     `skipped` counts notifications the native side left out because their text
     exceeded the supported size; their content is never transferred.
+    `shown` holds the occurrences `(app_id, key, posted_millis)` Android showed for
+    the selected apps, including those left out. `None` means the reading did not
+    report it, and nothing may be treated as removed.
     """
 
     notifications: tuple[IncomingNotification, ...] = ()
     skipped: int = 0
+    shown: frozenset[tuple[str, str, int]] | None = None
 
 
 class AndroidNotifications:
@@ -159,13 +163,30 @@ class AndroidNotifications:
         response = await self._call("active", apps=list(selected))
         if (
             not isinstance(response, dict)
-            or set(response) != {"notifications", "skipped"}
+            or set(response) != {"notifications", "skipped", "shown"}
             or not isinstance(response["notifications"], list)
             or len(response["notifications"]) > 10_000
             or not isinstance(response["skipped"], list)
             or len(response["skipped"]) > 10_000
+            or not isinstance(response["shown"], list)
+            or len(response["shown"]) > 10_000
         ):
             raise NotificationBridgeError("invalid_response")
+        shown: set[tuple[str, str, int]] = set()
+        for entry in response["shown"]:
+            if (
+                not isinstance(entry, dict)
+                or set(entry) != {"app_id", "key", "posted_millis"}
+                or entry["app_id"] not in selected
+                or not isinstance(entry["key"], str)
+                or not entry["key"]
+                or len(entry["key"]) > 1024
+                or type(entry["posted_millis"]) is not int
+                or entry["posted_millis"] <= 0
+            ):
+                raise NotificationBridgeError("invalid_response")
+            shown.add((entry["app_id"], entry["key"], entry["posted_millis"]))
+        shown_keys = {(app_id, key) for app_id, key, _ in shown}
         for entry in response["skipped"]:
             if (
                 not isinstance(entry, dict)
@@ -174,6 +195,7 @@ class AndroidNotifications:
                 or not isinstance(entry["key"], str)
                 or not entry["key"]
                 or len(entry["key"]) > 1024
+                or (entry["app_id"], entry["key"]) not in shown_keys
             ):
                 raise NotificationBridgeError("invalid_response")
         result = response["notifications"]
@@ -198,6 +220,7 @@ class AndroidNotifications:
                 )
                 or "title" not in item
                 or "body" not in item
+                or (item["app_id"], item["key"], item["posted_millis"]) not in shown
             ):
                 raise NotificationBridgeError("invalid_response")
             notifications.append(
@@ -211,4 +234,4 @@ class AndroidNotifications:
                     item["posted_millis"],
                 )
             )
-        return NotificationReading(tuple(notifications), len(response["skipped"]))
+        return NotificationReading(tuple(notifications), len(response["skipped"]), frozenset(shown))

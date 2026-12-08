@@ -612,6 +612,7 @@ async def check_notifications(
 
     `before_intake` runs once the visible notifications are read and before the
     first one is recorded, so a caller can settle writes it is still holding.
+    A completed check also records which notifications are no longer in Android.
     """
     if store.mode() == "off":
         raise ValueError("Enable notification checking before checking.")
@@ -625,7 +626,7 @@ async def check_notifications(
     results: list[IntakeResult] = [
         store.intake(item, now=now, source="manual", evaluate=evaluate) for item in notifications
     ]
-    store.record_check(now, selected)
+    store.record_check(now, selected, reading.shown)
     return CheckResult(
         # A possible duplicate is a new card; a linked re-post is the same notification.
         recorded=results.count("recorded") + results.count("uncertain"),

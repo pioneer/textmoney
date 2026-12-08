@@ -67,7 +67,7 @@ def show_access_explanation(
             content=_body(
                 [
                     ft.Text(translate(f"notification_access_{part}"))
-                    for part in ("scope", "kept", "history", "untouched")
+                    for part in ("scope", "kept", "history", "processed", "untouched")
                 ]
             ),
             actions=actions,

@@ -3213,7 +3213,10 @@ msgid "ui.notification_inbox_waiting"
 msgstr "Waiting for matching notifications."
 
 msgid "ui.notification_inbox_empty_processed"
-msgstr "No processed notifications."
+msgstr "Imported and skipped notifications appear here while they are still in Android. After a restart, or when you clear them there, this list empties at the next check."
+
+msgid "ui.notification_processed_shade_note"
+msgstr "Entries stay here while their notification is still in Android. Remove a notification there and its entry leaves this list at the next check."
 
 msgid "ui.notification_inbox_expired"
 msgstr "{count} unreviewed suggestions expired and their contents were removed."
@@ -3789,7 +3792,7 @@ msgid "ui.notification_inbox_setup_title"
 msgstr "Import is not set up"
 
 msgid "ui.notification_inbox_processed_title"
-msgstr "Nothing processed yet"
+msgstr "No processed notifications to show"
 
 msgid "ui.notification_inbox_not_selected"
 msgstr "Source app is not selected for import"
@@ -3931,6 +3934,9 @@ msgstr "From the apps you choose, TextMoney keeps notification text and suggeste
 
 msgid "ui.notification_access_history"
 msgstr "Notifications you dismissed earlier cannot be recovered."
+
+msgid "ui.notification_access_processed"
+msgstr "Processed notifications are listed only while they are still in Android. When you remove one there, or the phone restarts, its entry leaves Processed at the next check. Your journal does not change, and the notification is not offered again."
 
 msgid "ui.notification_access_untouched"
 msgstr "TextMoney never dismisses or changes other apps' notifications."

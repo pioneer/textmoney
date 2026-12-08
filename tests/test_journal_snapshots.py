@@ -87,7 +87,7 @@ def test_refresh_updates_only_the_snapshot_and_never_advances_save_baseline(
 ) -> None:
     async def scenario() -> None:
         path = tmp_path / FILENAME
-        path.write_text(VALID)
+        path.write_bytes(VALID.encode())
         journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
         await journal.load()
         original_source = journal.source
@@ -97,7 +97,7 @@ def test_refresh_updates_only_the_snapshot_and_never_advances_save_baseline(
         session.select(journal.storage.folder)
 
         first = await session.read()
-        path.write_text(EXTERNAL)
+        path.write_bytes(EXTERNAL.encode())
         refreshed = await session.read()
 
         assert first is not None and first.source == VALID
@@ -160,8 +160,8 @@ def test_folder_change_discards_previous_and_late_snapshots(
         second_path = tmp_path / "second"
         first_path.mkdir()
         second_path.mkdir()
-        (first_path / FILENAME).write_text(VALID)
-        (second_path / FILENAME).write_text(EXTERNAL)
+        (first_path / FILENAME).write_bytes(VALID.encode())
+        (second_path / FILENAME).write_bytes(EXTERNAL.encode())
         first = DesktopFolder(str(first_path), FILENAME)
         second = DesktopFolder(str(second_path), FILENAME)
         session = JournalSnapshotSession()

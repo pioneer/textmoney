@@ -116,19 +116,179 @@ def build_installer(root: Path) -> Path:
 
 
 def _run_process_tree(executable: Path, arguments: str) -> None:
-    program = str(executable).replace("'", "''")
-    arguments = arguments.replace("'", "''")
-    # Start the executable directly so PowerShell can put it in the job before
-    # it starts children. Shell execution may hand back a process already running.
-    run(
-        "powershell",
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "$ErrorActionPreference = 'Stop'; "
-        f"$process = Start-Process -FilePath '{program}' -ArgumentList '{arguments}' "
-        "-NoNewWindow -Wait -PassThru; exit $process.ExitCode",
-    )
+    if os.name != "nt":
+        raise RuntimeError("Windows process-tree waiting requires native Windows.")
+
+    import ctypes
+    from ctypes import wintypes
+
+    class StartupInfo(ctypes.Structure):
+        _fields_ = [
+            ("cb", wintypes.DWORD),
+            ("reserved", wintypes.LPWSTR),
+            ("desktop", wintypes.LPWSTR),
+            ("title", wintypes.LPWSTR),
+            ("x", wintypes.DWORD),
+            ("y", wintypes.DWORD),
+            ("x_size", wintypes.DWORD),
+            ("y_size", wintypes.DWORD),
+            ("x_count_chars", wintypes.DWORD),
+            ("y_count_chars", wintypes.DWORD),
+            ("fill_attribute", wintypes.DWORD),
+            ("flags", wintypes.DWORD),
+            ("show_window", wintypes.WORD),
+            ("reserved_2_size", wintypes.WORD),
+            ("reserved_2", wintypes.LPBYTE),
+            ("standard_input", wintypes.HANDLE),
+            ("standard_output", wintypes.HANDLE),
+            ("standard_error", wintypes.HANDLE),
+        ]
+
+    class ProcessInformation(ctypes.Structure):
+        _fields_ = [
+            ("process", wintypes.HANDLE),
+            ("thread", wintypes.HANDLE),
+            ("process_id", wintypes.DWORD),
+            ("thread_id", wintypes.DWORD),
+        ]
+
+    class JobAccountingInformation(ctypes.Structure):
+        _fields_ = [
+            ("total_user_time", ctypes.c_longlong),
+            ("total_kernel_time", ctypes.c_longlong),
+            ("this_period_total_user_time", ctypes.c_longlong),
+            ("this_period_total_kernel_time", ctypes.c_longlong),
+            ("total_page_fault_count", wintypes.DWORD),
+            ("total_processes", wintypes.DWORD),
+            ("active_processes", wintypes.DWORD),
+            ("total_terminated_processes", wintypes.DWORD),
+        ]
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    kernel32.CreateJobObjectW.restype = wintypes.HANDLE
+    kernel32.CreateProcessW.argtypes = [
+        wintypes.LPCWSTR,
+        wintypes.LPWSTR,
+        ctypes.c_void_p,
+        ctypes.c_void_p,
+        wintypes.BOOL,
+        wintypes.DWORD,
+        ctypes.c_void_p,
+        wintypes.LPCWSTR,
+        ctypes.POINTER(StartupInfo),
+        ctypes.POINTER(ProcessInformation),
+    ]
+    kernel32.CreateProcessW.restype = wintypes.BOOL
+    kernel32.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    kernel32.AssignProcessToJobObject.restype = wintypes.BOOL
+    kernel32.ResumeThread.argtypes = [wintypes.HANDLE]
+    kernel32.ResumeThread.restype = wintypes.DWORD
+    kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.WaitForSingleObject.restype = wintypes.DWORD
+    kernel32.GetExitCodeProcess.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+    kernel32.QueryInformationJobObject.argtypes = [
+        wintypes.HANDLE,
+        ctypes.c_int,
+        ctypes.c_void_p,
+        wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    kernel32.QueryInformationJobObject.restype = wintypes.BOOL
+    kernel32.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel32.TerminateJobObject.restype = wintypes.BOOL
+    kernel32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel32.TerminateProcess.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+
+    job = kernel32.CreateJobObjectW(None, None)
+    if not job:
+        raise RuntimeError("Could not create a Windows process job.") from ctypes.WinError(
+            ctypes.get_last_error()
+        )
+
+    startup = StartupInfo()
+    startup.cb = ctypes.sizeof(startup)
+    process = ProcessInformation()
+    command_line = subprocess.list2cmdline([str(executable)])
+    if arguments:
+        command_line = f"{command_line} {arguments}"
+    mutable_command_line = ctypes.create_unicode_buffer(command_line)
+    completed = False
+    create_suspended = 0x00000004
+
+    try:
+        if not kernel32.CreateProcessW(
+            str(executable),
+            mutable_command_line,
+            None,
+            None,
+            False,
+            create_suspended,
+            None,
+            None,
+            ctypes.byref(startup),
+            ctypes.byref(process),
+        ):
+            raise RuntimeError("Could not start the Windows process.") from ctypes.WinError(
+                ctypes.get_last_error()
+            )
+
+        if not kernel32.AssignProcessToJobObject(job, process.process):
+            raise RuntimeError("Could not track the Windows process tree.") from ctypes.WinError(
+                ctypes.get_last_error()
+            )
+
+        if kernel32.ResumeThread(process.thread) == 0xFFFFFFFF:
+            raise RuntimeError("Could not resume the Windows process.") from ctypes.WinError(
+                ctypes.get_last_error()
+            )
+
+        if kernel32.WaitForSingleObject(process.process, 0xFFFFFFFF) == 0xFFFFFFFF:
+            raise RuntimeError("Could not wait for the Windows process.") from ctypes.WinError(
+                ctypes.get_last_error()
+            )
+
+        exit_code = wintypes.DWORD()
+        if not kernel32.GetExitCodeProcess(process.process, ctypes.byref(exit_code)):
+            raise RuntimeError(
+                "Could not read the Windows process exit code."
+            ) from ctypes.WinError(ctypes.get_last_error())
+
+        accounting = JobAccountingInformation()
+        while True:
+            if not kernel32.QueryInformationJobObject(
+                job,
+                1,
+                ctypes.byref(accounting),
+                ctypes.sizeof(accounting),
+                None,
+            ):
+                raise RuntimeError(
+                    "Could not inspect the Windows descendant processes."
+                ) from ctypes.WinError(ctypes.get_last_error())
+            if accounting.active_processes == 0:
+                break
+            time.sleep(0.05)
+
+        completed = True
+        if exit_code.value:
+            raise RuntimeError(f"Windows process exited with code {exit_code.value}.")
+    finally:
+        if not completed:
+            if process.process:
+                kernel32.TerminateProcess(process.process, 1)
+            kernel32.TerminateJobObject(job, 1)
+        if process.thread:
+            kernel32.CloseHandle(process.thread)
+        if process.process:
+            kernel32.CloseHandle(process.process)
+        kernel32.CloseHandle(job)
 
 
 def uninstall(executable: Path, log: Path) -> None:

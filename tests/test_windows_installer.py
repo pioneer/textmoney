@@ -189,27 +189,26 @@ def test_installer_smoke_installs_twice_and_preserves_disposable_data(
             assert not uninstall_child_running, "Uninstaller child still holds uninstall.log open"
 
     def run(*args: str) -> str:
-        nonlocal installed, uninstall_child_running
+        nonlocal installed
         calls.append(args)
         if args[0] == str(artifact):
             installed = Path(next(arg[5:] for arg in args if arg.startswith("/DIR=")))
             installed.mkdir(exist_ok=True)
             (installed / "textmoney.exe").write_bytes(b"exe")
             (installed / "unins000.exe").write_bytes(b"uninstaller")
-        elif args[0].endswith("unins000.exe"):
-            assert installed is not None
-            (installed / "textmoney.exe").unlink()
-            uninstall_child_running = True
         elif args[0] == "powershell":
-            if "Start-Process" in args[-1]:
-                assert "-Wait" in args[-1] and "-PassThru" in args[-1]
-                assert "exit $process.ExitCode" in args[-1]
-                assert installed is not None
-                (installed / "textmoney.exe").unlink()
-                uninstall_child_running = False
-                return ""
             return "ready"
         return ""
+
+    process_tree_calls: list[tuple[Path, str]] = []
+
+    def run_process_tree(executable: Path, arguments: str) -> None:
+        nonlocal uninstall_child_running
+        assert installed is not None
+        uninstall_child_running = True
+        process_tree_calls.append((executable, arguments))
+        (installed / "textmoney.exe").unlink()
+        uninstall_child_running = False
 
     process = MagicMock()
     process.pid = 123
@@ -217,12 +216,14 @@ def test_installer_smoke_installs_twice_and_preserves_disposable_data(
     popen = MagicMock()
     popen.return_value.__enter__.return_value = process
     monkeypatch.setattr(windows_installer, "run", run)
+    monkeypatch.setattr(windows_installer, "_run_process_tree", run_process_tree)
     monkeypatch.setattr(windows_installer.tempfile, "TemporaryDirectory", stage_directory)
     monkeypatch.setattr(windows_installer.subprocess, "Popen", popen)
     monkeypatch.setattr(windows_installer.time, "sleep", lambda seconds: None)
     windows_installer.smoke_installer(bundle)
     assert len([call for call in calls if call[0] == str(artifact)]) == 2
-    assert any("unins000.exe" in call[-1] and "Start-Process" in call[-1] for call in calls)
+    assert len(process_tree_calls) == 1
+    assert process_tree_calls[0][0].name == "unins000.exe"
     assert popen.call_args.kwargs["env"]["APPDATA"] != os.environ.get("APPDATA")
     process.terminate.assert_called_once()
 
@@ -244,32 +245,23 @@ def test_uninstall_waits_for_descendants_with_literal_paths_and_propagates_exit_
     executable = Path(r"C:\Runner's temp\$stage; [test]\installed\unins000.exe")
     log = Path(r"C:\Runner's temp\$stage; [test]\uninstall.log")
     command = MagicMock(return_value="")
-    monkeypatch.setattr(windows_installer, "run", command)
+    monkeypatch.setattr(windows_installer, "_run_process_tree", command)
     windows_installer.uninstall(executable, log)
     command.assert_called_once_with(
-        "powershell",
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "$ErrorActionPreference = 'Stop'; "
-        "$process = Start-Process "
-        r"-FilePath 'C:\Runner''s temp\$stage; [test]\installed\unins000.exe' "
-        "-ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART "
-        r"""/LOG="C:\Runner''s temp\$stage; [test]\uninstall.log"' """
-        "-NoNewWindow -Wait -PassThru; exit $process.ExitCode",
+        executable,
+        f'/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG="{log}"',
     )
 
 
 def test_uninstall_failure_is_not_swallowed(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
-        windows_installer.subprocess,
-        "run",
-        MagicMock(side_effect=subprocess.CalledProcessError(5, ["powershell"])),
+        windows_installer,
+        "_run_process_tree",
+        MagicMock(side_effect=RuntimeError("Windows process exited with code 5.")),
     )
-    with pytest.raises(RuntimeError, match="Windows packaging command failed") as error:
+    with pytest.raises(RuntimeError, match="code 5") as error:
         windows_installer.uninstall(Path("unins000.exe"), Path("uninstall.log"))
-    assert isinstance(error.value.__cause__, subprocess.CalledProcessError)
-    assert error.value.__cause__.returncode == 5
+    assert error.value.__cause__ is None
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Requires native Windows process-tree waiting.")

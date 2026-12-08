@@ -74,6 +74,14 @@
 - Work directly on `main`, one task at a time; do not create branches or
   worktrees. If there are uncommitted changes when you start, tell the user
   and wait.
+- When asked to implement a ticket, set its GitHub issue status to
+  In progress before starting. This is the status on the issue itself (GraphQL
+  `setIssueStatus`), not a label or a Projects board.
+- Never close a ticket or set a closing status (Done, Not planned, Duplicate),
+  not even after commits, merges or pushes: the maintainer closes tickets
+  manually. Reference tickets as `Refs #N`; never put a closing keyword
+  (`close`, `fix`, `resolve` or their variants) before an issue number in a
+  commit message or pull request description.
 - Bugs follow [fix-bug](skills/fix-bug/SKILL.md), features follow
   [implement-feature](skills/implement-feature/SKILL.md), and UI work also
   follows [textmoney-ui](skills/textmoney-ui/SKILL.md).

@@ -14,7 +14,7 @@ def test_source_version_matches_build_and_about() -> None:
     assert version.release_identity() == tasks.release_identity()
     release, build = tasks.release_identity()
     view = FinanceView()
-    about = view.settings_screen.controls[4]
+    about = view.settings_screen.controls[5]
     assert isinstance(about, ft.Container)
     assert isinstance(about.content, ft.Column)
     assert any(

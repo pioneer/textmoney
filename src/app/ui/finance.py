@@ -383,9 +383,6 @@ class FinanceView(ft.Row):
         self.legacy_fee_preferences = FeePreferences()
         self.legacy_defaults_invalid = False
         self.shared_notice = ft.Text("", visible=False, color=ft.Colors.ERROR, selectable=True)
-        self.shared_summary = summary_panel(480)
-        self.shared_summary.visible = False
-        self.shared_draft_note = ft.Text(size=12, visible=False)
         self.shared_legacy_notice = ft.Text(size=12, visible=False)
         self.shared_review = ft.TextButton(on_click=self._review_shared_defaults)
         self.fee_preferences = FeePreferences()
@@ -1528,6 +1525,16 @@ class FinanceView(ft.Row):
         if self.current_screen != "settings":
             self.ai_panel.clear_draft()
         self.ai_panel.render()
+        about_section = settings_section(
+            ft.Column(
+                [
+                    ft.Text(self.tr("about"), size=18),
+                    ft.Text(self.tr("about_body")),
+                    ft.Text(f"{self.tr('app_version')}: {version} ({build})"),
+                ],
+                spacing=12,
+            ),
+        )
         self.settings_screen.controls = [
             settings_section(
                 ft.Column(
@@ -1565,11 +1572,19 @@ class FinanceView(ft.Row):
                         settings_field(ft.Row([self.theme_choice])),
                         ft.Text(self.tr("motion"), size=18),
                         settings_field(ft.Row([self.motion_field])),
-                        self.home_budgets_toggle,
                         ft.Text(self.tr("timezone"), size=18),
                         ft.Text(self.tr("timezone_help")),
                         settings_field(ft.Row([self.timezone_choice])),
                         action_toolbar(self.timezone_save),
+                    ],
+                    spacing=12,
+                ),
+            ),
+            settings_section(
+                ft.Column(
+                    [
+                        ft.Text(self.tr("home_section"), size=18),
+                        self.home_budgets_toggle,
                     ],
                     spacing=12,
                 ),
@@ -1588,9 +1603,6 @@ class FinanceView(ft.Row):
                 ft.Column(
                     [
                         ft.Text(self.tr("journal_defaults"), size=18),
-                        ft.Text(self.tr("shared_settings_help"), size=12),
-                        self.shared_summary,
-                        self.shared_draft_note,
                         self.shared_legacy_notice,
                         self.shared_review,
                         settings_field(ft.Row([self.default_account])),
@@ -1607,16 +1619,7 @@ class FinanceView(ft.Row):
                     spacing=12,
                 ),
             ),
-            settings_section(
-                ft.Column(
-                    [
-                        ft.Text(self.tr("about"), size=18),
-                        ft.Text(self.tr("about_body")),
-                        ft.Text(f"{self.tr('app_version')}: {version} ({build})"),
-                    ],
-                    spacing=12,
-                ),
-            ),
+            about_section,
             self.ai_section,
             self.advanced_section,
             ft.Row([self.diagnostics_toggle]),
@@ -1642,7 +1645,9 @@ class FinanceView(ft.Row):
                     ),
                     self.notification_retry,
                 ]
-            self.settings_screen.controls.insert(4, self.notification_section)
+            self.settings_screen.controls.insert(
+                self.settings_screen.controls.index(about_section), self.notification_section
+            )
         self.backup_cleanup.label = self.tr("backups_automatic")
         self.backup_cleanup.value = self.auto_backup_cleanup
         self.home_budgets_label.value = self.tr("home_budgets_show")
@@ -3083,9 +3088,6 @@ class FinanceView(ft.Row):
                 "account", ()
             ) or self.default_fee_heads != store.heads.get("commission", ())
         content = self._shared_summary_content()
-        self.shared_summary.content = content
-        self.shared_summary.visible = self.shared_draft_note.visible = content is not None
-        self.shared_draft_note.value = self.tr("shared_settings_draft_note")
         self.shared_legacy_notice.value = self.tr("shared_settings_legacy_invalid")
         self.shared_legacy_notice.visible = bool(
             content is not None

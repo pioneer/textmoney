@@ -664,13 +664,14 @@ def test_settings_keep_group_frames_and_right_aligned_local_actions(
     view, page = navigation
     page.width = width
     view._navigate("settings")
-    storage, device, codes, journal, about = view.settings_screen.controls[:5]
+    storage, device, home, codes, journal, about = view.settings_screen.controls[:6]
     assert isinstance(storage, ft.Container)
     assert isinstance(device, ft.Container)
+    assert isinstance(home, ft.Container)
     assert isinstance(codes, ft.Container)
     assert isinstance(journal, ft.Container)
     assert isinstance(about, ft.Container)
-    for section in (storage, device, codes, journal, about):
+    for section in (storage, device, home, codes, journal, about):
         assert isinstance(section, ft.Container)
         assert section.padding == 16 and section.border_radius == 12
         assert section.border == ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
@@ -687,8 +688,13 @@ def test_settings_keep_group_frames_and_right_aligned_local_actions(
         assert tile.tile_padding == 16
     assert isinstance(storage.content, ft.Column)
     assert isinstance(device.content, ft.Column)
+    assert isinstance(home.content, ft.Column)
     assert isinstance(codes.content, ft.Column)
     assert isinstance(journal.content, ft.Column)
+    home_heading = home.content.controls[0]
+    assert isinstance(home_heading, ft.Text)
+    assert home_heading.value == view.tr("home_section")
+    assert home.content.controls[1:] == [view.home_budgets_toggle]
     codes_heading = codes.content.controls[0]
     assert isinstance(codes_heading, ft.Text)
     assert codes_heading.value == view.tr("show_codes_section")
@@ -696,6 +702,7 @@ def test_settings_keep_group_frames_and_right_aligned_local_actions(
     journal_heading = journal.content.controls[0]
     assert isinstance(journal_heading, ft.Text)
     assert journal_heading.value == view.tr("journal_defaults")
+    assert view.home_budgets_toggle not in device.content.controls
     assert view.show_codes_toggle not in journal.content.controls
     assert view.show_codes_help not in journal.content.controls
     for root, groups in (
@@ -732,18 +739,23 @@ def test_settings_selectors_share_bounded_field_layout(
     view.language = language
     view._refresh_labels()
     device = view.settings_screen.controls[1]
-    codes = view.settings_screen.controls[2]
-    journal = view.settings_screen.controls[3]
+    home = view.settings_screen.controls[2]
+    codes = view.settings_screen.controls[3]
+    journal = view.settings_screen.controls[4]
     assert isinstance(device, ft.Container) and isinstance(device.content, ft.Column)
+    assert isinstance(home, ft.Container) and isinstance(home.content, ft.Column)
     assert isinstance(codes, ft.Container) and isinstance(codes.content, ft.Column)
     assert isinstance(journal, ft.Container) and isinstance(journal.content, ft.Column)
     device_items = device.content.controls
+    home_items = home.content.controls
     codes_items = codes.content.controls
     journal_items = journal.content.controls
     device_headings = [item.value for item in device_items if isinstance(item, ft.Text)]
+    home_headings = [item.value for item in home_items if isinstance(item, ft.Text)]
     codes_headings = [item.value for item in codes_items if isinstance(item, ft.Text)]
     journal_headings = [item.value for item in journal_items if isinstance(item, ft.Text)]
     assert view.tr("device_settings") in device_headings
+    assert home_headings == [view.tr("home_section")]
     assert view.tr("show_codes_section") in codes_headings
     assert view.tr("journal_defaults") in journal_headings
     fields = [

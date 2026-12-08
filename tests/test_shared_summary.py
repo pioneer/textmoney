@@ -58,6 +58,12 @@ def fee_value(preferences: FeePreferences) -> object:
     return json.loads(preferences.serialize())
 
 
+def summary_lines(view: FinanceView) -> list[str]:
+    content = view._shared_summary_content()
+    assert content is not None
+    return list(lines(content))
+
+
 async def view_of(
     directory: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -79,7 +85,7 @@ def test_summary_names_the_values_and_shows_codes_only_when_enabled(
 ) -> None:
     async def scenario() -> None:
         view, _ = await view_of(tmp_path, monkeypatch, show_codes=show_codes)
-        shown = list(lines(view.shared_summary))
+        shown = summary_lines(view)
         names = ("Everyday card (USD)", "Card charges", "Banking services")
         codes = ("Assets:Bank:Example", "Expenses:Services:Charges", "Expenses:Services")
         for name, code in zip(names, codes, strict=True):
@@ -90,8 +96,7 @@ def test_summary_names_the_values_and_shows_codes_only_when_enabled(
             assert not any(root in line for line in shown for root in CODE_ROOTS)
             # Equal names are told apart by their place in the hierarchy.
             assert "Card charges (Banking services)" in shown
-        assert view.shared_summary.visible and view.shared_draft_note.visible
-        assert view.shared_summary.on_click is None and not view.shared_summary.ink
+        assert view.tr("shared_settings_now") not in lines(view.settings_screen)
 
     asyncio.run(scenario())
 
@@ -104,16 +109,16 @@ def test_toggling_codes_and_renaming_update_the_summary_at_once(
         event = MagicMock()
         event.control.value = True
         await view._show_codes_changed(event)
-        assert "Everyday card (USD) (Assets:Bank:Example)" in lines(view.shared_summary)
+        assert "Everyday card (USD) (Assets:Bank:Example)" in summary_lines(view)
         event.control.value = False
         await view._show_codes_changed(event)
-        assert "Everyday card (USD)" in lines(view.shared_summary)
+        assert "Everyday card (USD)" in summary_lines(view)
         journal = tmp_path / FILENAME
         journal.write_text(journal.read_text().replace("Everyday card", "Daily card"))
         assert view.journal
         await view.journal.load()
         view._refresh()
-        assert "Daily card (USD)" in lines(view.shared_summary)
+        assert "Daily card (USD)" in summary_lines(view)
 
     asyncio.run(scenario())
 
@@ -125,9 +130,9 @@ def test_summary_reports_nothing_published_and_no_default_account(
         (tmp_path / FILENAME).write_text(SOURCE)
         view, _ = await view_at(tmp_path, monkeypatch)
         unpublished = view.tr("shared_settings_unpublished")
-        assert list(lines(view.shared_summary)).count(unpublished) == 2
+        assert summary_lines(view).count(unpublished) == 2
         await view._save_default_account(MagicMock())
-        shown = list(lines(view.shared_summary))
+        shown = summary_lines(view)
         assert view.tr("default_account_none") in shown and shown.count(unpublished) == 1
 
     asyncio.run(scenario())
@@ -145,7 +150,7 @@ def test_missing_and_inactive_references_are_reported(
             fees=FeePreferences(("Expenses:Old", "Expenses:Lost"), "Expenses:Lost:Fee"),
             show_codes=show_codes,
         )
-        shown = list(lines(view.shared_summary))
+        shown = summary_lines(view)
         for name, code in (
             ("Savings", "Assets:Gone:Savings"),
             ("Fee", "Expenses:Lost:Fee"),
@@ -166,7 +171,7 @@ def test_undeclared_built_in_fee_category_is_not_reported_missing(
         view, _ = await view_of(
             tmp_path, monkeypatch, fees=FeePreferences((branch,), "Expenses:Bank-Fees")
         )
-        shown = list(lines(view.shared_summary))
+        shown = summary_lines(view)
         assert view.tr("transfer_bank_fees") in shown
         if branch == "Expenses":
             assert view.tr("fee_categories_all") in shown
@@ -192,7 +197,7 @@ def test_conflicting_values_stay_distinct_in_summary_and_review(
         publish(tmp_path, "show_codes", show_codes)
         view, page = await view_at(tmp_path, monkeypatch)
         assert view.shared_review.visible
-        shown = list(lines(view.shared_summary))
+        shown = summary_lines(view)
         suffixes = (
             ("Assets:North:Wallet", "Assets:South:Wallet") if show_codes else ("North", "South")
         )
@@ -214,14 +219,14 @@ def test_conflicting_values_stay_distinct_in_summary_and_review(
     asyncio.run(scenario())
 
 
-def test_summary_is_hidden_without_a_loaded_journal(
+def test_summary_is_unavailable_without_a_loaded_journal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def scenario() -> None:
         view, _ = await view_of(tmp_path, monkeypatch)
         view.journal = None
         view._refresh()
-        assert not view.shared_summary.visible and not view.shared_draft_note.visible
+        assert view._shared_summary_content() is None
 
     asyncio.run(scenario())
 
@@ -234,9 +239,10 @@ def test_summary_values_wrap_in_every_language(
         view, _ = await view_of(tmp_path, monkeypatch)
         view.language = language
         view._refresh()
-        assert translate(language, "shared_settings_now") in lines(view.shared_summary)
-        assert view.shared_draft_note.value == translate(language, "shared_settings_draft_note")
-        stack: list[ft.Control] = [view.shared_summary]
+        content = view._shared_summary_content()
+        assert content is not None
+        assert translate(language, "shared_settings_now") in lines(content)
+        stack: list[ft.Control] = [content]
         while stack:
             control = stack.pop()
             if isinstance(control, ft.Text):

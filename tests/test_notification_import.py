@@ -100,7 +100,7 @@ def test_experimental_notification_import_is_an_opt_in(
         await view._initialize_notifications()
         native.call.assert_not_awaited()
         assert view.notification_section in view.settings_screen.controls
-        assert view.notification_heading.value == "Імпорт зі сповіщень (експериментальний)"
+        assert view.notification_heading.value == "Імпорт зі сповіщень (експериментально)"
         assert not view.notification_toggle.value and not view.notification_details.visible
         assert not view.ai_panel.model_rows[Capability.NOTIFICATION_RULE].visible
 

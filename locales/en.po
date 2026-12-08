@@ -696,7 +696,7 @@ msgid "ui.daily_report_close"
 msgstr "Close"
 
 msgid "ui.default_account"
-msgstr "Default transaction account"
+msgstr "Default account"
 
 msgid "ui.default_account_none"
 msgstr "No default account"
@@ -1184,17 +1184,14 @@ msgstr "Choose branches for commission selectors; their subcategories are includ
 msgid "ui.device_settings"
 msgstr "Device settings"
 
-msgid "ui.journal_defaults"
-msgstr "Journal-shared defaults"
+msgid "ui.home_section"
+msgstr "Home"
 
-msgid "ui.shared_settings_help"
-msgstr "These defaults belong to this journal folder. Synchronize the complete textmoney-settings/ directory. Existing device choices are drafts only: Save explicitly publishes each setting. No defaults are published on startup. Finish editing and let synchronization complete before using another device."
+msgid "ui.journal_defaults"
+msgstr "Defaults"
 
 msgid "ui.shared_settings_now"
 msgstr "Shared now"
-
-msgid "ui.shared_settings_draft_note"
-msgstr "The account and fee choices below are published only when you Save."
 
 msgid "ui.shared_settings_conflict_choices"
 msgstr "Conflicting choices"
@@ -1215,10 +1212,10 @@ msgid "ui.shared_settings_stale"
 msgstr "Shared defaults changed after this draft was opened. Draft retained. Review the latest settings before saving."
 
 msgid "ui.shared_settings_review"
-msgstr "Review shared defaults"
+msgstr "Review defaults"
 
 msgid "ui.shared_settings_review_help"
-msgstr "These are the latest shared choices. Continuing keeps your Settings draft and acknowledges these versions for your next Save. It does not publish anything or change an open transaction. Review account/category availability before saving."
+msgstr "These are the latest default choices. Continuing keeps your Settings draft and acknowledges these versions for your next Save. It does not publish anything or change an open transaction. Review account/category availability before saving."
 
 msgid "ui.shared_settings_keep_draft"
 msgstr "Keep draft for next Save"
@@ -3024,7 +3021,7 @@ msgid "ui.notification_settings_title"
 msgstr "Notification imports (experimental)"
 
 msgid "ui.notification_experimental_enable"
-msgstr "Enable notification imports (experimental)"
+msgstr "Enable notification imports"
 
 msgid "ui.notification_experimental_error"
 msgstr "Could not access the notification import setting. Try again."

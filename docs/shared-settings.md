@@ -40,18 +40,18 @@ journal and settings arriving in either order.
 
 ## Current values in Settings
 
-Settings shows the published account, default fee category and the branches
-offered in fee lists in a tinted, read-only panel headed **Shared now**; the
-selectors below it hold the draft for the next Save. Values appear by display
-name under the [code rules](#showing-codes). Equal names get their parent names,
-missing or inactive references are marked unavailable, and a conflict lists
-every candidate. **Review shared defaults** shows the same panel.
+Settings shows the published account and default fee category in their selectors,
+and the fee branches offered in fee lists in the fee settings control. Values
+appear by display name under the [code rules](#showing-codes). Equal names get
+their parent names, missing or inactive references are marked unavailable, and a
+conflict lists every candidate. **Review defaults** opens the same values in a
+read-only panel when the stored defaults are stale or conflicting.
 
 ## Showing codes
 
 Account and category codes (for example `Expenses:Food`) are hidden by default;
 the app shows display names. **Show account and category codes**, in its own
-**Account and category codes** section directly before **Journal-shared defaults**
+**Account and category codes** section directly before **Defaults**
 in Settings, publishes one boolean to the shared `show_codes` group in
 `textmoney-settings/`, so the choice follows the journal folder to other devices.
 It is saved when toggled, with the same stale-save, conflict and
@@ -85,7 +85,7 @@ candidate values. Choose the desired account, or commission branches/default,
 then Save to resolve the known heads. No financial journal merge occurs.
 
 Saving rereads the group's heads. If a draft is stale, Save refuses it and retains
-input. **Review shared defaults** shows the latest choices. Continuing explicitly
+input. **Review defaults** shows the latest choices. Continuing explicitly
 acknowledges those versions while retaining the Settings draft for a later Save;
 it does not publish or modify an open transaction. Cancel changes nothing.
 Changes arriving during review invalidate that acknowledgement.

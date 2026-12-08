@@ -2,11 +2,13 @@
 
 import logging
 import sqlite3
+import time
 from collections.abc import Callable
 
 import flet as ft
 
 from app.domain.notification_duplicates import DuplicateMatch
+from app.infrastructure.notification_import import dismiss_notification
 from app.infrastructure.notification_store import (
     NotificationStore,
     NotificationStoreError,
@@ -32,6 +34,7 @@ class NotificationDuplicateSheet:
         language: Callable[[], str] = lambda: "en",
         on_review: Callable[[QueueItem], None],
         on_changed: Callable[[], None],
+        now: Callable[[], int] = lambda: int(time.time()),
     ) -> None:
         self.page = page
         self.tr = translate
@@ -42,6 +45,7 @@ class NotificationDuplicateSheet:
         self.language = language
         self.on_review = on_review
         self.on_changed = on_changed
+        self.now = now
         self.status = ft.Text(color=ft.Colors.ERROR, selectable=True)
         self.sheet = ft.BottomSheet(
             content=ft.Container(
@@ -136,7 +140,7 @@ class NotificationDuplicateSheet:
 
     async def _mark_entered(self, event: ft.Event) -> None:
         try:
-            self.store.skip(self.item.id, snapshot=self.item.review_snapshot)
+            dismiss_notification(self.store, self.item, "entered", now=self.now())
         except NotificationStoreError:
             logger.warning("Duplicate notification acknowledgement was refused")
             self.status.value = self.tr("notification_duplicate_failed")

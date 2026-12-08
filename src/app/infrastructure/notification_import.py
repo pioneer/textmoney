@@ -2,6 +2,8 @@
 
 import hashlib
 import json
+import logging
+import time
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import asdict, dataclass, replace
 from datetime import date
@@ -18,7 +20,9 @@ from app.domain.storage import ConflictError
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.notification_store import (
     SAMPLE_AGE,
+    Dismissal,
     Evaluation,
+    ImportedTransaction,
     IncomingNotification,
     IntakeResult,
     NotificationJournalMismatch,
@@ -29,6 +33,8 @@ from app.infrastructure.notification_store import (
 )
 from app.infrastructure.notifications_android import AndroidNotifications
 from app.journal import Journal
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -353,6 +359,30 @@ def matching_rule_id(store: NotificationStore, item: QueueItem) -> str | None:
     return next(entry.id for entry in entries if entry.rule is match.rule)
 
 
+def deciding_rule_id(store: NotificationStore, item: QueueItem) -> str | None:
+    """The rule that sorted a notification, while the current rules still agree."""
+    if item.rule_name is None:
+        return None
+    entries = store.rules(item.app_id)
+    match = first_match(tuple(entry.rule for entry in entries), item.app_id, item.title, item.body)
+    if match is None or match.rule.name != item.rule_name:
+        return None
+    return next(entry.id for entry in entries if entry.rule is match.rule)
+
+
+def dismiss_notification(
+    store: NotificationStore, item: QueueItem, decision: Dismissal, *, now: int
+) -> None:
+    """Close a notification without a journal write, recording how."""
+    store.skip(
+        item.id,
+        snapshot=item.review_snapshot,
+        decision=decision,
+        now=now,
+        rule_id=deciding_rule_id(store, item),
+    )
+
+
 def _recent_changes(
     store: NotificationStore, *, now: int
 ) -> Iterator[tuple[QueueItem, RecentOutcomeChange]]:
@@ -413,11 +443,14 @@ async def save_reviewed_notification(
     save: Callable[[], Awaitable[str | None]],
     *,
     snapshot: str,
+    now: Callable[[], int] = lambda: int(time.time()),
 ) -> str | None:
     """Reserve one candidate and resolve it only after the journal save succeeds."""
     if not journal.ready or not journal.storage.loaded or journal.storage.draft != journal.source:
         raise LedgerError("Reload a valid journal first. Unsaved form input is retained.")
     identity = journal_identity(journal)
+    item = next((entry for entry in store.items(("pending",)) if entry.id == item_id), None)
+    rule_id = None if item is None else deciding_rule_id(store, item)
     store.begin_import(item_id, journal_id=identity, snapshot=snapshot)
     original = journal.source
     try:
@@ -431,8 +464,28 @@ async def save_reviewed_notification(
         ):
             store.finish_import(item_id, saved=False)
         raise
-    store.finish_import(item_id, saved=True)
+    store.finish_import(
+        item_id,
+        saved=True,
+        now=now(),
+        rule_id=rule_id,
+        transaction=_imported_transaction(journal, original),
+    )
     return backup
+
+
+def _imported_transaction(journal: Journal, original: str) -> ImportedTransaction | None:
+    """What the verified save appended. Without it the import cannot be undone."""
+    try:
+        appended = journal.appended_transaction(original)
+    except Exception:
+        # The journal is already written; failing here would only strand the record.
+        logger.exception("An imported transaction could not be fingerprinted")
+        return None
+    if appended is None:
+        logger.warning("An imported transaction could not be identified")
+        return None
+    return ImportedTransaction(appended[0], appended[1].isoformat())
 
 
 async def resolve_reviewed_import(
@@ -463,11 +516,15 @@ async def resolve_reviewed_import(
     ):
         raise NotificationStoreError("Journal changed; review it again.")
     store.finish_import(
-        item.id, saved=saved, journal_id=item.journal_id, snapshot=item.review_snapshot
+        item.id,
+        saved=saved,
+        journal_id=item.journal_id,
+        snapshot=item.review_snapshot,
+        now=int(time.time()),
     )
 
 
-def _evaluator(
+def rules_evaluator(
     store: NotificationStore,
     ledger: Ledger | None,
     *,
@@ -507,7 +564,7 @@ def recover_old_notification(
         item,
         now=now,
         confirm_possible_duplicate=True,
-        evaluate=_evaluator(store, ledger, today=today, journal_id=journal_id),
+        evaluate=rules_evaluator(store, ledger, today=today, journal_id=journal_id),
     )
 
 
@@ -534,7 +591,7 @@ async def check_notifications(
     reading = await bridge.read(selected)
     notifications = reading.notifications
     before_intake()
-    evaluate = _evaluator(store, ledger, today=today, journal_id=journal_id)
+    evaluate = rules_evaluator(store, ledger, today=today, journal_id=journal_id)
     results: list[IntakeResult] = [
         store.intake(item, now=now, source="manual", evaluate=evaluate) for item in notifications
     ]
@@ -560,5 +617,5 @@ def capture_background_notification(
 ) -> IntakeResult:
     """Evaluate one eligible listener event without opening or writing a journal."""
 
-    evaluate = _evaluator(store, None, today=today, journal_id=None)
+    evaluate = rules_evaluator(store, None, today=today, journal_id=None)
     return store.intake(item, now=now, source="background", evaluate=evaluate)

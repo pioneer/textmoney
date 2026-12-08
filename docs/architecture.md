@@ -496,13 +496,37 @@ navigation badge counts only the first two. An item moves to **Processed** after
 a verified import, or when the user accepts or skips it or confirms it is already
 entered. A suggestion left unreviewed for 30 days also expires into Processed,
 and deleting captured data moves pending suggestions there. Processed rows are
-read-only records grouped by the day the notification was posted. Otherwise,
+grouped by the day the notification was posted, and a tap offers undo and delete
+(see below). Otherwise,
 unmatched, ignored and possible-duplicate notifications stay unprocessed so rules
 or a manual review can still use them. Pruning removes their text after seven
 days, or beyond the 200 newest samples, and their record after 90 days. A sample
 left without text, including by deselecting its app or deleting captured data,
 moves to Processed. A notification that arrives with neither a title nor a body,
 such as the summary Android adds over bundled notifications, is not recorded.
+
+Each decision records how and when it was made and the deciding rule. A reviewed
+import also records a fingerprint of the transaction it appended: every token of
+the directive except layout, so reformatting keeps it and any edit, including a
+comment inside it, changes it. Nothing is added to the journal. A save that did
+not append exactly one transaction, and an uncertain save resolved by hand, record
+no fingerprint and cannot be undone.
+
+**Delete entry** hides a processed record behind the five-second **Undo**. The
+record stays under the usual retention and replay cutoff, so the notification is
+not offered again, and the journal is not changed.
+
+**Undo** and **Undo import** retain no extra notification text. They read that one
+notification from Android again, matched by app, key and post time or a linked
+re-post, and sort it with the current rules. **Undo import** also requires the
+journal the import was saved to, ready and without unsaved changes, and exactly
+one transaction with the recorded fingerprint that no other import recorded. The
+removal goes through the ordinary backed-up, conflict-checked write. Every other
+case is refused with its reason and changes nothing
+(`infrastructure/notification_undo.py`). The undo is noted before the journal
+changes; after an interrupted or uncertain write, the transaction still being
+present drops the note and its absence completes the undo, without writing to the
+journal.
 
 Cards are not tappable; every action is a labelled control. A suggestion leads
 with its signed amount, lists any fields still to complete inline and offers

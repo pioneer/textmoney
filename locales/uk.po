@@ -4048,3 +4048,195 @@ msgstr "Це збереження розпочато в журналі в {targe
 #. Stable TextMoney key: ui.notification_journal_mismatch; do not translate this identifier.
 msgid "ui.notification_journal_mismatch"
 msgstr "Це сповіщення належить до іншого журналу. Відкрийте його у списку сповіщень, щоб побачити, до якого."
+
+#. Stable TextMoney key: ui.notification_inbox_status_accepted; do not translate this identifier.
+msgid "ui.notification_inbox_status_accepted"
+msgstr "Прийнято"
+
+#. Stable TextMoney key: ui.notification_inbox_status_entered; do not translate this identifier.
+msgid "ui.notification_inbox_status_entered"
+msgstr "Уже внесено"
+
+#. Stable TextMoney key: ui.notification_processed_undo; do not translate this identifier.
+msgid "ui.notification_processed_undo"
+msgstr "Скасувати"
+
+#. Stable TextMoney key: ui.notification_processed_undo_import; do not translate this identifier.
+msgid "ui.notification_processed_undo_import"
+msgstr "Скасувати імпорт"
+
+#. Stable TextMoney key: ui.notification_processed_finish_undo; do not translate this identifier.
+msgid "ui.notification_processed_finish_undo"
+msgstr "Завершити скасування"
+
+#. Stable TextMoney key: ui.notification_processed_delete; do not translate this identifier.
+msgid "ui.notification_processed_delete"
+msgstr "Видалити запис"
+
+#. Stable TextMoney key: ui.notification_processed_unrecorded; do not translate this identifier.
+msgid "ui.notification_processed_unrecorded"
+msgstr "TextMoney не зберіг відомостей про операцію цього імпорту"
+
+#. Stable TextMoney key: ui.notification_processed_changed; do not translate this identifier.
+msgid "ui.notification_processed_changed"
+msgstr "Операцію змінено або видалено"
+
+#. Stable TextMoney key: ui.notification_processed_unfinished; do not translate this identifier.
+msgid "ui.notification_processed_unfinished"
+msgstr "Скасування не завершено"
+
+#. Stable TextMoney key: ui.notification_delete_title; do not translate this identifier.
+msgid "ui.notification_delete_title"
+msgstr "Видалити запис?"
+
+#. Stable TextMoney key: ui.notification_delete_body; do not translate this identifier.
+msgid "ui.notification_delete_body"
+msgstr "Це сповіщення більше не пропонуватиметься. Журнал не зміниться."
+
+#. Stable TextMoney key: ui.notification_delete_import_body; do not translate this identifier.
+msgid "ui.notification_delete_import_body"
+msgstr "Після цього імпорт уже не можна буде скасувати."
+
+#. Stable TextMoney key: ui.notification_delete_done; do not translate this identifier.
+msgid "ui.notification_delete_done"
+msgstr "Запис видалено."
+
+#. Stable TextMoney key: ui.notification_undo_title; do not translate this identifier.
+msgid "ui.notification_undo_title"
+msgstr "Скасувати рішення?"
+
+#. Stable TextMoney key: ui.notification_undo_body; do not translate this identifier.
+msgid "ui.notification_undo_body"
+msgstr "Повернути це сповіщення в «Необроблені»? Поточні правила розподілять його знову."
+
+#. Stable TextMoney key: ui.notification_undo_import_title; do not translate this identifier.
+msgid "ui.notification_undo_import_title"
+msgstr "Скасувати імпорт?"
+
+#. Stable TextMoney key: ui.notification_undo_import_body; do not translate this identifier.
+msgid "ui.notification_undo_import_body"
+msgstr "Видаляє цю операцію з «{name}» і повертає сповіщення в «Необроблені»."
+
+#. Stable TextMoney key: ui.notification_undo_import_body_unnamed; do not translate this identifier.
+msgid "ui.notification_undo_import_body_unnamed"
+msgstr "Видаляє цю операцію з журналу й повертає сповіщення в «Необроблені»."
+
+#. Stable TextMoney key: ui.notification_undo_import_note; do not translate this identifier.
+msgid "ui.notification_undo_import_note"
+msgstr "Поточні правила розподілять його знову. Перед зміною створюється резервна копія."
+
+#. Stable TextMoney key: ui.notification_undo_confirm; do not translate this identifier.
+msgid "ui.notification_undo_confirm"
+msgstr "Скасувати"
+
+#. Stable TextMoney key: ui.notification_undo_returned; do not translate this identifier.
+msgid "ui.notification_undo_returned"
+msgstr "Повернуто в «Необроблені»."
+
+#. Stable TextMoney key: ui.notification_undo_returned_import; do not translate this identifier.
+msgid "ui.notification_undo_returned_import"
+msgstr "Операцію видалено. Сповіщення — в «Необроблених»."
+
+#. Stable TextMoney key: ui.notification_undo_show; do not translate this identifier.
+msgid "ui.notification_undo_show"
+msgstr "Показати"
+
+#. Stable TextMoney key: ui.notification_undo_refused_title; do not translate this identifier.
+msgid "ui.notification_undo_refused_title"
+msgstr "Неможливо скасувати"
+
+#. Stable TextMoney key: ui.notification_undo_refused_import_title; do not translate this identifier.
+msgid "ui.notification_undo_refused_import_title"
+msgstr "Неможливо скасувати цей імпорт"
+
+#. Stable TextMoney key: ui.notification_undo_nothing_changed; do not translate this identifier.
+msgid "ui.notification_undo_nothing_changed"
+msgstr "Нічого не змінено."
+
+#. Stable TextMoney key: ui.notification_undo_by_hand; do not translate this identifier.
+msgid "ui.notification_undo_by_hand"
+msgstr "Щоб скасувати вручну, видаліть операцію в «Операціях», а потім видаліть цей запис."
+
+#. Stable TextMoney key: ui.notification_undo_open_operations; do not translate this identifier.
+msgid "ui.notification_undo_open_operations"
+msgstr "Відкрити операції"
+
+#. Stable TextMoney key: ui.notification_undo_ok; do not translate this identifier.
+msgid "ui.notification_undo_ok"
+msgstr "Гаразд"
+
+#. Stable TextMoney key: ui.notification_undo_refused_unselected; do not translate this identifier.
+msgid "ui.notification_undo_refused_unselected"
+msgstr "Перевірку сповіщень вимкнено або цей застосунок не вибрано."
+
+#. Stable TextMoney key: ui.notification_undo_refused_access; do not translate this identifier.
+msgid "ui.notification_undo_refused_access"
+msgstr "Зараз не вдається прочитати сповіщення Android. Перевірте доступ до сповіщень."
+
+#. Stable TextMoney key: ui.notification_undo_refused_gone; do not translate this identifier.
+msgid "ui.notification_undo_refused_gone"
+msgstr "Сповіщення вже не показується в Android, тому його текст не можна прочитати знову."
+
+#. Stable TextMoney key: ui.notification_undo_refused_capacity; do not translate this identifier.
+msgid "ui.notification_undo_refused_capacity"
+msgstr "Список «Необроблені» заповнений. Спочатку обробіть кілька сповіщень."
+
+#. Stable TextMoney key: ui.notification_undo_refused_changed; do not translate this identifier.
+msgid "ui.notification_undo_refused_changed"
+msgstr "Тим часом цей запис змінився. Спробуйте ще раз зі списку."
+
+#. Stable TextMoney key: ui.notification_undo_refused_clock; do not translate this identifier.
+msgid "ui.notification_undo_refused_clock"
+msgstr "Годинник пристрою перевели назад. Перевірте дату й час."
+
+#. Stable TextMoney key: ui.notification_undo_refused_legacy; do not translate this identifier.
+msgid "ui.notification_undo_refused_legacy"
+msgstr "TextMoney не зберіг, яку операцію створив цей імпорт."
+
+#. Stable TextMoney key: ui.notification_undo_refused_journal; do not translate this identifier.
+msgid "ui.notification_undo_refused_journal"
+msgstr "Журнал не готовий. Відкрийте його, завершіть незбережені зміни чи відновлення й спробуйте ще раз."
+
+#. Stable TextMoney key: ui.notification_undo_refused_other_journal; do not translate this identifier.
+msgid "ui.notification_undo_refused_other_journal"
+msgstr "Це імпортовано в інший журнал. Спочатку відкрийте ту папку даних."
+
+#. Stable TextMoney key: ui.notification_undo_refused_missing; do not translate this identifier.
+msgid "ui.notification_undo_refused_missing"
+msgstr "Після імпорту операцію змінили або видалили, тому TextMoney не може бути певним, що саме видаляти."
+
+#. Stable TextMoney key: ui.notification_undo_refused_ambiguous; do not translate this identifier.
+msgid "ui.notification_undo_refused_ambiguous"
+msgstr "Імпортовано однакові операції, тому TextMoney не може визначити, яка з них належить цьому сповіщенню."
+
+#. Stable TextMoney key: ui.notification_undo_refused_conflict; do not translate this identifier.
+msgid "ui.notification_undo_refused_conflict"
+msgstr "Тим часом журнал змінився. Спробуйте ще раз."
+
+#. Stable TextMoney key: ui.notification_undo_refused_unfinished; do not translate this identifier.
+msgid "ui.notification_undo_refused_unfinished"
+msgstr "Попереднє скасування цього запису ще не завершено."
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_title; do not translate this identifier.
+msgid "ui.notification_undo_incomplete_title"
+msgstr "Скасування не завершено"
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_unknown; do not translate this identifier.
+msgid "ui.notification_undo_incomplete_unknown"
+msgstr "Не вдалося безпечно оновити журнал. Перезавантажте його — тоді TextMoney перевірить, чи видалено операцію."
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_removed; do not translate this identifier.
+msgid "ui.notification_undo_incomplete_removed"
+msgstr "Операцію видалено, але сповіщення не вдалося повернути. TextMoney спробує ще раз."
+
+#. Stable TextMoney key: ui.notification_undo_settled_kept; do not translate this identifier.
+msgid "ui.notification_undo_settled_kept"
+msgstr "Операція досі в журналі, тому імпорт не скасовано."
+
+#. Stable TextMoney key: ui.notification_undo_settled_closed; do not translate this identifier.
+msgid "ui.notification_undo_settled_closed"
+msgstr "Операцію видалено. Її сповіщення вже не показується в Android."
+
+#. Stable TextMoney key: ui.notification_undo_unsettled; do not translate this identifier.
+msgid "ui.notification_undo_unsettled"
+msgstr "Відкрийте журнал, у який це імпортовано, перевірте доступ до сповіщень і чи вибрано застосунок, та спробуйте ще раз."

@@ -4033,3 +4033,195 @@ msgstr "This save was started in the journal in {target}. Choose that folder to 
 #. Stable TextMoney key: ui.notification_journal_mismatch; do not translate this identifier.
 msgid "ui.notification_journal_mismatch"
 msgstr "This notification belongs to another journal. Open it in the inbox to see which one."
+
+#. Stable TextMoney key: ui.notification_inbox_status_accepted; do not translate this identifier.
+msgid "ui.notification_inbox_status_accepted"
+msgstr "Accepted"
+
+#. Stable TextMoney key: ui.notification_inbox_status_entered; do not translate this identifier.
+msgid "ui.notification_inbox_status_entered"
+msgstr "Already entered"
+
+#. Stable TextMoney key: ui.notification_processed_undo; do not translate this identifier.
+msgid "ui.notification_processed_undo"
+msgstr "Undo"
+
+#. Stable TextMoney key: ui.notification_processed_undo_import; do not translate this identifier.
+msgid "ui.notification_processed_undo_import"
+msgstr "Undo import"
+
+#. Stable TextMoney key: ui.notification_processed_finish_undo; do not translate this identifier.
+msgid "ui.notification_processed_finish_undo"
+msgstr "Finish undo"
+
+#. Stable TextMoney key: ui.notification_processed_delete; do not translate this identifier.
+msgid "ui.notification_processed_delete"
+msgstr "Delete entry"
+
+#. Stable TextMoney key: ui.notification_processed_unrecorded; do not translate this identifier.
+msgid "ui.notification_processed_unrecorded"
+msgstr "TextMoney didn't record this import's transaction"
+
+#. Stable TextMoney key: ui.notification_processed_changed; do not translate this identifier.
+msgid "ui.notification_processed_changed"
+msgstr "Transaction changed or removed"
+
+#. Stable TextMoney key: ui.notification_processed_unfinished; do not translate this identifier.
+msgid "ui.notification_processed_unfinished"
+msgstr "Undo not finished"
+
+#. Stable TextMoney key: ui.notification_delete_title; do not translate this identifier.
+msgid "ui.notification_delete_title"
+msgstr "Delete entry?"
+
+#. Stable TextMoney key: ui.notification_delete_body; do not translate this identifier.
+msgid "ui.notification_delete_body"
+msgstr "The notification won't be offered again. Your journal isn't changed."
+
+#. Stable TextMoney key: ui.notification_delete_import_body; do not translate this identifier.
+msgid "ui.notification_delete_import_body"
+msgstr "The import can then no longer be undone."
+
+#. Stable TextMoney key: ui.notification_delete_done; do not translate this identifier.
+msgid "ui.notification_delete_done"
+msgstr "Entry deleted."
+
+#. Stable TextMoney key: ui.notification_undo_title; do not translate this identifier.
+msgid "ui.notification_undo_title"
+msgstr "Undo?"
+
+#. Stable TextMoney key: ui.notification_undo_body; do not translate this identifier.
+msgid "ui.notification_undo_body"
+msgstr "Return this notification to Not processed? The current rules sort it again."
+
+#. Stable TextMoney key: ui.notification_undo_import_title; do not translate this identifier.
+msgid "ui.notification_undo_import_title"
+msgstr "Undo import?"
+
+#. Stable TextMoney key: ui.notification_undo_import_body; do not translate this identifier.
+msgid "ui.notification_undo_import_body"
+msgstr "Removes this transaction from \"{name}\" and returns the notification to Not processed."
+
+#. Stable TextMoney key: ui.notification_undo_import_body_unnamed; do not translate this identifier.
+msgid "ui.notification_undo_import_body_unnamed"
+msgstr "Removes this transaction from the journal and returns the notification to Not processed."
+
+#. Stable TextMoney key: ui.notification_undo_import_note; do not translate this identifier.
+msgid "ui.notification_undo_import_note"
+msgstr "The current rules sort it again. A backup is made before the change."
+
+#. Stable TextMoney key: ui.notification_undo_confirm; do not translate this identifier.
+msgid "ui.notification_undo_confirm"
+msgstr "Undo"
+
+#. Stable TextMoney key: ui.notification_undo_returned; do not translate this identifier.
+msgid "ui.notification_undo_returned"
+msgstr "Returned to Not processed."
+
+#. Stable TextMoney key: ui.notification_undo_returned_import; do not translate this identifier.
+msgid "ui.notification_undo_returned_import"
+msgstr "Transaction removed. The notification is in Not processed."
+
+#. Stable TextMoney key: ui.notification_undo_show; do not translate this identifier.
+msgid "ui.notification_undo_show"
+msgstr "Show"
+
+#. Stable TextMoney key: ui.notification_undo_refused_title; do not translate this identifier.
+msgid "ui.notification_undo_refused_title"
+msgstr "Can't undo"
+
+#. Stable TextMoney key: ui.notification_undo_refused_import_title; do not translate this identifier.
+msgid "ui.notification_undo_refused_import_title"
+msgstr "Can't undo this import"
+
+#. Stable TextMoney key: ui.notification_undo_nothing_changed; do not translate this identifier.
+msgid "ui.notification_undo_nothing_changed"
+msgstr "Nothing was changed."
+
+#. Stable TextMoney key: ui.notification_undo_by_hand; do not translate this identifier.
+msgid "ui.notification_undo_by_hand"
+msgstr "To undo by hand, remove the transaction in Operations, then delete this entry."
+
+#. Stable TextMoney key: ui.notification_undo_open_operations; do not translate this identifier.
+msgid "ui.notification_undo_open_operations"
+msgstr "Open Operations"
+
+#. Stable TextMoney key: ui.notification_undo_ok; do not translate this identifier.
+msgid "ui.notification_undo_ok"
+msgstr "OK"
+
+#. Stable TextMoney key: ui.notification_undo_refused_unselected; do not translate this identifier.
+msgid "ui.notification_undo_refused_unselected"
+msgstr "Notification checking is off, or this app isn't selected."
+
+#. Stable TextMoney key: ui.notification_undo_refused_access; do not translate this identifier.
+msgid "ui.notification_undo_refused_access"
+msgstr "Android notifications can't be read right now. Check notification access."
+
+#. Stable TextMoney key: ui.notification_undo_refused_gone; do not translate this identifier.
+msgid "ui.notification_undo_refused_gone"
+msgstr "The notification is no longer shown in Android, so its text can't be read again."
+
+#. Stable TextMoney key: ui.notification_undo_refused_capacity; do not translate this identifier.
+msgid "ui.notification_undo_refused_capacity"
+msgstr "Not processed is full. Process some notifications first."
+
+#. Stable TextMoney key: ui.notification_undo_refused_changed; do not translate this identifier.
+msgid "ui.notification_undo_refused_changed"
+msgstr "This entry changed in the meantime. Try again from the list."
+
+#. Stable TextMoney key: ui.notification_undo_refused_clock; do not translate this identifier.
+msgid "ui.notification_undo_refused_clock"
+msgstr "The device clock moved backwards. Check the date and time."
+
+#. Stable TextMoney key: ui.notification_undo_refused_legacy; do not translate this identifier.
+msgid "ui.notification_undo_refused_legacy"
+msgstr "TextMoney didn't record which transaction this import created."
+
+#. Stable TextMoney key: ui.notification_undo_refused_journal; do not translate this identifier.
+msgid "ui.notification_undo_refused_journal"
+msgstr "The journal isn't ready. Open it, finish any unsaved changes or recovery, then try again."
+
+#. Stable TextMoney key: ui.notification_undo_refused_other_journal; do not translate this identifier.
+msgid "ui.notification_undo_refused_other_journal"
+msgstr "This was imported into another journal. Open that data folder first."
+
+#. Stable TextMoney key: ui.notification_undo_refused_missing; do not translate this identifier.
+msgid "ui.notification_undo_refused_missing"
+msgstr "The transaction was changed or removed after the import, so TextMoney can't be sure what to remove."
+
+#. Stable TextMoney key: ui.notification_undo_refused_ambiguous; do not translate this identifier.
+msgid "ui.notification_undo_refused_ambiguous"
+msgstr "Identical transactions were imported, so TextMoney can't tell which one belongs to this notification."
+
+#. Stable TextMoney key: ui.notification_undo_refused_conflict; do not translate this identifier.
+msgid "ui.notification_undo_refused_conflict"
+msgstr "The journal changed in the meantime. Try again."
+
+#. Stable TextMoney key: ui.notification_undo_refused_unfinished; do not translate this identifier.
+msgid "ui.notification_undo_refused_unfinished"
+msgstr "An earlier undo of this entry isn't finished yet."
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_title; do not translate this identifier.
+msgid "ui.notification_undo_incomplete_title"
+msgstr "Undo not finished"
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_unknown; do not translate this identifier.
+msgid "ui.notification_undo_incomplete_unknown"
+msgstr "The journal could not be updated safely. Reload it; TextMoney then checks whether the transaction was removed."
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_removed; do not translate this identifier.
+msgid "ui.notification_undo_incomplete_removed"
+msgstr "The transaction was removed, but the notification could not be returned. TextMoney will try again."
+
+#. Stable TextMoney key: ui.notification_undo_settled_kept; do not translate this identifier.
+msgid "ui.notification_undo_settled_kept"
+msgstr "The transaction is still in the journal, so the import was not undone."
+
+#. Stable TextMoney key: ui.notification_undo_settled_closed; do not translate this identifier.
+msgid "ui.notification_undo_settled_closed"
+msgstr "Transaction removed. Its notification is no longer shown in Android."
+
+#. Stable TextMoney key: ui.notification_undo_unsettled; do not translate this identifier.
+msgid "ui.notification_undo_unsettled"
+msgstr "Open the journal this was imported into, check notification access and that the app is selected, then try again."

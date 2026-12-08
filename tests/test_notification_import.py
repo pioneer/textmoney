@@ -388,6 +388,7 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
         view._open_notification_inbox(MagicMock())
         assert page.run_task.call_args_list == [
             mock_call(view._scroll_to_top),
+            mock_call(inbox.processed.settle),
             mock_call(view._refresh_notification_ai),
             mock_call(panel.load_status),
         ]

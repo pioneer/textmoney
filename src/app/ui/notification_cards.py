@@ -1,7 +1,8 @@
 """Notification queue cards and rows: presentation only, with handlers supplied by the inbox."""
 
+import logging
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date
 
 import flet as ft
@@ -17,6 +18,8 @@ from app.ui.notification_journal import journal_line, targets_elsewhere
 from app.ui.notification_rules import describe_draft_errors
 from app.ui.notification_text import compact_notification_text
 from app.ui.operation_summary import EntityIcon, no_entity_icon
+
+logger = logging.getLogger(__name__)
 
 # Notifications no rule turned into a transaction, and those no rule decided at all.
 _SAMPLES = ("ignored", "unmatched", "uncertain")
@@ -83,6 +86,18 @@ class CardHandlers:
     show_duplicates: Callable
     apply_rules: Callable
     split: Callable
+    undo: Callable
+    delete: Callable
+    finish_undo: Callable
+    menu_failed: Callable[[], None]
+
+
+@dataclass(frozen=True)
+class ImportLine:
+    """What the journal says about an imported entry's transaction."""
+
+    text: str
+    found: bool = True
 
 
 @dataclass(frozen=True)
@@ -101,6 +116,8 @@ class CardContext:
     # The attached journal, to tell which notifications target another one.
     journal_id: str | None = None
     journal_label: str | None = None
+    # By item id; absent while the journal cannot tell.
+    imports: dict[int, ImportLine] = field(default_factory=dict)
 
 
 class NotificationCards:
@@ -255,9 +272,9 @@ class NotificationCards:
     def processed_rows(
         self, items: tuple[QueueItem, ...], context: CardContext
     ) -> list[ft.Control]:
-        """Read-only records grouped by the day their notification was posted.
+        """Records grouped by the day their notification was posted.
 
-        Processed content is erased by design, and the store keeps no processing time.
+        Processed content is erased by design. A tap offers what can still be done.
         """
         rows: list[ft.Control] = []
         today = local_moment(self.now()).date()
@@ -290,64 +307,176 @@ class NotificationCards:
         return rows
 
     def _processed_row(self, item: QueueItem, context: CardContext, clock: str) -> ft.Container:
+        # Accepting, skipping and marking as entered are all stored as "skipped".
+        outcomes = {
+            "accepted": ft.Icons.DONE,
+            "entered": ft.Icons.LIBRARY_ADD_CHECK_OUTLINED,
+        }
         icons = {
             "imported": ft.Icons.TASK_ALT,
             "skipped": ft.Icons.REMOVE_DONE,
             "expired": ft.Icons.HOURGLASS_DISABLED,
             "cleared": ft.Icons.DELETE_SWEEP_OUTLINED,
         }
-        status = self.tr(f"notification_inbox_status_{item.status}")
+        decided = item.decision if item.status == "skipped" else None
+        kind = decided if decided in outcomes else item.status
+        status = self.tr(f"notification_inbox_status_{kind}")
         color = ft.Colors.PRIMARY if item.status == "imported" else ft.Colors.ON_SURFACE_VARIANT
         app = context.apps.get(item.app_id)
         source = app.name if app is not None else (item.app_id if context.apps_loaded else "")
         outcome = f"{status} · {item.rule_name}" if item.rule_name else status
-        return ft.Container(
+        lines: list[ft.Control] = [
+            ft.Text(
+                source,
+                size=14,
+                weight=ft.FontWeight.W_500,
+                max_lines=1,
+                overflow=ft.TextOverflow.ELLIPSIS,
+            ),
             ft.Row(
                 [
-                    self._app_icon(app, source),
-                    ft.Column(
-                        [
-                            ft.Text(
-                                source,
-                                size=14,
-                                weight=ft.FontWeight.W_500,
-                                max_lines=1,
-                                overflow=ft.TextOverflow.ELLIPSIS,
-                            ),
-                            ft.Row(
-                                [
-                                    ft.Icon(
-                                        icons[item.status],
-                                        size=16,
-                                        color=color,
-                                        semantics_label=status,
-                                    ),
-                                    ft.Text(
-                                        outcome,
-                                        size=12,
-                                        color=color,
-                                        max_lines=1,
-                                        expand=True,
-                                        overflow=ft.TextOverflow.ELLIPSIS,
-                                    ),
-                                ],
-                                spacing=6,
-                            ),
-                        ],
-                        spacing=2,
-                        tight=True,
-                        expand=True,
+                    ft.Icon(
+                        outcomes.get(kind, icons[item.status]),
+                        size=16,
+                        color=color,
+                        semantics_label=status,
                     ),
-                    ft.Text(clock, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                    ft.Text(outcome, size=12, color=color, expand=True),
                 ],
-                spacing=12,
-                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=6,
             ),
+        ]
+        if item.undoing:
+            lines.append(
+                info_line(
+                    ft.Icons.SYNC_PROBLEM,
+                    self.tr("notification_processed_unfinished"),
+                    color=ft.Colors.ERROR,
+                )
+            )
+        elif (imported := context.imports.get(item.id)) is not None:
+            lines.append(
+                ft.Text(imported.text, size=12)
+                if imported.found
+                else info_line(ft.Icons.LINK_OFF, imported.text)
+            )
+        row = ft.Row(
+            [
+                self._app_icon(app, source),
+                ft.Column(lines, spacing=2, tight=True, expand=True),
+                ft.Text(clock, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+            ],
+            spacing=12,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+        return ft.Container(
+            self._entry_menu(row, source or item.app_id, self._processed_menu(item)),
             data=item,
-            height=64,
-            padding=ft.Padding.symmetric(horizontal=4),
             border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
         )
+
+    def _processed_menu(self, item: QueueItem) -> list[ft.PopupMenuItem]:
+        """What can still be done with this entry."""
+        if item.undoing:
+            return [
+                self._menu_item(
+                    ft.Icons.SYNC,
+                    "notification_processed_finish_undo",
+                    item,
+                    self.handlers.finish_undo,
+                )
+            ]
+        menu: list[ft.PopupMenuItem] = []
+        if item.status == "skipped":
+            menu.append(
+                self._menu_item(
+                    ft.Icons.UNDO, "notification_processed_undo", item, self.handlers.undo
+                )
+            )
+        elif item.status == "imported" and item.transaction_fingerprint is not None:
+            menu.append(
+                self._menu_item(
+                    ft.Icons.UNDO, "notification_processed_undo_import", item, self.handlers.undo
+                )
+            )
+        elif item.status == "imported":
+            # Said in place, so the missing action does not look like a fault.
+            menu.append(
+                ft.PopupMenuItem(
+                    content=ft.Row(
+                        [
+                            ft.Icon(ft.Icons.UNDO),
+                            ft.Column(
+                                [
+                                    ft.Text(self.tr("notification_processed_undo_import")),
+                                    ft.Text(self.tr("notification_processed_unrecorded"), size=12),
+                                ],
+                                spacing=0,
+                                tight=True,
+                                expand=True,
+                            ),
+                        ],
+                        spacing=12,
+                    ),
+                    disabled=True,
+                )
+            )
+        menu.append(
+            self._menu_item(
+                ft.Icons.DELETE_OUTLINE,
+                "notification_processed_delete",
+                item,
+                self.handlers.delete,
+            )
+        )
+        return menu
+
+    def _entry_menu(
+        self, content: ft.Control, name: str, items: list[ft.PopupMenuItem]
+    ) -> ft.ContextMenu:
+        """A tappable entry with ripple inside its bounds, opening its menu where tapped."""
+        tap: ft.TapEvent[ft.Container] | None = None
+
+        def pressed(event: ft.TapEvent[ft.Container]) -> None:
+            nonlocal tap
+            tap = event
+
+        async def opening(event: ft.Event) -> None:
+            nonlocal tap
+            position = tap if isinstance(event.control, ft.Container) else None
+            tap = None
+            try:
+                await menu.open(
+                    local_position=position.local_position if position else None,
+                    global_position=position.global_position if position else None,
+                )
+            except Exception:
+                logger.exception("Processed entry menu could not be opened")
+                self.handlers.menu_failed()
+
+        label = self.tr("item_actions", name=name)
+        menu = ft.ContextMenu(
+            content=ft.MergeSemantics(
+                content=ft.Semantics(
+                    label=label,
+                    button=True,
+                    on_tap=opening,
+                    content=ft.Container(
+                        content,
+                        min_height=64,
+                        padding=ft.Padding.symmetric(horizontal=4, vertical=8),
+                        ink=True,
+                        clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                        on_tap_down=pressed,
+                        on_click=opening,
+                    ),
+                ),
+            ),
+            secondary_trigger=None,
+            tertiary_trigger=None,
+            items=items,
+        )
+        return menu
 
     def _app_icon(self, app: NotificationApp | None, source: str) -> ft.Control:
         if app is not None and app.icon is not None:

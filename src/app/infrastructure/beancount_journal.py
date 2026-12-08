@@ -1,6 +1,8 @@
 """Lossless reading, directive splicing and generation with the phone-tested parser."""
 
+import hashlib
 import io
+import json
 import re
 from collections import Counter, defaultdict
 from collections.abc import Callable
@@ -44,10 +46,63 @@ def append(source: str, addition: str) -> str:
     )
 
 
+# Tokens that only lay a directive out. Reformatting changes these and nothing else.
+_LAYOUT = (models.Whitespace, models.Newline, models.Indent, models.DedentMark, models.Eol)
+
+
+def transaction_fingerprint(entry: models.Transaction) -> str:
+    """A transaction's content, unchanged by whitespace but by any edit to it.
+
+    Comments inside the directive count. The comment block above it, and one
+    that is not indented, belong to the surrounding file and do not.
+    """
+    content: list[str] = []
+    started = False
+    for token in entry.tokens:
+        started = started or isinstance(token, models.Date)
+        if not started or isinstance(token, _LAYOUT) or not token.raw_text.strip():
+            continue
+        if isinstance(token, models.BlockComment):
+            content.extend(
+                line.strip() for line in token.raw_text.splitlines() if line[:1] in (" ", "\t")
+            )
+            continue
+        content.append(token.raw_text.rstrip())
+    encoded = json.dumps(content, ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 class JournalCodec:
     def __init__(self, *, today: Callable[[], date] = date.today) -> None:
         self.parser = Parser()
         self.today = today
+
+    def appended_transaction(self, before: str, after: str) -> tuple[str, date] | None:
+        """Identify the one transaction a save appended, or nothing when unsure."""
+        if not before or after == before or not after.startswith(before):
+            return None
+        addition = self.parser.parse(after[len(before) :], models.File)
+        entries = [
+            entry for entry in addition.raw_directives if isinstance(entry, models.Transaction)
+        ]
+        if len(entries) != 1:
+            return None
+        return transaction_fingerprint(entries[0]), entries[0].date
+
+    def fingerprints(self, source: str) -> dict[str, tuple[str, ...]]:
+        """Source identifiers of an already validated journal's transactions."""
+        found: dict[str, tuple[str, ...]] = {}
+        document = self.parser.parse(source, models.File)
+        entries = (
+            entry for entry in document.raw_directives if isinstance(entry, models.Transaction)
+        )
+        for index, entry in enumerate(entries):
+            fingerprint = transaction_fingerprint(entry)
+            found[fingerprint] = (
+                *found.get(fingerprint, ()),
+                transaction_identity(entry, index),
+            )
+        return found
 
     def parse(self, text: str) -> Ledger:
         try:

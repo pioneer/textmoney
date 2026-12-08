@@ -6,6 +6,7 @@ import sqlite3
 import time
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import date
+from functools import partial
 from typing import Literal
 
 import flet as ft
@@ -16,12 +17,14 @@ from app.infrastructure.notification_import import (
     RecentOutcomeChange,
     RecentRulePreview,
     check_notifications,
+    dismiss_notification,
     journal_identity,
     preview_recent_re_evaluation,
     recent_outcome_changes,
     recover_old_notification,
 )
 from app.infrastructure.notification_store import (
+    Dismissal,
     IncomingNotification,
     NotificationCapacityError,
     NotificationStore,
@@ -38,7 +41,12 @@ from app.journal import Journal
 from app.localization import format_date_compact, format_epoch_compact, translate_plural
 from app.ui.dialogs import EditorDialog, show_dialog
 from app.ui.layout import menu_item
-from app.ui.notification_cards import CardContext, CardHandlers, NotificationCards
+from app.ui.notification_cards import (
+    CardContext,
+    CardHandlers,
+    ImportLine,
+    NotificationCards,
+)
 from app.ui.notification_discard import NotificationDiscardDialog
 from app.ui.notification_draft import local_moment
 from app.ui.notification_duplicates import NotificationDuplicateSheet
@@ -52,6 +60,7 @@ from app.ui.notification_feedback import (
 from app.ui.notification_journal import open_identity, targets_elsewhere
 from app.ui.notification_old_history import NotificationOldHistory
 from app.ui.notification_rules import describe_draft_errors, describe_draft_fields
+from app.ui.notification_undo import ProcessedActions, movement
 from app.ui.operation_summary import EntityIcon, no_entity_icon
 
 logger = logging.getLogger(__name__)
@@ -59,6 +68,12 @@ InboxTab = Literal["unprocessed", "processed"]
 MAX_INBOX_WIDTH = 720
 # Reading the device can take milliseconds, too briefly to show that a check ran.
 MINIMUM_CHECK_SECONDS = 0.8
+
+
+async def _run_directly(action: Callable[[], Awaitable[None]]) -> None:
+    await action()
+
+
 _CHECK_FAILURES = frozenset({"notification_inbox_access_error", "notification_inbox_check_error"})
 _TAB_IDS: tuple[InboxTab, ...] = ("unprocessed", "processed")
 # Triage order: unresolved saves, money movements, noise to confirm, then the undecided.
@@ -104,6 +119,7 @@ class NotificationInbox:
         minimum_check_seconds: float = MINIMUM_CHECK_SECONDS,
         entity_icon: EntityIcon = no_entity_icon,
         journal_label: Callable[[], str | None] = lambda: None,
+        journal_task: Callable[[Callable[[], Awaitable[None]]], Awaitable[None]] = _run_directly,
     ) -> None:
         self.tr = translate
         self.minimum_check_seconds = minimum_check_seconds
@@ -133,6 +149,9 @@ class NotificationInbox:
         self.today = today
         self.tab: InboxTab = "unprocessed"
         self.busy = False
+        # An undo reads Android and may write the journal; a check waits for it.
+        self.working = False
+        self._indexing: tuple[Journal, str] | None = None
         # A condition that stays on screen until a later operation replaces it.
         self.failure: str | None = None
         # What "Not now" put aside. Kept in memory only, so a restart asks again.
@@ -151,7 +170,28 @@ class NotificationInbox:
             overflow=ft.TextOverflow.ELLIPSIS,
         )
         self.operations = ft.IconButton(ft.Icons.ARROW_BACK, on_click=self._operations)
-        self.snackbar = InboxSnackbar(page, write=self._write_held, held_changed=self._held_changed)
+        self.snackbar = InboxSnackbar(page, held_changed=self._held_changed)
+        self.processed = ProcessedActions(
+            page,
+            lambda key, **values: self.tr(key, **values),
+            bridge,
+            store,
+            journal=journal,
+            journal_task=journal_task,
+            journal_label=journal_label,
+            language=lambda: self.language(),
+            now=lambda: self.now(),
+            today=lambda: self.today(),
+            entity_icon=entity_icon,
+            hold_delete=self._hold_delete,
+            flush=self.snackbar.flush,
+            busy=lambda: self.busy,
+            working=self._set_working,
+            changed=self._processed_changed,
+            report=self._report_undo,
+            failed=self._storage_failed,
+            open_operations=on_operations,
+        )
         self.check = ft.IconButton(ft.Icons.REFRESH, on_click=self._check)
         # Takes the check button's place, so the app bar never shifts while busy.
         self.spinner = ft.Container(
@@ -250,6 +290,10 @@ class NotificationInbox:
                 show_duplicates=self._show_duplicates,
                 apply_rules=self._apply_rules,
                 split=self._split,
+                undo=self._undo_processed,
+                delete=self._delete_processed,
+                finish_undo=self._finish_undo,
+                menu_failed=self._menu_failed,
             ),
             language=lambda: self.language(),
             now=lambda: self.now(),
@@ -278,7 +322,7 @@ class NotificationInbox:
             self.tab = "unprocessed"
 
     def _tab_count(self, tab: InboxTab) -> int:
-        if tab == "unprocessed" and self.snackbar.held_ids:
+        if self.snackbar.held_ids:
             return len(self._visible(_TAB_STATUSES[tab]))
         return self.store.count(_TAB_STATUSES[tab])
 
@@ -351,6 +395,7 @@ class NotificationInbox:
             entity_icon=self.entity_icon,
             journal_id=open_identity(journal),
             journal_label=self.journal_label(),
+            imports=self._import_lines(journal) if self.tab == "processed" else {},
         )
         rows = self._unprocessed(context) if self.tab == "unprocessed" else self._processed(context)
         controls = self._banners(has_items=bool(rows))
@@ -415,6 +460,46 @@ class NotificationInbox:
 
     def _processed(self, context: CardContext) -> list[ft.Control]:
         return self.cards.processed_rows(self._visible(_TAB_STATUSES["processed"]), context)
+
+    def _import_lines(self, journal: Journal | None) -> dict[int, ImportLine]:
+        """Name each import's transaction, once the open journal has been indexed."""
+        identity = open_identity(journal)
+        if journal is None or not journal.ready or identity is None:
+            return {}
+        imported = tuple(
+            item
+            for item in self.store.items(("imported",))
+            if item.journal_id == identity and item.transaction_fingerprint is not None
+        )
+        if not imported:
+            return {}
+        index = journal.known_fingerprints()
+        if index is None:
+            # Indexing reads the whole journal, so it runs off the interface thread.
+            if self._indexing != (journal, journal.source):
+                self._indexing = (journal, journal.source)
+                self.page.run_task(self._index_journal, journal)
+            return {}
+        transactions = {entry.id: entry for entry in journal.ledger.transactions}
+        lines: dict[int, ImportLine] = {}
+        for item in imported:
+            matches = index.get(item.transaction_fingerprint or "", ())
+            transaction = transactions.get(matches[0]) if matches else None
+            if transaction is None:
+                lines[item.id] = ImportLine(self.tr("notification_processed_changed"), found=False)
+                continue
+            shown = movement(transaction, journal.ledger, self.language())
+            lines[item.id] = ImportLine(f"{shown.amount} · {shown.title or shown.route.text}")
+        return lines
+
+    async def _index_journal(self, journal: Journal) -> None:
+        try:
+            await journal.fingerprints()
+        except Exception:
+            # The entries stay listed without their transaction lines.
+            logger.exception("Journal could not be indexed for processed notifications")
+            return
+        self.render()
 
     def _render_tabs(self) -> None:
         self.tabs.selected_index = _TAB_IDS.index(self.tab)
@@ -540,8 +625,20 @@ class NotificationInbox:
         """Write what waits behind Undo: the inbox is going out of view."""
         self.snackbar.leave()
 
-    def _write_held(self, items: tuple[QueueItem, ...]) -> None:
-        """Erase captured content now that Undo is no longer offered.
+    def _write_dismissed(self, decision: Dismissal, items: tuple[QueueItem, ...]) -> None:
+        """Erase captured content now that Undo is no longer offered."""
+        self._write_held(
+            items, lambda item: dismiss_notification(self.store, item, decision, now=self.now())
+        )
+
+    def _write_deleted(self, items: tuple[QueueItem, ...]) -> None:
+        self._write_held(
+            items,
+            lambda item: self.store.hide(item.id, snapshot=item.review_snapshot, now=self.now()),
+        )
+
+    def _write_held(self, items: tuple[QueueItem, ...], write: Callable[[QueueItem], None]) -> None:
+        """Write a held batch.
 
         A refused or failed write leaves its notification in the store, so the
         card returns beside the reason.
@@ -549,7 +646,7 @@ class NotificationInbox:
         storage_failed = False
         for item in items:
             try:
-                self.store.skip(item.id, snapshot=item.review_snapshot)
+                write(item)
             except NotificationStoreError:
                 logger.warning("Processing a held notification was refused")
                 self.failure = "notification_inbox_changed"
@@ -572,10 +669,10 @@ class NotificationInbox:
         self.subtitle.value = self._subtitle(configured)
         self.operations.tooltip = self.tr("nav_transactions")
         self.check.tooltip = self.tr("notification_inbox_check")
-        self.check.disabled = self.busy or not configured
+        self.check.disabled = self.busy or self.working or not configured
         self.check.visible = not self.busy
         self.spinner.visible = self.busy
-        self.progress.visible = self.busy
+        self.progress.visible = self.busy or self.working
         self.progress.semantics_label = self.tr("notification_inbox_checking")
         self.menu.tooltip = self.tr("nav_more")
         self.settings_label.value = self.tr("notification_inbox_settings")
@@ -613,7 +710,7 @@ class NotificationInbox:
         )
 
     async def _check(self, event: ft.Event) -> None:
-        if self.busy:
+        if self.busy or self.working:
             return
         self.busy = True
         self.failure = None
@@ -630,6 +727,7 @@ class NotificationInbox:
             self.on_changed()
         if result is not None:
             self.snackbar.show(check_summary(self.language(), result))
+            await self.processed.settle()
 
     async def _run_check(self) -> CheckResult | None:
         """Check once, turning each expected failure into its persistent notice."""
@@ -679,7 +777,7 @@ class NotificationInbox:
 
     def _discard(self, item: QueueItem) -> None:
         try:
-            self.store.skip(item.id, snapshot=item.review_snapshot)
+            dismiss_notification(self.store, item, "skipped", now=self.now())
         except NotificationStoreError:
             logger.warning("Marking a notification processed was refused")
             self.failure = "notification_inbox_changed"
@@ -693,7 +791,7 @@ class NotificationInbox:
         self.on_changed()
 
     def _accept(self, event: ft.Event) -> None:
-        self._hold((event.control.data,), self.tr("notification_inbox_accepted"))
+        self._hold((event.control.data,), "accepted", self.tr("notification_inbox_accepted"))
 
     def _accept_all(self, event: ft.Event) -> None:
         items: tuple[QueueItem, ...] = event.control.data
@@ -703,15 +801,65 @@ class NotificationInbox:
             "notification_inbox_accepted_count.plural",
             len(items),
         )
-        self._hold(items, message)
+        self._hold(items, "accepted", message)
 
     def _skip(self, event: ft.Event) -> None:
-        self._hold((event.control.data,), self.tr("notification_inbox_skipped"))
+        self._hold((event.control.data,), "skipped", self.tr("notification_inbox_skipped"))
 
-    def _hold(self, items: tuple[QueueItem, ...], message: str) -> None:
+    def _hold(self, items: tuple[QueueItem, ...], decision: Dismissal, message: str) -> None:
         """Take notifications off the list now; they are written after Undo expires."""
         self.failure = None
-        self.snackbar.hold(items, message, undo=self.tr("notification_inbox_undo"))
+        self.snackbar.hold(
+            items,
+            message,
+            undo=self.tr("notification_inbox_undo"),
+            write=partial(self._write_dismissed, decision),
+        )
+
+    def _hold_delete(self, item: QueueItem) -> None:
+        self.failure = None
+        self.snackbar.hold(
+            (item,),
+            self.tr("notification_delete_done"),
+            undo=self.tr("notification_inbox_undo"),
+            write=self._write_deleted,
+        )
+
+    def _delete_processed(self, event: ft.Event) -> None:
+        self.processed.delete(event.control.data)
+
+    async def _undo_processed(self, event: ft.Event) -> None:
+        await self.processed.undo(event.control.data)
+
+    async def _finish_undo(self, event: ft.Event) -> None:
+        await self.processed.settle(asked=True)
+
+    def _menu_failed(self) -> None:
+        self.failure = "notification_inbox_changed"
+        self.render()
+
+    def _set_working(self, working: bool) -> None:
+        self.working = working
+        self.render()
+
+    def _processed_changed(self) -> None:
+        self.render()
+        self.on_changed()
+
+    def _report_undo(self, key: str, returned: bool) -> None:
+        self.failure = None
+        self.snackbar.show(
+            self.tr(key),
+            action=(self.tr("notification_undo_show"), self._show_unprocessed)
+            if returned
+            else None,
+        )
+
+    def _show_unprocessed(self) -> None:
+        self.tab = "unprocessed"
+        self.render()
+        if self.content.parent is not None:
+            self.page.run_task(self._scroll_to_top)
 
     def _select_tab(self, event: ft.Event[ft.Tabs]) -> None:
         self.tab = _TAB_IDS[event.control.selected_index]
@@ -875,6 +1023,7 @@ class NotificationInbox:
             language=self.language,
             on_review=self.on_review,
             on_changed=self._duplicate_changed,
+            now=self.now,
         ).open()
 
     def _duplicate_changed(self) -> None:

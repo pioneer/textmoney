@@ -89,7 +89,10 @@ def _inbox(
 
 def _walk(control: ft.Control):
     yield control
-    if isinstance(control, ft.Container | ft.SelectionArea):
+    if isinstance(
+        control,
+        ft.Container | ft.SelectionArea | ft.ContextMenu | ft.MergeSemantics | ft.Semantics,
+    ):
         if control.content is not None:
             yield from _walk(control.content)
     elif isinstance(control, ft.Column | ft.Row | ft.ListView):
@@ -420,7 +423,13 @@ def test_accepted_or_skipped_sample_leaves_at_once_and_is_written_after_undo_exp
 
         _dismiss(bar)
 
-        writes.assert_called_once_with(item.id, snapshot=item.review_snapshot)
+        writes.assert_called_once_with(
+            item.id,
+            snapshot=item.review_snapshot,
+            decision="accepted" if button == "accept" else "skipped",
+            now=101,
+            rule_id=None,
+        )
         assert store.count(("skipped",)) == 1
         assert not _cards(inbox) and not _banners(inbox) and not _snackbars(inbox)
         _dismiss(bar)
@@ -511,7 +520,7 @@ def test_failed_held_write_brings_the_card_back_with_the_reason(
             _record(store, f"noise {number}", Evaluation("ignored", "Promotions"))
         skip = store.skip
 
-        def failing(item_id: int, *, snapshot: str | None = None) -> None:
+        def failing(item_id: int, *, snapshot: str | None = None, **decision: object) -> None:
             if next(i for i in store.items(("ignored",)) if i.id == item_id).key == "noise 1":
                 raise error
             skip(item_id, snapshot=snapshot)
@@ -565,7 +574,13 @@ def test_another_offer_first_writes_what_is_held(
         replaced = _snackbars(inbox)[-1]
         _click(_buttons(_card(inbox, "second"), "notification_inbox_accept")[0])
 
-        writes.assert_called_once_with(first.id, snapshot=first.review_snapshot)
+        writes.assert_called_once_with(
+            first.id,
+            snapshot=first.review_snapshot,
+            decision="accepted",
+            now=101,
+            rule_id=None,
+        )
         assert inbox.snackbar.held_ids == {second.id}
         assert not _cards(inbox)
         # The client reports the replaced snackbar as dismissed; its work is done.
@@ -1580,16 +1595,17 @@ def test_unselected_app_and_missing_text_leave_only_skipping(tmp_path: Path) -> 
 
 
 @pytest.mark.parametrize(
-    ("status", "icon"),
+    ("status", "icon", "menu"),
     [
-        ("imported", ft.Icons.TASK_ALT),
-        ("skipped", ft.Icons.REMOVE_DONE),
-        ("expired", ft.Icons.HOURGLASS_DISABLED),
-        ("cleared", ft.Icons.DELETE_SWEEP_OUTLINED),
+        # Without a recorded transaction the import undo is shown but disabled.
+        ("imported", ft.Icons.TASK_ALT, [("undo_import", True), ("delete", False)]),
+        ("skipped", ft.Icons.REMOVE_DONE, [("undo", False), ("delete", False)]),
+        ("expired", ft.Icons.HOURGLASS_DISABLED, [("delete", False)]),
+        ("cleared", ft.Icons.DELETE_SWEEP_OUTLINED, [("delete", False)]),
     ],
 )
-def test_processed_row_is_a_read_only_record(
-    tmp_path: Path, status: str, icon: ft.IconData
+def test_processed_row_offers_its_actions_on_tap(
+    tmp_path: Path, status: str, icon: ft.IconData, menu: list[tuple[str, bool]]
 ) -> None:
     with closing(_configured_store(tmp_path)) as store:
         _record(store, "done", Evaluation("ignored", "Declined"))
@@ -1597,10 +1613,14 @@ def test_processed_row_is_a_read_only_record(
         item = replace(store.items(("ignored",))[0], status=status, title=None, body=None)
         header, row = inbox.cards.processed_rows((item,), CardContext({}, frozenset(), None))
         assert isinstance(header, ft.Container) and isinstance(row, ft.Container)
-        for control in [row, *_walk(row)]:
-            assert getattr(control, "on_click", None) is None
-            assert not getattr(control, "ink", False)
-        assert not [c for c in _walk(row) if isinstance(c, ft.Button | ft.PopupMenuButton)]
+        target = next(c for c in _walk(row) if isinstance(c, ft.Container) and c.on_click)
+        assert target.ink and target.clip_behavior == ft.ClipBehavior.HARD_EDGE
+        context = next(c for c in _walk(row) if isinstance(c, ft.ContextMenu))
+        offered = []
+        for entry in cast(list[ft.PopupMenuItem], context.items):
+            texts = _texts(cast(ft.Control, entry.content))
+            offered.append((texts[0].removeprefix("notification_processed_"), entry.disabled))
+        assert offered == menu
         mark = next(c for c in _walk(row) if isinstance(c, ft.Icon) and c.icon == icon)
         assert mark.semantics_label == f"notification_inbox_status_{status}"
         assert f"notification_inbox_status_{status} · Declined" in _texts(row)
@@ -1636,7 +1656,7 @@ def test_processed_rows_are_grouped_by_the_notification_day(tmp_path: Path) -> N
             if isinstance(row, ft.Container) and isinstance(row.data, QueueItem)
         ]
         assert ids == [1, 3, 2, 0]
-        assert "notification_inbox_status_skipped" in _texts(rows[1])
+        assert "notification_inbox_status_skipped" in _texts(cast(ft.Control, rows[1]))
 
 
 def test_inbox_card_drops_blank_lines_from_notification_text(tmp_path: Path) -> None:

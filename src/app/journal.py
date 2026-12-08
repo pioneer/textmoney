@@ -47,6 +47,7 @@ from app.infrastructure.beancount_journal import (
     parse_budget,
     render,
     replace_directive,
+    transaction_fingerprint,
     transaction_text,
     transaction_time,
 )
@@ -194,6 +195,51 @@ class Journal:
         self.external_observed_at: datetime | None = None
         self.external_before = ""
         self.external_current = ""
+        # Built on demand for one source; a parser of its own, as it runs off-thread.
+        self._fingerprints: tuple[str, dict[str, tuple[str, ...]]] | None = None
+        self._fingerprint_codec: JournalCodec | None = None
+
+    def known_fingerprints(self) -> dict[str, tuple[str, ...]] | None:
+        """The index of the loaded source, if it has been built."""
+        if not self.ready or self._fingerprints is None or self._fingerprints[0] != self.source:
+            return None
+        return self._fingerprints[1]
+
+    async def fingerprints(self) -> dict[str, tuple[str, ...]]:
+        """Transaction identifiers in the loaded source, by content fingerprint."""
+        self._require_ready()
+        source = self.source
+        if self._fingerprints is None or self._fingerprints[0] != source:
+
+            def build() -> dict[str, tuple[str, ...]]:
+                if self._fingerprint_codec is None:
+                    self._fingerprint_codec = JournalCodec(today=self.today)
+                return self._fingerprint_codec.fingerprints(source)
+
+            self._fingerprints = (source, await asyncio.to_thread(build))
+        return self._fingerprints[1]
+
+    def appended_transaction(self, before: str) -> tuple[str, date] | None:
+        """The one transaction appended since `before`, once it has been saved."""
+        if not self.ready or self.codec is None:
+            return None
+        return self.codec.appended_transaction(before, self.source)
+
+    async def delete_fingerprinted(self, fingerprint: str, expected_source: str) -> str | None:
+        """Remove the only transaction with this content, or change nothing."""
+
+        def change(document: models.File) -> str:
+            matches = [
+                entry
+                for entry in document.raw_directives
+                if isinstance(entry, models.Transaction)
+                and transaction_fingerprint(entry) == fingerprint
+            ]
+            if len(matches) != 1:
+                raise ConflictError("crud_stale")
+            return replace_directive(self.source, matches[0], None)
+
+        return await self._change(change, expected_source)
 
     def _parse(self, source: str) -> Ledger:
         if self.codec is None:

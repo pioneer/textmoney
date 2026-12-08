@@ -4090,6 +4090,7 @@ class FinanceView(ft.Row):
                 apps_loaded=lambda: panel.apps_loaded,
                 today=self._today,
                 journal_label=lambda: self.journal_label,
+                journal_task=self._action,
             )
         except NotificationBridgeError as exc:
             logger.warning("Notification setup failed (code=%s)", exc.code)
@@ -4210,6 +4211,7 @@ class FinanceView(ft.Row):
             return
         self.notification_inbox.focus_available()
         self._navigate("transactions", notification_inbox=True)
+        self.page.run_task(self.notification_inbox.processed.settle)
         self.page.run_task(self._refresh_notification_ai)
         if self.notification_settings is not None:
             self.page.run_task(self.notification_settings.load_status)

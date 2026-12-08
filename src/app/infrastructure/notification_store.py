@@ -41,8 +41,22 @@ _STATUSES = frozenset(
 )
 # Statuses no journal save or user decision has closed yet.
 _UNPROCESSED = ("pending", "unmatched", "ignored", "uncertain")
+# Statuses whose record is listed in Processed.
+_PROCESSED = ("imported", "skipped", "expired", "cleared")
+# How the user closed a notification without an import; all are stored as "skipped".
+_DISMISSALS = ("accepted", "skipped", "entered")
+# Columns added since the first schema; none of them can be rebuilt from older data.
+_DECISION_COLUMNS = (
+    ("decision", "TEXT CHECK (decision IN ('imported', 'accepted', 'skipped', 'entered'))"),
+    ("processed_at", "INTEGER"),
+    ("rule_id", "TEXT"),
+    ("txn_fp", "TEXT"),
+    ("txn_date", "TEXT"),
+    ("hidden", "INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1))"),
+)
 
 Mode = Literal["off", "manual", "background"]
+Dismissal = Literal["accepted", "skipped", "entered"]
 Outcome = Literal["pending", "ignored", "unmatched"]
 IntakeResult = Literal[
     "unselected",
@@ -69,6 +83,27 @@ class NotificationCapacityError(NotificationStoreError):
 
 class NotificationJournalMismatch(NotificationStoreError):
     """The notification belongs to another journal than the one given."""
+
+
+class NotificationGone(NotificationStoreError):
+    """The notification can no longer be read from Android."""
+
+
+@dataclass(frozen=True)
+class ImportedTransaction:
+    """The journal transaction an import created, as it was written."""
+
+    fingerprint: str
+    date: str
+
+
+@dataclass(frozen=True)
+class PendingUndo:
+    """An import undo whose journal change has not been matched to the record yet."""
+
+    item_id: int
+    fingerprint: str
+    journal_id: str
 
 
 @dataclass(frozen=True)
@@ -139,6 +174,13 @@ class QueueItem:
     # The target journal's data folder name, if known. It is not part of a snapshot,
     # so renaming a folder never invalidates a review.
     journal_label: str | None = None
+    # What closed the notification. None for older records and automatic outcomes.
+    decision: str | None = None
+    processed_at: int | None = None
+    transaction_fingerprint: str | None = None
+    transaction_date: str | None = None
+    # An import undo that still has to be completed or dropped.
+    undoing: bool = False
 
 
 @dataclass(frozen=True)
@@ -216,6 +258,12 @@ class NotificationStore:
                 label TEXT NOT NULL,
                 seen INTEGER NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS notification_undo (
+                item_id INTEGER PRIMARY KEY
+                    REFERENCES notification_items(id) ON DELETE CASCADE,
+                txn_fp TEXT NOT NULL,
+                journal_id TEXT NOT NULL
+            );
             """
         )
         with self._transaction():
@@ -243,6 +291,11 @@ class NotificationStore:
                     "ALTER TABLE notification_items ADD COLUMN previous_id INTEGER "
                     "REFERENCES notification_items(id) ON DELETE SET NULL"
                 )
+            for name, definition in _DECISION_COLUMNS:
+                if name not in item_columns:
+                    self._db.execute(
+                        f"ALTER TABLE notification_items ADD COLUMN {name} {definition}"
+                    )
             # Without it every deleted record scans the table for references to it.
             self._db.execute(
                 "CREATE INDEX IF NOT EXISTS notification_previous "
@@ -580,6 +633,7 @@ class NotificationStore:
             """
             SELECT id, app_id, posted FROM notification_items
             WHERE status NOT IN ('pending', 'saving') AND first_seen <= ?
+                AND id NOT IN (SELECT item_id FROM notification_undo)
             ORDER BY first_seen, id
             """,
             (now - RECORD_AGE,),
@@ -592,6 +646,7 @@ class NotificationStore:
                 """
                 SELECT id, app_id, posted FROM notification_items
                 WHERE status NOT IN ('pending', 'saving')
+                    AND id NOT IN (SELECT item_id FROM notification_undo)
                 ORDER BY first_seen, id LIMIT ?
                 """,
                 (extra,),
@@ -1119,7 +1174,8 @@ class NotificationStore:
     def count(self, statuses: tuple[str, ...]) -> int:
         placeholders = self._status_filter(statuses)
         return self._db.execute(
-            f"SELECT COUNT(*) FROM notification_items WHERE status IN ({placeholders})",
+            "SELECT COUNT(*) FROM notification_items "
+            f"WHERE hidden = 0 AND status IN ({placeholders})",
             statuses,
         ).fetchone()[0]
 
@@ -1160,12 +1216,13 @@ class NotificationStore:
             "(SELECT COUNT(*) FROM notification_reposts WHERE item_id = item.id) "
             "AS repost_count, "
             "(SELECT MAX(posted_millis) FROM notification_reposts WHERE item_id = item.id) "
-            "AS last_repost_millis, journal.label AS journal_label "
+            "AS last_repost_millis, journal.label AS journal_label, "
+            "EXISTS (SELECT 1 FROM notification_undo WHERE item_id = item.id) AS undoing "
             "FROM notification_items AS item "
             "LEFT JOIN notification_items AS previous ON previous.id = item.previous_id "
             "LEFT JOIN notification_journals AS journal "
             "ON journal.journal_id = item.journal_id "
-            f"WHERE item.status IN ({placeholders}){source}{content} "
+            f"WHERE item.hidden = 0 AND item.status IN ({placeholders}){source}{content} "
             f"ORDER BY item.first_seen {order}, item.id {order}{paging}",
             parameters,
         ).fetchall()
@@ -1211,6 +1268,11 @@ class NotificationStore:
                     repost_count=row["repost_count"],
                     last_repost_millis=row["last_repost_millis"],
                     journal_label=row["journal_label"],
+                    decision=row["decision"],
+                    processed_at=row["processed_at"],
+                    transaction_fingerprint=row["txn_fp"],
+                    transaction_date=row["txn_date"],
+                    undoing=bool(row["undoing"]),
                 )
             )
         return tuple(items)
@@ -1444,10 +1506,15 @@ class NotificationStore:
         saved: bool,
         journal_id: str | None = None,
         snapshot: str | None = None,
+        now: int | None = None,
+        rule_id: str | None = None,
+        transaction: ImportedTransaction | None = None,
     ) -> None:
         """Resolve a save only after its outcome has been verified."""
         if journal_id is not None:
             self._validate_journal_id(journal_id)
+        if transaction is not None:
+            self._validate_fingerprint(transaction.fingerprint)
         with self._transaction():
             row = self._db.execute(
                 "SELECT * FROM notification_items WHERE id = ? AND status = 'saving'",
@@ -1472,9 +1539,53 @@ class NotificationStore:
             ).rowcount
             if updated != 1:
                 raise NotificationStoreError("There is no unresolved import for this notification.")
+            if saved:
+                self._record_decision(
+                    item_id, "imported", now=now, rule_id=rule_id, transaction=transaction
+                )
 
-    def skip(self, item_id: int, *, snapshot: str | None = None) -> None:
+    def _record_decision(
+        self,
+        item_id: int,
+        decision: str,
+        *,
+        now: int | None,
+        rule_id: str | None,
+        transaction: ImportedTransaction | None = None,
+    ) -> None:
+        self._db.execute(
+            """
+            UPDATE notification_items
+            SET decision = ?, processed_at = ?, rule_id = ?, txn_fp = ?, txn_date = ?
+            WHERE id = ?
+            """,
+            (
+                decision,
+                now,
+                rule_id,
+                None if transaction is None else transaction.fingerprint,
+                None if transaction is None else transaction.date,
+                item_id,
+            ),
+        )
+
+    @staticmethod
+    def _validate_fingerprint(fingerprint: str) -> None:
+        if len(fingerprint) != 64 or any(char not in "0123456789abcdef" for char in fingerprint):
+            raise NotificationStoreError("Transaction fingerprint is invalid.")
+
+    def skip(
+        self,
+        item_id: int,
+        *,
+        snapshot: str | None = None,
+        decision: Dismissal = "skipped",
+        now: int | None = None,
+        rule_id: str | None = None,
+    ) -> None:
         """Move one reviewable notification to processed without writing to a journal."""
+        if decision not in _DISMISSALS:
+            raise NotificationStoreError("Invalid notification decision.")
         with self._transaction():
             if snapshot is not None:
                 row = self._db.execute(
@@ -1492,6 +1603,215 @@ class NotificationStore:
             ).rowcount
             if updated != 1:
                 raise NotificationStoreError("Notification is unavailable.")
+            self._record_decision(item_id, decision, now=now, rule_id=rule_id)
+
+    def _processed_record(self, item_id: int, snapshot: str) -> sqlite3.Row:
+        """The listed processed record exactly as the user last saw it."""
+        row = self._db.execute(
+            "SELECT * FROM notification_items WHERE id = ? AND hidden = 0", (item_id,)
+        ).fetchone()
+        if (
+            row is None
+            or row["status"] not in _PROCESSED
+            or self._snapshot(row, include_rules=False) != snapshot
+        ):
+            raise NotificationStoreError("Notification changed; review it again.")
+        return row
+
+    def hide(self, item_id: int, *, snapshot: str, now: int) -> None:
+        """Delete a processed entry, keeping its record so it is never offered again."""
+        with self._transaction():
+            self.check_clock(now)
+            self._processed_record(item_id, snapshot)
+            if self._pending_undo(item_id) is not None:
+                raise NotificationStoreError("Finish undoing this import first.")
+            self._db.execute("UPDATE notification_items SET hidden = 1 WHERE id = ?", (item_id,))
+
+    def check_revertible(self, item_id: int, *, snapshot: str, now: int) -> None:
+        """Refuse an undo that could not return the notification; write nothing."""
+        self.check_clock(now)
+        row = self._processed_record(item_id, snapshot)
+        if row["status"] not in ("imported", "skipped"):
+            raise NotificationStoreError("There is no decision to undo.")
+        if self.mode() == "off" or row["app_id"] not in self.selected_apps():
+            raise NotificationStoreError("The notification's source app is not selected.")
+        if self._pending_full():
+            raise NotificationCapacityError("Pending notification capacity is exhausted.")
+
+    def occurrences(self, item_id: int) -> frozenset[int]:
+        """Every post time a record stands for: its own and its linked re-posts."""
+        rows = self._db.execute(
+            """
+            SELECT posted_millis FROM notification_items WHERE id = ?1
+            UNION SELECT posted_millis FROM notification_reposts WHERE item_id = ?1
+            """,
+            (item_id,),
+        )
+        return frozenset(row["posted_millis"] for row in rows)
+
+    def import_claims(self, fingerprint: str, journal_id: str) -> int:
+        """How many imports, deleted entries included, recorded this transaction."""
+        return self._db.execute(
+            "SELECT COUNT(*) FROM notification_items "
+            "WHERE status = 'imported' AND txn_fp = ? AND journal_id = ?",
+            (fingerprint, journal_id),
+        ).fetchone()[0]
+
+    def revert(
+        self,
+        item_id: int,
+        reading: IncomingNotification,
+        *,
+        snapshot: str,
+        now: int,
+        evaluate: Callable[[IncomingNotification], Evaluation],
+    ) -> str:
+        """Return a dismissed notification to Not processed from a live reading."""
+        with self._transaction():
+            if self._processed_record(item_id, snapshot)["status"] != "skipped":
+                raise NotificationStoreError("There is no decision to undo.")
+            self.check_revertible(item_id, snapshot=snapshot, now=now)
+            return self._return_to_inbox(item_id, reading, now=now, evaluate=evaluate)
+
+    def _return_to_inbox(
+        self,
+        item_id: int,
+        reading: IncomingNotification,
+        *,
+        now: int,
+        evaluate: Callable[[IncomingNotification], Evaluation],
+    ) -> str:
+        """Replace a processed record with the notification sorted by the current rules.
+
+        The row keeps its identity, so linked re-posts stay linked to it. Nothing about
+        the notification was kept, so everything comes from the new reading.
+        """
+        row = self._db.execute(
+            "SELECT * FROM notification_items WHERE id = ?", (item_id,)
+        ).fetchone()
+        self._validate_notification(reading, now)
+        posted_millis = (
+            reading.posted_millis if reading.posted_millis is not None else reading.posted * 1000
+        )
+        if (
+            reading.app_id != row["app_id"]
+            or reading.key != row["notification_key"]
+            or posted_millis not in self.occurrences(item_id)
+        ):
+            raise NotificationStoreError("Notification changed; review it again.")
+        if not reading.has_text:
+            raise NotificationGone("The notification no longer has any text.")
+        result = evaluate(reading)
+        draft = self._encode(result)
+        status, rule_name, journal_id = result.outcome, result.rule_name, result.journal_id
+        previous = self._db.execute(
+            "SELECT version, posted_millis FROM notification_items WHERE id = ?",
+            (row["previous_id"],),
+        ).fetchone()
+        # What made it a possible duplicate when it arrived still does.
+        if (
+            previous is not None
+            and result.outcome != "ignored"
+            and (
+                previous["version"] == reading.version
+                or previous["posted_millis"] > row["posted_millis"]
+                or row["origin"] == "recovered"
+            )
+        ):
+            status, rule_name, draft, journal_id = "uncertain", None, None, None
+        if status == "pending" and self._pending_full():
+            raise NotificationCapacityError("Pending notification capacity is exhausted.")
+        self._db.execute(
+            """
+            UPDATE notification_items
+            SET status = ?, version = ?, first_seen = ?, rule_name = ?, rule_revision = ?,
+                title = ?, body = ?, draft = ?, journal_id = ?, editing = 0, changed = 0,
+                decision = NULL, processed_at = NULL, rule_id = NULL, txn_fp = NULL,
+                txn_date = NULL
+            WHERE id = ?
+            """,
+            (
+                status,
+                reading.version,
+                now,
+                rule_name,
+                self.rule_revision(reading.app_id) if status == "pending" else None,
+                reading.title,
+                reading.body,
+                draft,
+                journal_id,
+                item_id,
+            ),
+        )
+        return status
+
+    def _pending_undo(self, item_id: int) -> PendingUndo | None:
+        row = self._db.execute(
+            "SELECT * FROM notification_undo WHERE item_id = ?", (item_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        return PendingUndo(row["item_id"], row["txn_fp"], row["journal_id"])
+
+    def pending_undos(self) -> tuple[PendingUndo, ...]:
+        rows = self._db.execute("SELECT item_id FROM notification_undo ORDER BY item_id")
+        return tuple(
+            undo for row in rows.fetchall() if (undo := self._pending_undo(row["item_id"]))
+        )
+
+    def begin_undo(self, item_id: int, *, snapshot: str, journal_id: str, now: int) -> None:
+        """Remember an import undo before the journal changes, so it survives a crash."""
+        self._validate_journal_id(journal_id)
+        with self._transaction():
+            self.check_revertible(item_id, snapshot=snapshot, now=now)
+            row = self._processed_record(item_id, snapshot)
+            if row["status"] != "imported" or row["txn_fp"] is None:
+                raise NotificationStoreError("There is no recorded transaction to undo.")
+            if row["journal_id"] != journal_id:
+                raise NotificationJournalMismatch("Import targets another journal.")
+            if self._pending_undo(item_id) is not None:
+                raise NotificationStoreError("Finish undoing this import first.")
+            self._db.execute(
+                "INSERT INTO notification_undo (item_id, txn_fp, journal_id) VALUES (?, ?, ?)",
+                (item_id, row["txn_fp"], journal_id),
+            )
+
+    def cancel_undo(self, item_id: int) -> None:
+        """Forget an undo whose transaction is verifiably still in the journal."""
+        with self._transaction():
+            self._db.execute("DELETE FROM notification_undo WHERE item_id = ?", (item_id,))
+
+    def finish_undo(
+        self,
+        item_id: int,
+        reading: IncomingNotification | None,
+        *,
+        now: int,
+        evaluate: Callable[[IncomingNotification], Evaluation],
+    ) -> str:
+        """Settle the record once its transaction is verifiably gone.
+
+        Without a reading the record can only be closed as no longer imported: its
+        notification left Android while the undo was unfinished.
+        """
+        with self._transaction():
+            self.check_clock(now)
+            if self._pending_undo(item_id) is None:
+                raise NotificationStoreError("There is no unfinished undo.")
+            self._db.execute("DELETE FROM notification_undo WHERE item_id = ?", (item_id,))
+            if reading is not None:
+                return self._return_to_inbox(item_id, reading, now=now, evaluate=evaluate)
+            # The record stays, so the notification is not offered again by itself.
+            self._db.execute(
+                """
+                UPDATE notification_items
+                SET status = 'cleared', decision = NULL, processed_at = ?, txn_fp = NULL,
+                    txn_date = NULL
+                WHERE id = ?
+                """,
+                (now, item_id),
+            )
+            return "cleared"
 
     def captured_data(self, app_id: str | None = None) -> CapturedData:
         """What deleting captured data would remove, for one app or for all of them."""
@@ -1534,6 +1854,8 @@ class NotificationStore:
                 "SELECT 1 FROM notification_items WHERE status = 'saving' LIMIT 1"
             ).fetchone():
                 raise NotificationStoreError("Resolve uncertain imports before resetting history.")
+            if self.pending_undos():
+                raise NotificationStoreError("Finish undoing imports before resetting history.")
             self._db.execute("DELETE FROM notification_items")
             self._db.execute("UPDATE notification_apps SET cutoff = MAX(cutoff, ?)", (now,))
             self._db.execute("UPDATE notification_settings SET expired_count = 0 WHERE id = 1")

@@ -109,9 +109,13 @@ def check_summary(language: str, result: CheckResult) -> str:
     return " ".join(parts)
 
 
+HeldWrite = Callable[[tuple[QueueItem, ...]], None]
+
+
 @dataclass(eq=False)
 class _Held:
     items: tuple[QueueItem, ...]
+    write: HeldWrite
     bar: ft.SnackBar | None = None
 
 
@@ -129,11 +133,9 @@ class InboxSnackbar:
         self,
         page: ft.Page,
         *,
-        write: Callable[[tuple[QueueItem, ...]], None],
         held_changed: Callable[[], None],
     ) -> None:
         self.page = page
-        self.write = write
         self.held_changed = held_changed
         self._held: _Held | None = None
         self._waiting: str | None = None
@@ -142,23 +144,33 @@ class InboxSnackbar:
     def held_ids(self) -> frozenset[int]:
         return frozenset(item.id for item in self._held.items) if self._held else frozenset()
 
-    def show(self, message: str) -> None:
-        """Report a result now, or after the pending Undo; the latest one wins."""
+    def show(self, message: str, *, action: tuple[str, Callable[[], None]] | None = None) -> None:
+        """Report a result now, or after the pending Undo; the latest one wins.
+
+        A message that has to wait is shown without its action.
+        """
         if self._held is not None:
             # Opening another snackbar would remove the offered one, writing it early.
             self._waiting = message
             return
         self._waiting = None
-        self._open(self._bar(message))
+        bar = self._bar(message)
+        if action is not None:
+            bar.action, handler = action
+            bar.persist = False
+            bar.on_action = lambda: handler()
+        self._open(bar)
 
-    def hold(self, items: tuple[QueueItem, ...], message: str, *, undo: str) -> None:
+    def hold(
+        self, items: tuple[QueueItem, ...], message: str, *, undo: str, write: HeldWrite
+    ) -> None:
         """Hide notifications now and write them once Undo is no longer offered."""
         # A repeated click on a card that is already leaving must not write early.
         items = tuple(item for item in items if item.id not in self.held_ids)
         if not items:
             return
         self.flush(close=False)
-        held = _Held(items)
+        held = _Held(items, write)
         bar = self._bar(message)
         bar.action = undo
         # Flutter keeps a snackbar with an action open unless told otherwise.
@@ -178,7 +190,7 @@ class InboxSnackbar:
         if close and held.bar is not None and held.bar.open:
             held.bar.open = False
             self.page.update()
-        self.write(held.items)
+        held.write(held.items)
 
     def leave(self) -> None:
         """Write what is held; a message still waiting belongs to the view being left."""

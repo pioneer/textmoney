@@ -480,9 +480,17 @@ class NotificationStore:
                     ((index, entry_id, rule.app_id) for index, entry_id in enumerate(order)),
                 )
 
-    def reorder_rules(self, app_id: str, rule_ids: tuple[str, ...]) -> None:
+    def reorder_rules(
+        self,
+        app_id: str,
+        rule_ids: tuple[str, ...],
+        *,
+        expected_revision: str | None = None,
+    ) -> None:
         self._validate_identity(app_id, "App identity")
         with self._transaction():
+            if expected_revision is not None and self.rule_revision(app_id) != expected_revision:
+                raise NotificationStoreError("Rules changed; refresh and try again.")
             existing = {
                 row["id"]
                 for row in self._db.execute(

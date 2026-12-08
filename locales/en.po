@@ -3095,6 +3095,15 @@ msgstr "Enabled"
 msgid "ui.notification_settings_rule_disabled"
 msgstr "Disabled"
 
+msgid "ui.notification_settings_rule_move_up"
+msgstr "Move {name} up"
+
+msgid "ui.notification_settings_rule_move_down"
+msgstr "Move {name} down"
+
+msgid "ui.notification_settings_rule_drag"
+msgstr "Drag {name} to reorder"
+
 msgid "ui.notification_settings_edit"
 msgstr "Edit"
 

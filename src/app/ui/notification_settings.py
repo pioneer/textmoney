@@ -19,6 +19,7 @@ from app.infrastructure.notification_store import (
     CapturedData,
     NotificationStore,
     NotificationStoreError,
+    StoredRule,
 )
 from app.infrastructure.notifications_android import (
     AndroidNotifications,
@@ -141,6 +142,8 @@ class NotificationSettingsPanel:
         self.access_loaded = False
         self.apps_loaded = False
         self.notice: str | None = None
+        self.rule_entries: dict[str, tuple[StoredRule, ...]] = {}
+        self.rule_revisions: dict[str, str] = {}
         self.help = ft.Text()
         self.mode = ft.Text()
         self.permission = ft.Text(size=16, weight=ft.FontWeight.W_600, expand=True)
@@ -261,6 +264,8 @@ class NotificationSettingsPanel:
         selected = set(self.store.selected_apps())
         names = self._app_names(selected)
         self._render_apps(names, selected)
+        self.rule_entries.clear()
+        self.rule_revisions.clear()
         controls: list[ft.Control] = []
         for app_id in sorted(selected, key=lambda value: (names[value].casefold(), value)):
             controls.append(
@@ -272,52 +277,30 @@ class NotificationSettingsPanel:
                     spacing=10,
                 )
             )
-            for position, entry in enumerate(self.store.rules(app_id), start=1):
-                actions = ft.Row(
-                    [
-                        ft.TextButton(
-                            self.tr("notification_settings_edit"),
-                            data=(app_id, entry.id),
-                            on_click=self._edit_rule,
-                            disabled=self.busy,
-                        ),
-                        ft.TextButton(
-                            self.tr("notification_settings_duplicate"),
-                            data=(app_id, entry.id),
-                            on_click=self._duplicate_rule,
-                            disabled=self.busy,
-                        ),
-                        ft.TextButton(
-                            self.tr("notification_settings_delete"),
-                            data=(app_id, entry.id),
-                            on_click=self._confirm_delete,
-                            disabled=self.busy,
-                        ),
+            entries = self.store.rules(app_id)
+            self.rule_entries[app_id] = entries
+            self.rule_revisions[app_id] = self.store.rule_revision(app_id)
+            if entries:
+                mobile = self.page.platform in {
+                    ft.PagePlatform.ANDROID,
+                    ft.PagePlatform.IOS,
+                }
+                row_height = 240 if mobile else 184
+                listing = ft.ReorderableListView(
+                    data=app_id,
+                    controls=[
+                        self._rule_card(app_id, position, entry, len(entries), mobile=mobile)
+                        for position, entry in enumerate(entries, start=1)
                     ],
-                    wrap=True,
-                    spacing=4,
-                    run_spacing=0,
+                    height=min(560, max(row_height, len(entries) * row_height)),
+                    show_default_drag_handles=False,
+                    spacing=8,
                 )
-                controls.append(
-                    ft.Container(
-                        data=(app_id, entry.id),
-                        padding=12,
-                        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-                        border_radius=8,
-                        content=ft.Column(
-                            [
-                                ft.Text(
-                                    f"{position}. {entry.rule.name}",
-                                    weight=ft.FontWeight.BOLD,
-                                    selectable=True,
-                                ),
-                                _rule_traits(entry.rule, self.tr),
-                                actions,
-                            ],
-                            spacing=8,
-                        ),
-                    )
-                )
+                if mobile:
+                    listing.on_reorder = self._rule_reordered
+                    listing.on_reorder_start = self._rule_reorder_started
+                    listing.on_reorder_end = self._rule_reorder_ended
+                controls.append(listing)
             controls.append(
                 ft.TextButton(
                     self.tr("notification_settings_add_rule"),
@@ -331,6 +314,234 @@ class NotificationSettingsPanel:
         self.rules.controls = controls
         if self.control.parent is not None:
             self.control.update()
+
+    def _rule_card(
+        self,
+        app_id: str,
+        position: int,
+        entry: StoredRule,
+        count: int,
+        *,
+        mobile: bool,
+    ) -> ft.Container:
+        drag_label = self.tr("notification_settings_rule_drag", name=entry.rule.name)
+        header: list[ft.Control] = []
+        if mobile:
+            header.append(
+                ft.ReorderableDragHandle(
+                    ft.Container(
+                        ft.Icon(
+                            ft.Icons.DRAG_HANDLE,
+                            semantics_label=drag_label,
+                        ),
+                        width=48,
+                        height=48,
+                        alignment=ft.Alignment.CENTER,
+                        border_radius=24,
+                        tooltip=drag_label,
+                    ),
+                    mouse_cursor=ft.MouseCursor.GRAB,
+                )
+            )
+        header.extend(
+            [
+                ft.Text(
+                    f"{position}. {entry.rule.name}",
+                    weight=ft.FontWeight.BOLD,
+                    selectable=True,
+                    expand=True,
+                ),
+                ft.Switch(
+                    value=entry.rule.enabled,
+                    data=(app_id, entry.id),
+                    on_change=self._rule_enabled_changed,
+                    disabled=self.busy
+                    or (not entry.rule.enabled and bool(entry.rule.missing_captures())),
+                    tooltip=self.tr("notification_rule_enabled"),
+                    material_tap_target_size=ft.MaterialTapTargetSize.PADDED,
+                ),
+            ]
+        )
+        actions: list[ft.Control] = []
+        for icon, label, direction, disabled in (
+            (
+                ft.Icons.ARROW_UPWARD,
+                "notification_settings_rule_move_up",
+                -1,
+                position == 1,
+            ),
+            (
+                ft.Icons.ARROW_DOWNWARD,
+                "notification_settings_rule_move_down",
+                1,
+                position == count,
+            ),
+        ):
+            text = self.tr(label, name=entry.rule.name)
+            actions.append(
+                ft.IconButton(
+                    icon=ft.Icon(icon, semantics_label=text),
+                    tooltip=text,
+                    data=(app_id, entry.id, direction),
+                    disabled=self.busy or disabled,
+                    on_click=self._rule_moved,
+                    size_constraints=ft.BoxConstraints(min_width=48, min_height=48),
+                )
+            )
+        actions.extend(
+            [
+                ft.TextButton(
+                    self.tr("notification_settings_edit"),
+                    data=(app_id, entry.id),
+                    on_click=self._edit_rule,
+                    disabled=self.busy,
+                ),
+                ft.TextButton(
+                    self.tr("notification_settings_duplicate"),
+                    data=(app_id, entry.id),
+                    on_click=self._duplicate_rule,
+                    disabled=self.busy,
+                ),
+                ft.TextButton(
+                    self.tr("notification_settings_delete"),
+                    data=(app_id, entry.id),
+                    on_click=self._confirm_delete,
+                    disabled=self.busy,
+                ),
+            ]
+        )
+        return ft.Container(
+            key=entry.id,
+            data=(app_id, entry.id),
+            padding=12,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=8,
+            content=ft.Column(
+                [
+                    ft.Row(
+                        header,
+                        spacing=4,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    _rule_traits(entry.rule, self.tr),
+                    ft.Row(actions, wrap=True, spacing=4, run_spacing=0),
+                ],
+                spacing=8,
+            ),
+        )
+
+    def _rule_moved(self, event: ft.Event[ft.IconButton]) -> None:
+        app_id, rule_id, direction = event.control.data
+        entries = self.rule_entries.get(app_id, ())
+        positions = {entry.id: index for index, entry in enumerate(entries)}
+        source = positions.get(rule_id)
+        if source is None:
+            self._rule_change_refused("Notification rule is unavailable.")
+            return
+        self._save_rule_order(app_id, source, source + direction)
+
+    def _rule_reordered(self, event: ft.OnReorderEvent) -> None:
+        app_id = event.control.data
+        if event.old_index is None or event.new_index is None:
+            self._rule_change_refused("Notification rule drag did not provide positions.")
+            return
+        self._save_rule_order(app_id, event.old_index, event.new_index)
+
+    def _save_rule_order(self, app_id: str, source: int, target: int) -> None:
+        entries = self.rule_entries.get(app_id, ())
+        revision = self.rule_revisions.get(app_id)
+        if (
+            revision is None
+            or source < 0
+            or source >= len(entries)
+            or target < 0
+            or target >= len(entries)
+        ):
+            self._rule_change_refused("Notification rule order is unavailable.")
+            return
+        if source == target:
+            return
+        order = [entry.id for entry in entries]
+        moved = order.pop(source)
+        order.insert(target, moved)
+        try:
+            self.store.reorder_rules(
+                app_id,
+                tuple(order),
+                expected_revision=revision,
+            )
+        except NotificationStoreError as exc:
+            logger.warning("Notification rule reorder was refused: %s", exc)
+            self.notice = "notification_settings_store_error"
+        except sqlite3.Error:
+            logger.exception("Notification rule reorder storage failed")
+            self.notice = "notification_settings_store_error"
+        else:
+            self.notice = None
+            self.on_changed()
+        self.render()
+
+    def _rule_enabled_changed(self, event: ft.Event[ft.Switch]) -> None:
+        app_id, rule_id = event.control.data
+        entry = next(
+            (
+                candidate
+                for candidate in self.rule_entries.get(app_id, ())
+                if candidate.id == rule_id
+            ),
+            None,
+        )
+        revision = self.rule_revisions.get(app_id)
+        enabled = bool(event.control.value)
+        if entry is None or revision is None or enabled == entry.rule.enabled:
+            self._rule_change_refused("Notification rule toggle is unavailable.")
+            return
+        try:
+            self.store.save_rule(
+                rule_id,
+                replace(entry.rule, enabled=enabled),
+                expected_revision=revision,
+            )
+        except NotificationStoreError as exc:
+            logger.warning("Notification rule toggle was refused: %s", exc)
+            self.notice = "notification_settings_store_error"
+        except sqlite3.Error:
+            logger.exception("Notification rule toggle storage failed")
+            self.notice = "notification_settings_store_error"
+        else:
+            self.notice = None
+            self.on_changed()
+        self.render()
+
+    def _rule_change_refused(self, message: str) -> None:
+        logger.warning(message)
+        self.notice = "notification_settings_store_error"
+        self.render()
+
+    @staticmethod
+    def _rule_drag_card(event: ft.OnReorderEvent) -> ft.Container | None:
+        if event.old_index is None or not isinstance(event.control, ft.ReorderableListView):
+            return None
+        controls = event.control.controls
+        if not 0 <= event.old_index < len(controls):
+            return None
+        card = controls[event.old_index]
+        return card if isinstance(card, ft.Container) else None
+
+    def _rule_reorder_started(self, event: ft.OnReorderEvent) -> None:
+        card = self._rule_drag_card(event)
+        if card is not None:
+            card.bgcolor = ft.Colors.SURFACE_CONTAINER_HIGHEST
+            if card.parent is not None:
+                card.update()
+
+    def _rule_reorder_ended(self, event: ft.OnReorderEvent) -> None:
+        if isinstance(event.control, ft.ReorderableListView):
+            for card in event.control.controls:
+                if isinstance(card, ft.Container):
+                    card.bgcolor = None
+            if event.control.parent is not None:
+                event.control.update()
 
     async def _run(self, action: Callable[[], Awaitable[None]]) -> None:
         if self.busy:

@@ -2,6 +2,7 @@ import asyncio
 import sqlite3
 from collections.abc import Callable
 from contextlib import closing
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from typing import Literal, cast
@@ -12,7 +13,7 @@ import pytest
 from form_controls import click, click_async
 
 import app.ui.notification_settings as notification_settings
-from app.domain.notification_rules import Pattern, Rule
+from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Value
 from app.infrastructure.notification_store import (
     Evaluation,
     IncomingNotification,
@@ -128,6 +129,46 @@ def _heading(panel: NotificationSettingsPanel) -> tuple[ft.Control, ft.Text]:
     return icon, name
 
 
+def _rule_lists(panel: NotificationSettingsPanel) -> list[ft.ReorderableListView]:
+    return [
+        control for control in panel.rules.controls if isinstance(control, ft.ReorderableListView)
+    ]
+
+
+def _rule_cards(panel: NotificationSettingsPanel) -> list[ft.Container]:
+    return [
+        card
+        for listing in _rule_lists(panel)
+        for card in listing.controls
+        if isinstance(card, ft.Container)
+    ]
+
+
+def _rule_title(card: ft.Container) -> ft.Text:
+    assert isinstance(card.content, ft.Column)
+    header = card.content.controls[0]
+    assert isinstance(header, ft.Row)
+    return next(control for control in header.controls if isinstance(control, ft.Text))
+
+
+def _rule_switch(card: ft.Container) -> ft.Switch:
+    assert isinstance(card.content, ft.Column)
+    header = card.content.controls[0]
+    assert isinstance(header, ft.Row)
+    return next(control for control in header.controls if isinstance(control, ft.Switch))
+
+
+def _rule_move(card: ft.Container, direction: int) -> ft.IconButton:
+    assert isinstance(card.content, ft.Column)
+    return next(
+        control
+        for row in card.content.controls
+        if isinstance(row, ft.Row)
+        for control in row.controls
+        if isinstance(control, ft.IconButton) and control.data[-1] == direction
+    )
+
+
 def _row_icon(panel: NotificationSettingsPanel, app_id: str) -> ft.Control:
     slot = panel.app_rows[app_id][1].leading
     assert isinstance(slot, ft.Container) and slot.content is not None
@@ -241,9 +282,10 @@ def test_rule_card_color_codes_action_and_state(
             Rule("Name", "bank.app", action, body=Pattern("Paid"), enabled=enabled),
         )
         panel, _bridge = _panel(store)
-        card = panel.rules.controls[1]
+        card = _rule_cards(panel)[0]
         assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
-        title, traits = card.content.controls[:2]
+        title = _rule_title(card)
+        traits = card.content.controls[1]
         assert isinstance(title, ft.Text) and title.weight == ft.FontWeight.BOLD
         assert isinstance(traits, ft.Row) and traits.wrap
         pill, status = traits.controls
@@ -298,11 +340,7 @@ def test_rule_list_is_phone_safe_and_keeps_actions_reachable(tmp_path: Path, cou
         )
         asyncio.run(panel.load())
 
-        cards = [
-            control
-            for control in panel.rules.controls
-            if isinstance(control, ft.Container) and control.data is not None
-        ]
+        cards = _rule_cards(panel)
         assert len(cards) == count
         for card in cards:
             assert card.border is not None
@@ -325,7 +363,11 @@ def test_rule_list_is_phone_safe_and_keeps_actions_reachable(tmp_path: Path, cou
             ]
             assert all(button.on_click is not None and not button.disabled for button in buttons)
             assert next(
-                control for control in card.content.controls if isinstance(control, ft.Text)
+                control
+                for row in card.content.controls
+                if isinstance(row, ft.Row)
+                for control in row.controls
+                if isinstance(control, ft.Text)
             ).value.startswith(f"{cards.index(card) + 1}. ")
 
         add_rule = next(
@@ -337,6 +379,186 @@ def test_rule_list_is_phone_safe_and_keeps_actions_reachable(tmp_path: Path, cou
         assert add_rule.on_click is not None and not add_rule.disabled
     finally:
         store.close()
+
+
+@pytest.mark.parametrize(
+    ("platform", "draggable"),
+    [(ft.PagePlatform.ANDROID, True), (ft.PagePlatform.LINUX, False)],
+)
+def test_rule_reorder_controls_match_platform(
+    tmp_path: Path, platform: ft.PagePlatform, draggable: bool
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        for rule_id, name in (("first", "First"), ("second", "Second")):
+            store.save_rule(
+                rule_id,
+                Rule(name, "bank.app", "ignore", body=Pattern("Paid"), enabled=False),
+            )
+        panel, _bridge = _panel(store)
+        panel.page.platform = platform
+        panel.render()
+
+        listing = _rule_lists(panel)[0]
+        assert not listing.show_default_drag_handles
+        assert bool(listing.on_reorder) is draggable
+        cards = _rule_cards(panel)
+        handles: list[ft.ReorderableDragHandle] = []
+        for card in cards:
+            assert isinstance(card.content, ft.Column)
+            handles.extend(
+                control
+                for row in card.content.controls
+                if isinstance(row, ft.Row)
+                for control in row.controls
+                if isinstance(control, ft.ReorderableDragHandle)
+            )
+        assert len(handles) == (2 if draggable else 0)
+        assert all(_rule_move(card, -1).on_click and _rule_move(card, 1).on_click for card in cards)
+        assert _rule_move(cards[0], -1).disabled
+        assert _rule_move(cards[-1], 1).disabled
+
+
+def test_rule_list_can_toggle_and_move_rules_directly(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        for rule_id, name in (("first", "First"), ("second", "Second")):
+            store.save_rule(
+                rule_id,
+                Rule(name, "bank.app", "ignore", body=Pattern("Paid"), enabled=False),
+            )
+        panel, _bridge = _panel(store)
+
+        first = _rule_cards(panel)[0]
+        enabled = _rule_switch(first)
+        enabled.value = True
+        assert enabled.on_change is not None
+        cast(Callable[[ft.Event[ft.Switch]], None], enabled.on_change)(
+            ft.Event(name="change", control=enabled)
+        )
+        assert store.rules("bank.app")[0].rule.enabled
+        assert _rule_switch(_rule_cards(panel)[0]).value
+
+        click(_rule_move(_rule_cards(panel)[0], 1))
+        assert [entry.id for entry in store.rules("bank.app")] == ["second", "first"]
+        assert [_rule_title(card).value for card in _rule_cards(panel)] == [
+            "1. Second",
+            "2. First",
+        ]
+        assert panel.notice is None
+
+
+def test_rule_list_drag_reorders_only_through_mobile_handle(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        for rule_id in ("first", "second"):
+            store.save_rule(
+                rule_id,
+                Rule(rule_id.title(), "bank.app", "ignore", body=Pattern("Paid")),
+            )
+        panel, _bridge = _panel(store)
+        listing = _rule_lists(panel)[0]
+        assert listing.on_reorder is not None
+        assert not listing.show_default_drag_handles
+        assert all(card.on_click is None for card in _rule_cards(panel))
+
+        cast(Callable[[object], None], listing.on_reorder)(
+            MagicMock(control=listing, old_index=0, new_index=1)
+        )
+        assert [entry.id for entry in store.rules("bank.app")] == ["second", "first"]
+
+
+def test_rule_list_cannot_enable_rule_with_missing_mapping_captures(
+    tmp_path: Path,
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        store.save_rule(
+            "draft",
+            Rule(
+                "Draft",
+                "bank.app",
+                "suggest",
+                body=Pattern("Paid"),
+                enabled=False,
+                mapping=TransactionMapping(amount=Value("amount", captured=True)),
+            ),
+        )
+        panel, _bridge = _panel(store)
+
+        switch = _rule_switch(_rule_cards(panel)[0])
+        assert switch.disabled and not switch.value
+
+
+@pytest.mark.parametrize("change", ["toggle", "move"])
+def test_rule_list_stale_change_keeps_saved_state_and_reports_failure(
+    tmp_path: Path, change: str
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        original = Rule("First", "bank.app", "ignore", body=Pattern("Paid"), enabled=False)
+        store.save_rule("first", original)
+        store.save_rule("second", Rule("Second", "bank.app", "ignore", body=Pattern("Other")))
+        panel, _bridge = _panel(store)
+        card = _rule_cards(panel)[0]
+        store.save_rule("first", replace(original, name="Changed elsewhere"))
+
+        if change == "toggle":
+            switch = _rule_switch(card)
+            switch.value = True
+            assert switch.on_change is not None
+            cast(Callable[[ft.Event[ft.Switch]], None], switch.on_change)(
+                ft.Event(name="change", control=switch)
+            )
+        else:
+            click(_rule_move(card, 1))
+
+        saved = store.rules("bank.app")
+        assert [entry.id for entry in saved] == ["first", "second"]
+        assert saved[0].rule == replace(original, name="Changed elsewhere")
+        assert panel.notice == "notification_settings_store_error"
+
+
+@pytest.mark.parametrize("change", ["toggle", "move"])
+def test_rule_list_storage_failure_keeps_saved_state_and_reports_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        store.save_rule(
+            "first",
+            Rule("First", "bank.app", "ignore", body=Pattern("Paid"), enabled=False),
+        )
+        store.save_rule("second", Rule("Second", "bank.app", "ignore", body=Pattern("Other")))
+        panel, _bridge = _panel(store)
+        card = _rule_cards(panel)[0]
+        if change == "toggle":
+            method = "save_rule"
+            switch = _rule_switch(card)
+            switch.value = True
+
+            def action() -> None:
+                cast(Callable[[ft.Event[ft.Switch]], None], switch.on_change)(
+                    ft.Event(name="change", control=switch)
+                )
+
+        else:
+            method = "reorder_rules"
+
+            def action() -> None:
+                click(_rule_move(card, 1))
+
+        monkeypatch.setattr(
+            store,
+            method,
+            MagicMock(side_effect=sqlite3.OperationalError("storage unavailable")),
+        )
+
+        action()
+
+        assert [entry.id for entry in store.rules("bank.app")] == ["first", "second"]
+        assert not store.rules("bank.app")[0].rule.enabled
+        assert panel.notice == "notification_settings_store_error"
 
 
 def test_app_picker_search_close_and_reopen_preserve_selection(tmp_path: Path) -> None:

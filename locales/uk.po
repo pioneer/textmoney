@@ -3101,6 +3101,15 @@ msgstr "Увімкнено"
 msgid "ui.notification_settings_rule_disabled"
 msgstr "Вимкнено"
 
+msgid "ui.notification_settings_rule_move_up"
+msgstr "Перемістити {name} вище"
+
+msgid "ui.notification_settings_rule_move_down"
+msgstr "Перемістити {name} нижче"
+
+msgid "ui.notification_settings_rule_drag"
+msgstr "Перетягніть {name}, щоб змінити порядок"
+
 msgid "ui.notification_settings_edit"
 msgstr "Редагувати"
 

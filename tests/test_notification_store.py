@@ -931,6 +931,28 @@ def test_save_rule_at_priority_is_atomic_and_does_not_change_other_rules(
     assert [entry.rule.name for entry in store.rules("bank.app")] == ["First", "Changed"]
 
 
+def test_reordering_rules_rejects_a_stale_revision_without_changing_order(
+    store: NotificationStore,
+) -> None:
+    store.set_app_selected("bank.app", True)
+    first = Rule("First", "bank.app", "ignore", body=Pattern("First"))
+    second = Rule("Second", "bank.app", "ignore", body=Pattern("Second"))
+    store.save_rule("first", first)
+    store.save_rule("second", second)
+    revision = store.rule_revision("bank.app")
+    store.save_rule("first", replace(first, name="Changed"))
+
+    with pytest.raises(NotificationStoreError, match="changed"):
+        store.reorder_rules(
+            "bank.app",
+            ("second", "first"),
+            expected_revision=revision,
+        )
+
+    assert [entry.id for entry in store.rules("bank.app")] == ["first", "second"]
+    assert [entry.rule.name for entry in store.rules("bank.app")] == ["Changed", "Second"]
+
+
 def test_saving_rule_rejects_a_source_deselected_during_edit(store: NotificationStore) -> None:
     store.set_app_selected("bank.app", True)
     rule = Rule("Declined", "bank.app", "ignore", body=Pattern("Declined"))

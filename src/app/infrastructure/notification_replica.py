@@ -13,7 +13,6 @@ import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
-from typing import Literal
 from uuid import uuid4
 
 from app.domain.notification_sharing import (
@@ -47,22 +46,15 @@ SHARED_AGE = 90 * 24 * 60 * 60
 SHARED_VERSION = "shared"
 _MAX_LOCAL_RULES = 1000
 
-CombineSource = Literal["shared", "local", "duplicate"]
-
-
-@dataclass(frozen=True)
-class CombineLine:
-    app_id: str
-    name: str
-    enabled: bool
-    source: CombineSource
-
 
 @dataclass(frozen=True)
 class CombinePlan:
-    """The rules two sets become, in order; `token` ties a confirmation to it."""
+    """What combining two rule sets does; `token` ties a confirmation to it."""
 
-    lines: tuple[CombineLine, ...]
+    shared: int
+    added: int
+    # Rules of this install that are identical to one already counted.
+    duplicates: int
     token: str
 
 
@@ -192,11 +184,29 @@ class Replica:
             )
 
     def needs_combine(self) -> bool:
-        """Own rules that were never combined; nothing is published until they are."""
+        """Own rules not shared yet; nothing is published while this holds."""
         return (
             not self.joined
             and self._db.execute("SELECT 1 FROM notification_rules LIMIT 1").fetchone() is not None
         )
+
+    def rules_differ(self, scope: str) -> bool:
+        """Whether this install's rules and the folder's both exist and do not match.
+
+        Order matters, since the first matching rule wins.
+        """
+        local = {
+            app_id: [rule for _, rule in rules] for app_id, rules in self._local_rules().items()
+        }
+        shared = {
+            app_id: [entry.rule for entry in entries]
+            for app_id, entries in effective_rules(self.state(scope)).items()
+        }
+        return bool(local and shared) and local != shared
+
+    def combine_offer(self, scope: str) -> bool:
+        """Whether the user has to confirm before this install's rules are shared."""
+        return self.needs_combine() and self.rules_differ(scope)
 
     def other_installs(self, scope: str) -> tuple[str, ...]:
         rows = self._db.execute(
@@ -635,20 +645,35 @@ class Replica:
         return True
 
     def adopt_rules(self, scope: str) -> bool:
-        """Start using a folder's rules when that cannot lose any of this install's.
+        """Join a folder by itself unless it already has different rules.
 
-        An install without rules joins by itself, and one that already shares takes
-        the rules of whichever folder is open; the previous folder's stay in its copy.
-        Rules that were never combined wait for the user.
+        An install without rules, or one that already shares, takes the rules of
+        whichever folder is open; the previous folder's stay in its copy. Rules never
+        shared before are published when the folder has none, and joined to the
+        folder's when they are the same. Different ones wait for the user.
         """
-        if self.rules_scope == scope or self.needs_combine():
+        if self.rules_scope == scope or self.combine_offer(scope):
             return False
         with transaction(self._db):
-            self._db.execute(
-                "UPDATE notification_sharing SET rules_scope = ? WHERE id = 1", (scope,)
+            if not self.needs_combine():
+                self._join(scope)
+                return True
+            # The folder either has these very rules already, or none at all.
+            added = (
+                []
+                if effective_rules(self.state(scope))
+                else [
+                    (rule_id, app_id, encoded)
+                    for app_id, rules in self._local_rules().items()
+                    for rule_id, encoded in rules
+                ]
             )
-            self._rebuild_rules(scope)
+            self._combine(scope, added)
         return True
+
+    def _join(self, scope: str) -> None:
+        self._db.execute("UPDATE notification_sharing SET rules_scope = ? WHERE id = 1", (scope,))
+        self._rebuild_rules(scope)
 
     @staticmethod
     def _validate_rule(entry: RuleEntry) -> None:
@@ -733,8 +758,29 @@ class Replica:
                     self.apply(scope, found[1], now)
             self._apply_cutoffs(scope)
             if rules_changed and self.rules_scope == scope:
+                self._collapse_twins(scope)
                 self._rebuild_rules(scope)
             return self._db.total_changes != before
+
+    def _collapse_twins(self, scope: str) -> None:
+        """Keep once a rule that installs added without knowing of each other's.
+
+        This happens when both share into a folder before either's file arrives. Only
+        rules unchanged since they were first written count, and only when different
+        installs wrote them. Every install keeps the smallest id, so they agree.
+        """
+        twins: dict[tuple[str, str], list[RuleEntry]] = {}
+        for entry in self.state(scope).rules.values():
+            if entry.rule is not None and entry.stamp.clock == ((entry.stamp.writer, 1),):
+                twins.setdefault((entry.app_id, entry.rule), []).append(entry)
+        install, at = self.install_id, self.clock()
+        for entries in twins.values():
+            if len({entry.stamp.writer for entry in entries}) < 2:
+                continue
+            for entry in sorted(entries, key=lambda item: item.id)[1:]:
+                stamp = next_stamp((entry.stamp,), install, at)
+                self._put_rule(scope, replace(entry, rule=None, stamp=stamp))
+                self._touch(scope)
 
     def _apply_cutoffs(self, scope: str) -> None:
         rows = self._db.execute(
@@ -841,27 +887,17 @@ class Replica:
     # The first combination of two rule sets.
 
     def _plan(self, scope: str) -> tuple[CombinePlan, list[tuple[str, str, str]]]:
-        """The preview, and the local rules that would be added as (id, app, rule)."""
+        """The summary, and the local rules that would be added as (id, app, rule)."""
         shared = effective_rules(self.state(scope))
         local = self._local_rules()
-        lines: list[CombineLine] = []
         added: list[tuple[str, str, str]] = []
-        for app_id in sorted(shared.keys() | local.keys()):
-            known: set[str] = set()
-            for entry in shared.get(app_id, []):
-                assert entry.rule is not None
-                known.add(entry.rule)
-                rule = decode_rule(entry.rule)
-                lines.append(CombineLine(app_id, rule.name, rule.enabled, "shared"))
-            for rule_id, encoded in local.get(app_id, []):
-                rule = decode_rule(encoded)
-                duplicate = encoded in known
-                lines.append(
-                    CombineLine(
-                        app_id, rule.name, rule.enabled, "duplicate" if duplicate else "local"
-                    )
-                )
-                if not duplicate:
+        duplicates = 0
+        for app_id, rules in local.items():
+            known = {entry.rule for entry in shared.get(app_id, [])}
+            for rule_id, encoded in rules:
+                if encoded in known:
+                    duplicates += 1
+                else:
                     known.add(encoded)
                     added.append((rule_id, app_id, encoded))
         token = hashlib.sha256(
@@ -875,41 +911,40 @@ class Replica:
                 ]
             ).encode()
         ).hexdigest()
-        return CombinePlan(tuple(lines), token), added
+        total = sum(len(entries) for entries in shared.values())
+        return CombinePlan(total, len(added), duplicates, token), added
 
     def combine_plan(self, scope: str) -> CombinePlan:
         return self._plan(scope)[0]
 
     def combine(self, scope: str, token: str) -> None:
-        """Join both rule sets exactly as previewed, and start publishing."""
+        """Join both rule sets exactly as confirmed, and start publishing."""
         with transaction(self._db):
             plan, added = self._plan(scope)
             if plan.token != token or self.current_scope != scope:
                 raise SharedStateError("Rules changed; review them again.")
-            if sum(line.source != "duplicate" for line in plan.lines) > _MAX_LOCAL_RULES:
+            if plan.shared + plan.added > _MAX_LOCAL_RULES:
                 raise SharedStateError("Shared rule capacity is exhausted.")
-            state = self.state(scope)
-            install, at = self.install_id, self.clock()
-            orders = {
-                app_id: [entry.id for entry in entries]
-                for app_id, entries in effective_rules(state).items()
-            }
-            for rule_id, app_id, encoded in added:
-                if rule_id in state.rules:
-                    rule_id = uuid4().hex
-                self._put_rule(
-                    scope, RuleEntry(rule_id, app_id, encoded, next_stamp((), install, at))
-                )
-                orders.setdefault(app_id, []).append(rule_id)
-            for app_id in {app_id for _, app_id, _ in added}:
-                previous = state.orders.get(app_id)
-                stamps = (previous.stamp,) if previous else ()
-                self._put_order(
-                    scope,
-                    OrderEntry(app_id, tuple(orders[app_id]), next_stamp(stamps, install, at)),
-                )
-            self._db.execute(
-                "UPDATE notification_sharing SET rules_scope = ? WHERE id = 1", (scope,)
+            self._combine(scope, added)
+
+    def _combine(self, scope: str, added: list[tuple[str, str, str]]) -> None:
+        """Append these local rules to the folder's and join it, in the caller's transaction."""
+        state = self.state(scope)
+        install, at = self.install_id, self.clock()
+        orders = {
+            app_id: [entry.id for entry in entries]
+            for app_id, entries in effective_rules(state).items()
+        }
+        for rule_id, app_id, encoded in added:
+            if rule_id in state.rules:
+                rule_id = uuid4().hex
+            self._put_rule(scope, RuleEntry(rule_id, app_id, encoded, next_stamp((), install, at)))
+            orders.setdefault(app_id, []).append(rule_id)
+        for app_id in {app_id for _, app_id, _ in added}:
+            previous = state.orders.get(app_id)
+            stamps = (previous.stamp,) if previous else ()
+            self._put_order(
+                scope, OrderEntry(app_id, tuple(orders[app_id]), next_stamp(stamps, install, at))
             )
-            self._rebuild_rules(scope)
-            self._touch(scope)
+        self._join(scope)
+        self._touch(scope)

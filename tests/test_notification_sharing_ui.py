@@ -10,7 +10,8 @@ from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
-from form_controls import click_async
+import pytest
+from form_controls import click, click_async
 
 from app.domain.notification_rules import Pattern, Rule
 from app.domain.notification_sharing import CONFLICT_PREFIX
@@ -123,36 +124,127 @@ def _record(store: NotificationStore) -> None:
     )
 
 
-def test_combine_preview_shows_the_order_and_shares_only_on_confirmation(tmp_path: Path) -> None:
+def _published(tmp_path: Path) -> int:
+    return len(list((tmp_path / "data" / DIRECTORY).glob("*.json")))
+
+
+async def _differing(
+    a: NotificationStore, b: NotificationStore, tmp_path: Path, *names: str
+) -> tuple[NotificationSharing, NotificationSharing]:
+    """A shares "Cards"; B holds the named rules and has looked at the folder."""
+    first, second = _sharing(a, tmp_path), _sharing(b, tmp_path)
+    a.save_rule("one", _rule("Cards"))
+    await first.sync()
+    for number, name in enumerate(names):
+        b.save_rule(f"own{number}", _rule(name))
+    await second.sync()
+    return first, second
+
+
+@pytest.mark.parametrize("identical", [False, True])
+def test_merge_confirmation_is_short_and_shares_only_on_merge(
+    tmp_path: Path, identical: bool
+) -> None:
     with closing(_store(tmp_path, "a")) as a, closing(_store(tmp_path, "b")) as b:
-        first, second = _sharing(a, tmp_path), _sharing(b, tmp_path)
 
         async def scenario() -> None:
-            a.save_rule("one", _rule("Cards"))
-            await first.sync()
-            await first.combine(first.combine_plan().token)
-            b.save_rule("two", _rule("Salary"))
-            await second.sync()
+            names = ("Cards", "Salary") if identical else ("Salary",)
+            _, second = await _differing(a, b, tmp_path, *names)
             panel, page = _panel(b, second)
+            panel.render()
             assert panel.sharing_state.value == "notification_sharing_not_combined"
             assert panel.combine.visible
+            assert panel.combine.content == "notification_combine_review"
 
             panel.open_combine()
             dialog = page.show_dialog.call_args.args[0]
-            texts = _texts(dialog.content)
-            assert texts.index("Cards") < texts.index("Salary")
-            assert "notification_combine_source_shared" in texts
-            assert "notification_combine_source_local" in texts
-            assert "notification_combine_folder_note" in texts
-            cancel, confirm = dialog.actions
-            assert len(list((tmp_path / "data" / DIRECTORY).iterdir())) == 1
+            body = _texts(dialog.content)[0]
+            assert body.startswith("This data folder already has 1 shared rule. ")
+            assert "1 rule from this app will be added after the shared ones." in body
+            assert ("1 identical rule is kept once." in body) is identical
+            assert "notification_combine_history_note" in body
+            assert "notification_combine_after" in body
+            cancel, _ = dialog.actions
+            click(cancel)
+            page.pop_dialog.assert_called_once_with()
+            assert _published(tmp_path) == 1 and not b.replica.joined
 
+            panel.open_combine()
+            _, confirm = page.show_dialog.call_args.args[0].actions
             await click_async(confirm)
             panel.render()
             assert [entry.rule.name for entry in b.rules(APP)] == ["Cards", "Salary"]
             assert panel.sharing_state.value == "notification_sharing_current"
             assert not panel.combine.visible
-            assert len(list((tmp_path / "data" / DIRECTORY).iterdir())) == 2
+            assert page.pop_dialog.call_count == 2
+            assert _published(tmp_path) == 2
+
+        asyncio.run(scenario())
+
+
+def test_merge_confirmation_refuses_rules_changed_while_it_is_open(tmp_path: Path) -> None:
+    with closing(_store(tmp_path, "a")) as a, closing(_store(tmp_path, "b")) as b:
+
+        async def scenario() -> None:
+            _, second = await _differing(a, b, tmp_path, "Salary")
+            panel, page = _panel(b, second)
+            panel.open_combine()
+            dialog = page.show_dialog.call_args.args[0]
+            b.save_rule("later", _rule("Refund"))
+            cancel, confirm = dialog.actions
+
+            await click_async(confirm)
+
+            error = dialog.content.controls[-1]
+            assert error.visible and error.value == "notification_combine_failed"
+            assert not cancel.disabled
+            page.pop_dialog.assert_not_called()
+            assert _published(tmp_path) == 1 and not b.replica.joined
+
+        asyncio.run(scenario())
+
+
+def _merge_actions(control: object) -> list[ft.TextButton]:
+    if isinstance(control, ft.TextButton):
+        return [control] if control.content == "notification_combine_review" else []
+    found: list[ft.TextButton] = []
+    for name in ("controls", "content"):
+        child = getattr(control, name, None)
+        for item in child if isinstance(child, list) else [child]:
+            if isinstance(item, ft.Control):
+                found.extend(_merge_actions(item))
+    return found
+
+
+def test_inbox_offers_merging_different_rules_and_waits_for_readable_files(
+    tmp_path: Path,
+) -> None:
+    with closing(_store(tmp_path, "a")) as a, closing(_store(tmp_path, "b")) as b:
+        combine = MagicMock()
+
+        async def scenario() -> None:
+            a.save_rule("one", _rule("Cards"))
+            b.save_rule("two", _rule("Salary"))
+            first, second = _sharing(a, tmp_path), _sharing(b, tmp_path)
+            # The first app shares its rules by itself and is asked nothing.
+            await first.sync()
+            assert "notification_sharing_not_combined" not in _texts(
+                _inbox(a, first, combine).content
+            )
+
+            await second.sync()
+            inbox = _inbox(b, second, combine)
+            assert "notification_sharing_not_combined" in _texts(inbox.content)
+            [action] = _merge_actions(inbox.content)
+            assert not action.disabled
+            click(action)
+            combine.assert_called_once_with()
+
+            (tmp_path / "data" / DIRECTORY / "half.json").write_text("{")
+            await second.sync()
+            inbox.render()
+            [action] = _merge_actions(inbox.content)
+            assert action.disabled
 
         asyncio.run(scenario())
 
@@ -170,7 +262,7 @@ def test_settings_marks_a_kept_version_and_rules_of_unselected_apps(tmp_path: Pa
         assert "notification_sharing_unmonitored" in _texts(panel.rules)
 
 
-def test_inbox_offers_combining_and_names_the_other_install(tmp_path: Path) -> None:
+def test_inbox_offers_merging_and_names_the_other_install(tmp_path: Path) -> None:
     with closing(_store(tmp_path, "a")) as a, closing(_store(tmp_path, "b")) as b:
         first, second = _sharing(a, tmp_path), _sharing(b, tmp_path)
         combine = MagicMock()
@@ -179,6 +271,7 @@ def test_inbox_offers_combining_and_names_the_other_install(tmp_path: Path) -> N
             await first.sync()
             _record(a)
             dismiss_notification(a, a.items(("unmatched",))[0], "skipped", now=NOW)
+            a.save_rule("one", _rule("Cards"))
             await first.sync()
             b.save_rule("two", _rule("Salary"))
             await second.sync()
@@ -188,7 +281,7 @@ def test_inbox_offers_combining_and_names_the_other_install(tmp_path: Path) -> N
             inbox.render()
             assert "notification_processed_elsewhere:TextMoney" in _texts(inbox.content)
 
-            # The other install made the decision, so deleting it waits for Combine.
+            # The other install made the decision, so deleting it waits for the merge.
             item = b.items(("skipped",))[0]
             inbox.processed.delete(item)
             dialog = cast(MagicMock, inbox.page).show_dialog.call_args.args[0]

@@ -27,6 +27,7 @@ class SharingStatus:
     problem: Literal["unreadable", "storage"] | None = None
     # This install has changes the folder has not received.
     unpublished: bool = False
+    # The folder has different rules: ask the user to merge them.
     needs_combine: bool = False
     # The other installs seen in this folder.
     others: tuple[str, ...] = ()
@@ -124,7 +125,7 @@ class NotificationSharing:
         except _FILE_ERRORS:
             logger.warning("The shared notification folder could not be listed", exc_info=True)
             return SharingStatus(
-                attached=True, problem="storage", needs_combine=replica.needs_combine()
+                attached=True, problem="storage", needs_combine=replica.combine_offer(scope)
             )
         documents, unusable = await self._read(files, scope, names)
         if self.scope != scope:
@@ -141,7 +142,7 @@ class NotificationSharing:
             attached=True,
             problem="unreadable" if unusable else None,
             unpublished=replica.joined and replica.unpublished(scope),
-            needs_combine=replica.needs_combine(),
+            needs_combine=replica.combine_offer(scope),
             others=replica.other_installs(scope),
             changed=changed,
         )
@@ -177,7 +178,7 @@ class NotificationSharing:
         return self.store.replica.combine_plan(self.scope)
 
     async def combine(self, token: str) -> SharingStatus:
-        """Join both rule sets exactly as previewed, then publish them."""
+        """Join both rule sets exactly as confirmed, then publish them."""
         status = await self.sync()
         if not status.complete or self.scope is None:
             raise SharedStateError("Shared files are incomplete.")

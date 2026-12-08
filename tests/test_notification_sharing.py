@@ -361,7 +361,6 @@ def _both_pending(installs: tuple[Install, Install]) -> None:
     a, b = installs
     a.store.save_rule("purchases", _suggesting())
     a.sync()
-    a.combine()
     b.sync()
     a.check(_reading())
     b.check(_reading())
@@ -540,15 +539,45 @@ def test_history_made_before_sharing_is_published_when_an_install_joins(
     assert b.check(_reading()) == ["duplicate"]
 
 
-def test_rules_wait_for_combine_and_nothing_is_published_before_it(
+def test_installs_that_both_hold_rules_are_not_left_waiting_for_each_other(
+    installs: tuple[Install, Install],
+) -> None:
+    a, b = installs
+    a.store.save_rule("a-same", _rule("Cards"))
+    a.store.save_rule("a-own", _rule("Refused", "Declined"))
+    b.store.save_rule("b-same", _rule("Cards"))
+    b.store.save_rule("b-own", _rule("Salary", "Received"))
+
+    status = a.sync()
+    assert a.store.replica.joined and not status.needs_combine
+    assert len(_shared_files(a)) == 1
+
+    status = b.sync()
+    assert status.needs_combine and status.others == ("TextMoney",)
+    assert not b.store.replica.joined
+
+
+def test_first_install_shares_its_rules_without_asking(
+    installs: tuple[Install, Install],
+) -> None:
+    a, _ = installs
+    a.store.save_rule("two", _rule("Two", "Declined"))
+    a.store.save_rule("one", _rule("One"), position=0)
+
+    status = a.sync()
+
+    assert a.store.replica.joined and not status.needs_combine and not status.unpublished
+    assert len(_shared_files(a)) == 1
+    assert a.names() == ["One", "Two"]
+
+
+def test_different_rules_wait_for_the_merge_then_travel_both_ways(
     installs: tuple[Install, Install],
 ) -> None:
     a, b = installs
     a.store.save_rule("shared-1", _rule("Cards"))
     a.store.save_rule("shared-2", _rule("Refused", "Declined"))
-    assert a.sync().needs_combine and not _shared_files(a)
-    a.combine()
-
+    a.sync()
     b.store.save_rule("own-same", _rule("Cards"))
     b.store.save_rule("own-new", _rule("Salary", "Received"))
     b.check(_reading())
@@ -559,33 +588,183 @@ def test_rules_wait_for_combine_and_nothing_is_published_before_it(
     assert b.names() == ["Cards", "Salary"]
 
     plan = b.sharing.combine_plan()
-    assert [(line.name, line.source) for line in plan.lines] == [
-        ("Cards", "shared"),
-        ("Refused", "shared"),
-        ("Cards", "duplicate"),
-        ("Salary", "local"),
-    ]
+    assert (plan.shared, plan.added, plan.duplicates) == (2, 1, 1)
     b.combine()
     a.sync()
 
     assert a.names() == b.names() == ["Cards", "Refused", "Salary"]
+    assert not b.sharing.status.needs_combine
     assert len(_shared_files(a)) == 2
-    # The history B kept back is shared with the combination.
+    # The history B kept back is shared with the merge.
     assert a.processed()
+
+    for writer, reader in ((b, a), (a, b)):
+        first, second, third = (entry.id for entry in writer.store.rules(APP))
+        writer.store.save_rule("extra", _rule("Extra", "Refund"))
+        writer.store.save_rule(first, _rule("Edited"))
+        writer.store.save_rule(second, _rule("Off", "Declined", enabled=False))
+        writer.store.reorder_rules(APP, ("extra", third, second, first))
+        writer.sync()
+        reader.sync()
+        assert reader.store.rules(APP) == writer.store.rules(APP)
+        assert reader.names() == ["Extra", "Salary", "Off", "Edited"]
+
+        writer.store.delete_rule("extra")
+        writer.sync()
+        reader.sync()
+        assert reader.names() == writer.names() == ["Salary", "Off", "Edited"]
+
+        # Back to the merged list for the other direction.
+        writer.store.save_rule(first, _rule("Cards"))
+        writer.store.save_rule(second, _rule("Refused", "Declined"))
+        writer.store.reorder_rules(APP, (first, second, third))
+        writer.sync()
+        reader.sync()
+        assert reader.names() == ["Cards", "Refused", "Salary"]
+
+
+@pytest.mark.parametrize("reordered", [False, True])
+def test_the_same_rules_join_by_themselves_only_in_the_same_order(
+    installs: tuple[Install, Install], reordered: bool
+) -> None:
+    a, b = installs
+    rules = [_rule("Cards"), _rule("Refused", "Declined")]
+    for number, rule in enumerate(rules):
+        a.store.save_rule(f"a{number}", rule)
+    a.sync()
+    for number, rule in enumerate(reversed(rules) if reordered else rules):
+        b.store.save_rule(f"b{number}", rule)
+
+    status = b.sync()
+
+    assert status.needs_combine is reordered
+    assert b.store.replica.joined is not reordered
+    assert b.names() == (["Refused", "Cards"] if reordered else ["Cards", "Refused"])
+    assert len(_shared_files(a)) == (1 if reordered else 2)
+    a.sync()
+    assert a.names() == ["Cards", "Refused"]
+
+
+def test_rules_are_not_shared_while_a_file_cannot_be_read(
+    installs: tuple[Install, Install],
+) -> None:
+    a, _ = installs
+    a.store.save_rule("one", _rule("Cards"))
+    (a.folder / DIRECTORY).mkdir()
+    damaged = a.folder / DIRECTORY / f"{'f' * 16}-00000001.json"
+    damaged.write_text("{")
+
+    status = a.sync()
+
+    assert status.problem == "unreadable" and not status.needs_combine
+    assert not a.store.replica.joined and _shared_files(a) == [damaged]
+    damaged.unlink()
+    a.sync()
+    assert a.store.replica.joined and len(_shared_files(a)) == 1
+
+
+@pytest.mark.parametrize("shared", ["decisions", "deleted rules"])
+def test_a_folder_without_live_rules_takes_this_installs_rules(
+    installs: tuple[Install, Install], shared: str
+) -> None:
+    a, b = installs
+    if shared == "decisions":
+        a.sync()
+        a.check(_reading())
+        a.skip()
+    else:
+        a.store.save_rule("gone", _rule("Gone", "Declined"))
+        a.sync()
+        a.store.delete_rule("gone")
+    a.sync()
+    assert _shared_files(a)
+    b.store.save_rule("own", _rule("Salary", "Received"))
+
+    status = b.sync()
+
+    assert b.store.replica.joined and not status.needs_combine
+    assert status.others == ("TextMoney",)
+    a.sync()
+    assert a.names() == b.names() == ["Salary"]
 
 
 def test_combine_refuses_rules_changed_since_the_preview(
     installs: tuple[Install, Install],
 ) -> None:
-    a, _ = installs
+    a, b = installs
     a.store.save_rule("one", _rule("Cards"))
     a.sync()
-    token = a.sharing.combine_plan().token
-    a.store.save_rule("two", _rule("Salary", "Received"))
+    b.store.save_rule("two", _rule("Salary", "Received"))
+    assert b.sync().needs_combine
+    token = b.sharing.combine_plan().token
+    b.store.save_rule("three", _rule("Refused", "Declined"))
 
     with pytest.raises(ValueError):
-        asyncio.run(a.sharing.combine(token))
-    assert a.store.replica.needs_combine() and not _shared_files(a)
+        asyncio.run(b.sharing.combine(token))
+    assert b.store.replica.needs_combine() and len(_shared_files(a)) == 1
+
+
+def _share_at_once(first: Install, second: Install) -> None:
+    """Both publish before either install's file reaches the other."""
+    first.sync()
+    arriving = {path: path.read_bytes() for path in _shared_files(first)}
+    for path in arriving:
+        path.unlink()
+    second.sync()
+    for path, data in arriving.items():
+        path.write_bytes(data)
+
+
+def test_installs_sharing_at_once_keep_an_identical_rule_once(
+    installs: tuple[Install, Install],
+) -> None:
+    a, b = installs
+    a.store.save_rule("a-same", _rule("Cards"))
+    a.store.save_rule("a-own", _rule("Refused", "Declined"))
+    b.store.save_rule("b-same", _rule("Cards"))
+    b.store.save_rule("b-own", _rule("Salary", "Received"))
+
+    _share_at_once(a, b)
+    assert a.store.replica.joined and b.store.replica.joined
+    _share(a, b)
+    _share(a, b)
+
+    assert a.names() == b.names()
+    assert sorted(a.names()) == ["Cards", "Refused", "Salary"]
+    assert a.store.rules(APP) == b.store.rules(APP)
+
+
+def test_duplicates_made_on_purpose_or_edited_since_are_kept(
+    installs: tuple[Install, Install],
+) -> None:
+    a, b = installs
+    # One install's own duplicate survives being shared and read back.
+    a.store.save_rule("one", _rule("Cards"))
+    a.store.save_rule("two", _rule("Cards"))
+    a.sync()
+    assert a.names() == ["Cards", "Cards"]
+    b.sync()
+    b.store.save_rule("three", _rule("Salary", "Received"))
+    _share(a, b)
+    _share(a, b)
+    assert a.names() == b.names() == ["Cards", "Cards", "Salary"]
+
+
+def test_a_twin_edited_before_the_other_arrives_is_kept(
+    installs: tuple[Install, Install],
+) -> None:
+    a, b = installs
+    a.store.save_rule("a-same", _rule("Cards"))
+    b.store.save_rule("b-same", _rule("Cards"))
+    a.sync()
+    # Edited and back again: no longer an untouched first copy.
+    a.store.save_rule("a-same", _rule("Changed"))
+    a.store.save_rule("a-same", _rule("Cards"))
+    _share_at_once(a, b)
+    _share(a, b)
+    _share(a, b)
+
+    assert a.names() == b.names() == ["Cards", "Cards"]
 
 
 def _joined(installs: tuple[Install, Install]) -> None:
@@ -593,7 +772,6 @@ def _joined(installs: tuple[Install, Install]) -> None:
     a.store.save_rule("one", _rule("One"))
     a.store.save_rule("two", _rule("Two", "Declined"))
     a.sync()
-    a.combine()
     b.sync()
     assert b.names() == ["One", "Two"]
 
@@ -711,7 +889,6 @@ def test_shared_rule_naming_a_missing_account_asks_for_it(
         "purchases", replace(rule, mapping=replace(rule.mapping, account=Value("Assets:Gone")))
     )
     a.sync()
-    a.combine()
     b.sync()
     evaluate = rules_evaluator(b.store, Ledger(), today=TODAY, journal_id=SCOPE)
     draft = evaluate(_reading()).draft
@@ -823,7 +1000,6 @@ def test_moved_data_folder_brings_back_its_rules_from_this_installs_own_file(
     a, _ = installs
     a.store.save_rule("one", _rule("Cards"))
     a.sync()
-    a.combine()
     a.folder.rename(tmp_path / "moved")
 
     # The same files under another location are a new folder to the app.
@@ -841,14 +1017,15 @@ def test_imports_made_before_combining_are_both_kept_and_not_undone(
     for install in (a, b):
         install.store.save_rule("purchases", _suggesting())
         install.check(_reading())
+    # Different rules, so that B waits for the merge while A already shares.
+    b.store.save_rule("own", _rule("Salary", "Received"))
 
     async def scenario() -> None:
         journal = await _journal(a.folder)
         await _import(a, journal)
         await _import(b, await _journal(b.folder))
         await a.sharing.sync()
-        await a.sharing.combine(a.sharing.combine_plan().token)
-        await b.sharing.sync()
+        assert (await b.sharing.sync()).needs_combine
 
         # B has not combined: its own record of the write survives A's.
         [mine] = b.processed()

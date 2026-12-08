@@ -51,7 +51,7 @@ src/app/domain/notification_sharing.py what installs share about notifications a
 src/app/notification_sharing.py reading, merging and publishing the shared copy
 src/app/infrastructure/notification_replica.py this install's copy of the shared state, in the private store
 src/app/infrastructure/notification_share_files.py bounded desktop/SAF access to the shared directory
-src/app/ui/notification_combine.py preview and confirmation of the first rule combination
+src/app/ui/notification_combine.py confirmation of the first rule merge
 src/app/ui/notification_rules.py named-rule editor and sample testing
 src/app/ui/notification_rule_test.py presentation of a rule test result
 src/app/ui/notification_draft.py how a suggested transaction reads, on cards and in rule tests
@@ -732,9 +732,15 @@ resume, when the inbox opens, and before an import is saved or undone.
   nothing.
 - Rules are kept per data folder. An install without rules joins a folder by
   itself, and one that shares takes the rules of whichever folder is open; the
-  rules of the previous folder are kept. An install with rules of its own
-  publishes nothing until the user confirms a preview of the combined order, in
-  which identical rules are added once. It reads others' decisions before that.
+  rules of the previous folder are kept. An install with rules of its own also
+  publishes them by itself when the folder has no shared rules or the same rules
+  in the same order. When the folder's rules differ, it publishes nothing until
+  the user confirms the merge on **Import notifications** or in Settings: shared
+  rules come first and identical rules are kept once. It reads others' decisions
+  before that. Joining waits while any shared file cannot be read.
+- Installs that share before either sees the other's file can each add the same
+  rule. Of identical rules that different installs wrote and nobody has changed
+  since, every install keeps the one with the smallest identifier.
 - A rule edited differently in two installs keeps the later version, and the
   other one as a disabled copy. An edit outlives a deletion. Between two orders
   changed apart the later one wins, with other rules after it.

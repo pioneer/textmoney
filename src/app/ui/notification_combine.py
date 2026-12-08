@@ -1,4 +1,4 @@
-"""Preview and confirm the first combination of this install's rules with the shared ones."""
+"""Confirm the first merge of this install's rules with different shared ones."""
 
 import logging
 import sqlite3
@@ -6,37 +6,44 @@ from collections.abc import Callable
 
 import flet as ft
 
-from app.infrastructure.notification_replica import CombineLine
+from app.infrastructure.notification_replica import CombinePlan
+from app.localization import translate_plural
 from app.notification_sharing import NotificationSharing
 from app.ui.dialogs import show_dialog
 
 logger = logging.getLogger(__name__)
 
 
-def _line(translate: Callable[..., str], position: str, line: CombineLine) -> ft.Control:
-    notes = [translate(f"notification_combine_source_{line.source}")]
-    if not line.enabled:
-        notes.append(translate("notification_settings_rule_disabled"))
-    muted = line.source == "duplicate"
-    return ft.Row(
-        [
-            ft.Text(position, width=24),
-            ft.Column(
-                [
-                    ft.Text(
-                        line.name,
-                        color=ft.Colors.ON_SURFACE_VARIANT if muted else None,
-                    ),
-                    ft.Text(" · ".join(notes), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                ],
-                spacing=0,
-                tight=True,
-                expand=True,
-            ),
-        ],
-        spacing=8,
-        vertical_alignment=ft.CrossAxisAlignment.START,
-    )
+def _summary(translate: Callable[..., str], language: str, plan: CombinePlan) -> str:
+    sentences = [
+        translate_plural(
+            language,
+            "notification_combine_shared",
+            "notification_combine_shared.plural",
+            plan.shared,
+        )
+    ]
+    if plan.added:
+        sentences.append(
+            translate_plural(
+                language,
+                "notification_combine_added",
+                "notification_combine_added.plural",
+                plan.added,
+            )
+        )
+    if plan.duplicates:
+        sentences.append(
+            translate_plural(
+                language,
+                "notification_combine_duplicates",
+                "notification_combine_duplicates.plural",
+                plan.duplicates,
+            )
+        )
+    sentences.append(translate("notification_combine_history_note"))
+    sentences.append(translate("notification_combine_after"))
+    return " ".join(sentences)
 
 
 def show_combine(
@@ -44,14 +51,14 @@ def show_combine(
     translate: Callable[..., str],
     sharing: NotificationSharing,
     *,
-    app_name: Callable[[str], str],
+    language: str,
     on_done: Callable[[], None],
 ) -> None:
-    """Show the resulting order; nothing is shared until it is confirmed."""
+    """Say what merging does; nothing is shared until it is confirmed."""
     try:
         plan = sharing.combine_plan()
     except (ValueError, sqlite3.Error):
-        logger.exception("The combined rules could not be previewed")
+        logger.exception("The rule merge could not be prepared")
         show_dialog(
             page,
             ft.AlertDialog(
@@ -65,29 +72,9 @@ def show_combine(
             ),
         )
         return
-    joining = any(line.source != "local" for line in plan.lines)
-    rows: list[ft.Control] = []
-    app_id = None
-    position = 0
-    for line in plan.lines:
-        if line.app_id != app_id:
-            app_id, position = line.app_id, 0
-            rows.append(ft.Text(app_name(line.app_id), weight=ft.FontWeight.W_600))
-        if line.source == "duplicate":
-            rows.append(_line(translate, "–", line))
-        else:
-            position += 1
-            rows.append(_line(translate, f"{position}.", line))
-    if joining:
-        rows.append(ft.Text(translate("notification_combine_order_note")))
-    rows.append(ft.Text(translate("notification_combine_folder_note")))
-    rows.append(ft.Text(translate("notification_combine_history_note")))
     error = ft.Text(color=ft.Colors.ERROR, visible=False)
-    rows.append(error)
     cancel = ft.TextButton(translate("notification_combine_not_now"))
-    confirm = ft.TextButton(
-        translate("notification_combine_confirm" if joining else "notification_share_confirm")
-    )
+    confirm = ft.TextButton(translate("notification_combine_confirm"))
 
     def close(_: ft.Event) -> None:
         page.pop_dialog()
@@ -100,8 +87,8 @@ def show_combine(
         try:
             await sharing.combine(plan.token)
         except (ValueError, sqlite3.Error):
-            # Rules changed since the preview, or some shared file cannot be read.
-            logger.warning("Combining notification rules was refused", exc_info=True)
+            # Rules changed since the dialog opened, or some shared file cannot be read.
+            logger.warning("Merging notification rules was refused", exc_info=True)
             error.value = translate("notification_combine_failed")
             error.visible = True
             cancel.disabled = False
@@ -117,10 +104,13 @@ def show_combine(
         ft.AlertDialog(
             modal=True,
             scrollable=True,
-            title=ft.Text(
-                translate("notification_combine_title" if joining else "notification_share_title")
+            title=ft.Text(translate("notification_combine_title")),
+            content=ft.Column(
+                [ft.Text(_summary(translate, language, plan)), error],
+                tight=True,
+                spacing=10,
+                width=360,
             ),
-            content=ft.Column(rows, tight=True, spacing=10, width=360),
             actions=[cancel, confirm],
         ),
     )

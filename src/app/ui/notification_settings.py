@@ -367,7 +367,7 @@ class NotificationSettingsPanel:
             state = "notification_sharing_no_folder"
         elif status.problem is not None:
             state = f"notification_sharing_problem_{status.problem}"
-        elif self.store.replica.needs_combine():
+        elif status.needs_combine:
             state = "notification_sharing_not_combined"
         elif status.unpublished:
             state = "notification_sharing_unpublished"
@@ -383,10 +383,8 @@ class NotificationSettingsPanel:
             else self.tr("notification_sharing_alone")
         )
         self.sharing_others.visible = status.attached
-        self.combine.content = self.tr(
-            "notification_combine_review" if status.others else "notification_share_review"
-        )
-        self.combine.visible = status.attached and self.store.replica.needs_combine()
+        self.combine.content = self.tr("notification_combine_review")
+        self.combine.visible = status.needs_combine
         self.combine.disabled = self.busy or status.problem is not None
         self.sharing_refresh.content = self.tr("notification_sharing_refresh")
         self.sharing_refresh.visible = status.attached and self.on_sync is not None
@@ -399,7 +397,7 @@ class NotificationSettingsPanel:
             self.page,
             self.tr,
             self.sharing,
-            app_name=self._app_name,
+            language=self.language(),
             on_done=self._history_changed,
         )
 

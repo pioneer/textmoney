@@ -222,11 +222,12 @@ separate private stores against one folder on disk, and
 the Android folder provider. Install TextMoney and TextMoney Dev side by side,
 select the same disposable folder and the same synthetic source app in both:
 
-1. Give each install a rule of its own, one of them identical in both. Settings
-   shows **Share rules** in the first and, after it is confirmed, **Combine rules**
-   in the second. The preview lists the resulting order and marks the identical
-   rule; nothing changes before confirmation, and afterwards both list the same
-   rules in the same order.
+1. Start with an empty folder and give each app its own rules, one identical in
+   both. The first app shares without asking, and **Sharing between apps** in its
+   Settings reads **Up to date**. **Import notifications** in the second shows a
+   banner with **Merge rules**. The confirmation is short; **Not now** changes
+   nothing. After **Merge** both list the same rules in the same order, shared
+   ones first and the identical one once.
 2. Create, edit, disable, reorder and delete a rule in one; return to the other.
 3. Check notifications in both, skip one in the first and open the inbox in the
    second: its card is gone and **Processed** names the first install.

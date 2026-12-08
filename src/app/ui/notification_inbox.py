@@ -627,8 +627,8 @@ class NotificationInbox:
                     disabled=self.busy,
                 )
             )
-        # Another install shares here; until combining, this one publishes nothing.
-        if status.others and self.store.replica.needs_combine():
+        # The folder has other rules; until merging, this install publishes nothing.
+        if status.needs_combine:
             banners.append(
                 banner(
                     "notification_sharing_not_combined",

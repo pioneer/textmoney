@@ -3135,7 +3135,7 @@ msgid "ui.notification_settings_delete_title"
 msgstr "Видалити правило?"
 
 msgid "ui.notification_settings_delete_help"
-msgstr "Буде видалено лише правило, зокрема у встановленнях, які його використовують спільно. Наявні чернетки транзакцій і сповіщення інших програм не зміняться."
+msgstr "Буде видалено лише правило, зокрема в інших ваших програмах, які його використовують спільно. Наявні чернетки транзакцій і сповіщення інших програм-джерел не зміняться."
 
 msgid "ui.notification_settings_clear"
 msgstr "Видалити збережені дані"
@@ -3153,7 +3153,7 @@ msgid "ui.notification_settings_reset_title"
 msgstr "Скинути історію імпорту?"
 
 msgid "ui.notification_settings_reset_help"
-msgstr "Видалити збережені чернетки, зразки та історію запобігання дублікатам цього встановлення. Уже поширені рішення залишаться в папці даних. Звичайні перевірки не запропонують старі сповіщення повторно, але навмисне відновлення старих сповіщень може створити дублікати. Вихідні сповіщення не зміняться."
+msgstr "Видалити збережені чернетки, зразки та історію запобігання дублікатам цієї програми. Уже поширені рішення залишаться в папці даних. Звичайні перевірки не запропонують старі сповіщення повторно, але навмисне відновлення старих сповіщень може створити дублікати. Вихідні сповіщення не зміняться."
 
 msgid "ui.notification_settings_history_failed"
 msgstr "Не вдалося змінити історію. Визначте результати невідомих збережень, оновіть стан і повторіть спробу."
@@ -4109,7 +4109,7 @@ msgstr "Видалити запис?"
 
 #. Stable TextMoney key: ui.notification_delete_body; do not translate this identifier.
 msgid "ui.notification_delete_body"
-msgstr "Це сповіщення більше не пропонуватиметься ні тут, ні у встановленнях, які використовують цю папку спільно. Журнал не зміниться."
+msgstr "Це сповіщення більше не пропонуватиметься ні тут, ні в інших ваших програмах, які використовують цю папку спільно. Журнал не зміниться."
 
 #. Stable TextMoney key: ui.notification_delete_import_body; do not translate this identifier.
 msgid "ui.notification_delete_import_body"
@@ -4261,11 +4261,11 @@ msgstr "Відкрийте журнал, у який це імпортовано
 
 #. Stable TextMoney key: ui.notification_sharing_title; do not translate this identifier.
 msgid "ui.notification_sharing_title"
-msgstr "Спільні дані між встановленнями"
+msgstr "Спільні дані між програмами"
 
 #. Stable TextMoney key: ui.notification_sharing_help; do not translate this identifier.
 msgid "ui.notification_sharing_help"
-msgstr "Правила та опрацьовані сповіщення спільні через папку даних, без тексту сповіщень. Це встановлення — {name}."
+msgstr "Правила та опрацьовані сповіщення спільні через папку даних, без тексту сповіщень. Ця програма — {name}."
 
 #. Stable TextMoney key: ui.notification_sharing_no_folder; do not translate this identifier.
 msgid "ui.notification_sharing_no_folder"
@@ -4289,7 +4289,7 @@ msgstr "Деякі зміни ще не поширено."
 
 #. Stable TextMoney key: ui.notification_sharing_not_combined; do not translate this identifier.
 msgid "ui.notification_sharing_not_combined"
-msgstr "Ще не поширюється. Це встановлення зберігає власні правила, доки ви їх не об'єднаєте."
+msgstr "У цій папці даних інші правила сповіщень. Об'єднайте їх, щоб мати спільні правила з іншими вашими програмами."
 
 #. Stable TextMoney key: ui.notification_sharing_others; do not translate this identifier.
 msgid "ui.notification_sharing_others"
@@ -4297,7 +4297,7 @@ msgstr "Також у цій папці: {names}"
 
 #. Stable TextMoney key: ui.notification_sharing_alone; do not translate this identifier.
 msgid "ui.notification_sharing_alone"
-msgstr "Інші встановлення тут ще нічим не ділилися."
+msgstr "Інші ваші програми тут ще нічим не ділилися."
 
 #. Stable TextMoney key: ui.notification_sharing_refresh; do not translate this identifier.
 msgid "ui.notification_sharing_refresh"
@@ -4309,7 +4309,7 @@ msgstr "Спільні правила для програм, не вибрани
 
 #. Stable TextMoney key: ui.notification_sharing_conflict_copy; do not translate this identifier.
 msgid "ui.notification_sharing_conflict_copy"
-msgstr "Інша версія правила, зміненого в обох встановленнях. Видаліть ту, що не потрібна."
+msgstr "Інша версія правила, зміненого у двох програмах. Видаліть ту, що не потрібна."
 
 #. Stable TextMoney key: ui.notification_sharing_acknowledge; do not translate this identifier.
 msgid "ui.notification_sharing_acknowledge"
@@ -4321,55 +4321,52 @@ msgstr "Спільна історія неповна, тому це вже мо�
 
 #. Stable TextMoney key: ui.notification_sharing_processed_elsewhere; do not translate this identifier.
 msgid "ui.notification_sharing_processed_elsewhere"
-msgstr "Інше встановлення вже опрацювало це сповіщення. Нічого не збережено."
+msgstr "Одна з інших ваших програм уже опрацювала це сповіщення. Нічого не збережено."
 
 #. Stable TextMoney key: ui.notification_combine_title; do not translate this identifier.
 msgid "ui.notification_combine_title"
-msgstr "Об'єднати правила?"
-
-#. Stable TextMoney key: ui.notification_share_title; do not translate this identifier.
-msgid "ui.notification_share_title"
-msgstr "Поширити правила?"
+msgstr "Об'єднати правила сповіщень?"
 
 #. Stable TextMoney key: ui.notification_combine_review; do not translate this identifier.
 msgid "ui.notification_combine_review"
 msgstr "Об'єднати правила"
 
-#. Stable TextMoney key: ui.notification_share_review; do not translate this identifier.
-msgid "ui.notification_share_review"
-msgstr "Поширити правила"
-
 #. Stable TextMoney key: ui.notification_combine_confirm; do not translate this identifier.
 msgid "ui.notification_combine_confirm"
 msgstr "Об'єднати"
-
-#. Stable TextMoney key: ui.notification_share_confirm; do not translate this identifier.
-msgid "ui.notification_share_confirm"
-msgstr "Поширити"
 
 #. Stable TextMoney key: ui.notification_combine_not_now; do not translate this identifier.
 msgid "ui.notification_combine_not_now"
 msgstr "Не зараз"
 
-#. Stable TextMoney key: ui.notification_combine_source_shared; do not translate this identifier.
-msgid "ui.notification_combine_source_shared"
-msgstr "Уже спільне"
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_combine_shared"
+msgid_plural "ui.notification_combine_shared.plural"
+msgstr[0] "У цій папці даних уже є {count} спільне правило."
+msgstr[1] "У цій папці даних уже є {count} спільні правила."
+msgstr[2] "У цій папці даних уже є {count} спільних правил."
 
-#. Stable TextMoney key: ui.notification_combine_source_local; do not translate this identifier.
-msgid "ui.notification_combine_source_local"
-msgstr "З цього встановлення"
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_combine_added"
+msgid_plural "ui.notification_combine_added.plural"
+msgstr[0] "{count} правило з цієї програми буде додано після спільних."
+msgstr[1] "{count} правила з цієї програми буде додано після спільних."
+msgstr[2] "{count} правил з цієї програми буде додано після спільних."
 
-#. Stable TextMoney key: ui.notification_combine_source_duplicate; do not translate this identifier.
-msgid "ui.notification_combine_source_duplicate"
-msgstr "Таке саме, як спільне, не додається"
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_combine_duplicates"
+msgid_plural "ui.notification_combine_duplicates.plural"
+msgstr[0] "{count} однакове правило не дублюватиметься."
+msgstr[1] "{count} однакові правила не дублюватимуться."
+msgstr[2] "{count} однакових правил не дублюватиметься."
 
-#. Stable TextMoney key: ui.notification_combine_order_note; do not translate this identifier.
-msgid "ui.notification_combine_order_note"
-msgstr "Правила цього встановлення стають після спільних. Порядок можна змінити пізніше."
+#. Stable TextMoney key: ui.notification_combine_after; do not translate this identifier.
+msgid "ui.notification_combine_after"
+msgstr "Надалі зміни правил будуть спільними з іншими вашими програмами."
 
 #. Stable TextMoney key: ui.notification_combine_history_note; do not translate this identifier.
 msgid "ui.notification_combine_history_note"
-msgstr "Історія опрацьованих сповіщень цього встановлення теж стане спільною, без їхнього тексту."
+msgstr "Історія опрацьованих сповіщень цієї програми теж стане спільною, без їхнього тексту."
 
 #. Stable TextMoney key: ui.notification_combine_failed; do not translate this identifier.
 msgid "ui.notification_combine_failed"
@@ -4389,12 +4386,8 @@ msgstr "Поки що не можна видалити цей запис"
 
 #. Stable TextMoney key: ui.notification_undo_refused_incomplete; do not translate this identifier.
 msgid "ui.notification_undo_refused_incomplete"
-msgstr "Частина спільної історії відсутня або не читається, тому зміни з іншого встановлення можуть бути невідомі."
+msgstr "Частина спільної історії відсутня або не читається, тому зміни з інших ваших програм можуть бути невідомі."
 
 #. Stable TextMoney key: ui.notification_undo_refused_combine; do not translate this identifier.
 msgid "ui.notification_undo_refused_combine"
-msgstr "Це рішення прийнято в іншому встановленні. Спершу об'єднайте правила в налаштуваннях, щоб обидва встановлення лишалися узгодженими."
-
-#. Stable TextMoney key: ui.notification_combine_folder_note; do not translate this identifier.
-msgid "ui.notification_combine_folder_note"
-msgstr "Ці правила належатимуть відкритій теці даних. В інших тек власні правила."
+msgstr "Це рішення прийнято в іншій вашій програмі. Спершу об'єднайте правила, щоб обидві програми лишалися узгодженими."

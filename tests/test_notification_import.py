@@ -1237,28 +1237,31 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
             source_actions = source_tile.controls[-1]
             assert isinstance(source_actions, ft.Row)
 
-            def ai_offered(actions: ft.Row) -> bool:
+            def source_button(label: str) -> ft.TextButton:
                 return next(
-                    control.visible
-                    for control in actions.controls
-                    if isinstance(control, ft.TextButton)
-                    and control.content == view.tr("notification_ai_title")
+                    control
+                    for control in source_actions.controls
+                    if isinstance(control, ft.TextButton) and control.content == view.tr(label)
                 )
 
-            assert not ai_offered(source_actions)
-            view.notification_ai_ready = True
-            view._transaction_dialog(journal, review=review)
-            configured = page.show_dialog.call_args.args[0]
-            assert isinstance(configured.content, PopupMenuBackScope)
-            assert isinstance(configured.content.content, ft.Column)
-            offered = next(
-                control
-                for control in configured.content.content.controls
-                if isinstance(control, ft.ExpansionTile)
-                and control.title == view.tr("notification_source")
-            )
-            assert offered.controls is not None and isinstance(offered.controls[-1], ft.Row)
-            assert ai_offered(offered.controls[-1])
+            draft_button = source_button("notification_ai_title")
+            setup_button = source_button("notification_rule_ai_setup_title")
+            assert not draft_button.visible and setup_button.visible
+
+            async def configure(refresh) -> None:
+                view.notification_ai_ready = True
+                refresh()
+
+            with monkeypatch.context() as patch:
+                open_settings = AsyncMock(side_effect=configure)
+                starter = MagicMock()
+                patch.setattr(view, "_open_notification_ai_settings", open_settings)
+                patch.setattr(view, "_notification_ai_starter", starter)
+                await click_async(setup_button)
+                open_settings.assert_awaited_once()
+                starter.assert_not_called()
+            assert draft_button.visible and not setup_button.visible
+            assert form.description.value == "Edited while reviewing"
             view.notification_ai_ready = False
             edit_button = next(
                 control

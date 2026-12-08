@@ -32,10 +32,12 @@ class AISettingsPanel:
         *,
         notification_rules: Callable[[], bool] = lambda: False,
         on_changed: Callable[[], Awaitable[None]] | None = None,
+        discover_automatically: bool = True,
     ) -> None:
         self.tr = translate
         self.settings = settings
         self.notification_rules = notification_rules
+        self.discover_automatically = discover_automatically
         # Told after every operation, since each can change what AI is able to do.
         self.on_changed = on_changed
         self.busy = False
@@ -213,7 +215,11 @@ class AISettingsPanel:
     async def _load(self, event: ft.Event) -> None:
         async def load(settings: AISettings) -> None:
             presence = {provider: await settings.has_key(provider) for provider in Provider}
-            failures = await self._discover_models(settings, presence)
+            failures = (
+                await self._discover_models(settings, presence)
+                if self.discover_automatically
+                else 0
+            )
             saved = {capability: await settings.selection(capability) for capability in _FUNCTIONS}
             adaptation = await settings.adapt_generated_icons()
             self.adaptation = adaptation
@@ -275,11 +281,11 @@ class AISettingsPanel:
             await settings.save_key(provider, key)
             self.presence[provider] = True
             settings.clear_models(provider)
-            self.notice = (
-                "ai_key_saved_models_failed"
-                if await self._discover_models(settings, {provider: True})
-                else "ai_key_saved"
-            )
+            self.notice = "ai_key_saved"
+            if self.discover_automatically and await self._discover_models(
+                settings, {provider: True}
+            ):
+                self.notice = "ai_key_saved_models_failed"
             self.catalog = {capability: settings.models(capability) for capability in Capability}
 
         await self._run(save)

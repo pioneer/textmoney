@@ -652,9 +652,12 @@ test says what the proposed rule would do with it at its priority and how that
 differs from the saved rules, previewing a suggested transaction as its card
 would read. Fields the review asks for anyway are listed
 as still to do, apart from mistakes in the rule. Testing changes no stored
-notification. AI controls in the rule flow appear only while a rule-drafting
-model is selected and its provider's key is saved; checking this never reads the
-key, and nothing is sent until an AI control is pressed. An AI-generated rule
+notification. The inbox menu, transaction review and rule editor offer drafting
+when a rule-drafting model is selected and its provider's key is saved. Otherwise
+they offer AI settings in the same eligible places. Checking readiness never
+reads the key. Opening setup and saving a key there are local operations.
+Refreshing the provider's model list is an explicit action. Drafting still
+requires confirmation of the sample. An AI-generated rule
 draft opens full screen; cancelling it preserves its parent editor, and saving it
 returns to the originating flow. Its drafted name follows the interface language
 listed in the consent dialog, unless that was left out, while title and body

@@ -113,6 +113,7 @@ class NotificationSettingsPanel:
         on_open_transactions: Callable[[], None],
         on_ai: Callable[[str], AIStarter | None] | None = None,
         on_ai_settings: AISettingsOpener | None = None,
+        ai_ready: Callable[[], bool] = lambda: True,
         language: Callable[[], str] = lambda: "en",
         now: Callable[[], int] = lambda: int(time.time()),
         entity_icon: EntityIcon = no_entity_icon,
@@ -129,6 +130,7 @@ class NotificationSettingsPanel:
         self.on_changed = on_changed
         self.on_ai = on_ai
         self.on_ai_settings = on_ai_settings
+        self.ai_ready = ai_ready
         self.language = language
         self.now = now
         self.busy = False
@@ -872,6 +874,7 @@ class NotificationSettingsPanel:
                 on_saved=self._saved,
                 on_ai=self.on_ai(app_id) if self.on_ai is not None else None,
                 on_ai_settings=self.on_ai_settings,
+                ai_ready=self.ai_ready,
                 language=self.language,
                 entity_icon=self.entity_icon,
                 show_codes=self.show_codes,

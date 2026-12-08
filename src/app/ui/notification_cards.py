@@ -82,6 +82,7 @@ class CardHandlers:
     accept: Callable
     rules: Callable
     ai: Callable | None
+    ai_settings: Callable | None
     recover: Callable
     show_duplicates: Callable
     apply_rules: Callable
@@ -107,7 +108,7 @@ class CardContext:
     apps: dict[str, NotificationApp]
     selected: frozenset[str]
     ledger: Ledger | None
-    # AI actions appear only once AI is configured, which can happen at any time.
+    # Drafting replaces the setup entry when AI becomes configured.
     ai_ready: bool = True
     # Android app names and icons arrive after the first list render.
     apps_loaded: bool = True
@@ -193,16 +194,25 @@ class NotificationCards:
             )
         if (
             self.handlers.ai is not None
-            and context.ai_ready
             and item.status != "saving"
             and selected
             and (item.title is not None or item.body is not None)
         ):
-            menu.append(
-                self._menu_item(
-                    ft.Icons.AUTO_AWESOME, "notification_inbox_ai_short", item, self.handlers.ai
+            if context.ai_ready:
+                menu.append(
+                    self._menu_item(
+                        ft.Icons.AUTO_AWESOME, "notification_inbox_ai_short", item, self.handlers.ai
+                    )
                 )
-            )
+            elif self.handlers.ai_settings is not None:
+                menu.append(
+                    self._menu_item(
+                        ft.Icons.SETTINGS,
+                        "notification_rule_ai_setup_title",
+                        item,
+                        self.handlers.ai_settings,
+                    )
+                )
         details: list[ft.Control] = []
         if item.status == "saving":
             details.append(

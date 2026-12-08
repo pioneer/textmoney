@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 Translate = Callable[..., str]
 DraftCallback = Callable[[Rule, str | None, str | None], None]
 AIStarter = Callable[[str | None, str | None, DraftCallback], Awaitable[None]]
-AISettingsOpener = Callable[[], Awaitable[None]]
+AISettingsOpener = Callable[[Callable[[], None]], Awaitable[None]]
 
 _MAPPING_FIELDS = (
     ("kind", "notification_rule_kind"),
@@ -184,8 +184,8 @@ class NotificationRuleEditor:
 
     Construct with a selected source app. New rules start disabled. The editor
     owns only the rule form; testing never changes the store or journal.
-    Pass `on_ai` only while AI is configured. Without it, `on_ai_settings` offers
-    a quiet hint that opens AI settings instead of sending anything.
+    Pass `on_ai` where drafting is available and `ai_ready` to check configuration.
+    While unconfigured, `on_ai_settings` opens setup and refreshes this editor.
     Mark a draft that AI has just proposed with `ai_drafted`.
     """
 
@@ -205,6 +205,7 @@ class NotificationRuleEditor:
         on_saved: Callable[[Rule], None] | None = None,
         on_ai: AIStarter | None = None,
         on_ai_settings: AISettingsOpener | None = None,
+        ai_ready: Callable[[], bool] = lambda: True,
         ai_drafted: bool = False,
         language: Callable[[], str] = lambda: "en",
         entity_icon: EntityIcon = no_entity_icon,
@@ -220,6 +221,7 @@ class NotificationRuleEditor:
         self.on_saved = on_saved
         self.on_ai = on_ai
         self.on_ai_settings = on_ai_settings
+        self.ai_ready = ai_ready
         self.ai_drafted = ai_drafted
         self.language = language
         self.entity_icon = entity_icon
@@ -575,17 +577,20 @@ class NotificationRuleEditor:
         self.ai_hint_title.value = self.tr("notification_rule_ai_setup_title")
         self.ai_hint_text.value = self.tr("notification_rule_ai_setup_text")
         self.ai_hint_button.content = self.tr("notification_rule_ai_setup_button")
-        # A rule that is being created from nothing gets the invitation or, while
-        # AI is not configured, a quiet explanation; later a quiet button.
-        starting = (
-            self.current is None and not self.title_pattern.value and not self.body_pattern.value
-        )
-        self.ai_callout.visible = starting and self.on_ai is not None
-        self.ai_hint.visible = starting and self.on_ai is None and self.on_ai_settings is not None
-        self.ai_again.visible = self.on_ai is not None and not starting
+        self._render_ai_controls()
         self.test_button.content = self.tr("notification_rule_test")
         self.cancel_button.content = self.tr("crud_cancel")
         self.save_button.content = self.tr("crud_save")
+
+    def _render_ai_controls(self) -> None:
+        starting = (
+            self.current is None and not self.title_pattern.value and not self.body_pattern.value
+        )
+        offered = self.on_ai is not None
+        ready = offered and self.ai_ready()
+        self.ai_callout.visible = ready and starting
+        self.ai_hint.visible = offered and not ready and self.on_ai_settings is not None
+        self.ai_again.visible = ready and not starting
 
     def _action_changed(self, event: ft.Event[ft.Dropdown]) -> None:
         self._clear_feedback()
@@ -968,11 +973,16 @@ class NotificationRuleEditor:
 
     async def _open_ai_settings(self, event: ft.Event) -> None:
         """Point to the settings that enable drafting; send nothing from here."""
+
+        def refresh() -> None:
+            self._render_ai_controls()
+            self._update_form()
+
         if self.on_ai_settings is not None:
-            await self.on_ai_settings()
+            await self.on_ai_settings(refresh)
 
     async def _ai(self, event: ft.Event) -> None:
-        if self.on_ai is None:
+        if self.on_ai is None or not self.ai_ready():
             return
 
         def open_draft(rule: Rule, title: str | None, body: str | None) -> None:
@@ -993,6 +1003,8 @@ class NotificationRuleEditor:
                 today=self.today,
                 on_saved=saved,
                 on_ai=self.on_ai,
+                on_ai_settings=self.on_ai_settings,
+                ai_ready=self.ai_ready,
                 ai_drafted=True,
                 language=self.language,
                 show_codes=self.show_codes,

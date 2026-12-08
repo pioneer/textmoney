@@ -877,7 +877,7 @@ def test_editor_treats_unknown_text_as_the_users_own(
 
 def test_ai_controls_stay_hidden_while_ai_is_not_offered(tmp_path: Path) -> None:
     with closing(_store(tmp_path / "n.sqlite")) as store:
-        editor = _synthetic(store)
+        editor = _synthetic(store, on_ai_settings=AsyncMock())
         assert not editor.ai_callout.visible and not editor.ai_again.visible
         assert not editor.ai_hint.visible
         _changed(editor, editor.body_pattern, "Paid {amount}")
@@ -886,34 +886,50 @@ def test_ai_controls_stay_hidden_while_ai_is_not_offered(tmp_path: Path) -> None
 
 
 def test_unconfigured_ai_offers_settings_without_sending(tmp_path: Path) -> None:
-    opener = AsyncMock()
+    ready = False
+    start = AsyncMock()
+
+    async def configure(refresh) -> None:
+        nonlocal ready
+        ready = True
+        refresh()
+
+    opener = AsyncMock(side_effect=configure)
     with closing(_store(tmp_path / "n.sqlite")) as store:
-        editor = _synthetic(store, on_ai_settings=opener)
+        editor = _synthetic(store, on_ai=start, on_ai_settings=opener, ai_ready=lambda: ready)
 
         assert editor.ai_hint.visible
         assert not editor.ai_callout.visible and not editor.ai_again.visible
         assert editor.ai_hint_title.value == "Set up AI rule drafting"
         assert editor.ai_hint_text.value is not None
-        assert "Nothing is sent" in editor.ai_hint_text.value
+        assert "only after you confirm it" in editor.ai_hint_text.value
         assert editor.ai_hint_button.content == "AI settings"
         assert editor.ai_hint_button.icon == ft.Icons.SETTINGS
 
+        _changed(editor, editor.body_pattern, "Paid {amount}")
+        assert editor.ai_hint.visible and not editor.ai_again.visible
         asyncio.run(editor._open_ai_settings(MagicMock()))
-        opener.assert_awaited_once_with()
+        opener.assert_awaited_once()
+        start.assert_not_awaited()
+        assert not editor.ai_callout.visible and editor.ai_again.visible
+        assert not editor.ai_hint.visible
+        assert editor.body_pattern.value == "Paid {amount}"
         assert store.rules("bank.app") == ()
 
-        # Once the user starts a pattern, drafting is no longer the first step.
-        _changed(editor, editor.body_pattern, "Paid {amount}")
-        assert not editor.ai_hint.visible
 
-
-def test_setup_hint_does_not_appear_on_an_existing_rule(tmp_path: Path) -> None:
+def test_unconfigured_ai_offers_setup_on_an_existing_rule(tmp_path: Path) -> None:
     with closing(_store(tmp_path / "n.sqlite")) as store:
         editor = _synthetic(store)
         _fill_minimum(editor)
         editor.save_rule()
-        existing = _synthetic(store, rule_id=editor.rule_id, on_ai_settings=AsyncMock())
-        assert not existing.ai_hint.visible
+        existing = _synthetic(
+            store,
+            rule_id=editor.rule_id,
+            on_ai=AsyncMock(),
+            on_ai_settings=AsyncMock(),
+            ai_ready=lambda: False,
+        )
+        assert existing.ai_hint.visible
         assert not existing.ai_callout.visible and not existing.ai_again.visible
 
 

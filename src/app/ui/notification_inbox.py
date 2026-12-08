@@ -108,6 +108,7 @@ class NotificationInbox:
         on_operations: Callable[[], None] = lambda: None,
         language: Callable[[], str] = lambda: "en",
         on_ai: Callable[[QueueItem], Awaitable[None]] | None = None,
+        on_ai_settings: Callable[[], Awaitable[None]] | None = None,
         ai_ready: Callable[[], bool] = lambda: True,
         access: Callable[[], NotificationAccess | None] = lambda: None,
         access_failed: Callable[[], bool] = lambda: False,
@@ -139,6 +140,7 @@ class NotificationInbox:
         self.language = language
         self.entity_icon = entity_icon
         self.on_ai = on_ai
+        self.on_ai_settings = on_ai_settings
         self.ai_ready = ai_ready
         self.access = access
         self.access_failed = access_failed
@@ -286,6 +288,7 @@ class NotificationInbox:
                 accept=self._accept,
                 rules=self._rules,
                 ai=self._ai if on_ai is not None else None,
+                ai_settings=self._ai_settings if on_ai_settings is not None else None,
                 recover=self._recover,
                 show_duplicates=self._show_duplicates,
                 apply_rules=self._apply_rules,
@@ -1035,8 +1038,12 @@ class NotificationInbox:
         self.on_rules(event.control.data)
 
     async def _ai(self, event: ft.Event) -> None:
-        if self.on_ai is not None:
+        if self.on_ai is not None and self.ai_ready():
             await self.on_ai(event.control.data)
+
+    async def _ai_settings(self, event: ft.Event) -> None:
+        if self.on_ai_settings is not None:
+            await self.on_ai_settings()
 
     def _recover(self, event: ft.Event) -> None:
         self.on_recovery(event.control.data)

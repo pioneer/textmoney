@@ -287,6 +287,39 @@ def test_ai_settings_panel_refreshes_key_specific_models(
     asyncio.run(exercise())
 
 
+def test_ai_settings_setup_load_and_key_save_do_not_discover_models(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = AISettings(DesktopPreferences(tmp_path / "settings.json"), FakeCredentials())
+    panel = AISettingsPanel(
+        lambda key: translate("en", key),
+        lambda: settings,
+        notification_rules=lambda: True,
+        discover_automatically=False,
+    )
+    model = Model(Provider.OPENAI, "synthetic-catalog-model")
+    discover = AsyncMock(return_value={capability: (model,) for capability in Capability})
+    monkeypatch.setattr(AIService, "discover_provider_models", discover)
+
+    async def exercise() -> None:
+        await settings.save_key(Provider.OPENAI, "test-key")
+        await panel._load(ft.Event(name="load", control=panel.control))
+        assert panel.form.visible and panel.presence[Provider.OPENAI]
+        assert panel.models[Capability.NOTIFICATION_RULE].options
+        panel.key.value = "test-replacement-key"
+        await panel._save_key(ft.Event(name="click", control=panel.save))
+        assert panel.notice == "ai_key_saved"
+        discover.assert_not_awaited()
+
+        await panel._refresh_models(ft.Event(name="click", control=panel.refresh_models))
+        discover.assert_awaited_once_with(Provider.OPENAI)
+        assert model.id in {
+            option.key for option in panel.models[Capability.NOTIFICATION_RULE].options
+        }
+
+    asyncio.run(exercise())
+
+
 def test_ai_settings_keeps_fallback_models_when_discovery_fails(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

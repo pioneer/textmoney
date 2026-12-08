@@ -19,7 +19,7 @@ import app.ui.finance as finance_ui
 import app.ui.notification_inbox as notification_inbox
 from app.domain.ledger import Account, Category, Ledger, LedgerError, Posting, Transaction
 from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Value
-from app.infrastructure.ai import MODELS, AISettings, Capability
+from app.infrastructure.ai import MODELS, AIService, AISettings, Capability
 from app.infrastructure.notification_import import CheckResult
 from app.infrastructure.notification_store import (
     Evaluation,
@@ -50,7 +50,10 @@ from app.ui.notification_old_history import NotificationOldHistory
 
 
 def _inbox(
-    store: NotificationStore, *, on_ai: Callable[[QueueItem], Awaitable[None]] | None = None
+    store: NotificationStore,
+    *,
+    on_ai: Callable[[QueueItem], Awaitable[None]] | None = None,
+    on_ai_settings: Callable[[], Awaitable[None]] | None = None,
 ) -> tuple[NotificationInbox, MagicMock, MagicMock]:
     bridge = MagicMock(spec=AndroidNotifications)
     bridge.active = AsyncMock(
@@ -78,6 +81,7 @@ def _inbox(
         on_settings=lambda: None,
         on_changed=lambda: None,
         on_ai=on_ai,
+        on_ai_settings=on_ai_settings,
         minimum_check_seconds=0,
         now=lambda: 101,
         today=lambda: date(2026, 11, 23),
@@ -748,9 +752,16 @@ def test_ai_actions_appear_once_ai_is_configured(
         preferences = DesktopPreferences(tmp_path / "settings.json")
         settings = AISettings(preferences, credentials)
         model = MODELS[Capability.NOTIFICATION_RULE][0]
+        discover = AsyncMock(side_effect=AssertionError("Opening setup must stay local."))
+        monkeypatch.setattr(AIService, "discover_provider_models", discover)
+
+        async def open_settings() -> None:
+            await view._open_notification_ai_settings()
+
         with closing(_configured_store(tmp_path)) as store:
             _record(store, "unknown", Evaluation("unmatched"))
-            inbox, _bridge, _review = _inbox(store, on_ai=AsyncMock())
+            draft = AsyncMock()
+            inbox, _bridge, _review = _inbox(store, on_ai=draft, on_ai_settings=open_settings)
             view = _inbox_view(inbox, monkeypatch)
             view.preferences, view._ai_settings = preferences, settings
             view.notification_store = store
@@ -766,7 +777,13 @@ def test_ai_actions_appear_once_ai_is_configured(
                 view._notification_rule_editor(item)
                 menu = _menu_labels(_card(inbox, "unknown"))
                 editor = editors[-1]
-                assert bool(menu) == editor.ai_callout.visible == view.notification_ai_ready
+                expected = (
+                    "notification_inbox_ai_short"
+                    if view.notification_ai_ready
+                    else "notification_rule_ai_setup_title"
+                )
+                assert menu == [expected]
+                assert editor.ai_callout.visible == view.notification_ai_ready
                 assert editor.ai_hint.visible == (not view.notification_ai_ready)
                 assert not editor.ai_again.visible and not editor.ai_drafted
                 return view.notification_ai_ready
@@ -776,6 +793,22 @@ def test_ai_actions_appear_once_ai_is_configured(
             await settings.select(Capability.NOTIFICATION_RULE, model.id)
             assert not await shown()
             await settings.save_key(model.provider, "synthetic-key")
+            assert await shown()
+            await settings.select(Capability.NOTIFICATION_RULE, "")
+            assert not await shown()
+            (setup,) = _menu(_card(inbox, "unknown"))
+            assert _menu_entry(setup)[0] == ft.Icons.SETTINGS
+            assert setup.on_click is not None
+            await cast(Callable[[ft.Event], Awaitable[None]], setup.on_click)(
+                ft.Event(name="click", control=setup)
+            )
+            discover.assert_not_awaited()
+            draft.assert_not_awaited()
+            page = cast(MagicMock, view.page)
+            dialog = page.show_dialog.call_args.args[0]
+            assert dialog.title == view.tr("ai_settings")
+            assert dialog.form.controls[0].value == view.tr("notification_rule_ai_setup_text")
+            await settings.select(Capability.NOTIFICATION_RULE, model.id)
             assert await shown()
             view._notification_rule_editor(
                 item, draft=Rule("Draft", "bank.app", "ignore", body=Pattern("Paid"))
@@ -1496,7 +1529,7 @@ def test_each_card_state_offers_exactly_its_own_actions(tmp_path: Path) -> None:
     with closing(_configured_store(tmp_path)) as store:
         _every_card_state(store)
         rules, recover, apply_rules = MagicMock(), MagicMock(), MagicMock()
-        inbox, _bridge, review = _inbox(store, on_ai=AsyncMock())
+        inbox, _bridge, review = _inbox(store, on_ai=AsyncMock(), on_ai_settings=AsyncMock())
         inbox.on_rules, inbox.on_recovery = rules, recover
         inbox.on_apply_rules = apply_rules
         skip = ("notification_inbox_skip", "TextButton", None, False)
@@ -1565,6 +1598,12 @@ def test_each_card_state_offers_exactly_its_own_actions(tmp_path: Path) -> None:
         _click(_buttons(_card(inbox, "maybe"), "notification_inbox_apply_rules")[0])
         apply_rules.assert_called_once_with(_card(inbox, "maybe").data)
         review.assert_not_called()
+        inbox.ai_ready = lambda: False
+        inbox.render()
+        for key, (_, menu) in expected.items():
+            assert _menu_labels(_card(inbox, key)) == [
+                "notification_rule_ai_setup_title" if label == ai else label for label in menu
+            ]
 
 
 def test_unselected_app_and_missing_text_leave_only_skipping(tmp_path: Path) -> None:

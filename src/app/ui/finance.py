@@ -4060,8 +4060,9 @@ class FinanceView(ft.Row):
                 today=self._today,
                 on_changed=self._notification_changed,
                 on_open_transactions=self._notification_open_transactions,
-                on_ai=self._notification_ai_offer,
+                on_ai=self._notification_ai_starter,
                 on_ai_settings=self._open_notification_ai_settings,
+                ai_ready=lambda: self.notification_ai_ready,
                 language=lambda: self.language,
                 entity_icon=self._entity_icon,
                 show_codes=lambda: self.show_codes,
@@ -4083,6 +4084,7 @@ class FinanceView(ft.Row):
                 language=lambda: self.language,
                 entity_icon=self._entity_icon,
                 on_ai=self._notification_ai_item,
+                on_ai_settings=self._open_notification_ai_settings,
                 ai_ready=lambda: self.notification_ai_ready,
                 access=lambda: panel.access,
                 access_failed=lambda: panel.notice == "notification_settings_bridge_error",
@@ -4410,8 +4412,9 @@ class FinanceView(ft.Row):
                 ledger=journal.ledger if journal and journal.ready else None,
                 today=self._today,
                 on_saved=saved,
-                on_ai=self._notification_ai_offer(item.app_id),
+                on_ai=self._notification_ai_starter(item.app_id),
                 on_ai_settings=self._open_notification_ai_settings,
+                ai_ready=lambda: self.notification_ai_ready,
                 ai_drafted=draft is not None,
                 language=lambda: self.language,
                 entity_icon=self._entity_icon,
@@ -4443,9 +4446,6 @@ class FinanceView(ft.Row):
         self.notification_ai_ready = ready
         if self.notification_inbox is not None:
             self.notification_inbox.render()
-
-    def _notification_ai_offer(self, app_id: str) -> AIStarter | None:
-        return self._notification_ai_starter(app_id) if self.notification_ai_ready else None
 
     def _notification_ai_starter(self, app_id: str) -> AIStarter:
         async def start(title: str | None, body: str | None, on_draft: DraftCallback) -> None:
@@ -4515,13 +4515,22 @@ class FinanceView(ft.Row):
 
         return start
 
-    async def _open_notification_ai_settings(self) -> None:
+    async def _open_notification_ai_settings(
+        self, on_changed: Callable[[], None] | None = None
+    ) -> None:
         """Open AI settings without sending anything or leaving the rule flow."""
+
+        async def refresh() -> None:
+            await self._refresh_notification_ai()
+            if on_changed is not None:
+                on_changed()
+
         panel = AISettingsPanel(
             self.tr,
             self.ai_settings,
             notification_rules=lambda: True,
-            on_changed=self._refresh_notification_ai,
+            on_changed=refresh,
+            discover_automatically=False,
         )
         panel.control.expanded = True
         panel.render()
@@ -4537,7 +4546,9 @@ class FinanceView(ft.Row):
             self.page,
             EditorDialog(
                 self.tr("ai_settings"),
-                ft.Column([panel.control], spacing=8),
+                ft.Column(
+                    [ft.Text(self.tr("notification_rule_ai_setup_text")), panel.control], spacing=8
+                ),
                 [ft.TextButton(self.tr("crud_cancel"), on_click=close_clicked)],
                 compact=lambda: self.screen_class == ScreenClass.COMPACT,
                 cancel_on_back=close,
@@ -7397,8 +7408,9 @@ class FinanceView(ft.Row):
                     ledger=journal.ledger,
                     today=journal.today,
                     on_saved=lambda _rule: apply_review_rule(),
-                    on_ai=self._notification_ai_offer(review.item.app_id),
+                    on_ai=self._notification_ai_starter(review.item.app_id),
                     on_ai_settings=self._open_notification_ai_settings,
+                    ai_ready=lambda: self.notification_ai_ready,
                     ai_drafted=draft is not None,
                     language=lambda: self.language,
                     entity_icon=self._entity_icon,
@@ -7413,10 +7425,31 @@ class FinanceView(ft.Row):
                 self._error(exc, notify=True)
 
         async def review_ai(event: ft.Event) -> None:
-            if review is not None:
+            if review is not None and self.notification_ai_ready:
                 await self._notification_ai_starter(review.item.app_id)(
                     review.item.title, review.item.body, review_rule_editor
                 )
+
+        async def review_ai_setup(event: ft.Event) -> None:
+            def refresh() -> None:
+                review_ai_button.visible = self.notification_ai_ready
+                review_ai_setup_button.visible = not self.notification_ai_ready
+                if review_ai_button.parent is not None:
+                    review_ai_button.parent.update()
+
+            await self._open_notification_ai_settings(refresh)
+
+        review_ai_button = ft.TextButton(
+            self.tr("notification_ai_title"),
+            on_click=review_ai,
+            visible=self.notification_ai_ready,
+        )
+        review_ai_setup_button = ft.TextButton(
+            self.tr("notification_rule_ai_setup_title"),
+            icon=ft.Icons.SETTINGS,
+            on_click=review_ai_setup,
+            visible=not self.notification_ai_ready,
+        )
 
         controls: list[ft.Control] = [
             *(
@@ -7457,11 +7490,8 @@ class FinanceView(ft.Row):
                                             review.item.rule_name and not review.item.stale_rule
                                         ),
                                     ),
-                                    ft.TextButton(
-                                        self.tr("notification_ai_title"),
-                                        on_click=review_ai,
-                                        visible=self.notification_ai_ready,
-                                    ),
+                                    review_ai_button,
+                                    review_ai_setup_button,
                                 ],
                                 wrap=True,
                             ),

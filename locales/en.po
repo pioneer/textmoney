@@ -3654,7 +3654,7 @@ msgid "ui.notification_rule_ai_setup_title"
 msgstr "Set up AI rule drafting"
 
 msgid "ui.notification_rule_ai_setup_text"
-msgstr "Choose a notification rule model and save its API key in AI settings. Nothing is sent until you confirm the text."
+msgstr "Choose a notification rule model and save its API key in AI settings. Notification text is sent only after you confirm it."
 
 msgid "ui.notification_rule_ai_setup_button"
 msgstr "AI settings"

@@ -77,10 +77,40 @@ _MAPPING_FIELDS = (
 )
 
 
+def sendable_currencies(currencies: tuple[str, ...]) -> tuple[str, ...]:
+    """The currency codes a request would carry: well-formed, without repeats."""
+    return tuple(
+        dict.fromkeys(
+            currency for currency in currencies if len(currency) == 3 and currency.isupper()
+        )
+    )
+
+
+def language_label(language: str) -> str:
+    """The language as the request names it."""
+    return f"{translate(language, 'language_name')} ({language})"
+
+
+def rule_instructions(currencies: tuple[str, ...], language: str | None) -> str:
+    """Everything sent besides the sample; omitted context adds no text."""
+    instructions = _INSTRUCTIONS
+    if language is not None:
+        instructions += _language_instruction(language)
+    codes = sendable_currencies(currencies)
+    if codes:
+        instructions += (
+            "\nThe journal's configured operating currencies are: "
+            + ", ".join(codes)
+            + ". For fixed currency values and currency-symbol mappings, use only "
+            "these codes. A captured variable currency will be validated against "
+            "the selected journal account."
+        )
+    return instructions
+
+
 def _language_instruction(language: str) -> str:
-    name = translate(language, "language_name")
     return (
-        f"\nThe app's current interface language is {name} ({language}). Write the rule "
+        f"\nThe app's current interface language is {language_label(language)}. Write the rule "
         "name in that language, using at most 120 characters. Only the name follows that "
         "language; keep title and body patterns in the notification's own words, "
         "punctuation and order."
@@ -159,9 +189,12 @@ async def draft_notification_rule(
     confirmed: bool,
     expected_model_id: str,
     currencies: tuple[str, ...] = (),
-    language: str = "en",
+    language: str | None = "en",
 ) -> Rule:
-    """Send only the confirmed sample and return an unenabled, locally validated draft."""
+    """Send the confirmed sample and context; return an unenabled, locally validated draft.
+
+    Empty ``currencies`` and a ``None`` language leave that context out of the request.
+    """
     if confirmed is not True:
         raise AIError("notification_consent_required")
     title = title.strip() if title is not None else None
@@ -179,23 +212,9 @@ async def draft_notification_rule(
     ):
         raise AIError("invalid_notification")
     model, _key = await service.settings.resolve(Capability.NOTIFICATION_RULE)
-    configured_currencies = tuple(
-        dict.fromkeys(
-            currency for currency in currencies if len(currency) == 3 and currency.isupper()
-        )
-    )
-    instructions = _INSTRUCTIONS + _language_instruction(language)
-    if configured_currencies:
-        instructions += (
-            "\nThe journal's configured operating currencies are: "
-            + ", ".join(configured_currencies)
-            + ". For fixed currency values and currency-symbol mappings, use only "
-            "these codes. A captured variable currency will be validated against "
-            "the selected journal account."
-        )
     output = await service.complete_text(
         Capability.NOTIFICATION_RULE,
-        instructions,
+        rule_instructions(currencies, language),
         json.dumps({"title": title, "body": body}, ensure_ascii=False),
         expected_model_id=expected_model_id,
     )

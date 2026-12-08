@@ -2888,6 +2888,21 @@ msgstr ""
 msgid "ui.notification_ai_consent"
 msgstr ""
 
+msgid "ui.notification_ai_context"
+msgstr ""
+
+msgid "ui.notification_ai_currencies"
+msgstr ""
+
+msgid "ui.notification_ai_language"
+msgstr ""
+
+msgid "ui.notification_ai_language_omitted"
+msgstr ""
+
+msgid "ui.notification_ai_instructions"
+msgstr ""
+
 msgid "ui.notification_ai_send"
 msgstr ""
 

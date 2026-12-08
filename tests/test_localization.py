@@ -46,6 +46,7 @@ def test_all_locales_have_a_nonempty_translation_for_each_ui_key() -> None:
                 language,
                 key,
                 currency="UAH",
+                currencies="UAH, USD",
                 account="Cash",
                 fields="Amount",
                 format="YYYY-MM-DD",

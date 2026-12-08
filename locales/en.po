@@ -2978,6 +2978,21 @@ msgstr "Notification rule model"
 msgid "ui.notification_ai_consent"
 msgstr "Review and redact this one notification before sending it to {model}. The provider may charge for this request. Nothing is imported or enabled automatically."
 
+msgid "ui.notification_ai_context"
+msgstr "Also sent (untick to leave out)"
+
+msgid "ui.notification_ai_currencies"
+msgstr "Operating currencies: {currencies}"
+
+msgid "ui.notification_ai_language"
+msgstr "Language for the rule name: {name}"
+
+msgid "ui.notification_ai_language_omitted"
+msgstr "The suggested name may be in another language."
+
+msgid "ui.notification_ai_instructions"
+msgstr "Full instructions sent"
+
 msgid "ui.notification_ai_send"
 msgstr "Send this sample"
 

@@ -51,10 +51,8 @@
   AI co-author trailers are allowed, including Copilot and other AI co-authors,
   and existing history is not rewritten to remove them. Ordinary mentions of AI,
   including the product's own AI features and README discussion, are fine.
-  Issues are detailed, self-contained tickets with background or problem,
-  expected behaviour, scope, constraints, acceptance criteria, and open
-  questions, and no instructions addressed to an agent. Public text and
-  screenshots use synthetic data only.
+  Issues follow [Writing tickets](#writing-tickets) and contain no instructions
+  addressed to an agent. Public text and screenshots use synthetic data only.
 - Add focused tests for changed behavior and failure paths. Run format, lint,
   Pyright, and tests through Invoke. Finish with `uv run inv check`; disclose
   untested platforms or blocked checks.
@@ -68,6 +66,28 @@
   agents need not assume their editor auto-discovers this directory.
 - Never commit secrets, generated output, signing keys, or local environments.
   Do not commit or push unless explicitly requested. Preserve unrelated work.
+
+## Writing tickets
+
+A ticket is read by a person first. Short is the default.
+
+- Title: the outcome or the problem in plain words.
+- Start every ticket with `## TL;DR`: two to four short sentences, at most 60
+  words, saying what is wrong or missing and what should happen instead. A
+  reader who stops there must understand the ticket.
+- For most tickets, add only `## Done when`: up to five checks of behaviour a
+  user can observe. A small ticket may be the TL;DR alone.
+- Add `## Details` only for facts the implementer cannot easily find in the code
+  or docs and could get wrong without: reproduction steps, a decision already
+  made, a non-obvious limit, what is out of scope, or an open question that
+  needs the maintainer's answer. Omit the section otherwise.
+- Aim for under 200 words in total. Go over only when the details above need it;
+  split a ticket that covers several independent changes.
+- Say each thing once. Do not restate repository conventions (tap feedback,
+  translations, tests, Android Back), describe how the current screen works
+  beyond what the problem needs, or pad with empty sections.
+- Use everyday words and the labels the user sees, not code identifiers.
+- Do not invent requirements or open questions to make a ticket look complete.
 
 ## Working rules
 

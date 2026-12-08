@@ -414,6 +414,16 @@ def test_rule_reorder_controls_match_platform(
                 if isinstance(control, ft.ReorderableDragHandle)
             )
         assert len(handles) == (2 if draggable else 0)
+        for handle in handles:
+            semantics = handle.content
+            assert isinstance(semantics, ft.Semantics) and semantics.exclude_semantics
+            assert semantics.label == "notification_settings_rule_drag"
+            assert semantics.on_tap is None
+            surface = semantics.content
+            assert isinstance(surface, ft.Container)
+            assert surface.ink and surface.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
+            assert surface.on_tap_down is not None and surface.on_click is None
+            assert surface.tooltip is None
         assert all(_rule_move(card, -1).on_click and _rule_move(card, 1).on_click for card in cards)
         assert _rule_move(cards[0], -1).disabled
         assert _rule_move(cards[-1], 1).disabled

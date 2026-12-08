@@ -333,18 +333,24 @@ class NotificationSettingsPanel:
         if mobile:
             header.append(
                 ft.ReorderableDragHandle(
-                    ft.Container(
-                        ft.Icon(
-                            ft.Icons.DRAG_HANDLE,
-                            semantics_label=drag_label,
+                    # A long-press tooltip competes with the handle's touch feedback.
+                    ft.Semantics(
+                        label=drag_label,
+                        exclude_semantics=True,
+                        content=ft.Container(
+                            ft.Icon(ft.Icons.DRAG_HANDLE),
+                            width=48,
+                            height=48,
+                            alignment=ft.Alignment.CENTER,
+                            border_radius=24,
+                            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                            ink=True,
+                            # Flet needs a tap handler to install the native ink effect.
+                            on_tap_down=lambda _: None,
                         ),
-                        width=48,
-                        height=48,
-                        alignment=ft.Alignment.CENTER,
-                        border_radius=24,
-                        tooltip=drag_label,
                     ),
                     mouse_cursor=ft.MouseCursor.GRAB,
+                    disabled=self.busy,
                 )
             )
         header.extend(

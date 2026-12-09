@@ -796,7 +796,9 @@ class FinanceView(ft.Row):
             enable_filter=True,
             options=[
                 ft.DropdownOption(key="system", text=self.tr("timezone_system")),
-                *[ft.DropdownOption(key=name, text=name) for name in sorted(available_timezones())],
+                # The client shows the key when an option has no text; repeating each of
+                # the ~600 names would add about 12 KB every time Settings is shown.
+                *[ft.DropdownOption(key=name) for name in sorted(available_timezones())],
             ],
         )
         self.timezone_save = ft.Button(on_click=self._save_timezone)

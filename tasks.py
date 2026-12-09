@@ -1061,6 +1061,33 @@ def screenshots(context: Context, release: str = "", next_release: bool = False)
     )
 
 
+@task(
+    help={
+        "target": "Empty or missing directory for the journal and preferences.",
+        "profile": "tiny, realistic (about 3,800 transactions) or large (about 36,600).",
+        "icons": "none, catalogue (bundled icons) or raster (96 px synthetic pictures).",
+        "end": "Last journal date (YYYY-MM-DD); fix it for comparable runs.",
+    }
+)
+def perf_journal(
+    context: Context, target: str, profile: str = "realistic", icons: str = "none", end: str = ""
+) -> None:
+    """Write a synthetic journal for performance measurements."""
+    execute(
+        sys.executable,
+        "-m",
+        "tools.perf_journal",
+        "--target",
+        target,
+        "--profile",
+        profile,
+        "--icons",
+        icons,
+        *(("--end", end) if end else ()),
+        env={"PYTHONPATH": str(ROOT / "src") + os.pathsep + str(ROOT)},
+    )
+
+
 @task
 def debug(context: Context) -> None:
     """Desktop hot reload with DEBUG logging and verbose Flet CLI."""

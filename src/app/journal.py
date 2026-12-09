@@ -534,11 +534,34 @@ class Journal:
 
     def transaction_for_edit(self, identifier: str) -> Transaction:
         self._require_ready()
-        transaction = next((t for t in self.ledger.transactions if t.id == identifier), None)
-        accounts = {a.id for a in self.ledger.accounts}
-        categories = {c.id for c in self.ledger.categories}
+        transaction = self.ledger.transactions_by_id.get(identifier)
         if transaction is None:
             raise LedgerError("crud_transaction_readonly")
+        return self._editable(
+            transaction,
+            {a.id for a in self.ledger.accounts},
+            {c.id for c in self.ledger.categories},
+        )
+
+    def reimbursable_expenses(self) -> tuple[Transaction, ...]:
+        """Expenses a reimbursement may reference, newest first, in one pass."""
+        self._require_ready()
+        accounts = {a.id for a in self.ledger.accounts}
+        categories = {c.id for c in self.ledger.categories}
+        found: list[Transaction] = []
+        for transaction in self.ledger.transactions:
+            if transaction.kind != "expense":
+                continue
+            try:
+                found.append(self._editable(transaction, accounts, categories))
+            except LedgerError as exc:
+                if str(exc) != "crud_transaction_readonly":
+                    raise
+        return tuple(sorted(found, key=lambda t: (t.date, t.id), reverse=True))
+
+    def _editable(
+        self, transaction: Transaction, accounts: set[str], categories: set[str]
+    ) -> Transaction:
         if any(p.unit_price is not None for p in transaction.postings):
             raise LedgerError("crud_transaction_readonly")
         if transaction.kind == "transfer":

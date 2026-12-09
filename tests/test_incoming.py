@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -678,5 +679,86 @@ def test_unified_editor_keeps_complex_and_external_movements_readonly(
         assert all(value in text for value in expected)
         assert journal.source == source
         assert (tmp_path / FILENAME).read_text(newline="") == source
+
+    asyncio.run(scenario())
+
+
+def _old_reference_keys(journal: Journal) -> list[str]:
+    """The reference choices as the form listed them before they were built on demand."""
+    keys = []
+    for item in sorted(journal.ledger.transactions, key=lambda t: (t.date, t.id), reverse=True):
+        try:
+            journal.expense_for_edit(item.id)
+        except LedgerError as exc:
+            if str(exc) != "crud_transaction_readonly":
+                raise
+            continue
+        keys.append(item.id)
+    return keys
+
+
+def test_reimbursement_choices_are_built_only_when_shown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        journal = await seeded(tmp_path)
+        await journal.add_expense(
+            "Assets:Cash", "Expenses:Food", "4", "", "2026-01-12", "Bread", STAMP
+        )
+        expected = _old_reference_keys(journal)
+        assert len(expected) >= 2
+        assert [t.id for t in journal.reimbursable_expenses()] == expected
+        view = FinanceView()
+        view.journal = journal
+        page = MagicMock(spec=ft.Page)
+        monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+
+        existing = next(t for t in journal.ledger.transactions if t.kind == "expense")
+        view._transaction_dialog(journal, existing)
+        form = transaction_form(page.show_dialog.call_args.args[0])
+        assert [option.key for option in form.reference.options] == [""]
+
+        view._transaction_dialog(journal)
+        form = transaction_form(page.show_dialog.call_args.args[0])
+        assert [option.key for option in form.reference.options] == [""]
+        form.choose("reimbursement")
+        assert [option.key for option in form.reference.options] == ["", *expected]
+        form.choose("adjustment")
+        form.choose("reimbursement")
+        assert [option.key for option in form.reference.options] == ["", *expected]
+
+    asyncio.run(scenario())
+
+
+class _CountingTransactions(tuple):
+    iterations = 0
+
+    def __iter__(self):  # type: ignore[no-untyped-def]
+        type(self).iterations += 1
+        return super().__iter__()
+
+
+def test_reimbursement_choices_scan_the_journal_a_bounded_number_of_times(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        journal = await seeded(tmp_path)
+        expense = next(t for t in journal.ledger.transactions if t.kind == "expense")
+        copies = [replace(expense, id=f"synthetic-{index}") for index in range(2000)]
+        journal.ledger = replace(
+            journal.ledger,
+            transactions=_CountingTransactions((*journal.ledger.transactions, *copies)),
+        )
+        view = FinanceView()
+        view.journal = journal
+        page = MagicMock(spec=ft.Page)
+        monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+        _CountingTransactions.iterations = 0
+        view._transaction_dialog(journal)
+        form = transaction_form(page.show_dialog.call_args.args[0])
+        form.choose("reimbursement")
+        assert len(form.reference.options) > 2000
+        # Once per choice would be thousands of scans.
+        assert _CountingTransactions.iterations < 20
 
     asyncio.run(scenario())

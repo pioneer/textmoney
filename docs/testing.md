@@ -71,6 +71,25 @@ packaging is not a supported financial-storage target; see [Web deployment](depl
 Apple build tasks do not establish device-tested iOS/macOS support. The main
 developer does not have Apple devices to validate app behavior on those platforms.
 
+## Performance measurements
+
+`uv run inv perf-journal --target <empty-dir> [--profile tiny|realistic|large]
+[--icons none|catalogue|raster] [--end YYYY-MM-DD]` writes a deterministic synthetic
+journal and preferences into a new directory. *Realistic* has about 3,800
+transactions; *large* has about 36,600 and a deeper category tree. Fix `--end` when
+comparing runs. Start the app against it with `XDG_CONFIG_HOME=<dir>/config`, as the
+task prints; the tool never touches your own configuration.
+
+Automated tests check how much work an action does, not how long it takes: for
+example, that a dialog does not scan the journal once per option. Timings come from
+the GUI measurement scripts in the ignored `build/perf/` directory. They drive a
+release Linux client, record Flutter frames from `WAYLAND_DEBUG=client` and report
+Python time, message size and time to the first frame for each action. They depend
+on Flet internals and a live display, so they are not part of `uv run inv check`.
+Use medians of at least two runs on an idle machine and treat differences under 20%
+as noise. Methods and baseline figures are in the
+[Linux performance investigation](linux-performance-investigation.md).
+
 ## Android popup Back
 
 `uv run inv test-popup-keyboard` exercises Flutter system-Back dispatch against

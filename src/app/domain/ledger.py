@@ -1,10 +1,12 @@
 """Explicit monetary movements and bounded price exchanges, not a booking engine."""
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, localcontext
+from functools import cached_property
+from types import MappingProxyType
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
@@ -306,6 +308,14 @@ class Ledger:
     budget_locale: str | None = None
     fiscal_year_end: str = "12-31"
     invert_income: bool = False
+
+    @cached_property
+    def transactions_by_id(self) -> Mapping[str, Transaction]:
+        """Built once per ledger; every change produces a new ledger."""
+        index: dict[str, Transaction] = {}
+        for transaction in self.transactions:
+            index.setdefault(transaction.id, transaction)
+        return MappingProxyType(index)
 
     def period_totals(
         self, start: date, end: date, *, transactions: Iterable[Transaction] | None = None

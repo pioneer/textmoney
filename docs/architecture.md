@@ -360,6 +360,9 @@ an expense and its reimbursements. Legacy/user metadata is preserved, not
 globally stripped or treated as an authoritative transaction identity.
 Expense, income and transfer edit forms reconstruct economic amounts from postings,
 not stored fee-presentation metadata. The default fee category is a shared sidecar setting.
+The form builds its reimbursement reference choices (every editable expense) only
+when Reimbursement is chosen or a saved draft already links an expense; ledgers index
+transactions by ID so edit lookups do not scan the journal.
 Budget definitions use Fava-compatible native `custom "budget"` directives in the
 same journal. The budget domain adapts Fava 1.30.16's MIT allocation/calendar/price
 algorithms; its notice is shipped in `app/notices/fava.txt`. It uses a separate

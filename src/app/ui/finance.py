@@ -6572,23 +6572,28 @@ class FinanceView(ft.Row):
             value="",
             options=[ft.DropdownOption(key="", text=self.tr("incoming_no_reference"))],
         )
-        for item in sorted(journal.ledger.transactions, key=lambda t: (t.date, t.id), reverse=True):
-            try:
-                journal.expense_for_edit(item.id)
-            except LedgerError as exc:
-                if str(exc) != "crud_transaction_readonly":
-                    raise
-                continue
-            posting = journal.ledger.cashflow_details(item).category
-            reference.options.append(
-                ft.DropdownOption(
-                    key=item.id,
-                    text=f"{format_date(item.date, self.language)} · "
-                    f"{item.narration or self.tr('kind_expense')} · "
-                    f"{format_amount(posting.amount, self.language, posting.currency)}",
+        references_filled = False
+
+        def fill_references() -> None:
+            # Every expense in the journal is a choice, so build them only when shown.
+            nonlocal references_filled
+            if references_filled:
+                return
+            references_filled = True
+            for item in journal.reimbursable_expenses():
+                posting = journal.ledger.cashflow_details(item).category
+                reference.options.append(
+                    ft.DropdownOption(
+                        key=item.id,
+                        text=f"{format_date(item.date, self.language)} · "
+                        f"{item.narration or self.tr('kind_expense')} · "
+                        f"{format_amount(posting.amount, self.language, posting.currency)}",
+                    )
                 )
-            )
+
         if review is not None and review.state is not None:
+            if review.state.reference:
+                fill_references()
             reference.value = review.state.reference
         reference.visible = False
         reference.disabled = transaction is not None
@@ -7041,6 +7046,8 @@ class FinanceView(ft.Row):
                 category.value = None
             update_exchange()
             reference.visible = kind == "reimbursement" and transaction is None
+            if reference.visible:
+                fill_references()
             special.visible = sign.selected == ["+"]
             details = []
             if transaction:

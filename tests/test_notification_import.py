@@ -1760,6 +1760,42 @@ def _form_values(form: TransactionForm) -> dict[str, object]:
     }
 
 
+def test_reopened_review_keeps_its_linked_expense(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), today=lambda: date(2026, 11, 23))
+        await journal.load()
+        await journal.create_account("Cash", "Cash", "EUR", "100", opened=EPOCH)
+        await journal.create_category("Food", "Food", opened=EPOCH)
+        await journal.add_expense(
+            "Assets:Cash", "Expenses:Food", "8", "", "2026-11-10", "Lunch", "2026-11-10T12:00"
+        )
+        expense = next(t for t in journal.ledger.transactions if t.kind == "expense")
+        store = NotificationStore(tmp_path / "notifications.sqlite")
+        try:
+            view, page, dialog, review = _open_review(store, journal, monkeypatch)
+            form = transaction_form(dialog)
+            form.choose("reimbursement")
+            form.reference.value = expense.id
+            change(form.reference)
+            # Leaving Reimbursement hides the field but keeps the linked expense.
+            form.choose("adjustment")
+            page._dialogs = MagicMock(controls=[dialog])
+            dialog.open = True
+            event = MagicMock()
+            event.control.confirm_pop = AsyncMock()
+            await view._system_back(event)
+            view._transaction_dialog(journal, review=review)
+            form = transaction_form(page.show_dialog.call_args.args[0])
+            assert form.reference.value == expense.id
+            assert expense.id in {option.key for option in form.reference.options}
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
+
+
 def test_rule_application_shows_old_and_new_values_and_applies_exactly_those(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

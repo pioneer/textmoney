@@ -96,11 +96,12 @@ class JournalCodec:
         entries = (
             entry for entry in document.raw_directives if isinstance(entry, models.Transaction)
         )
+        lines = transaction_lines(document)
         for index, entry in enumerate(entries):
             fingerprint = transaction_fingerprint(entry)
             found[fingerprint] = (
                 *found.get(fingerprint, ()),
-                transaction_identity(entry, index),
+                transaction_identity(entry, index, lines[id(entry.first_token)]),
             )
         return found
 
@@ -145,6 +146,7 @@ class JournalCodec:
             models.Document,
             models.IgnoredLine,
         )
+        lines = transaction_lines(file)
         for entry in file.raw_directives:
             try:
                 self._validate_entry(entry)
@@ -325,7 +327,9 @@ class JournalCodec:
                     ) from None
                 transactions.append(
                     Transaction(
-                        transaction_identity(entry, len(transactions)),
+                        transaction_identity(
+                            entry, len(transactions), lines[id(entry.first_token)]
+                        ),
                         entry.date,
                         datetime.combine(entry.date, parsed).isoformat(),
                         entry.payee or "",
@@ -621,10 +625,32 @@ def replace_directive(
     return source[:start] + after + source[start + len(before) :]
 
 
-def transaction_identity(entry: models.Transaction, index: int) -> str:
-    """Source position, meaningful only with the unchanged draft baseline."""
-    line = entry.token_store.get_position(entry.first_token).line + 1
-    return f"source-{index}-line-{line}"
+def transaction_identity(entry: models.Transaction, index: int, line: int) -> str:
+    """Source position, meaningful only with the unchanged draft baseline.
+
+    `line` is the entry's zero-based first line, from `transaction_lines`.
+    """
+    return f"source-{index}-line-{line + 1}"
+
+
+def transaction_lines(file: models.File) -> dict[int, int]:
+    """Zero-based first lines of all transactions, keyed by `id()` of their first token.
+
+    One walk over the tokens: `TokenStore.get_position` sums every earlier token,
+    so calling it per transaction makes loading quadratic in the journal size.
+    """
+    wanted = {
+        id(entry.first_token)
+        for entry in file.raw_directives
+        if isinstance(entry, models.Transaction)
+    }
+    lines: dict[int, int] = {}
+    line = 0
+    for token in file.token_store:
+        if id(token) in wanted:
+            lines[id(token)] = line
+        line += token.size.line
+    return lines
 
 
 def transaction_time(timestamp: str) -> str:

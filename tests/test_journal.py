@@ -410,3 +410,62 @@ def test_change_during_backup_refuses_journal_save(tmp_path: Path) -> None:
         assert not journal.ready
 
     asyncio.run(scenario())
+
+
+POSITION_SOURCE = """option "operating_currency" "EUR"
+; A comment before any directive
+2026-01-01 open Assets:Cash EUR
+  name: "Cash"
+2026-01-01 open Expenses:Food
+2026-01-01 open Equity:Opening-Balances
+
+2026-01-02 * "Shop" "Groceries"  ; inline comment
+  time: "09:00"
+  note: "a note that
+spans two lines"
+  Expenses:Food 5.00 EUR
+  Assets:Cash -5.00 EUR
+option "title" "Synthetic"
+; another comment
+  ; indented comment
+
+2026-01-03 * "Bakery"
+  Expenses:Food 2.50 EUR ; posting comment
+  Assets:Cash -2.50 EUR
+2026-01-04 * "Shop" "Groceries"
+  Expenses:Food 5.00 EUR
+  Assets:Cash -5.00 EUR
+"""
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+def test_transaction_identities_match_token_positions(newline: str) -> None:
+    from autobean_refactor import models
+
+    source = POSITION_SOURCE.replace("\n", newline)
+    codec = JournalCodec()
+    ledger = codec.parse(source)
+    document = codec.parser.parse(source, models.File)
+    entries = [entry for entry in document.raw_directives if isinstance(entry, models.Transaction)]
+    expected = [
+        f"source-{index}-line-{entry.token_store.get_position(entry.first_token).line + 1}"
+        for index, entry in enumerate(entries)
+    ]
+    assert [transaction.id for transaction in ledger.transactions] == expected
+    assert expected[0].endswith("line-8")
+    found = codec.fingerprints(source).values()
+    assert sorted(identity for identities in found for identity in identities) == sorted(expected)
+
+
+def test_parsing_does_not_recount_positions_per_transaction(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from autobean_refactor.token_store import TokenStore
+
+    def recount(*_: object) -> None:
+        raise AssertionError("get_position walks every earlier token")
+
+    monkeypatch.setattr(TokenStore, "get_position", recount)
+    codec = JournalCodec()
+    assert len(codec.parse(POSITION_SOURCE).transactions) == 3
+    assert len(codec.fingerprints(POSITION_SOURCE)) == 3

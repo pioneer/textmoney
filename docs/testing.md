@@ -166,7 +166,9 @@ copy notification content into logs or notes:
    only; counts and the result message are correct.
 2. Nothing is processed on launch or resume; only **Check now** reads notifications.
 3. Revoke notification access in system settings: the inbox shows the access
-   banner and no check runs. Restore it and check again.
+   banner, and **Check now** reports that notifications could not be read and
+   changes nothing: no entry leaves **Processed** and nothing is deleted. Restore
+   access and check again.
 4. Reboot, reopen: access and the connection state are correct, and no
    notification is processed until a check.
 5. Source notifications are not dismissed, changed or marked read by a check.
@@ -270,6 +272,27 @@ copy notification content into logs or notes:
     **Сбросить историю импорта** are red, under **Данные на этом устройстве**, and
     still ask for confirmation. Nothing is truncated, and scrolling never triggers a
     button.
+39. With no app chosen and nothing captured, **Import notifications** in Settings
+    is disabled and says why. Choose an app: it is enabled and opens the inbox
+    without a check, and Back returns to the same place in Settings.
+40. Capture a synthetic suggestion and an unmatched sample, then **Delete captured
+    data**: both move to **Processed** as **Captured content cleared**, and rules
+    and app choices remain. Capture more and use **Reset import history**: every
+    entry goes, a check suggests nothing posted before the reset, and **Older
+    notifications** still lists those Android shows.
+41. On Android 15 or later, post a synthetic notification that Android treats as
+    holding a one-time passcode, and use **Check now**. The user guide says Android
+    may hide such content from TextMoney; note whether the text arrives intact and
+    record the Android version.
+42. The user guide's statements about low-RAM devices on Android 10 or earlier and
+    about work profiles come from Android's reference, not from a device run. When
+    a suitable device is available, confirm that access cannot be granted or
+    notifications are not read, and record it.
+
+The retention limits in the user guide (30 days and 500 for suggestions and
+unfinished saves, 7 days and 200 for samples, 90 days and 10,000 for records) are
+the constants in `infrastructure/notification_store.py`. Tests refer to the
+constants, not to the numbers, so check the guide whenever they change.
 
 ### Two installs sharing one data folder
 

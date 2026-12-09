@@ -42,10 +42,11 @@ physical Android captures.
 
 On Android, **tap an item's label or body** to open its actions menu: transactions
 (including Home's recent activity), accounts, categories, budget cards/history,
-report category rows and notification rule cards (Settings, Import from
-notifications). A rule card's menu also moves the rule up or down; its switch and
-drag handle keep working on their own. Edit/Delete and other per-item buttons are not shown
-inline. Tap outside the menu or use system Back to dismiss it without changing
+report category rows, notification rule cards (Settings, Notification imports)
+and processed notification rows. A rule card's menu edits, duplicates, moves or
+deletes the rule; its switch and drag handle keep working on their own.
+Edit/Delete and other per-item buttons are not shown inline. Tap outside the
+menu or use system Back to dismiss it without changing
 anything. Choose an action to open the existing editor, confirmation or scoped
 transaction view. Menus open at the tap location, adjusted to fit screen edges,
 and actions retain the same icons as their desktop controls.
@@ -251,18 +252,10 @@ These leading icons are not repeated beside their movement label.
 
 Expense amounts carry a minus sign and income amounts a plus sign; income is
 also tinted. Transfers have neither. An operation without a description is named
-by its payee. Suggested transactions in the notification import inbox read the
+by its payee. Suggested transactions in the
+[notification import inbox](#import-transactions-from-notifications-android-experimental) read the
 same way. A still-unset category is named in the error colour; other values that
 are still missing use `—`.
-
-On Android, each suggestion in that inbox says which **Journal** it is for, by the
-name of its data folder, and its review says where **Save** will write. A
-suggestion made before any folder was chosen is for whichever journal you save it
-to. A red **not the open journal** line means another folder is selected now.
-**Review** then offers **Choose data folder**, to switch back to the named folder,
-or **Use open journal**, to save it here instead; accounts and categories this
-journal does not have are left for you to choose. An unfinished save can only be
-checked in the folder where it was started.
 
 Home also previews the current month's budgets below balances in the wide left
 column, or after recent activity in a single column. The heading arrows open
@@ -374,13 +367,341 @@ uploaded. Provider terms and charges apply. Generated-image rights are not
 verified; check your rights, including those concerning any reference icon, before use. OpenAI,
 Google Gemini and xAI image-generation models are available. The separate
 image-understanding model is used for emblem cut-outs; it does not currently
-provide receipt parsing.
+provide receipt parsing. On Android, once notification imports are switched on,
+**Settings → AI** also offers a **Notification rule model**, used only to
+[draft an import rule](#draft-a-rule-with-ai) from one notification you choose.
 
 API keys and model choices stay on the device, not in the journal or shared
 settings. Key management requires the platform's secure storage; on Linux this
 means a working Secret Service. Browser previews cannot manage keys. Saving a
 key does not verify it with the provider. See [icons and AI](entity-icons.md)
 for details.
+
+## Import transactions from notifications (Android, experimental)
+
+Notification imports turn the notifications of your bank or payment apps into
+suggested transactions that you review. The feature is experimental and exists
+only in the Android app; other platforms do not have it. It stays hidden until
+you turn on **Settings → Notification imports (experimental)**.
+
+TextMoney reads notifications only when you tap **Check now**. It does not
+watch for notifications in the background, never dismisses or changes a
+notification in Android, and changes your journal only when you choose **Save**
+on a reviewed suggestion or confirm **Undo import**. The examples below use
+made-up apps and amounts.
+
+### Set up
+
+1. In **Settings**, turn on **Enable notification imports**.
+2. Choose **Enable manual checking**. If Android has not given TextMoney
+   access, TextMoney explains what that access means first. **Continue** opens
+   Android's notification access screen, where you allow TextMoney; then return
+   to the app.
+3. Choose **Apps to monitor** and tick the apps to read. Search by name; up to
+   200 apps can be chosen.
+4. Choose **Import notifications**.
+
+The status card shows whether access is connected, that manual checking is on
+and when notifications were last checked. Its refresh icon reads the status
+again. One button is highlighted at a time, the next step: **Enable manual
+checking**, **Refresh status** (only while the status is unknown), **Open Android
+settings**, **Apps to monitor**, then **Import notifications**.
+
+**Import notifications** opens the inbox without checking anything, and Back
+returns to the same place in Settings. It is disabled, with a reason, until you
+choose an app. You can also open the inbox from **Import notifications** at the
+top of **Transactions**, where a badge counts suggestions waiting for you.
+**About notification access** repeats the explanation at any time.
+
+Android's permission covers the notifications of every app. Choosing apps limits
+only what TextMoney processes and keeps. **Turn off** stops manual checking but
+does not change Android's permission; manage that in Android's settings.
+
+### Check and review
+
+**Check now** reads the notifications that Android is showing right now for the
+chosen apps. Afterwards a short message says how many are new, changed, left out
+because their text is too long, or not added because the queue is full. A
+notification you already dismissed in Android cannot be read.
+
+**Not processed** lists cards in this order:
+
+- **Needs attention**: saves that were interrupted. The card says **Save outcome
+  needs review**. Choose **Review save**, check your journal and say whether the
+  transaction was saved. A wrong answer can create a duplicate or hide an unsaved
+  transaction.
+- **Suggested transactions**: a rule matched and produced a suggestion. The card
+  starts with the signed amount and lists what is still missing. **Review** (or
+  **Complete**) opens the usual transaction form, filled in from the
+  notification. Fix any marked field and choose **Save**. **Skip** asks for
+  confirmation and offers the review instead.
+- **Ignored by rules**: an ignore rule matched. **Accept** (or **Accept all**,
+  for two or more) confirms that nothing is to be imported.
+- **No matching rule**: no rule decided. Choose **Create rule** or **Skip**.
+  A **Possible duplicate** card (see below) offers **Apply rules** and **Skip**.
+
+Saving a suggestion needs a transaction type, amount, currency, account, category
+(for expenses and income), date and time. When the notification has no time but
+its date is the day it arrived, the form offers the arrival time and says so.
+Accounts and categories are checked against the journal that is open when you
+review.
+
+**Accept**, **Skip** and **Mark as already entered** move the notification to
+**Processed** and erase TextMoney's copy of its text; the notification stays in
+Android and the journal is unchanged. For five seconds a message offers **Undo**,
+and nothing is written before it closes. If the app ends first, the
+notifications are still in **Not processed**.
+
+When an app posts the same text again under the same notification, the first
+card gets a **Posted again** row instead of a new card. Tap it to add the repeat
+as a separate purchase, which needs your confirmation. A notification with
+different text becomes a new card that names the one it replaced. The same text
+after you processed the first becomes a **Possible duplicate** card that says
+why.
+
+### Similar journal entries
+
+If your journal already holds a transaction with the same amount and currency,
+dated the same day or one day earlier or later, the suggestion shows **May
+already be entered**. For a transfer, either side counts; fees are not added to
+an amount, and entries split across categories are not compared. **Review** and
+**Skip** open the **Similar journal entries** sheet too.
+
+The sheet lists each match with its date, time and account, and says what
+matches. Choose **Mark as already entered**, **Import as a separate
+transaction**, or **Cancel**. **Cancel**, Back and swiping the sheet down leave
+the card as it was. The sheet does not appear for a suggestion that belongs to
+another journal.
+
+### Which journal
+
+Each suggestion names the **Journal** it is for, by the name of its data
+folder, and its review says where **Save** writes. A suggestion made before any
+folder was open is for whichever journal you save it to. A red **not the open
+journal** line means another folder is open now. **Review** then offers
+**Choose data folder**, to switch back, or **Use open journal**, to save it here
+instead; accounts and categories this journal lacks are left for you to choose.
+An interrupted save can only be checked in the folder where it started.
+
+### Rules
+
+A rule belongs to one app and sorts that app's notifications. In **Settings →
+Notification imports**, each chosen app lists its rules as numbered cards with
+a badge (**Suggest a transaction** or **Ignore notification**) and a switch.
+Rules are tried in order and the first enabled match wins. Deselecting an app
+keeps its rules but hides them.
+
+On Android, tap a rule card for a menu: **Edit**, **Duplicate**, **Move up**,
+**Move down**, **Delete**. The first rule cannot move up and the last cannot
+move down. **Delete** asks for confirmation; it deletes only the rule, also in
+your other apps that share it. The drag handle also reorders, and the switch
+turns a rule on or off.
+
+**Add rule** (or **Create rule** on a card) opens the editor. A new, duplicated
+or AI-drafted rule starts switched off: test it, then tick **Enable this rule**
+or use the card's switch.
+
+- **Patterns.** A **Title pattern** and/or **Text pattern** must match the whole
+  title or text. Letters must match exactly, including capitals, and a run of
+  spaces matches any run of whitespace. `{name}` captures part of the text, so
+  `Paid {amount} {currency} at {shop}` matches `Paid 12.50 EUR at Corner Cafe`
+  with amount `12.50`, currency `EUR` and shop `Corner Cafe`. Use `.*` to skip a
+  period and everything after it, and `{{` or `}}` for a literal brace. A pattern
+  has up to 512 characters and 8 captures; names use letters, digits and
+  underscores, and two captures need text between them, except an amount followed
+  directly by its currency, as in `{amount}{currency}`.
+- **Special names.** Some names read a particular shape. `date`,
+  `occurred_date` and `payment_date` read a date such as `2026-01-05`;
+  `time`, `occurred_time` and `payment_time` read a time such as `14:30`;
+  `currency`, or a name ending in `_currency`, reads a three-letter code or a
+  currency symbol; and `amount` (also `balance`, `total`, `fee`, `commission`, or
+  names ending in `_amount`, `_fee` or `_commission`) reads a number when a
+  currency capture follows it directly, as in `{amount}{currency}`. Any other
+  capture takes the shortest text that lets the rest of the pattern match.
+- **Ignore rules.** Choose **Ignore notification** for notifications that never
+  hold a transaction, such as a balance reminder. Ignore rules map nothing.
+- **Transaction fields.** For a suggestion, each of type, amount, currency,
+  account, destination account, destination amount, fee, fee currency, fee
+  mode, category, payee, description, date and time is **Not set**, **Fixed** or
+  **From text** (one of the captures). Choose the amount's **Decimal separator**
+  and **Grouping separator**, the **Date format**, and map currency symbols such
+  as `€=EUR`, one per line. The account's currency must match the notification's
+  currency, and the date must be between 1970-01-01 and today. Required fields
+  left unset are asked for at review.
+- **Priority.** **Priority (1 is highest)** sets the rule's place in the order.
+- **Test rule.** Pick an example notification from those saved for the app or
+  type one, then choose **Test rule**. It says whether the rule matches, which
+  rule wins at that priority, and previews the suggested transaction. Testing
+  imports and changes nothing.
+
+Saving or changing a rule never re-sorts notifications already in the inbox. The
+next check uses it for new notifications. After **Create rule** on a card,
+a dialog previews what your saved rules would do to that one notification and
+changes it only when you confirm; a switched-off rule changes nothing.
+
+### Apply rules to recent notifications
+
+When the current rules would sort differently some unmatched or ignored
+notifications from the last seven days that still have their text, the
+**Not processed** tab shows a notice with a count. **Review** opens **Apply
+rules to recent notifications**; **Apply rules again** in the inbox menu opens
+the same preview, and **Not now** hides the notice.
+
+The dialog groups the notifications by the rule that would apply, suggestions
+first, and shows for each what changes, what it was before, its full text and,
+for a suggestion, the whole transaction with its problems. Notifications that
+only get a different rule follow under **Only the rule changes**. Nothing
+changes until you choose **Apply changes**, which applies everything listed at
+once. It never touches suggestions, possible duplicates or finished
+notifications, and writes nothing to the journal. If the journal in use has
+changed since the preview, nothing is applied; preview again.
+
+### Draft a rule with AI
+
+AI can draft a rule from one notification. It is optional and needs a
+**Notification rule model** and the provider's API key saved in **Settings → AI**
+([setup](#configure-optional-ai-features)). Without them, the places that offer
+drafting point to AI settings instead.
+
+Choose **Fill in with AI** in the rule editor, or **Draft rule with AI** in a
+card's menu. A dialog shows a notification title and text, which you can pick
+from the notifications TextMoney holds or that Android currently shows for the
+app, or type yourself, and edit or redact. Nothing is sent until you choose
+**Send this sample**, and each draft asks again.
+
+A request sends that title and text as shown, TextMoney's built-in instructions,
+the journal's operating currencies (when it has any) and the app language. It
+does not send your journal, accounts, categories, other notifications or the
+source app's name. The provider may charge for each request, under its own terms
+and with your key; TextMoney shows no price.
+
+The draft opens full screen, switched off. TextMoney checks that its pattern
+matches your sample, and you read it, choose **Test rule** and **Save** it. The
+rule name follows the app language; patterns keep the notification's own words.
+Cancelling keeps the rule you were editing.
+
+### What TextMoney keeps
+
+TextMoney keeps notification data in private app storage that Android does not
+back up, apart from your journal. Limits count from when TextMoney first saw a
+notification:
+
+- **Suggestions and interrupted saves:** their text and draft are kept for up to
+  30 days. An unreviewed suggestion then expires: its text is removed and it moves
+  to **Processed**, and a notice counts the expired ones until you choose
+  **Acknowledge**. Cards warn seven days ahead. At most 500 suggestions and
+  interrupted saves wait at once; more are not added until you process some.
+- **Notifications without a suggestion** (no matching rule, ignored, possible
+  duplicates): their text is kept for up to 7 days, and only for the newest 200.
+  Their text is then removed and they move to **Processed** as **Captured content
+  cleared**.
+- **A short record** of each processed notification, without its text, keeps it
+  from being suggested again: 90 days, and at most 10,000 records. Past that the
+  record is forgotten and TextMoney remembers a cutoff time for the app, so older
+  notifications that are still in Android are not suggested again.
+
+Nothing is removed by TextMoney while **Enable notification imports** is off; the
+limits apply again after you turn it on. Skipped, accepted and imported
+notifications keep no text.
+
+### Delete captured data and reset history
+
+Both buttons are under **Data on this device**, in **Settings → Notification
+imports**, and ask for confirmation. Neither changes Android's notifications or
+your journal.
+
+- **Delete captured data** erases all captured notification text and suggested
+  transactions, which cannot be undone. Suggestions and samples move to
+  **Processed** as **Captured content cleared**. Interrupted saves lose their
+  text and amount details but stay to be resolved, so resolve them before
+  deleting. Rules, app choices and the records that prevent duplicates are kept.
+  If anything was captured, the same deletion is offered when you **Turn off** or
+  switch imports off (all data), or deselect an app (that app's data); **Keep**
+  leaves everything as it is.
+- **Reset import history** deletes every record: suggestions, samples and
+  processed entries. Ordinary checks will not suggest notifications posted
+  before the reset. Rules and app choices are kept, and decisions already shared
+  with other installs stay in the data folder. It is refused while an interrupted
+  save or an unfinished undo exists. To bring back one older notification that
+  Android still shows, use **Older notifications** in the inbox menu; confirm
+  that it could be a duplicate and compare it with your journal first.
+
+### Processed and undo
+
+**Processed** lists imported, accepted, skipped, already-entered, expired and
+cleared notifications by the day they were posted, but only while Android still
+shows them. TextMoney gets no removal event. A successful check hides the
+entries of the chosen apps that Android no longer shows, and an entry that
+returns is listed again. A failed check changes nothing. Hiding never deletes
+the record, and the notification is not offered again.
+
+Tap an entry for a menu. **Undo** returns an accepted, skipped or already-entered
+notification to **Not processed**, sorted again by the current rules.
+**Undo import** also removes the imported transaction from the journal it was
+saved to. Both need the notification to be still in Android. **Undo import**
+needs that journal open and without unsaved changes, and exactly one
+transaction identical to the imported one; otherwise it explains why and changes
+nothing. **Delete entry** hides the entry behind a five-second **Undo** and keeps
+the notification from being offered again, here and in your other apps that
+share the folder; the import can then no longer be undone.
+
+### Several devices sharing a folder
+
+Installs that open the same data folder share rules, their order and which
+notifications were processed through the `textmoney-notifications` folder next
+to the journal. The files are not encrypted. They hold app identifiers, hashed
+notification keys, post times, decisions, rule names and patterns, the
+fingerprints and dates of imported transactions and each install's name, but no
+notification text, drafts or API keys. Another phone posts its own notification,
+so a decision made on one phone does not stop a duplicate on another. An install
+that already has rules asks you to confirm **Merge rules** when the folder's
+rules differ. **Sharing between apps** in Settings shows the state.
+
+### When access or the journal changes
+
+- **Access revoked or listener disconnected.** The inbox shows a banner with a
+  button to Settings, and the status card in Settings explains the problem and
+  offers **Open Android settings**. **Check now** fails with a message that it
+  could not read notifications, and changes nothing: nothing is deleted or
+  hidden, and the data already captured stays until the limits above remove it.
+  Grant access again, or use the refresh icon, then check.
+- **A different journal is open.** Suggestions stay tied to the journal they
+  were made for; see [Which journal](#which-journal).
+- **The journal changed.** Review uses the journal as it is now: fields that no
+  longer fit, such as a closed account, are marked as still to complete, and the
+  similar-entries check reads the current entries. Saving needs a journal that
+  is loaded and free of unsaved changes, and stale forms follow the usual
+  [review steps](synchronization.md#reviewing-external-changes). A card says when
+  the rules changed after the suggestion was made, or when the app changed the
+  notification, and asks for a careful review.
+- **The phone's clock moved back.** Checks are refused until the time passes the
+  last retention run.
+
+### Android limits
+
+- **Notification access** is a system-wide Android permission and can be
+  withdrawn at any time. TextMoney cannot read notifications without it.
+- **Low-RAM devices on Android 10 or earlier.** Android does not give
+  notification access to apps on such devices, so imports cannot work there.
+- **Work profiles.** Android ignores notification listeners running in a work
+  profile, and a device policy can block notifications that come from a work
+  profile.
+- **Sensitive content.** Android 15 stops apps like TextMoney from reading the
+  content of a notification where it detects a one-time passcode. TextMoney does
+  not detect or work around that, so such a notification may arrive with that
+  content hidden and match no rule. Android's documentation describes the change
+  for Android 15; other versions and manufacturers have not been checked.
+- **Only active notifications**, and only for the chosen apps. A title or text
+  longer than 4,096 characters is left out and counted. A bundle's summary is
+  ignored when it has individual notifications, and a notification with several
+  text lines becomes one entry per line.
+- **Not available:** background detection, other platforms, and recovery of
+  notifications you dismissed in Android.
+
+See Android's
+[notification listener reference](https://developer.android.com/reference/android/service/notification/NotificationListenerService)
+and [Android 15 behavior changes](https://developer.android.com/about/versions/15/behavior-changes-all#otp_redaction)
+for the platform details.
 
 ## Backups and next steps
 

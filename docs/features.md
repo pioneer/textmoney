@@ -37,13 +37,19 @@ and limitations; the guides are the source of truth when details change.
   balances for supported periods, with category and account breakdowns.
   Amounts remain separate by currency; reports do not convert them.
   See [reporting](reporting.md).
+- **Notification imports (Android, experimental):** Check the notifications of
+  apps you choose when you ask, sort them with your own rules, and review the
+  suggested transactions before saving them. Nothing is read in the background
+  or saved without your confirmation, and retention limits apply to what is
+  kept. See [the user guide](user-guide.md#import-transactions-from-notifications-android-experimental).
 
 ## Optional AI features
 
 AI is optional: tracking, reports, budgets, the bundled icon catalogue and image
-imports work without a provider or API key. The currently available AI workflow
-is **account/category icon creation**, not financial advice or automated
-bookkeeping.
+imports work without a provider or API key. The available AI workflows are
+**account/category icon creation** and, for Android notification imports,
+**drafting a rule from one notification you choose**; neither is financial advice
+or automated bookkeeping.
 
 - **Describe an icon:** Configure a provider API key and image-generation model
   in **Settings → AI**, then use **Choose icon → Create with AI**. OpenAI,
@@ -70,6 +76,12 @@ bookkeeping.
   provider terms and charges apply. Keys and model choices are device-local,
   not journal-shared; keys require the platform's secure storage. Saving a key
   does not test it with the provider.
+- **Draft a notification rule:** On Android, a **Notification rule model** in
+  **Settings → AI** can draft an import rule from one notification. You review
+  and edit the sample first, and nothing is sent until you confirm. The request
+  carries that text, the app's instructions, the journal's operating currencies
+  and the interface language, not the journal. The draft starts switched off.
+  See [drafting a rule](user-guide.md#draft-a-rule-with-ai).
 - **Review and limits:** Generated-image rights are not verified. Check provider
   terms and your rights to both the result and any reference image. Results remain
   drafts until saved; failures or cancellation keep the previous selection.

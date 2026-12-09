@@ -455,8 +455,12 @@ inbox when enabled. Turning it off preserves the configured sources, rules and
 queue. **Apps to monitor** opens a searchable, scrollable source picker. Choices
 apply immediately, and the rules for selected apps appear in Settings. Both show
 each app's Android launcher icon; the picker requests icons for the listed apps
-after it opens. Each rule shows its action as a colored badge and its enabled
-state as a colored icon and label. Settings
+after it opens. Each rule card shows its position and name, its action as a
+colored badge and a switch for its enabled state. On mobile, tapping the card
+opens a menu of **Edit**, **Duplicate**, **Move up**, **Move down** (each off at
+the end of the list) and **Delete**, which asks for confirmation; the switch and
+the drag handle act on their own and never open the menu. New, duplicated and
+AI-drafted rules start disabled. Settings
 shows the connection status, checking mode and last check in one status card, with
 a refresh icon as its only icon-only action, and offers a shortcut to Android
 settings when access needs attention. Exactly one action is filled: the first that
@@ -464,6 +468,11 @@ applies of **Enable manual checking**, **Refresh status** (only while the status
 is unknown), **Open Android settings**, **Apps to monitor** and **Import
 notifications**; the rest are tonal or text. **Delete captured data** and **Reset
 import history** sit last, under **Data on this device**, as red outlined buttons.
+**Reset import history** deletes every record and raises each app's replay
+cutoff to the current time, so an ordinary check cannot suggest an older
+notification again. It keeps rules and app choices, leaves decisions already
+shared in the data folder, and is refused while an unfinished save or undo
+exists.
 **Import notifications** opens the import inbox in one
 tap; it neither checks nor changes anything. Its short help sits below it. It is
 disabled, with a reason instead of the help, while no app is selected and nothing
@@ -519,7 +528,10 @@ grouped by the day the notification was posted, and a tap offers undo and delete
 (see below). Otherwise,
 unmatched, ignored and possible-duplicate notifications stay unprocessed so rules
 or a manual review can still use them. Pruning removes their text after seven
-days, or beyond the 200 newest samples, and their record after 90 days. A sample
+days, or beyond the 200 newest samples, and their record after 90 days or beyond
+10,000 records, oldest first. At most 500 suggestions and unfinished saves wait
+at once; further ones are not added until some are processed. All ages count
+from when the notification was first recorded. A sample
 left without text, including by deselecting its app or deleting captured data,
 moves to Processed. A notification that arrives with neither a title nor a body,
 such as the summary Android adds over bundled notifications, is not recorded.
@@ -560,7 +572,9 @@ changes; after an interrupted or uncertain write, the transaction still being
 present drops the note and its absence completes the undo, without writing to the
 journal.
 
-Cards are not tappable; every action is a labelled control. A suggestion leads
+Cards are not tappable; every action is a labelled control, apart from the
+**Posted again** and **May already be entered** rows, which open their own
+dialog or sheet. A suggestion leads
 with its signed amount, lists any fields still to complete inline and offers
 **Review** or **Complete** beside **Skip**. Skipping a suggestion asks for
 confirmation and offers review instead; with a possible journal duplicate it
@@ -571,8 +585,9 @@ ignored by a rule offers **Accept**,
 and two or more offer **Accept all**. Unmatched ones offer **Create rule** and
 **Skip**. Possible duplicates say why they are uncertain and offer **Apply
 rules** and **Skip**, with **Create rule** in their menu. **Apply rules** previews
-the current rules, shows how many journal transactions share the suggested date
-and amount, and changes nothing until the duplicate risk is acknowledged. A card
+the current rules, shows how many journal transactions have the suggested amount
+within a day of its date, and changes nothing until the duplicate risk is
+acknowledged. A card
 with linked re-posts has a **Posted again** row that opens the same preview to add
 the newest one as a separate purchase; ignored cards show no row. Accepting,
 skipping and **Mark as already entered** erase the item's captured text and write
@@ -708,8 +723,9 @@ returns to the originating flow. Its drafted name follows the interface language
 sent with the request, while title and body patterns keep the sample's own words;
 an existing or manually edited name is never rewritten. Its
 `saving` state blocks duplicate retries until a journal outcome is explicitly
-resolved. Device validation and the remaining feature flows are unfinished; do
-not treat this as a completed import feature.
+resolved. The flows described here are implemented, but device validation is not
+complete (see [testing](testing.md#android-notification-capture-on-a-device)), so
+the feature stays experimental.
 
 A pending suggestion or unresolved save targets one journal, identified by a
 SHA-256 of its Android document URI and filename; the URI itself is not stored.
@@ -795,8 +811,13 @@ either sees the other's decision, both transactions stay in the journal.
 
 Android does not bind notification listeners on low-RAM devices running Android
 10 or earlier, and ignores listeners in work profiles. Work-profile policy can
-also restrict notifications from that profile. See the Android
-[notification-listener documentation](https://developer.android.com/reference/android/service/notification/NotificationListenerService).
+also restrict notifications from that profile. From Android 15, Android also
+withholds the content of notifications in which it detects a one-time passcode
+from listeners that are not trusted
+([behavior changes](https://developer.android.com/about/versions/15/behavior-changes-all#otp_redaction));
+TextMoney neither detects nor works around this, and has not been checked on
+devices for how other versions or manufacturers treat sensitive content. See the
+Android [notification-listener documentation](https://developer.android.com/reference/android/service/notification/NotificationListenerService).
 
 External synchronization is deliberately sequential: finish editing and let the
 external tool finish syncing before opening another device. TextMoney does not

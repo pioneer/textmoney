@@ -878,6 +878,9 @@ def run_app(
     if not web and platform.system() == "Linux":
         env["FLET_VIEW_PATH"] = str(prepare_linux_dev_client(ROOT / "build/linux"))
         env["FLET_APP_ID"] = LINUX_DEV_APP_ID
+        # `flet run` reads pyproject.toml beside src/main.py, so it misses the
+        # project's `[tool.flet.linux] impeller = false`; the client honours this.
+        env["FLET_NO_IMPELLER"] = "1"
         # Select the branded, extension-enabled copy rather than cwd/build/linux.
         execute(*args, env=env, cwd=ROOT / "src")
     else:

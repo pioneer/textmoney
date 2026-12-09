@@ -529,6 +529,16 @@ def test_linux_development_icon_does_not_modify_source_client(
         prepare()
 
 
+def test_only_linux_renders_with_skia() -> None:
+    flet = tomllib.loads((tasks.ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"][
+        "flet"
+    ]
+    assert flet["linux"]["impeller"] is False
+    # A global key would also move Android off Impeller.
+    assert "impeller" not in flet
+    assert all("impeller" not in flet.get(name, {}) for name in ("android", "windows", "macos"))
+
+
 @pytest.mark.parametrize("host,web", [("Linux", False), ("Linux", True), ("Windows", False)])
 def test_native_run_requires_extension_enabled_client(
     monkeypatch: pytest.MonkeyPatch,
@@ -553,10 +563,12 @@ def test_native_run_requires_extension_enabled_client(
         prepare.assert_called_once_with(tasks.ROOT / "build/linux")
         assert execute.call_args.kwargs["env"]["FLET_VIEW_PATH"] == str(Path("/synthetic/client"))
         assert execute.call_args.kwargs["env"]["FLET_APP_ID"] == tasks.LINUX_DEV_APP_ID
+        assert execute.call_args.kwargs["env"]["FLET_NO_IMPELLER"] == "1"
         assert execute.call_args.kwargs["cwd"] == tasks.ROOT / "src"
     else:
         prepare.assert_not_called()
         assert "FLET_VIEW_PATH" not in execute.call_args.kwargs["env"]
+        assert "FLET_NO_IMPELLER" not in execute.call_args.kwargs["env"]
         assert "cwd" not in execute.call_args.kwargs
 
 

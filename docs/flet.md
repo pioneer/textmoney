@@ -93,6 +93,14 @@ frame-pacing changes. [Flet 1.1.4](https://github.com/flet-dev/flet/blob/v1.1.4/
 still pins Flutter 3.47.9. Compare input-to-visible feedback and UI/raster frame
 timings in a release build at the same window size, display scale, and motion
 setting. Record whether the run is on native Wayland or XWayland.
+The [Linux performance investigation](linux-performance-investigation.md) has the
+measurement harness and baseline figures.
+
+Linux renders with Skia: `[tool.flet.linux] impeller = false` in `pyproject.toml`.
+Flet reads `tool.flet.<platform>.impeller` before `tool.flet.impeller`; never set
+the global key, which would also switch Android. `flet run` reads the
+`pyproject.toml` beside `src/main.py`, so `uv run inv run` sets
+`FLET_NO_IMPELLER=1` for the Linux development client instead.
 
 ## Desktop pointer feedback
 

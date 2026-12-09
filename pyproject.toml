@@ -79,6 +79,12 @@ icon_background = "#ffffff"
 certificate_sha256 = "0C:C0:3E:95:37:EF:04:1C:51:EB:8E:CE:CA:1A:E9:E2:46:C7:E5:A2:C8:14:FF:1D:D9:A7:F1:9A:B6:C0:7F:A6"
 signing_alias = "android-release"
 
+[tool.flet.linux]
+# Skia starts the Linux client about 2 s sooner than Impeller with the same frame
+# rate (docs/linux-performance-investigation.md). Keep this per platform: the
+# global key would also switch Android.
+impeller = false
+
 [tool.flet.dev_packages]
 finance-saf = "extensions/finance-saf"
 notification-bridge = "extensions/notification-bridge"

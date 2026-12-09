@@ -77,6 +77,11 @@ chmod +x "$APPIMAGE"
 Replacing the AppImage does not move your selected journal folder.
 Preferences stay under `${XDG_CONFIG_HOME:-~/.config}/textmoney`.
 
+On Linux, TextMoney renders with Flutter's Skia renderer rather than Impeller. On
+the reference machine, Skia made the window ready about 2 seconds sooner, with the
+same scrolling and animation speed. Windows and Android keep Impeller. See
+[Linux performance](linux-performance-investigation.md).
+
 ### FUSE troubleshooting
 
 If FUSE 2 compatibility is missing, install its library alongside the system's

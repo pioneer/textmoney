@@ -79,6 +79,13 @@ class RecentOutcomeChange:
     item_id: int
     outcome: Outcome
     rule_name: str | None
+    # The stored outcome, unmatched or ignored, that this would replace.
+    before: Outcome
+
+    @property
+    def rule_only(self) -> bool:
+        """The outcome stays; only the deciding rule differs."""
+        return self.outcome == self.before
 
 
 async def set_manual_monitoring(
@@ -400,7 +407,8 @@ def _recent_changes(
             first_match(rules[item.app_id], item.app_id, item.title, item.body)
         )
         if (outcome, rule_name) != (item.status, item.rule_name):
-            yield item, RecentOutcomeChange(item.id, outcome, rule_name)
+            before: Outcome = "ignored" if item.status == "ignored" else "unmatched"
+            yield item, RecentOutcomeChange(item.id, outcome, rule_name, before)
 
 
 def recent_outcome_changes(

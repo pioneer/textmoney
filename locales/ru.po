@@ -3258,9 +3258,6 @@ msgstr "Исходное уведомление изменилось. Внима
 msgid "ui.notification_inbox_stale_rule"
 msgstr "Правила могли измениться после создания этого предложения. Проверьте его перед сохранением."
 
-msgid "ui.notification_inbox_rule_caught"
-msgstr "Обработано правилом:"
-
 msgid "ui.notification_duplicate_possible"
 msgstr "Возможно, уже внесено"
 
@@ -3321,12 +3318,6 @@ msgstr "Применить правила к недавним уведомлен
 msgid "ui.notification_recent_help"
 msgstr "Ничего не изменится, пока вы не выберете «Применить изменения». Здесь только недавние уведомления без совпадений или игнорируемые; предложения, ожидающие проверки, и возможные дубликаты не изменяются. В журнал ничего не записывается."
 
-msgid "ui.notification_recent_count"
-msgstr "Будет изменено уведомлений: {count}."
-
-msgid "ui.notification_recent_transition"
-msgstr "Было: {before}; станет: {after}"
-
 msgid "ui.notification_recent_previous_rule"
 msgstr "Предыдущее правило: {name}"
 
@@ -3354,6 +3345,42 @@ msgstr "Посмотреть"
 
 msgid "ui.notification_recent_not_now"
 msgstr "Не сейчас"
+
+msgid "ui.notification_recent_change_new"
+msgstr "Новое предложение"
+
+msgid "ui.notification_recent_change_instead"
+msgstr "Предложение вместо игнорирования"
+
+msgid "ui.notification_recent_change_ignored"
+msgstr "Будет проигнорировано"
+
+msgid "ui.notification_recent_change_unmatched"
+msgstr "Больше не игнорируется, ни одно правило не подходит"
+
+msgid "ui.notification_recent_before"
+msgstr "Было: {outcome} · {name}"
+
+msgid "ui.notification_recent_before_plain"
+msgstr "Было: {outcome}"
+
+msgid "ui.notification_recent_rule_only_title"
+msgstr "Меняется только правило"
+
+msgid "ui.notification_recent_rule_only_help"
+msgstr "Они по-прежнему игнорируются. После применения для них будет записано новое правило."
+
+msgid "ui.notification_recent_outcomes"
+msgid_plural "ui.notification_recent_outcomes.plural"
+msgstr[0] "{count} уведомление получит новый результат"
+msgstr[1] "{count} уведомления получат новый результат"
+msgstr[2] "{count} уведомлений получат новый результат"
+
+msgid "ui.notification_recent_rule_only"
+msgid_plural "ui.notification_recent_rule_only.plural"
+msgstr[0] "{count} сохраняет результат, меняется только правило"
+msgstr[1] "{count} сохраняют результат, меняется только правило"
+msgstr[2] "{count} сохраняют результат, меняется только правило"
 
 msgid "ui.notification_inbox_status_pending"
 msgstr "Готово к проверке"
@@ -3466,9 +3493,6 @@ msgstr "Применить правило к этому уведомлению?"
 msgid "ui.notification_apply_help"
 msgstr "Ничего не изменится без вашего подтверждения. Повторно будет обработано только это уведомление, а в журнал ничего не запишется."
 
-msgid "ui.notification_apply_winner"
-msgstr "Выбранное правило: {name}"
-
 msgid "ui.notification_apply_rule_section"
 msgstr "Сработавшее правило"
 
@@ -3543,9 +3567,6 @@ msgstr "Игнорировать уведомление"
 
 msgid "ui.notification_rule_outcome_unmatched"
 msgstr "Нет подходящего правила"
-
-msgid "ui.notification_rule_test_errors"
-msgstr "Предлагаемая операция требует внимания: {errors}."
 
 msgid "ui.notification_rule_test_failed"
 msgstr "Не удалось проверить правило. Проверьте поля и приоритет."

@@ -626,13 +626,20 @@ time) take the longest.
 A saved or changed rule never replays retained notifications by itself. Opening
 the inbox and completing **Check now** change no stored outcome. Instead, the inbox
 counts the unmatched and ignored samples from the last seven days, still holding
-their text and from a selected app, whose outcome or deciding rule would differ
-under the current rules. Counting reads only the notification store, never the
-journal, and is repeated after the store is written or hourly. The notice offers
+their text and from a selected app, whose outcome would differ under the current
+rules. A sample that would stay ignored under another rule is not counted, so
+renaming or reordering ignore rules alone raises no notice. Counting reads only
+the notification store, never the journal, and is repeated after the store is
+written or hourly. The notice offers
 **Review**, which opens the same preview as **Apply rules again**, and **Not now**,
 which hides it until another sample would change or a proposed outcome or rule
 differs. That choice is kept in memory only, so the notice can return after a
-restart. Confirming the preview applies all listed changes atomically. It never
+restart. The preview lists every sample whose outcome or deciding rule would
+differ. It groups them under the rule that applies, suggestions first, with one
+card per notification that says what changes, what it was before, its full text
+and, for a suggestion, the complete transaction with each problem. Samples that
+only get another rule follow in a final section that says so. Confirming the
+preview applies all listed changes atomically. It never
 changes suggestions or possible duplicates, never reopens imported, skipped,
 expired or cleared notifications, and writes nothing to the journal.
 

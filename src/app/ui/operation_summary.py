@@ -75,13 +75,14 @@ def operation_row(
     exchange_name: str = "",
     fee: str | None = None,
     entity_icon: EntityIcon = no_entity_icon,
-    max_lines: int = 1,
+    max_lines: int | None = 1,
     actions: Sequence[ft.Control] = (),
 ) -> ft.Row:
     """Leading artwork, then the name beside the amount, then the route.
 
     Without a `name` the route takes its place. An exchange passes what left the
     source as `debited`, and `exchange_name` to head it when it has no name.
+    `max_lines=None` wraps the name and route in full.
     """
     image = entity_icon(leading, size=LEADING_ICON_SIZE) if leading else None
     route_icons = route is not None and any(
@@ -95,7 +96,8 @@ def operation_row(
             size=size,
             expand=expand,
             max_lines=max_lines,
-            overflow=ft.TextOverflow.ELLIPSIS,
+            # An ellipsis cuts unlimited text to one line, so only a limit gets one.
+            overflow=ft.TextOverflow.CLIP if max_lines is None else ft.TextOverflow.ELLIPSIS,
         )
 
     def entity(identifier: str, value: str, *, missing: bool = False) -> ft.Control:

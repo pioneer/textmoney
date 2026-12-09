@@ -17,14 +17,16 @@ import pytest
 import app.infrastructure.notification_store as notification_store
 import app.ui.finance as finance_ui
 import app.ui.notification_inbox as notification_inbox
+import app.ui.notification_recent as notification_recent
 from app.domain.ledger import Account, Category, Ledger, LedgerError, Posting, Transaction
 from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Value
 from app.infrastructure.ai import MODELS, AIService, AISettings, Capability
-from app.infrastructure.notification_import import CheckResult
+from app.infrastructure.notification_import import CheckResult, preview_recent_re_evaluation
 from app.infrastructure.notification_store import (
     Evaluation,
     IncomingNotification,
     NotificationStore,
+    Outcome,
     QueueItem,
 )
 from app.infrastructure.notifications_android import (
@@ -2559,10 +2561,10 @@ def test_recent_re_evaluation_requires_preview_and_confirmation(
         inbox._re_evaluate(MagicMock())
         assert len(opened) == 1
         assert len(opened[0].previews) == 1
-        assert any(
-            isinstance(control, ft.Text) and control.value == "notification_recent_previous_rule"
-            for control in opened[0].form.controls
-        )
+        assert "Purchase" in _texts(opened[0].form)
+        assert [
+            control.data for control in _walk(opened[0].form) if _tagged(control, "change")
+        ] == [("change", "new")]
         assert store.count(("unmatched",)) == 1
         assert store.count(("pending",)) == 1
         bridge.active.assert_not_awaited()
@@ -2598,6 +2600,12 @@ def test_recent_re_evaluation_refuses_stale_preview(
         store.save_rule("other", Rule("Other", "bank.app", "ignore", body=Pattern("Paid")))
         asyncio.run(opened[0]._confirm(MagicMock()))
         assert opened[0].status.value == "notification_recent_failed"
+        # Shown above the list, so a long preview cannot hide why nothing changed.
+        controls = opened[0].form.controls
+        assert opened[0].status.visible
+        assert controls.index(opened[0].status) < next(
+            index for index, control in enumerate(controls) if _tagged(control, "recent_group")
+        )
         assert store.count(("unmatched",)) == 1
         bridge.active.assert_not_awaited()
     finally:
@@ -2634,12 +2642,226 @@ def test_recent_re_evaluation_reports_capacity_and_journal_changes(
         assert store.count(("unmatched",)) == 1
         current_journal = MagicMock(ready=True, source="changed")
         opened[0].journal = lambda: current_journal
-        monkeypatch.setattr(notification_inbox, "journal_identity", lambda _: "a" * 64)
+        monkeypatch.setattr(notification_recent, "journal_identity", lambda _: "a" * 64)
         asyncio.run(opened[0]._confirm(MagicMock()))
         assert opened[0].status.value == "notification_recent_failed"
         assert store.count(("unmatched",)) == 1
     finally:
         store.close()
+
+
+def _recent_store(
+    tmp_path: Path, samples: tuple[tuple[str, str, str | None, str], ...], rules: tuple[Rule, ...]
+) -> NotificationStore:
+    """Samples as (key, status, rule name, body), then the rules that now apply."""
+    store = _configured_store(tmp_path)
+    for key, status, rule_name, body in samples:
+        store.intake(
+            IncomingNotification("bank.app", key, 100, "v1", "Bank", body),
+            now=101,
+            source="manual",
+            evaluate=lambda _, status=status, rule_name=rule_name: Evaluation(
+                cast(Outcome, status), rule_name
+            ),
+        )
+    for index, rule in enumerate(rules):
+        store.save_rule(f"rule-{index}", rule)
+    return store
+
+
+def _recent_view(
+    store: NotificationStore, *, ledger: Ledger | None = None
+) -> NotificationRecentPreview:
+    journal = MagicMock(ready=True, ledger=ledger) if ledger is not None else None
+    return NotificationRecentPreview(
+        MagicMock(),
+        lambda key, **values: key,
+        store,
+        preview_recent_re_evaluation(store, ledger, now=101, today=date(2026, 11, 23)),
+        now=lambda: 101,
+        journal=lambda: journal,
+        journal_snapshot=None,
+        on_applied=lambda: None,
+        apps={"bank.app": NotificationApp("bank.app", "Example Bank")},
+    )
+
+
+def _tagged_in(control: ft.Control, tag: str) -> list[ft.Control]:
+    return [child for child in _walk(control) if _tagged(child, tag)]
+
+
+def _summary(view: NotificationRecentPreview) -> list[str]:
+    (summary,) = _tagged_in(view.form, "summary")
+    return _texts(summary)
+
+
+_IGNORE_PROMO = Rule("Noise", "bank.app", "ignore", body=Pattern("Promo {x}"))
+
+
+@pytest.mark.parametrize(
+    ("status", "rule_name", "rules", "kind"),
+    [
+        ("unmatched", None, (_purchase_rule(),), "new"),
+        ("ignored", "Old", (_purchase_rule(),), "instead"),
+        ("unmatched", None, (_IGNORE_PROMO,), "ignored"),
+        ("ignored", "Old", (), "unmatched"),
+        ("ignored", "Old", (_IGNORE_PROMO,), "rule"),
+    ],
+    ids=["new", "instead", "ignored", "unmatched", "rule"],
+)
+def test_recent_preview_states_each_kind_of_change(
+    tmp_path: Path, status: str, rule_name: str | None, rules: tuple[Rule, ...], kind: str
+) -> None:
+    body = "Promo 1" if rules == (_IGNORE_PROMO,) else "Paid 5 EUR"
+    with closing(_recent_store(tmp_path, (("key", status, rule_name, body),), rules)) as store:
+        view = _recent_view(store)
+        (card,) = _tagged_in(view.form, "recent_card")
+        (section,) = _tagged_in(view.form, "rule_only") or [None]
+        texts = _texts(card)
+
+        assert cast(tuple, card.data)[2] == kind
+        assert ("notification_recent_before" in texts) is (rule_name is not None)
+        assert ("notification_recent_before_plain" in texts) is (rule_name is None)
+        assert "Paid 5 EUR" in texts or "Promo 1" in texts
+        if kind == "rule":
+            assert section is not None and card in list(_walk(section))
+            assert not _tagged_in(card, "change")
+            assert _texts(section)[:2] == [
+                "notification_recent_rule_only_title",
+                "notification_recent_rule_only_help",
+            ]
+            assert _summary(view) == ["1 keeps its result and only gets a new rule"]
+        else:
+            assert section is None
+            (label,) = _tagged_in(card, "change")
+            assert _texts(label) == [f"notification_recent_change_{kind}"]
+            assert len(_icons(label)) == 1
+            assert _summary(view) == ["1 notification gets a new result"]
+
+
+def test_recent_preview_groups_changes_under_the_rule_that_applies(tmp_path: Path) -> None:
+    samples = (
+        ("a", "unmatched", None, "Paid 5 EUR"),
+        ("b", "unmatched", None, "Paid 6 EUR"),
+        ("c", "unmatched", None, "Promo 1"),
+        ("d", "ignored", "Old", "Statement ready"),
+        ("e", "ignored", "Old", "Promo 2"),
+    )
+    with closing(_recent_store(tmp_path, samples, (_purchase_rule(), _IGNORE_PROMO))) as store:
+        view = _recent_view(store)
+        controls = view.form.controls
+        groups = [control.data for control in controls if _tagged(control, "recent_group")]
+
+        # Suggestions, then ignored, then no rule; renamed ones come last on their own.
+        assert groups == [
+            ("recent_group", "bank.app", "pending", "Purchase"),
+            ("recent_group", "bank.app", "ignored", "Noise"),
+            ("recent_group", "bank.app", "unmatched", None),
+        ]
+        assert _tagged(controls[-1], "rule_only")
+        renamed = [child.data for child in _tagged_in(controls[-1], "recent_group")]
+        assert renamed == [("recent_group", "bank.app", "ignored", "Noise")]
+        purchase = next(control for control in controls if _tagged(control, "recent_group"))
+        assert "2" in _texts(purchase) and len(_tagged_in(purchase, "recent_card")) == 2
+        assert _summary(view) == [
+            "4 notifications get a new result",
+            "1 keeps its result and only gets a new rule",
+        ]
+        # Not tappable: the cards neither react nor look like buttons.
+        assert not any(
+            isinstance(child, ft.Container) and (child.on_click is not None or child.ink)
+            for child in _walk(view.form)
+        )
+        quotes = [
+            text
+            for area in _walk(view.form)
+            if isinstance(area, ft.SelectionArea)
+            for text in _walk(area.content)
+            if isinstance(text, ft.Text)
+        ]
+        assert {text.value for text in quotes} >= {"Paid 5 EUR", "Statement ready"}
+        assert all(text.max_lines is None for text in quotes)
+
+
+def test_recent_preview_names_the_app_when_several_share_a_rule_name(tmp_path: Path) -> None:
+    with closing(_recent_store(tmp_path, (("a", "unmatched", None, "Promo 1"),), ())) as store:
+        store.set_app_selected("other.app", True)
+        store.intake(
+            IncomingNotification("other.app", "b", 100, "v1", "Other", "Promo 2"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation("unmatched"),
+        )
+        store.save_rule("bank", _IGNORE_PROMO)
+        store.save_rule("other", replace(_IGNORE_PROMO, app_id="other.app"))
+        view = _recent_view(store)
+        groups = [control for control in view.form.controls if _tagged(control, "recent_group")]
+
+        assert sorted(cast(tuple, group.data)[1] for group in groups) == ["bank.app", "other.app"]
+        texts = [text for group in groups for text in _texts(group)]
+        assert "Example Bank · notification_rule_outcome_ignore" in texts
+        assert "other.app · notification_rule_outcome_ignore" in texts
+
+
+def test_recent_preview_shows_the_whole_suggestion_with_each_problem(tmp_path: Path) -> None:
+    opened = date(2020, 1, 1)
+    ledger = Ledger(
+        accounts=(Account("Assets:Bank:Card", "Everyday card", "UAH", opened),),
+        categories=(Category("Expenses:Food", "Food", opened),),
+    )
+    rule = Rule(
+        "Card purchase",
+        "bank.app",
+        "suggest",
+        body=Pattern("Paid {amount} EUR at {payee}"),
+        mapping=TransactionMapping(
+            kind=Value("expense"),
+            amount=Value("amount", captured=True),
+            currency=Value("EUR"),
+            account=Value("Assets:Bank:Card"),
+            payee=Value("payee", captured=True),
+        ),
+    )
+    payee = "Example Electronics Store, branch 12, terminal 00000000, card *0000"
+    sample = (("a", "unmatched", None, f"Paid 5 EUR at {payee}"),)
+    with closing(_recent_store(tmp_path, sample, (rule,))) as store:
+        view = _recent_view(store, ledger=ledger)
+        (suggestion,) = _tagged_in(view.form, "suggestion")
+        texts = [text for text in _walk(suggestion) if isinstance(text, ft.Text)]
+        problems = {cast(tuple, control.data)[0] for control in _tagged_in(suggestion, "todo")}
+        problems |= {cast(tuple, control.data)[0] for control in _tagged_in(suggestion, "mistake")}
+
+        assert problems == {"todo", "mistake"}
+        assert not any("Assets:Bank:Card" in (text.value or "") for text in texts)
+        shown = [text for text in texts if text.value in (payee, "Everyday card")]
+        assert len(shown) == 2
+        assert all(
+            text.max_lines is None and text.overflow == ft.TextOverflow.CLIP for text in shown
+        )
+
+
+def test_recent_notice_counts_only_changed_outcomes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    samples = (("renamed", "ignored", "Old", "Promo 1"),)
+    with closing(_recent_store(tmp_path, samples, (_IGNORE_PROMO,))) as store:
+        inbox, _bridge, _review = _inbox(store)
+        # Sorted the same under a new rule: no news, but the preview still offers it.
+        assert "notification_recent_available" not in _banners(inbox)
+        opened: list[NotificationRecentPreview] = []
+        monkeypatch.setattr(NotificationRecentPreview, "open", lambda view: opened.append(view))
+        inbox._re_evaluate(MagicMock())
+        assert [
+            cast(tuple, card.data)[2] for card in _tagged_in(opened[0].form, "recent_card")
+        ] == ["rule"]
+        asyncio.run(opened[0]._confirm(MagicMock()))
+        assert store.items(("ignored",))[0].rule_name == "Noise"
+
+        _sample(store, "fresh", "Paid 5 EUR")
+        store.save_rule("purchase", _purchase_rule())
+        store.save_rule("rule-0", replace(_IGNORE_PROMO, name="Promos"))
+        inbox.render()
+        assert "1 recent notification" in _recent_message(inbox)
 
 
 def test_inbox_shows_large_queues_without_pagination(tmp_path: Path) -> None:

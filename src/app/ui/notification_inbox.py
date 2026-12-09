@@ -4,7 +4,7 @@ import asyncio
 import logging
 import sqlite3
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable
 from datetime import date
 from functools import partial
 from typing import Literal
@@ -15,7 +15,6 @@ from app.domain.notification_duplicates import DuplicateMatch, notification_dupl
 from app.infrastructure.notification_import import (
     CheckResult,
     RecentOutcomeChange,
-    RecentRulePreview,
     check_notifications,
     dismiss_notification,
     journal_identity,
@@ -26,7 +25,6 @@ from app.infrastructure.notification_import import (
 from app.infrastructure.notification_store import (
     Dismissal,
     IncomingNotification,
-    NotificationCapacityError,
     NotificationStore,
     NotificationStoreError,
     QueueItem,
@@ -38,9 +36,8 @@ from app.infrastructure.notifications_android import (
     NotificationBridgeError,
 )
 from app.journal import Journal
-from app.localization import format_date_compact, format_epoch_compact, translate_plural
+from app.localization import format_date_compact, translate_plural
 from app.notification_sharing import NotificationSharing
-from app.ui.dialogs import EditorDialog, show_dialog
 from app.ui.layout import menu_item
 from app.ui.notification_cards import (
     CardContext,
@@ -61,7 +58,8 @@ from app.ui.notification_feedback import (
 )
 from app.ui.notification_journal import open_identity, targets_elsewhere
 from app.ui.notification_old_history import NotificationOldHistory
-from app.ui.notification_rules import describe_draft_errors, describe_draft_fields
+from app.ui.notification_recent import NotificationRecentPreview
+from app.ui.notification_rules import describe_draft_errors
 from app.ui.notification_undo import ProcessedActions, movement
 from app.ui.operation_summary import EntityIcon, no_entity_icon
 
@@ -369,9 +367,14 @@ class NotificationInbox:
         if self.tab != "unprocessed" or not self._configured():
             return None
         held = self.snackbar.held_ids
-        changes = tuple(entry for entry in self._recent_changes() if entry.item_id not in held)
+        # A sample that only gets another rule is sorted the same, so it is not news.
+        changes = tuple(
+            entry
+            for entry in self._recent_changes()
+            if entry.item_id not in held and not entry.rule_only
+        )
         # Samples leaving the set are no news; a new one or a new proposal is.
-        if self.hidden_changes.issuperset(changes):
+        if not changes or self.hidden_changes.issuperset(changes):
             return None
         return banner(
             "notification_recent_available",
@@ -1030,7 +1033,8 @@ class NotificationInbox:
                 if journal_id and source is not None
                 else None,
                 on_applied=self._recent_applied,
-                app_names={app.id: app.name for app in self.apps()},
+                apps={app.id: app for app in self.apps()},
+                entity_icon=self.entity_icon,
             ).open()
         except (NotificationStoreError, ValueError):
             logger.warning("Recent notification preview was refused")
@@ -1134,135 +1138,3 @@ class NotificationInbox:
             self.failure = None
         self.render()
         self.on_changed()
-
-
-class NotificationRecentPreview:
-    """Review changed recent outcomes before applying them atomically."""
-
-    def __init__(
-        self,
-        page: ft.Page,
-        translate: Callable[..., str],
-        store: NotificationStore,
-        previews: tuple[RecentRulePreview, ...],
-        *,
-        now: Callable[[], int],
-        language: Callable[[], str] = lambda: "en",
-        journal: Callable[[], Journal | None],
-        journal_snapshot: tuple[str, str] | None,
-        on_applied: Callable[[], None],
-        app_names: Mapping[str, str] | None = None,
-    ) -> None:
-        self.page = page
-        self.tr = translate
-        self.store = store
-        self.previews = previews
-        self.now = now
-        self.language = language
-        self.journal = journal
-        self.journal_snapshot = journal_snapshot
-        self.on_applied = on_applied
-        self.status = ft.Text(color=ft.Colors.ERROR, selectable=True)
-        self.cancel = ft.TextButton(self.tr("crud_cancel"), on_click=self._cancel)
-        self.confirm = ft.TextButton(self.tr("notification_recent_confirm"), on_click=self._confirm)
-        details: list[ft.Control] = [
-            ft.Text(self.tr("notification_recent_help")),
-            ft.Text(self.tr("notification_recent_count", count=len(previews))),
-        ]
-        for entry in previews:
-            item, evaluation = entry.item, entry.preview.evaluation
-            timestamp = format_epoch_compact(item.posted, self.language())
-            details.extend(
-                [
-                    ft.Text(
-                        f"{(app_names or {}).get(item.app_id) or item.app_id} · {timestamp}",
-                        weight=ft.FontWeight.W_600,
-                    ),
-                    ft.Text(
-                        self.tr(
-                            "notification_recent_transition",
-                            before=self.tr(f"notification_inbox_status_{item.status}"),
-                            after=self.tr(f"notification_inbox_status_{evaluation.outcome}"),
-                        )
-                    ),
-                    ft.Text(
-                        self.tr(
-                            "notification_recent_previous_rule",
-                            name=item.rule_name or self.tr("notification_no_rule"),
-                        )
-                    ),
-                    ft.Text(
-                        self.tr(
-                            "notification_apply_winner",
-                            name=evaluation.rule_name or self.tr("notification_no_rule"),
-                        )
-                    ),
-                ]
-            )
-            details.extend(
-                ft.Text(part, selectable=True)
-                for part in (item.title, item.body)
-                if part is not None
-            )
-            details.extend(
-                ft.Text(value, selectable=True)
-                for value in describe_draft_fields(self.tr, evaluation.draft)
-            )
-            errors = describe_draft_errors(self.tr, evaluation.draft)
-            if errors:
-                details.append(
-                    ft.Text(self.tr("notification_rule_test_errors", errors="; ".join(errors)))
-                )
-        details.append(self.status)
-        self.form = ft.Column(details, spacing=10)
-        self.dialog: EditorDialog | None = None
-
-    def open(self) -> EditorDialog:
-        self.dialog = EditorDialog(
-            self.tr("notification_recent_title"),
-            self.form,
-            [self.cancel, self.confirm],
-            compact=lambda: (self.page.width or 600) <= 599,
-            cancel_on_back=self._close,
-        )
-        show_dialog(self.page, self.dialog)
-        return self.dialog
-
-    def _close(self) -> None:
-        self.page.pop_dialog()
-
-    async def _cancel(self, event: ft.Event) -> None:
-        self._close()
-
-    async def _confirm(self, event: ft.Event) -> None:
-        try:
-            current = self.journal()
-            snapshot = (
-                (journal_identity(current), current.source)
-                if current is not None and current.ready
-                else None
-            )
-            if snapshot != self.journal_snapshot:
-                raise NotificationStoreError("Selected journal changed; preview again.")
-            self.store.apply_recent_evaluations(
-                tuple(
-                    (entry.item.id, entry.preview.snapshot, entry.preview.evaluation)
-                    for entry in self.previews
-                ),
-                now=self.now(),
-            )
-        except NotificationCapacityError:
-            logger.warning("Recent notification application exceeded pending capacity")
-            self.status.value = self.tr("notification_inbox_capacity")
-        except (NotificationStoreError, ValueError):
-            logger.warning("Recent notification application was refused")
-            self.status.value = self.tr("notification_recent_failed")
-        except sqlite3.Error:
-            logger.exception("Recent notification application storage failed")
-            self.status.value = self.tr("notification_recent_failed")
-        else:
-            self._close()
-            self.on_applied()
-            return
-        if self.dialog and self.dialog.parent is not None:
-            self.dialog.update()

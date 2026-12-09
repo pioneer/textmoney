@@ -310,16 +310,23 @@ def test_card_adds_the_payee_below_a_described_operation() -> None:
 def test_card_allows_two_lines_where_the_row_allows_one() -> None:
     transaction = entry("expense", "Assets:Pocket", "Expenses:Snacks")
     row = row_block(FinanceView(), transaction, NAMES)
-    card = block(
-        draft_of("expense", account="Assets:Pocket", category="Expenses:Snacks", description="Note")
+    draft = draft_of(
+        "expense", account="Assets:Pocket", category="Expenses:Snacks", description="Note"
     )
-    for shown, lines in ((row, 1), (card, 2)):
+    card = block(draft)
+    # A preview that must show every value wraps without any limit.
+    full = block(draft, max_lines=None)
+    for shown, lines, overflow in (
+        (row, 1, ft.TextOverflow.ELLIPSIS),
+        (card, 2, ft.TextOverflow.ELLIPSIS),
+        (full, None, ft.TextOverflow.CLIP),
+    ):
         names = [
             item
             for item in walk(shown)
             if isinstance(item, ft.Text) and item.value in ("Note", "Pocket → Snacks")
         ]
-        assert [item.max_lines for item in names] == [lines, lines]
+        assert [(item.max_lines, item.overflow) for item in names] == [(lines, overflow)] * 2
 
 
 @pytest.mark.parametrize(

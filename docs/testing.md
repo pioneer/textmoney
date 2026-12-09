@@ -134,6 +134,19 @@ and budgets to make the views scrollable. Check both wide and compact layouts:
   dialog shows old and new values without truncation and marks the edited fields.
   Cancel keeps the edits, and applying fills the form as listed. Both notice
   buttons show tap feedback inside the button.
+- On Android with synthetic notifications at 360 dp, in English, Ukrainian and
+  Russian, light and dark: leave one notification unmatched, one ignored by one
+  rule and one ignored by another. Change the rules so the first becomes a
+  suggestion with a missing category, the second is caught by a different ignore
+  rule, and the third matches nothing. The notice counts 2. **Review** groups the
+  changes under the rule that applies, suggestions first; each card says what
+  changes, what it was before and shows the full text, and the suggestion lists
+  every problem. The second notification appears under **Only the rule changes**
+  and is counted separately. Nothing is cut off; scrolling the list opens nothing,
+  cards show no ripple, and **Cancel** and **Apply changes** stay visible. Then
+  change only an ignore rule's name: no notice appears, and **Apply rules again**
+  lists the affected notifications. **Apply rules** on a possible duplicate shows
+  the rule as a heading, with **Previous rule** when it differs.
 
 ## Android notification capture on a device
 

@@ -27,7 +27,8 @@ from app.infrastructure.notification_store import (
 from app.localization import format_date_compact, translate_plural
 from app.ui.dialogs import EditorDialog, show_dialog
 from app.ui.entity_labels import entity_display_name
-from app.ui.notification_cards import duplicate_reason, reposted_label
+from app.ui.notification_cards import duplicate_reason, reposted_label, rule_heading
+from app.ui.notification_draft import info_line
 from app.ui.notification_rules import describe_draft_errors
 
 logger = logging.getLogger(__name__)
@@ -133,33 +134,16 @@ class NotificationRuleApplication:
         )
         evaluation = self.preview.evaluation
         rule_lines: list[ft.Control] = [
-            ft.Row(
-                [
-                    ft.Text(
-                        self.tr("notification_inbox_rule_caught"),
-                        color=ft.Colors.ON_SURFACE_VARIANT,
-                        size=12,
-                    ),
-                    ft.Text(
-                        evaluation.rule_name or self.tr("notification_no_rule"),
-                        weight=ft.FontWeight.W_600,
-                    ),
-                ],
-                wrap=True,
-                spacing=4,
-            ),
-            ft.Text(
-                self.tr(
-                    {
-                        "pending": "notification_rule_outcome_suggest",
-                        "ignored": "notification_rule_outcome_ignore",
-                        "unmatched": "notification_rule_outcome_unmatched",
-                    }[evaluation.outcome]
-                ),
-                size=12,
-                color=ft.Colors.ON_SURFACE_VARIANT,
-            ),
+            rule_heading(self.tr, evaluation.rule_name, evaluation.outcome)
         ]
+        # Name the rule being replaced; a split record is new and replaces none.
+        if not split and current.rule_name and current.rule_name != evaluation.rule_name:
+            rule_lines.append(
+                info_line(
+                    ft.Icons.HISTORY,
+                    self.tr("notification_recent_previous_rule", name=current.rule_name),
+                )
+            )
         # A split record is new, so it has no status to change from.
         if not split and evaluation.outcome != current.status:
             rule_lines.append(

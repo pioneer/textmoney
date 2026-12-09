@@ -125,16 +125,6 @@ _RULE_ERROR_KEYS = {
 }
 
 
-def describe_draft_fields(translate: Translate, draft: dict[str, object] | None) -> list[str]:
-    if draft is None:
-        return []
-    return [
-        f"{translate(label)}: {value}"
-        for field, label in _MAPPING_FIELDS
-        if isinstance((value := draft.get(field)), str) and value
-    ]
-
-
 def draft_problems(
     translate: Translate, draft: dict[str, object] | None
 ) -> tuple[DraftProblem, ...]:

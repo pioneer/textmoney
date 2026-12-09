@@ -242,6 +242,40 @@ def _texts(view: NotificationRuleApplication) -> list[str]:
     return [control.value or "" for control in _walk(view.form) if isinstance(control, ft.Text)]
 
 
+def test_rule_application_leads_with_the_rule_and_names_the_one_it_replaces(
+    tmp_path: Path,
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        store.intake(
+            IncomingNotification("bank.app", "promo", 100, "v1", "Bank", "Promo"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation("ignored", "Old"),
+        )
+        store.save_rule("new", Rule("New", "bank.app", "ignore", body=Pattern("Promo")))
+        (item,) = store.items(("ignored",))
+        view, _callback = _view(store, item)
+        heading = next(
+            control
+            for control in _walk(view.form)
+            if isinstance(control, ft.Text) and control.value == "New"
+        )
+        texts = _texts(view)
+
+        assert heading.size == 16 and heading.weight == ft.FontWeight.W_600
+        assert "notification_recent_previous_rule {'name': 'Old'}" in texts
+        assert not any(value.startswith("notification_apply_outcome_change") for value in texts)
+
+        # The same rule replaces nothing, so no previous rule is named.
+        store.save_rule("new", Rule("Old", "bank.app", "ignore", body=Pattern("Promo")))
+        view, _callback = _view(store, item)
+        assert not any(
+            value.startswith("notification_recent_previous_rule") for value in _texts(view)
+        )
+
+
 def _dated_purchase_rule(store: NotificationStore) -> None:
     store.save_rule(
         "purchase",
@@ -393,6 +427,7 @@ def test_split_adds_a_separate_item_only_after_acknowledged_confirmation(tmp_pat
         assert any(value.startswith("notification_split_help") for value in texts)
         assert not any(value.startswith("notification_apply_help") for value in texts)
         assert not any(value.startswith("notification_apply_outcome_change") for value in texts)
+        assert not any(value.startswith("notification_recent_previous_rule") for value in texts)
         assert any(value.startswith("notification_inbox_posted_again") for value in texts)
         assert "Your journal has 1 transaction with this amount within a day of this date." in texts
         assert str(view.apply.content).startswith("notification_split_confirm")

@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.32-alpha1\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-09 07:26+0200\n"
-"PO-Revision-Date: 2026-12-09 07:26+0200\n"
+"POT-Creation-Date: 2026-12-09 22:21+0200\n"
+"PO-Revision-Date: 2026-12-09 22:21+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3161,9 +3161,6 @@ msgstr ""
 msgid "ui.notification_inbox_stale_rule"
 msgstr ""
 
-msgid "ui.notification_inbox_rule_caught"
-msgstr ""
-
 msgid "ui.notification_duplicate_possible"
 msgstr ""
 
@@ -3224,12 +3221,6 @@ msgstr ""
 msgid "ui.notification_recent_help"
 msgstr ""
 
-msgid "ui.notification_recent_count"
-msgstr ""
-
-msgid "ui.notification_recent_transition"
-msgstr ""
-
 msgid "ui.notification_recent_previous_rule"
 msgstr ""
 
@@ -3256,6 +3247,40 @@ msgstr ""
 
 msgid "ui.notification_recent_not_now"
 msgstr ""
+
+msgid "ui.notification_recent_change_new"
+msgstr ""
+
+msgid "ui.notification_recent_change_instead"
+msgstr ""
+
+msgid "ui.notification_recent_change_ignored"
+msgstr ""
+
+msgid "ui.notification_recent_change_unmatched"
+msgstr ""
+
+msgid "ui.notification_recent_before"
+msgstr ""
+
+msgid "ui.notification_recent_before_plain"
+msgstr ""
+
+msgid "ui.notification_recent_rule_only_title"
+msgstr ""
+
+msgid "ui.notification_recent_rule_only_help"
+msgstr ""
+
+msgid "ui.notification_recent_outcomes"
+msgid_plural "ui.notification_recent_outcomes.plural"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ui.notification_recent_rule_only"
+msgid_plural "ui.notification_recent_rule_only.plural"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "ui.notification_inbox_status_pending"
 msgstr ""
@@ -3368,9 +3393,6 @@ msgstr ""
 msgid "ui.notification_apply_help"
 msgstr ""
 
-msgid "ui.notification_apply_winner"
-msgstr ""
-
 msgid "ui.notification_apply_rule_section"
 msgstr ""
 
@@ -3444,9 +3466,6 @@ msgid "ui.notification_rule_outcome_ignore"
 msgstr ""
 
 msgid "ui.notification_rule_outcome_unmatched"
-msgstr ""
-
-msgid "ui.notification_rule_test_errors"
 msgstr ""
 
 msgid "ui.notification_rule_test_failed"

@@ -9,7 +9,7 @@ import flet as ft
 
 from app.domain.ledger import Ledger
 from app.domain.notification_duplicates import DuplicateMatch, notification_duplicates
-from app.infrastructure.notification_store import DAY, PENDING_AGE, QueueItem
+from app.infrastructure.notification_store import DAY, PENDING_AGE, Outcome, QueueItem
 from app.infrastructure.notifications_android import NotificationApp
 from app.localization import format_date_compact, format_epoch_compact, translate_plural
 from app.ui.layout import menu_item, tap_menu
@@ -26,6 +26,10 @@ _SAMPLES = ("ignored", "unmatched", "uncertain")
 _UNDECIDED = ("unmatched", "uncertain")
 # A re-post of one of these has its own reason line on a possible duplicate.
 _CLOSED = ("imported", "skipped", "expired", "cleared", "saving")
+_RULE_ACTIONS: dict[str, str] = {
+    "pending": "notification_rule_outcome_suggest",
+    "ignored": "notification_rule_outcome_ignore",
+}
 
 
 def posted_label(translate: Callable[..., str], language: str, seconds: int, now: int) -> str:
@@ -70,6 +74,89 @@ def duplicate_reason(
         return translate("notification_inbox_reposted_unknown")
     # Recorded before the reason was stored.
     return translate("notification_inbox_uncertain")
+
+
+def app_icon(app: NotificationApp | None, source: str) -> ft.Control:
+    """The source app's own icon, or a generic one."""
+    if app is not None and app.icon is not None:
+        return ft.Image(src=app.icon, width=24, height=24, border_radius=5, semantics_label=source)
+    return ft.Icon(ft.Icons.APPS, size=24, color=ft.Colors.ON_SURFACE_VARIANT)
+
+
+def source_quote(title: str, body: str, *, lines: int | None) -> ft.Control | None:
+    """The captured text, selectable without making its card tappable.
+
+    Selection comes from the surrounding SelectionArea: Flet's selectable
+    text always occupies max_lines, which leaves empty lines in the card.
+    `lines=None` shows the title and body in full.
+    """
+    clipped = ft.TextOverflow.CLIP if lines is None else ft.TextOverflow.ELLIPSIS
+    content: list[ft.Control] = []
+    if title:
+        content.append(
+            ft.Text(
+                title,
+                size=13,
+                weight=ft.FontWeight.W_600,
+                max_lines=None if lines is None else 1,
+                overflow=clipped,
+            )
+        )
+    if body:
+        content.append(
+            ft.Text(
+                body,
+                size=13,
+                color=ft.Colors.ON_SURFACE_VARIANT,
+                max_lines=lines,
+                overflow=clipped,
+            )
+        )
+    if not content:
+        return None
+    return ft.Container(
+        content=ft.SelectionArea(content=ft.Column(content, spacing=0, tight=True)),
+        padding=ft.Padding.only(left=10),
+        border=ft.Border.only(left=ft.BorderSide(3, ft.Colors.OUTLINE_VARIANT)),
+    )
+
+
+def rule_heading(
+    translate: Callable[..., str],
+    name: str | None,
+    outcome: Outcome,
+    *,
+    context: str | None = None,
+) -> ft.Row:
+    """The rule that decides a notification, prominent, with what it does underneath."""
+    lines: list[ft.Control] = [
+        ft.Text(
+            name or translate("notification_no_rule"),
+            size=16,
+            weight=ft.FontWeight.W_600,
+            italic=name is None,
+        )
+    ]
+    action = _RULE_ACTIONS.get(outcome) if name is not None else None
+    detail = translate(action) if action is not None else None
+    if context and detail:
+        detail = f"{context} · {detail}"
+    elif context:
+        detail = context
+    if detail:
+        lines.append(ft.Text(detail, size=12, color=ft.Colors.ON_SURFACE_VARIANT))
+    return ft.Row(
+        [
+            ft.Icon(
+                ft.Icons.RULE,
+                size=20,
+                color=ft.Colors.PRIMARY if name is not None else ft.Colors.ON_SURFACE_VARIANT,
+            ),
+            ft.Column(lines, spacing=0, tight=True, expand=True),
+        ],
+        spacing=8,
+        vertical_alignment=ft.CrossAxisAlignment.START,
+    )
 
 
 @dataclass(frozen=True)
@@ -463,11 +550,7 @@ class NotificationCards:
         return menu
 
     def _app_icon(self, app: NotificationApp | None, source: str) -> ft.Control:
-        if app is not None and app.icon is not None:
-            return ft.Image(
-                src=app.icon, width=24, height=24, border_radius=5, semantics_label=source
-            )
-        return ft.Icon(ft.Icons.APPS, size=24, color=ft.Colors.ON_SURFACE_VARIANT)
+        return app_icon(app, source)
 
     def _posted(self, seconds: int) -> str:
         return posted_label(self.tr, self.language(), seconds, self.now())
@@ -651,39 +734,7 @@ class NotificationCards:
         )
 
     def _source(self, title: str, body: str, *, lines: int) -> ft.Control | None:
-        """The captured text, selectable without making the card tappable.
-
-        Selection comes from the surrounding SelectionArea: Flet's selectable
-        text always occupies max_lines, which leaves empty lines in the card.
-        """
-        content: list[ft.Control] = []
-        if title:
-            content.append(
-                ft.Text(
-                    title,
-                    size=13,
-                    weight=ft.FontWeight.W_600,
-                    max_lines=1,
-                    overflow=ft.TextOverflow.ELLIPSIS,
-                )
-            )
-        if body:
-            content.append(
-                ft.Text(
-                    body,
-                    size=13,
-                    color=ft.Colors.ON_SURFACE_VARIANT,
-                    max_lines=lines,
-                    overflow=ft.TextOverflow.ELLIPSIS,
-                )
-            )
-        if not content:
-            return None
-        return ft.Container(
-            content=ft.SelectionArea(content=ft.Column(content, spacing=0, tight=True)),
-            padding=ft.Padding.only(left=10),
-            border=ft.Border.only(left=ft.BorderSide(3, ft.Colors.OUTLINE_VARIANT)),
-        )
+        return source_quote(title, body, lines=lines)
 
     def _rule(self, name: str) -> ft.Row:
         color = ft.Colors.ON_SURFACE_VARIANT

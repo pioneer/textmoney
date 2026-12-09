@@ -1710,11 +1710,14 @@ def test_recent_outcome_changes_match_the_preview_and_reopen_nothing(tmp_path: P
         previews = preview_recent_re_evaluation(store, None, now=now, today=date(2026, 11, 23))
 
         keys = {identifier: key for key, identifier in ids.items()}
-        assert {(keys[entry.item_id], entry.outcome, entry.rule_name) for entry in changes} == {
-            ("suggest me", "pending", "Suggest"),
-            ("ignore me", "ignored", "Ignore"),
-            ("renamed", "ignored", "New name"),
-            ("orphan", "unmatched", None),
+        assert {
+            (keys[entry.item_id], entry.before, entry.outcome, entry.rule_name, entry.rule_only)
+            for entry in changes
+        } == {
+            ("suggest me", "unmatched", "pending", "Suggest", False),
+            ("ignore me", "unmatched", "ignored", "Ignore", False),
+            ("renamed", "ignored", "ignored", "New name", True),
+            ("orphan", "ignored", "unmatched", None, False),
         }
         assert [(entry.item_id, entry.outcome, entry.rule_name) for entry in changes] == [
             (entry.item.id, entry.preview.evaluation.outcome, entry.preview.evaluation.rule_name)

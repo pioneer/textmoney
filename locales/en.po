@@ -3251,9 +3251,6 @@ msgstr "The source notification changed. Review it carefully."
 msgid "ui.notification_inbox_stale_rule"
 msgstr "Rules may have changed since this suggestion was created. Review it before saving."
 
-msgid "ui.notification_inbox_rule_caught"
-msgstr "Matched by rule:"
-
 msgid "ui.notification_duplicate_possible"
 msgstr "May already be entered"
 
@@ -3314,12 +3311,6 @@ msgstr "Apply rules to recent notifications"
 msgid "ui.notification_recent_help"
 msgstr "Nothing changes until you choose Apply changes. Only recent unmatched or ignored notifications are listed; suggestions awaiting review and possible duplicates are not touched. Nothing is saved to the journal."
 
-msgid "ui.notification_recent_count"
-msgstr "{count} notifications will change."
-
-msgid "ui.notification_recent_transition"
-msgstr "Before: {before}; after: {after}"
-
 msgid "ui.notification_recent_previous_rule"
 msgstr "Previous rule: {name}"
 
@@ -3346,6 +3337,40 @@ msgstr "Review"
 
 msgid "ui.notification_recent_not_now"
 msgstr "Not now"
+
+msgid "ui.notification_recent_change_new"
+msgstr "New suggestion"
+
+msgid "ui.notification_recent_change_instead"
+msgstr "Suggested instead of ignored"
+
+msgid "ui.notification_recent_change_ignored"
+msgstr "Will be ignored"
+
+msgid "ui.notification_recent_change_unmatched"
+msgstr "No longer ignored, no rule matches"
+
+msgid "ui.notification_recent_before"
+msgstr "Before: {outcome} · {name}"
+
+msgid "ui.notification_recent_before_plain"
+msgstr "Before: {outcome}"
+
+msgid "ui.notification_recent_rule_only_title"
+msgstr "Only the rule changes"
+
+msgid "ui.notification_recent_rule_only_help"
+msgstr "These stay ignored. Applying records the new rule for them."
+
+msgid "ui.notification_recent_outcomes"
+msgid_plural "ui.notification_recent_outcomes.plural"
+msgstr[0] "{count} notification gets a new result"
+msgstr[1] "{count} notifications get a new result"
+
+msgid "ui.notification_recent_rule_only"
+msgid_plural "ui.notification_recent_rule_only.plural"
+msgstr[0] "{count} keeps its result and only gets a new rule"
+msgstr[1] "{count} keep their result and only get a new rule"
 
 msgid "ui.notification_inbox_status_pending"
 msgstr "Ready for review"
@@ -3458,9 +3483,6 @@ msgstr "Apply rule to this notification?"
 msgid "ui.notification_apply_help"
 msgstr "Nothing changes until you confirm. Only this notification is re-evaluated, and nothing is saved to the journal."
 
-msgid "ui.notification_apply_winner"
-msgstr "Winning rule: {name}"
-
 msgid "ui.notification_apply_rule_section"
 msgstr "Matching rule"
 
@@ -3535,9 +3557,6 @@ msgstr "Ignore the notification"
 
 msgid "ui.notification_rule_outcome_unmatched"
 msgstr "No matching rule"
-
-msgid "ui.notification_rule_test_errors"
-msgstr "Proposed transaction needs attention: {errors}."
 
 msgid "ui.notification_rule_test_failed"
 msgstr "Could not test this rule. Check its fields and priority."

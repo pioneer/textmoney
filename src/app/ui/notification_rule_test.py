@@ -13,7 +13,7 @@ from app.domain.ledger import Ledger
 from app.domain.notification_rules import Pattern, Rule
 from app.infrastructure.notification_import import RuleTest
 from app.infrastructure.notification_store import Evaluation, Outcome
-from app.ui.notification_draft import DraftProblem, draft_lines
+from app.ui.notification_draft import DraftProblem, draft_lines, problem_line
 from app.ui.operation_summary import EntityIcon, no_entity_icon
 
 Tone = Literal["ok", "warning", "neutral", "bad"]
@@ -230,7 +230,7 @@ def _preview(
         evaluation.draft or {},
         form.ledger,
         posted=form.posted,
-        problems=[_problem(translate, problem) for problem in form.problems],
+        problems=[problem_line(translate, problem) for problem in form.problems],
         complete=True,
         entity_icon=form.entity_icon,
     )
@@ -246,37 +246,6 @@ def _preview(
         padding=ft.Padding.symmetric(horizontal=12, vertical=10),
         border_radius=12,
         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-    )
-
-
-def _problem(translate: Callable[..., str], problem: DraftProblem) -> ft.Container:
-    """A value the review form asks for is a to-do; anything else is a rule mistake."""
-    color = ft.Colors.ON_SURFACE if problem.asked_at_review else ft.Colors.ERROR
-    message = (
-        translate("notification_rule_test_required") if problem.asked_at_review else problem.message
-    )
-    return ft.Container(
-        ft.Row(
-            [
-                ft.Icon(
-                    ft.Icons.EDIT_NOTE if problem.asked_at_review else ft.Icons.ERROR_OUTLINE,
-                    size=18,
-                    color=color,
-                ),
-                ft.Text(
-                    spans=[
-                        ft.TextSpan(problem.field, ft.TextStyle(weight=ft.FontWeight.W_700)),
-                        ft.TextSpan(f" · {message}"),
-                    ],
-                    size=12,
-                    color=color,
-                    expand=True,
-                ),
-            ],
-            spacing=8,
-            vertical_alignment=ft.CrossAxisAlignment.START,
-        ),
-        data=("todo" if problem.asked_at_review else "mistake", problem.field),
     )
 
 

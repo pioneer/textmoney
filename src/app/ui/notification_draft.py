@@ -73,12 +73,14 @@ def draft_lines(
     problems: Sequence[ft.Control] = (),
     complete: bool = False,
     entity_icon: EntityIcon = no_entity_icon,
+    max_lines: int | None = 2,
 ) -> list[ft.Control]:
     """The operation as its row will read, then what a decision about it also needs.
 
     `posted` is the notification's time, so a booking time that repeats it stays
     hidden. `problems` follow the operation. A `complete` description marks a route
-    even for an unknown type and says how a fee is charged.
+    even for an unknown type and says how a fee is charged. `max_lines=None` shows
+    the operation's name and route in full.
     """
     accounts: dict[str, Account] = (
         {account.id: account for account in ledger.accounts} if ledger else {}
@@ -169,7 +171,7 @@ def draft_lines(
             exchange_name=translate("kind_transfer"),
             fee=fee_line,
             entity_icon=entity_icon,
-            max_lines=2,
+            max_lines=max_lines,
         )
     ]
     lines.extend(problems)
@@ -179,6 +181,37 @@ def draft_lines(
     if booked is not None:
         lines.append(info_line(ft.Icons.SCHEDULE, booked))
     return lines
+
+
+def problem_line(translate: Callable[..., str], problem: DraftProblem) -> ft.Container:
+    """A value the review form asks for is a to-do; anything else is a rule mistake."""
+    color = ft.Colors.ON_SURFACE if problem.asked_at_review else ft.Colors.ERROR
+    message = (
+        translate("notification_rule_test_required") if problem.asked_at_review else problem.message
+    )
+    return ft.Container(
+        ft.Row(
+            [
+                ft.Icon(
+                    ft.Icons.EDIT_NOTE if problem.asked_at_review else ft.Icons.ERROR_OUTLINE,
+                    size=18,
+                    color=color,
+                ),
+                ft.Text(
+                    spans=[
+                        ft.TextSpan(problem.field, ft.TextStyle(weight=ft.FontWeight.W_700)),
+                        ft.TextSpan(f" · {message}"),
+                    ],
+                    size=12,
+                    color=color,
+                    expand=True,
+                ),
+            ],
+            spacing=8,
+            vertical_alignment=ft.CrossAxisAlignment.START,
+        ),
+        data=("todo" if problem.asked_at_review else "mistake", problem.field),
+    )
 
 
 def _money(language: str, raw: str, currency: str | None, kind: str | None) -> str:

@@ -3261,6 +3261,15 @@ msgstr "Операция в журнале"
 msgid "ui.notification_duplicate_date_amount"
 msgstr "Совпадают дата, сумма и валюта"
 
+msgid "ui.notification_duplicate_amount"
+msgstr "Совпадают сумма и валюта"
+
+msgid "ui.notification_duplicate_day_earlier"
+msgstr "Дата на день раньше"
+
+msgid "ui.notification_duplicate_day_later"
+msgstr "Дата на день позже"
+
 msgid "ui.notification_duplicate_account_match"
 msgstr "Счёт совпадает"
 
@@ -3910,7 +3919,7 @@ msgid "ui.notification_apply_duplicate_section"
 msgstr "Возможный дубликат"
 
 msgid "ui.notification_apply_journal_no_matches"
-msgstr "В вашем журнале нет операций с этой датой и суммой."
+msgstr "В вашем журнале нет операций с такой суммой за эту дату или соседние дни."
 
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_inbox_posted_again_count"
@@ -3929,9 +3938,9 @@ msgstr[2] "Отправлено повторно {count} раз, последн�
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_apply_journal_matches"
 msgid_plural "ui.notification_apply_journal_matches.plural"
-msgstr[0] "В вашем журнале есть {count} операция с этой датой и суммой."
-msgstr[1] "В вашем журнале есть {count} операции с этой датой и суммой."
-msgstr[2] "В вашем журнале есть {count} операций с этой датой и суммой."
+msgstr[0] "В вашем журнале есть {count} операция с такой суммой за эту дату или соседние дни."
+msgstr[1] "В вашем журнале есть {count} операции с такой суммой за эту дату или соседние дни."
+msgstr[2] "В вашем журнале есть {count} операций с такой суммой за эту дату или соседние дни."
 
 msgid "ui.notification_close"
 msgstr "Закрыть"

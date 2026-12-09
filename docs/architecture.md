@@ -646,8 +646,11 @@ nothing; the key decides which records are compared.
 
 No earlier record is reopened or marked changed by a later occurrence, and none
 of this writes to the journal. A status update with new text can therefore yield
-a second suggestion; the journal-duplicate check by date, amount and currency is
-what catches it before a second import. Forgetting a record advances the app's
+a second suggestion; the journal-duplicate check is what catches it before a
+second import. It flags entries with the same amount and currency dated within one
+day of the suggestion, listing same-day ones first. Either side of a transfer
+counts. Fees are not added to an amount, and entries split across categories are
+not compared. Forgetting a record advances the app's
 replay cutoff past its newest linked re-post, so a still-visible one does not
 return as new. **Recover old notifications** sorts an item with an unseen key by
 the current rules at once and marks it recovered; one whose key already has a

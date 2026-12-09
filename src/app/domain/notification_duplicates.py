@@ -1,10 +1,10 @@
 """Find journal transactions that may already represent a notification."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
 
-from app.domain.ledger import Ledger, LedgerError, Transaction
+from app.domain.ledger import Ledger, LedgerError, Posting, Transaction
 
 
 @dataclass(frozen=True)
@@ -17,6 +17,27 @@ class DuplicateMatch:
     account_matches: bool | None
     time_matches: bool | None
     time_difference_minutes: int | None
+    # Entry date minus suggested date.
+    days_apart: int = 0
+    # Source and destination accounts when the entry is a transfer.
+    transfer_accounts: tuple[str, str] | None = None
+
+
+def _sides(ledger: Ledger, transaction: Transaction) -> tuple[Posting, ...]:
+    """Account postings an amount is compared with, outflow as a positive value.
+
+    Fee postings are never added to a side. Entries of any other shape, such as
+    those split across categories, have no sides.
+    """
+    try:
+        if transaction.kind == "transfer":
+            transfer = ledger.transfer_details(transaction)
+            source = replace(transfer.source, amount=-transfer.source.amount)
+            return (source, transfer.target)
+        cashflow = ledger.cashflow_details(transaction)
+    except LedgerError:
+        return ()
+    return (replace(cashflow.account, amount=cashflow.amount),)
 
 
 def notification_duplicates(
@@ -53,26 +74,28 @@ def notification_duplicates(
 
     matches: list[DuplicateMatch] = []
     for transaction in ledger.transactions:
-        if transaction.date != target_date:
+        days_apart = (transaction.date - target_date).days
+        if abs(days_apart) > 1:
             continue
-        try:
-            cashflow = ledger.cashflow_details(transaction)
-        except LedgerError:
+        sides = _sides(ledger, transaction)
+        matching = [
+            side for side in sides if side.amount == target_amount and side.currency == currency
+        ]
+        if not matching:
             continue
-        if cashflow.amount != target_amount or cashflow.account.currency != currency:
-            continue
+        # Both sides of a transfer can match; the suggested account decides which is shown.
+        side = next((side for side in matching if side.account == target_account), matching[0])
         transaction_time = None
         if transaction.has_time:
             try:
                 transaction_time = datetime.fromisoformat(transaction.timestamp).time()
             except ValueError:
                 transaction_time = None
-        account_matches = (
-            cashflow.account.account == target_account if target_account is not None else None
-        )
+        account_matches = side.account == target_account if target_account is not None else None
         time_difference = None
         time_matches = None
-        if target_time is not None and transaction_time is not None:
+        # Clock times on different dates are not comparable.
+        if days_apart == 0 and target_time is not None and transaction_time is not None:
             time_difference = abs(
                 (transaction_time.hour * 60 + transaction_time.minute)
                 - (target_time.hour * 60 + target_time.minute)
@@ -81,13 +104,15 @@ def notification_duplicates(
         matches.append(
             DuplicateMatch(
                 transaction,
-                cashflow.amount,
-                cashflow.account.currency,
-                cashflow.account.account,
+                side.amount,
+                side.currency,
+                side.account,
                 transaction_time,
                 account_matches,
                 time_matches,
                 time_difference,
+                days_apart,
+                (sides[0].account, sides[1].account) if len(sides) == 2 else None,
             )
         )
 
@@ -95,6 +120,7 @@ def notification_duplicates(
         sorted(
             matches,
             key=lambda match: (
+                match.days_apart != 0,
                 match.account_matches is not True,
                 match.time_difference_minutes is None,
                 match.time_difference_minutes or 0,

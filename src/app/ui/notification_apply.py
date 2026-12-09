@@ -209,7 +209,7 @@ class NotificationRuleApplication:
         self.dialog: EditorDialog | None = None
 
     def _duplicate_section(self, ledger: Ledger | None) -> ft.Container:
-        """Why this could be a duplicate, and what the journal holds that day."""
+        """Why this could be a duplicate, and what similar entries the journal holds."""
         reason = reposted_label if self.split else duplicate_reason
         lines: list[ft.Control] = [
             ft.Text(reason(self.tr, self.language(), self.item, self.now()), size=13)

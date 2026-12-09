@@ -1964,6 +1964,57 @@ def test_duplicate_sheet_marks_entered_or_continues_import(tmp_path: Path) -> No
         store.close()
 
 
+def test_duplicate_sheet_dates_other_days_and_names_transfers(tmp_path: Path) -> None:
+    transfer = Transaction(
+        "transfer",
+        date(2026, 11, 27),
+        "2026-11-27T00:00:00",
+        "",
+        "",
+        (
+            Posting("Assets:Cash", Decimal("-5"), "EUR"),
+            Posting("Assets:Savings", Decimal("5"), "EUR"),
+        ),
+        "transfer",
+    )
+    ledger = Ledger(
+        accounts=(
+            Account("Assets:Cash", "Cash", "EUR", date(2020, 1, 1)),
+            Account("Assets:Savings", "Savings", "EUR", date(2020, 1, 1)),
+        ),
+        transactions=(
+            transfer,
+            replace(transfer, id="later", date=date(2026, 11, 29)),
+        ),
+    )
+    matches = notification_inbox.notification_duplicates(
+        ledger, {"date": "2026-11-28", "amount": "5", "currency": "EUR"}
+    )
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        sheet = NotificationDuplicateSheet(
+            MagicMock(spec=ft.Page),
+            lambda key, **values: key,
+            store,
+            MagicMock(),
+            matches,
+            {"Assets:Cash": "Cash", "Assets:Savings": "Savings"},
+            on_review=MagicMock(),
+            on_changed=MagicMock(),
+        )
+        text = [
+            control.value or ""
+            for control in _walk(sheet.sheet.content)
+            if isinstance(control, ft.Text)
+        ]
+
+    assert text.count("kind_transfer") == 2
+    assert sum("Cash → " in value and "Savings" in value for value in text) == 2
+    assert "11/27/2026 · notification_duplicate_no_time" in text
+    assert "11/29/2026 · notification_duplicate_no_time" in text
+    assert "notification_duplicate_amount · notification_duplicate_day_earlier" in text
+    assert "notification_duplicate_amount · notification_duplicate_day_later" in text
+
+
 def test_inbox_reports_access_failure_and_stale_skip(tmp_path: Path) -> None:
     store = NotificationStore(tmp_path / "notifications.sqlite")
     try:

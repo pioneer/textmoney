@@ -68,14 +68,27 @@ class NotificationDuplicateSheet:
         ]
         for match in self.matches:
             transaction = match.transaction
-            account = entity_display_name(match.account, self.account_names.get(match.account, ""))
+            account = " → ".join(
+                entity_display_name(identifier, self.account_names.get(identifier, ""))
+                for identifier in match.transfer_accounts or (match.account,)
+            )
             occurred = format_date_compact(transaction.date, self.language())
             clock = (
                 match.transaction_time.strftime("%H:%M")
                 if match.transaction_time is not None
                 else self.tr("notification_duplicate_no_time")
             )
-            signals = [self.tr("notification_duplicate_date_amount")]
+            if match.days_apart == 0:
+                signals = [self.tr("notification_duplicate_date_amount")]
+            else:
+                signals = [
+                    self.tr("notification_duplicate_amount"),
+                    self.tr(
+                        "notification_duplicate_day_earlier"
+                        if match.days_apart < 0
+                        else "notification_duplicate_day_later"
+                    ),
+                ]
             if match.account_matches is True:
                 signals.append(self.tr("notification_duplicate_account_match"))
             if match.time_matches is True:
@@ -92,7 +105,11 @@ class NotificationDuplicateSheet:
                         [
                             ft.Text(
                                 transaction_title(transaction)
-                                or self.tr("notification_duplicate_entry"),
+                                or self.tr(
+                                    "kind_transfer"
+                                    if match.transfer_accounts
+                                    else "notification_duplicate_entry"
+                                ),
                                 weight=ft.FontWeight.W_600,
                             ),
                             ft.Text(

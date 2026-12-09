@@ -302,7 +302,10 @@ def test_possible_duplicate_applies_an_existing_rule_only_after_acknowledgement(
         assert any(value.startswith("notification_inbox_recovered_seen") for value in texts)
         if matches:
             noun = "transaction" if matches == 1 else "transactions"
-            assert f"Your journal has {matches} {noun} on this date with this amount." in texts
+            assert (
+                f"Your journal has {matches} {noun} with this amount within a day of this date."
+                in texts
+            )
         else:
             assert any(value.startswith("notification_apply_journal_no_matches") for value in texts)
         assert view.confirm_duplicate.visible and view.apply.disabled
@@ -391,7 +394,7 @@ def test_split_adds_a_separate_item_only_after_acknowledged_confirmation(tmp_pat
         assert not any(value.startswith("notification_apply_help") for value in texts)
         assert not any(value.startswith("notification_apply_outcome_change") for value in texts)
         assert any(value.startswith("notification_inbox_posted_again") for value in texts)
-        assert "Your journal has 1 transaction on this date with this amount." in texts
+        assert "Your journal has 1 transaction with this amount within a day of this date." in texts
         assert str(view.apply.content).startswith("notification_split_confirm")
         assert view.confirm_duplicate.visible and view.apply.disabled
         asyncio.run(view._apply(MagicMock()))

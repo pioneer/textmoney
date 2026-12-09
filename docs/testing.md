@@ -174,7 +174,8 @@ copy notification content into logs or notes:
 13. Post different text under the same ID and check after each: two suggestions,
     the later one naming the one it replaced. Make both share date, amount and
     currency, import the first, and **Review** on the second opens the duplicate
-    choices.
+    choices. Repeat with the imported entry moved one day (still offered, with its
+    date) and two days (not offered), and with a transfer of that amount.
 14. Import one, post its text again and check: a possible-duplicate card that says
     why, with **Apply rules** and **Skip**, and **Create rule** in its menu.
 15. Use **Reset import history** in settings, then **Recover old notifications** on one

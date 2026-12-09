@@ -3260,6 +3260,15 @@ msgstr "Операція в журналі"
 msgid "ui.notification_duplicate_date_amount"
 msgstr "Збігаються дата, сума та валюта"
 
+msgid "ui.notification_duplicate_amount"
+msgstr "Збігаються сума та валюта"
+
+msgid "ui.notification_duplicate_day_earlier"
+msgstr "Дата на день раніше"
+
+msgid "ui.notification_duplicate_day_later"
+msgstr "Дата на день пізніше"
+
 msgid "ui.notification_duplicate_account_match"
 msgstr "Рахунок збігається"
 
@@ -3909,7 +3918,7 @@ msgid "ui.notification_apply_duplicate_section"
 msgstr "Можливий дублікат"
 
 msgid "ui.notification_apply_journal_no_matches"
-msgstr "У вашому журналі немає операцій із цією датою та сумою."
+msgstr "У вашому журналі немає операцій із такою сумою за цю дату чи сусідні дні."
 
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_inbox_posted_again_count"
@@ -3928,9 +3937,9 @@ msgstr[2] "Надіслано знову {count} разів, востаннє: {
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_apply_journal_matches"
 msgid_plural "ui.notification_apply_journal_matches.plural"
-msgstr[0] "У вашому журналі є {count} операція з цією датою та сумою."
-msgstr[1] "У вашому журналі є {count} операції з цією датою та сумою."
-msgstr[2] "У вашому журналі є {count} операцій із цією датою та сумою."
+msgstr[0] "У вашому журналі є {count} операція з такою сумою за цю дату чи сусідні дні."
+msgstr[1] "У вашому журналі є {count} операції з такою сумою за цю дату чи сусідні дні."
+msgstr[2] "У вашому журналі є {count} операцій із такою сумою за цю дату чи сусідні дні."
 
 msgid "ui.notification_close"
 msgstr "Закрити"

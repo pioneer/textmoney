@@ -3089,12 +3089,6 @@ msgstr "No apps match this search."
 msgid "ui.notification_settings_rules"
 msgstr "Rules"
 
-msgid "ui.notification_settings_rule_enabled"
-msgstr "Enabled"
-
-msgid "ui.notification_settings_rule_disabled"
-msgstr "Disabled"
-
 msgid "ui.notification_settings_rule_move_up"
 msgstr "Move {name} up"
 
@@ -3113,6 +3107,21 @@ msgstr "Duplicate"
 msgid "ui.notification_settings_delete"
 msgstr "Delete"
 
+msgid "ui.notification_settings_rule_edit"
+msgstr "Edit {name}"
+
+msgid "ui.notification_settings_rule_duplicate"
+msgstr "Duplicate {name}"
+
+msgid "ui.notification_settings_rule_delete"
+msgstr "Delete {name}"
+
+msgid "ui.notification_settings_move_up"
+msgstr "Move up"
+
+msgid "ui.notification_settings_move_down"
+msgstr "Move down"
+
 msgid "ui.notification_settings_add_rule"
 msgstr "Add rule"
 
@@ -3126,7 +3135,7 @@ msgid "ui.notification_settings_store_error"
 msgstr "Could not change notification settings or rules. Refresh and try again."
 
 msgid "ui.notification_settings_delete_title"
-msgstr "Delete rule?"
+msgstr "Delete \"{name}\"?"
 
 msgid "ui.notification_settings_delete_help"
 msgstr "This deletes only the rule, also in your other apps that share it. Existing transaction drafts and notifications from other source apps are unchanged."

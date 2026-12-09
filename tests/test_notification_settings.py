@@ -144,29 +144,75 @@ def _rule_cards(panel: NotificationSettingsPanel) -> list[ft.Container]:
     ]
 
 
-def _rule_title(card: ft.Container) -> ft.Text:
-    assert isinstance(card.content, ft.Column)
-    header = card.content.controls[0]
+def _card_column(card: ft.Container) -> ft.Column:
+    """The card's rows, whether or not a tap menu wraps them."""
+    content = card.content
+    if isinstance(content, ft.ContextMenu):
+        assert isinstance(content.content, ft.Semantics)
+        surface = content.content.content
+        assert isinstance(surface, ft.Container)
+        content = surface.content
+    assert isinstance(content, ft.Column)
+    return content
+
+
+def _card_header(card: ft.Container) -> ft.Row:
+    header = _card_column(card).controls[0]
     assert isinstance(header, ft.Row)
-    return next(control for control in header.controls if isinstance(control, ft.Text))
+    return header
+
+
+def _rule_title(card: ft.Container) -> ft.Text:
+    return next(control for control in _card_header(card).controls if isinstance(control, ft.Text))
 
 
 def _rule_switch(card: ft.Container) -> ft.Switch:
-    assert isinstance(card.content, ft.Column)
-    header = card.content.controls[0]
-    assert isinstance(header, ft.Row)
-    return next(control for control in header.controls if isinstance(control, ft.Switch))
+    return next(
+        control for control in _card_header(card).controls if isinstance(control, ft.Switch)
+    )
 
 
 def _rule_move(card: ft.Container, direction: int) -> ft.IconButton:
-    assert isinstance(card.content, ft.Column)
     return next(
         control
-        for row in card.content.controls
-        if isinstance(row, ft.Row)
-        for control in row.controls
+        for control in _card_header(card).controls
         if isinstance(control, ft.IconButton) and control.data[-1] == direction
     )
+
+
+def _desktop(panel: NotificationSettingsPanel) -> None:
+    panel.mobile_actions = lambda: False
+    panel.render()
+
+
+def _menu(card: ft.Container) -> ft.ContextMenu:
+    assert isinstance(card.content, ft.ContextMenu)
+    return card.content
+
+
+def _menu_labels(card: ft.Container) -> list[str | None]:
+    """Item labels in order; None marks the divider."""
+    labels: list[str | None] = []
+    for item in _menu(card).items:
+        assert isinstance(item, ft.PopupMenuItem)
+        if item.content is None:
+            labels.append(None)
+            continue
+        assert isinstance(item.content, ft.Row)
+        text = next(control for control in item.content.controls if isinstance(control, ft.Text))
+        labels.append(text.value)
+    return labels
+
+
+def _select(card: ft.Container, label: str) -> None:
+    for item, name in zip(_menu(card).items, _menu_labels(card), strict=True):
+        if name == label:
+            assert isinstance(item, ft.PopupMenuItem) and item.on_click is not None
+            cast(Callable[[ft.Event[ft.PopupMenuItem]], None], item.on_click)(
+                ft.Event(name="click", control=item)
+            )
+            return
+    raise AssertionError(label)
 
 
 def _row_icon(panel: NotificationSettingsPanel, app_id: str) -> ft.Control:
@@ -243,37 +289,18 @@ def test_app_picker_reports_icon_failure_without_losing_the_list(
 
 
 @pytest.mark.parametrize(
-    ("action", "enabled", "badge", "action_icon", "state", "state_icon", "state_color"),
+    ("action", "enabled", "badge", "action_icon"),
     [
-        (
-            "suggest",
-            True,
-            ft.Colors.TERTIARY_CONTAINER,
-            ft.Icons.POST_ADD,
-            "notification_settings_rule_enabled",
-            ft.Icons.CHECK_CIRCLE,
-            ft.Colors.PRIMARY,
-        ),
-        (
-            "ignore",
-            False,
-            ft.Colors.ERROR_CONTAINER,
-            ft.Icons.NOTIFICATIONS_OFF,
-            "notification_settings_rule_disabled",
-            ft.Icons.PAUSE_CIRCLE,
-            ft.Colors.OUTLINE,
-        ),
+        ("suggest", True, ft.Colors.TERTIARY_CONTAINER, ft.Icons.POST_ADD),
+        ("ignore", False, ft.Colors.ERROR_CONTAINER, ft.Icons.NOTIFICATIONS_OFF),
     ],
 )
-def test_rule_card_color_codes_action_and_state(
+def test_rule_card_color_codes_action_and_leaves_state_to_the_switch(
     tmp_path: Path,
     action: Literal["suggest", "ignore"],
     enabled: bool,
     badge: ft.Colors,
     action_icon: ft.IconData,
-    state: str,
-    state_icon: ft.IconData,
-    state_color: ft.Colors,
 ) -> None:
     with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
         store.set_app_selected("bank.app", True)
@@ -283,21 +310,15 @@ def test_rule_card_color_codes_action_and_state(
         )
         panel, _bridge = _panel(store)
         card = _rule_cards(panel)[0]
-        assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
         title = _rule_title(card)
-        traits = card.content.controls[1]
+        pill = _card_column(card).controls[1]
         assert isinstance(title, ft.Text) and title.weight == ft.FontWeight.BOLD
-        assert isinstance(traits, ft.Row) and traits.wrap
-        pill, status = traits.controls
         assert isinstance(pill, ft.Container) and pill.bgcolor == badge
         assert pill.on_click is None and isinstance(pill.content, ft.Row)
         icon, label = pill.content.controls
         assert isinstance(icon, ft.Icon) and icon.icon == action_icon
         assert isinstance(label, ft.Text) and label.value == f"notification_rule_{action}"
-        assert isinstance(status, ft.Row)
-        icon, label = status.controls
-        assert isinstance(icon, ft.Icon) and icon.icon == state_icon and icon.color == state_color
-        assert isinstance(label, ft.Text) and label.value == state and label.color == state_color
+        assert _rule_switch(card).value is enabled
 
 
 @pytest.mark.parametrize("count", [0, 1, 4])
@@ -342,33 +363,30 @@ def test_rule_list_is_phone_safe_and_keeps_actions_reachable(tmp_path: Path, cou
 
         cards = _rule_cards(panel)
         assert len(cards) == count
-        for card in cards:
+        for position, card in enumerate(cards, start=1):
             assert card.border is not None
             assert card.bgcolor is None
-            assert isinstance(card.content, ft.Column)
+            column = _card_column(card)
             assert not any(
-                isinstance(control, ft.Text) and control.expand for control in card.content.controls
+                isinstance(control, ft.Text) and control.expand for control in column.controls
             )
-            buttons = [
+            assert not [
                 control
-                for control in card.content.controls
-                if isinstance(control, ft.Row)
-                for control in control.controls
-                if isinstance(control, ft.TextButton)
-            ]
-            assert [button.content for button in buttons] == [
-                "Редагувати",
-                "Дублювати",
-                "Видалити",
-            ]
-            assert all(button.on_click is not None and not button.disabled for button in buttons)
-            assert next(
-                control
-                for row in card.content.controls
+                for row in column.controls
                 if isinstance(row, ft.Row)
                 for control in row.controls
-                if isinstance(control, ft.Text)
-            ).value.startswith(f"{cards.index(card) + 1}. ")
+                if isinstance(control, ft.TextButton | ft.IconButton)
+            ]
+            title = _rule_title(card)
+            assert title.value.startswith(f"{position}. ") and not title.selectable
+            assert _menu_labels(card)[1:] == [
+                "Редагувати",
+                "Дублювати",
+                "Перемістити вгору",
+                "Перемістити вниз",
+                None,
+                "Видалити",
+            ]
 
         add_rule = next(
             control
@@ -403,17 +421,14 @@ def test_rule_reorder_controls_match_platform(
         assert not listing.show_default_drag_handles
         assert bool(listing.on_reorder) is draggable
         cards = _rule_cards(panel)
-        handles: list[ft.ReorderableDragHandle] = []
-        for card in cards:
-            assert isinstance(card.content, ft.Column)
-            handles.extend(
-                control
-                for row in card.content.controls
-                if isinstance(row, ft.Row)
-                for control in row.controls
-                if isinstance(control, ft.ReorderableDragHandle)
-            )
+        handles = [
+            control
+            for card in cards
+            for control in _card_header(card).controls
+            if isinstance(control, ft.ReorderableDragHandle)
+        ]
         assert len(handles) == (2 if draggable else 0)
+        assert all(isinstance(card.content, ft.ContextMenu) for card in cards) is draggable
         for handle in handles:
             semantics = handle.content
             assert isinstance(semantics, ft.Semantics) and semantics.exclude_semantics
@@ -424,9 +439,199 @@ def test_rule_reorder_controls_match_platform(
             assert surface.ink and surface.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
             assert surface.on_tap_down is not None and surface.on_click is None
             assert surface.tooltip is None
-        assert all(_rule_move(card, -1).on_click and _rule_move(card, 1).on_click for card in cards)
-        assert _rule_move(cards[0], -1).disabled
-        assert _rule_move(cards[-1], 1).disabled
+
+
+def test_rule_layout_follows_the_mobile_actions_flag_not_the_platform(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        store.save_rule("rule", Rule("Name", "bank.app", "ignore", body=Pattern("Paid")))
+        panel, _bridge = _panel(store)
+        panel.page.platform = ft.PagePlatform.LINUX
+        panel.mobile_actions = lambda: True
+        panel.render()
+        assert isinstance(_rule_cards(panel)[0].content, ft.ContextMenu)
+        panel.page.platform = ft.PagePlatform.ANDROID
+        panel.mobile_actions = lambda: False
+        panel.render()
+        assert not isinstance(_rule_cards(panel)[0].content, ft.ContextMenu)
+
+
+def test_desktop_rule_card_has_labeled_icon_buttons_and_no_tap_menu(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        for rule_id in ("first", "second"):
+            store.save_rule(
+                rule_id, Rule(rule_id.title(), "bank.app", "ignore", body=Pattern("Paid"))
+            )
+        panel, _bridge = _panel(store)
+        _desktop(panel)
+
+        card = _rule_cards(panel)[0]
+        header = _card_header(card)
+        assert _rule_title(card).selectable
+        buttons = [control for control in header.controls if isinstance(control, ft.IconButton)]
+        assert [
+            (button.tooltip, cast(ft.Icon, button.icon).semantics_label) for button in buttons
+        ] == [
+            ("notification_settings_rule_move_up", "notification_settings_rule_move_up"),
+            ("notification_settings_rule_move_down", "notification_settings_rule_move_down"),
+            ("notification_settings_edit", "notification_settings_rule_edit"),
+            ("notification_settings_duplicate", "notification_settings_rule_duplicate"),
+            ("notification_settings_delete", "notification_settings_rule_delete"),
+        ]
+        assert header.controls[-1] is _rule_switch(card)
+        assert not any(isinstance(control, ft.ContextMenu) for control in header.controls)
+        assert card.content is _card_column(card)
+        assert buttons[0].disabled and not buttons[1].disabled
+
+
+def _three_rules(store: NotificationStore) -> None:
+    store.set_app_selected("bank.app", True)
+    for rule_id in ("first", "second", "third"):
+        store.save_rule(rule_id, Rule(rule_id.title(), "bank.app", "ignore", body=Pattern(rule_id)))
+
+
+def test_mobile_menu_lists_actions_with_edges_disabled_and_delete_last(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _three_rules(store)
+        panel, _bridge = _panel(store)
+
+        cards = _rule_cards(panel)
+        assert _menu_labels(cards[1]) == [
+            "2. Second",
+            "notification_settings_edit",
+            "notification_settings_duplicate",
+            "notification_settings_move_up",
+            "notification_settings_move_down",
+            None,
+            "notification_settings_delete",
+        ]
+        menu = _menu(cards[1])
+        assert menu.secondary_trigger is None and menu.tertiary_trigger is None
+        assert [getattr(item, "disabled", False) for item in menu.items] == [
+            True,
+            False,
+            False,
+            False,
+            False,
+            False,
+            False,
+        ]
+        first, last = (_menu(card).items for card in (cards[0], cards[2]))
+        assert cast(ft.PopupMenuItem, first[3]).disabled
+        assert not cast(ft.PopupMenuItem, first[4]).disabled
+        assert cast(ft.PopupMenuItem, last[4]).disabled
+        assert not cast(ft.PopupMenuItem, last[3]).disabled
+
+
+def test_mobile_menu_actions_act_on_the_chosen_rule(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _three_rules(store)
+        panel, _bridge = _panel(store)
+        opened: list[NotificationRuleEditor] = []
+        monkeypatch.setattr(NotificationRuleEditor, "open", lambda editor: opened.append(editor))
+        shown = MagicMock()
+        monkeypatch.setattr(notification_settings, "show_dialog", shown)
+
+        _select(_rule_cards(panel)[1], "notification_settings_edit")
+        assert opened[-1].name.value == "Second" and opened[-1].rule_id == "second"
+
+        _select(_rule_cards(panel)[2], "notification_settings_duplicate")
+        assert opened[-1].name.value == "Third" and opened[-1].rule_id != "third"
+
+        _select(_rule_cards(panel)[0], "notification_settings_move_down")
+        assert [entry.id for entry in store.rules("bank.app")] == ["second", "first", "third"]
+        _select(_rule_cards(panel)[2], "notification_settings_move_up")
+        assert [entry.id for entry in store.rules("bank.app")] == ["second", "third", "first"]
+
+        _select(_rule_cards(panel)[1], "notification_settings_delete")
+        dialog = shown.call_args.args[1]
+        assert len(store.rules("bank.app")) == 3
+        asyncio.run(click_async(dialog.actions[0]))
+        assert len(store.rules("bank.app")) == 3
+        asyncio.run(click_async(dialog.actions[-1]))
+        assert [entry.id for entry in store.rules("bank.app")] == ["second", "first"]
+
+
+def test_delete_confirmation_names_the_rule(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _three_rules(store)
+        panel, _bridge = _panel(store)
+        panel.tr = lambda key, **values: f"{key}:{values.get('name', '')}"
+        panel.render()
+        shown = MagicMock()
+        monkeypatch.setattr(notification_settings, "show_dialog", shown)
+        _select(_rule_cards(panel)[1], "notification_settings_delete:")
+        assert shown.call_args.args[1].title == "notification_settings_delete_title:Second"
+
+
+@pytest.mark.parametrize("change", ["changed", "deleted", "busy"])
+def test_mobile_menu_refuses_a_stale_or_busy_selection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _three_rules(store)
+        panel, _bridge = _panel(store)
+        opened = MagicMock()
+        monkeypatch.setattr(NotificationRuleEditor, "open", opened)
+        shown = MagicMock()
+        monkeypatch.setattr(notification_settings, "show_dialog", shown)
+        card = _rule_cards(panel)[1]
+        if change == "changed":
+            store.save_rule("second", Rule("Renamed", "bank.app", "ignore", body=Pattern("x")))
+            panel.render()
+        elif change == "deleted":
+            store.delete_rule("second", expected_revision=store.rule_revision("bank.app"))
+            panel.render()
+        else:
+            panel.busy = True
+
+        before = [entry.id for entry in store.rules("bank.app")]
+        for label in (
+            "notification_settings_edit",
+            "notification_settings_duplicate",
+            "notification_settings_move_up",
+            "notification_settings_move_down",
+            "notification_settings_delete",
+        ):
+            panel.notice = None
+            _select(card, label)
+            assert panel.notice == "notification_settings_store_error"
+        assert [entry.id for entry in store.rules("bank.app")] == before
+        opened.assert_not_called()
+        shown.assert_not_called()
+
+
+def test_busy_panel_disables_every_menu_action(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _three_rules(store)
+        panel, _bridge = _panel(store)
+        panel.busy = True
+        panel.render()
+        assert all(
+            cast(ft.PopupMenuItem, item).disabled
+            for item in _menu(_rule_cards(panel)[1]).items
+            if getattr(item, "content", None)
+        )
+
+
+def test_mobile_switch_and_handle_stay_outside_the_menu_label(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _three_rules(store)
+        panel, _bridge = _panel(store)
+        card = _rule_cards(panel)[0]
+        target = _menu(card).content
+        assert isinstance(target, ft.Semantics) and target.container and target.button
+        assert target.label == "item_actions"
+        surface = target.content
+        assert isinstance(surface, ft.Container) and surface.ink
+        assert surface.clip_behavior == ft.ClipBehavior.HARD_EDGE
+        assert isinstance(_rule_switch(card), ft.Switch)
+        assert any(isinstance(c, ft.ReorderableDragHandle) for c in _card_header(card).controls)
 
 
 def test_rule_list_can_toggle_and_move_rules_directly(tmp_path: Path) -> None:
@@ -438,6 +643,7 @@ def test_rule_list_can_toggle_and_move_rules_directly(tmp_path: Path) -> None:
                 Rule(name, "bank.app", "ignore", body=Pattern("Paid"), enabled=False),
             )
         panel, _bridge = _panel(store)
+        _desktop(panel)
 
         first = _rule_cards(panel)[0]
         enabled = _rule_switch(first)
@@ -510,6 +716,7 @@ def test_rule_list_stale_change_keeps_saved_state_and_reports_failure(
         store.save_rule("first", original)
         store.save_rule("second", Rule("Second", "bank.app", "ignore", body=Pattern("Other")))
         panel, _bridge = _panel(store)
+        _desktop(panel)
         card = _rule_cards(panel)[0]
         store.save_rule("first", replace(original, name="Changed elsewhere"))
 
@@ -541,6 +748,7 @@ def test_rule_list_storage_failure_keeps_saved_state_and_reports_failure(
         )
         store.save_rule("second", Rule("Second", "bank.app", "ignore", body=Pattern("Other")))
         panel, _bridge = _panel(store)
+        _desktop(panel)
         card = _rule_cards(panel)[0]
         if change == "toggle":
             method = "save_rule"

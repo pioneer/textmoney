@@ -31,6 +31,7 @@ from app.infrastructure.notifications_android import (
 from app.localization import format_epoch_compact
 from app.notification_sharing import NotificationSharing
 from app.ui.dialogs import show_dialog
+from app.ui.layout import menu_item, tap_menu
 from app.ui.notification_combine import show_combine
 from app.ui.notification_privacy import (
     Stopped,
@@ -58,47 +59,31 @@ def _app_icon(icon: bytes | None, size: int) -> ft.Control:
     )
 
 
-def _rule_traits(rule: Rule, translate: Callable[..., str]) -> ft.Row:
-    """A rule's action as a filled badge, beside its enabled state as a colored mark."""
+def _rule_traits(rule: Rule, translate: Callable[..., str]) -> ft.Container:
+    """A rule's action as a filled badge; the switch beside the name shows its state."""
     if rule.action == "ignore":
-        action_icon = ft.Icons.NOTIFICATIONS_OFF
+        icon = ft.Icons.NOTIFICATIONS_OFF
         background, foreground = ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER
     else:
-        action_icon = ft.Icons.POST_ADD
+        icon = ft.Icons.POST_ADD
         background, foreground = ft.Colors.TERTIARY_CONTAINER, ft.Colors.ON_TERTIARY_CONTAINER
-    if rule.enabled:
-        state, state_icon = "notification_settings_rule_enabled", ft.Icons.CHECK_CIRCLE
-        state_color = ft.Colors.PRIMARY
-    else:
-        state, state_icon = "notification_settings_rule_disabled", ft.Icons.PAUSE_CIRCLE
-        state_color = ft.Colors.OUTLINE
-
-    def mark(icon: ft.IconData, label: str, color: ft.ColorValue) -> ft.Row:
-        return ft.Row(
+    return ft.Container(
+        content=ft.Row(
             [
-                ft.Icon(icon, size=16, color=color),
-                ft.Text(label, size=12, weight=ft.FontWeight.W_600, color=color),
+                ft.Icon(icon, size=16, color=foreground),
+                ft.Text(
+                    translate(f"notification_rule_{rule.action}"),
+                    size=12,
+                    weight=ft.FontWeight.W_600,
+                    color=foreground,
+                ),
             ],
             tight=True,
             spacing=4,
-        )
-
-    return ft.Row(
-        [
-            ft.Container(
-                content=mark(
-                    action_icon, translate(f"notification_rule_{rule.action}"), foreground
-                ),
-                bgcolor=background,
-                border_radius=12,
-                padding=ft.Padding.symmetric(horizontal=8, vertical=4),
-            ),
-            mark(state_icon, translate(state), state_color),
-        ],
-        wrap=True,
-        spacing=12,
-        run_spacing=6,
-        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        ),
+        bgcolor=background,
+        border_radius=12,
+        padding=ft.Padding.symmetric(horizontal=8, vertical=4),
     )
 
 
@@ -123,8 +108,10 @@ class NotificationSettingsPanel:
         show_codes: Callable[[], bool] = lambda: False,
         sharing: NotificationSharing | None = None,
         on_sync: Callable[[], Awaitable[None]] | None = None,
+        mobile_actions: Callable[[], bool] | None = None,
     ) -> None:
         self.page = page
+        self.mobile_actions = mobile_actions or self._platform_is_mobile
         self.sharing = sharing
         self.on_sync = on_sync
         self.entity_icon = entity_icon
@@ -319,11 +306,8 @@ class NotificationSettingsPanel:
             self.rule_entries[app_id] = entries
             self.rule_revisions[app_id] = self.store.rule_revision(app_id)
             if entries:
-                mobile = self.page.platform in {
-                    ft.PagePlatform.ANDROID,
-                    ft.PagePlatform.IOS,
-                }
-                row_height = 240 if mobile else 184
+                mobile = self.mobile_actions()
+                row_height = 116
                 if any(entry.id.startswith(CONFLICT_PREFIX) for entry in entries):
                     row_height += 48
                 listing = ft.ReorderableListView(
@@ -362,6 +346,9 @@ class NotificationSettingsPanel:
         self._render_sharing()
         if self.control.parent is not None:
             self.control.update()
+
+    def _platform_is_mobile(self) -> bool:
+        return self.page.platform in {ft.PagePlatform.ANDROID, ft.PagePlatform.IOS}
 
     def _render_sharing(self) -> None:
         sharing = self.sharing
@@ -424,14 +411,28 @@ class NotificationSettingsPanel:
         *,
         mobile: bool,
     ) -> ft.Container:
-        drag_label = self.tr("notification_settings_rule_drag", name=entry.rule.name)
-        header: list[ft.Control] = []
+        name = entry.rule.name
+        title = ft.Text(
+            f"{position}. {name}",
+            weight=ft.FontWeight.BOLD,
+            selectable=not mobile,
+            expand=True,
+        )
+        switch = ft.Switch(
+            value=entry.rule.enabled,
+            data=(app_id, entry.id),
+            on_change=self._rule_enabled_changed,
+            disabled=self.busy or (not entry.rule.enabled and bool(entry.rule.missing_captures())),
+            tooltip=self.tr("notification_rule_enabled"),
+            material_tap_target_size=ft.MaterialTapTargetSize.PADDED,
+        )
+        body: list[ft.Control] = []
         if mobile:
-            header.append(
+            header: list[ft.Control] = [
                 ft.ReorderableDragHandle(
                     # A long-press tooltip competes with the handle's touch feedback.
                     ft.Semantics(
-                        label=drag_label,
+                        label=self.tr("notification_settings_rule_drag", name=name),
                         exclude_semantics=True,
                         content=ft.Container(
                             ft.Icon(ft.Icons.DRAG_HANDLE),
@@ -447,99 +448,198 @@ class NotificationSettingsPanel:
                     ),
                     mouse_cursor=ft.MouseCursor.GRAB,
                     disabled=self.busy,
-                )
-            )
-        header.extend(
-            [
-                ft.Text(
-                    f"{position}. {entry.rule.name}",
-                    weight=ft.FontWeight.BOLD,
-                    selectable=True,
-                    expand=True,
                 ),
-                ft.Switch(
-                    value=entry.rule.enabled,
-                    data=(app_id, entry.id),
-                    on_change=self._rule_enabled_changed,
-                    disabled=self.busy
-                    or (not entry.rule.enabled and bool(entry.rule.missing_captures())),
-                    tooltip=self.tr("notification_rule_enabled"),
-                    material_tap_target_size=ft.MaterialTapTargetSize.PADDED,
-                ),
+                title,
+                switch,
             ]
-        )
-        actions: list[ft.Control] = []
-        for icon, label, direction, disabled in (
-            (
-                ft.Icons.ARROW_UPWARD,
-                "notification_settings_rule_move_up",
-                -1,
-                position == 1,
-            ),
-            (
-                ft.Icons.ARROW_DOWNWARD,
-                "notification_settings_rule_move_down",
-                1,
-                position == count,
-            ),
-        ):
-            text = self.tr(label, name=entry.rule.name)
-            actions.append(
-                ft.IconButton(
-                    icon=ft.Icon(icon, semantics_label=text),
-                    tooltip=text,
-                    data=(app_id, entry.id, direction),
-                    disabled=self.busy or disabled,
-                    on_click=self._rule_moved,
-                    size_constraints=ft.BoxConstraints(min_width=48, min_height=48),
-                )
-            )
-        actions.extend(
-            [
-                ft.TextButton(
-                    self.tr("notification_settings_edit"),
-                    data=(app_id, entry.id),
-                    on_click=self._edit_rule,
-                    disabled=self.busy,
-                ),
-                ft.TextButton(
-                    self.tr("notification_settings_duplicate"),
-                    data=(app_id, entry.id),
-                    on_click=self._duplicate_rule,
-                    disabled=self.busy,
-                ),
-                ft.TextButton(
-                    self.tr("notification_settings_delete"),
-                    data=(app_id, entry.id),
-                    on_click=self._confirm_delete,
-                    disabled=self.busy,
-                ),
+        else:
+            header = [
+                title,
+                *self._rule_buttons(app_id, position, entry, count),
+                switch,
             ]
-        )
+        body.append(ft.Row(header, spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER))
+        body.append(_rule_traits(entry.rule, self.tr))
+        if entry.id.startswith(CONFLICT_PREFIX) and not entry.rule.enabled:
+            body.append(ft.Text(self.tr("notification_sharing_conflict_copy"), size=12))
+        content: ft.Control = ft.Column(body, spacing=8)
+        if mobile:
+            content = tap_menu(
+                content,
+                self.tr("item_actions", name=name),
+                self._rule_menu(app_id, position, entry, count),
+                on_failed=self._rule_menu_failed,
+                merge_semantics=False,
+                padding=12,
+                min_height=None,
+                border_radius=7,
+            )
         return ft.Container(
             key=entry.id,
             data=(app_id, entry.id),
-            padding=12,
+            padding=0 if mobile else 12,
             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             border_radius=8,
-            content=ft.Column(
-                [
-                    ft.Row(
-                        header,
-                        spacing=4,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                    ),
-                    _rule_traits(entry.rule, self.tr),
-                    *(
-                        [ft.Text(self.tr("notification_sharing_conflict_copy"), size=12)]
-                        if entry.id.startswith(CONFLICT_PREFIX) and not entry.rule.enabled
-                        else []
-                    ),
-                    ft.Row(actions, wrap=True, spacing=4, run_spacing=0),
-                ],
-                spacing=8,
-            ),
+            clip_behavior=ft.ClipBehavior.HARD_EDGE if mobile else None,
+            content=content,
         )
+
+    def _rule_buttons(
+        self, app_id: str, position: int, entry: StoredRule, count: int
+    ) -> list[ft.Control]:
+        """Inline icon buttons for desktop, which has no tap menu."""
+        name = entry.rule.name
+
+        def button(
+            icon: ft.IconData,
+            tooltip: str,
+            semantics: str,
+            data: tuple[str, ...] | tuple[str, str, int],
+            handler: Callable[..., None],
+            *,
+            disabled: bool = False,
+        ) -> ft.IconButton:
+            return ft.IconButton(
+                icon=ft.Icon(icon, semantics_label=semantics),
+                tooltip=tooltip,
+                data=data,
+                disabled=self.busy or disabled,
+                on_click=handler,
+                size_constraints=ft.BoxConstraints(min_width=48, min_height=48),
+            )
+
+        key = (app_id, entry.id)
+        move_up = self.tr("notification_settings_rule_move_up", name=name)
+        move_down = self.tr("notification_settings_rule_move_down", name=name)
+        return [
+            button(
+                ft.Icons.ARROW_UPWARD,
+                move_up,
+                move_up,
+                (*key, -1),
+                self._rule_moved,
+                disabled=position == 1,
+            ),
+            button(
+                ft.Icons.ARROW_DOWNWARD,
+                move_down,
+                move_down,
+                (*key, 1),
+                self._rule_moved,
+                disabled=position == count,
+            ),
+            ft.Container(width=8),
+            button(
+                ft.Icons.EDIT_OUTLINED,
+                self.tr("notification_settings_edit"),
+                self.tr("notification_settings_rule_edit", name=name),
+                key,
+                self._edit_rule,
+            ),
+            button(
+                ft.Icons.CONTENT_COPY_OUTLINED,
+                self.tr("notification_settings_duplicate"),
+                self.tr("notification_settings_rule_duplicate", name=name),
+                key,
+                self._duplicate_rule,
+            ),
+            ft.Container(width=16),
+            button(
+                ft.Icons.DELETE_OUTLINE,
+                self.tr("notification_settings_delete"),
+                self.tr("notification_settings_rule_delete", name=name),
+                key,
+                self._confirm_delete,
+            ),
+        ]
+
+    def _rule_menu(
+        self, app_id: str, position: int, entry: StoredRule, count: int
+    ) -> list[ft.PopupMenuItem]:
+        # The revision shown here guards every selection against a changed rule list.
+        data = (app_id, entry.id, self.rule_revisions.get(app_id))
+
+        def item(
+            icon: ft.IconData, key: str, handler: Callable[..., None], *, disabled: bool = False
+        ) -> ft.PopupMenuItem:
+            return menu_item(
+                icon,
+                self.tr(key),
+                data=data,
+                on_click=handler,
+                disabled=self.busy or disabled,
+            )
+
+        return [
+            ft.PopupMenuItem(
+                content=ft.Row([ft.Text(f"{position}. {entry.rule.name}", expand=True)]),
+                disabled=True,
+            ),
+            item(ft.Icons.EDIT_OUTLINED, "notification_settings_edit", self._menu_edit),
+            item(
+                ft.Icons.CONTENT_COPY_OUTLINED,
+                "notification_settings_duplicate",
+                self._menu_duplicate,
+            ),
+            item(
+                ft.Icons.ARROW_UPWARD,
+                "notification_settings_move_up",
+                self._menu_move_up,
+                disabled=position == 1,
+            ),
+            item(
+                ft.Icons.ARROW_DOWNWARD,
+                "notification_settings_move_down",
+                self._menu_move_down,
+                disabled=position == count,
+            ),
+            ft.PopupMenuItem(),
+            item(ft.Icons.DELETE_OUTLINE, "notification_settings_delete", self._menu_delete),
+        ]
+
+    def _menu_target(self, event: ft.Event[ft.PopupMenuItem]) -> tuple[str, str, str] | None:
+        """The rule a menu item was built for, unless the list has changed since."""
+        app_id, rule_id, revision = event.control.data
+        if (
+            self.busy
+            or revision is None
+            or self.rule_revisions.get(app_id) != revision
+            or all(entry.id != rule_id for entry in self.rule_entries.get(app_id, ()))
+        ):
+            self._rule_change_refused("Notification rule menu is out of date.")
+            return None
+        return app_id, rule_id, revision
+
+    def _menu_edit(self, event: ft.Event[ft.PopupMenuItem]) -> None:
+        if (target := self._menu_target(event)) is not None:
+            self._editor(target[0], rule_id=target[1])
+
+    def _menu_duplicate(self, event: ft.Event[ft.PopupMenuItem]) -> None:
+        if (target := self._menu_target(event)) is not None:
+            self._editor(target[0], rule_id=target[1], duplicate=True)
+
+    def _menu_move_up(self, event: ft.Event[ft.PopupMenuItem]) -> None:
+        self._menu_move(event, -1)
+
+    def _menu_move_down(self, event: ft.Event[ft.PopupMenuItem]) -> None:
+        self._menu_move(event, 1)
+
+    def _menu_move(self, event: ft.Event[ft.PopupMenuItem], direction: int) -> None:
+        if (target := self._menu_target(event)) is None:
+            return
+        app_id, rule_id, _ = target
+        source = next(
+            index for index, entry in enumerate(self.rule_entries[app_id]) if entry.id == rule_id
+        )
+        self._save_rule_order(app_id, source, source + direction)
+
+    def _menu_delete(self, event: ft.Event[ft.PopupMenuItem]) -> None:
+        if (target := self._menu_target(event)) is not None:
+            self._delete_dialog(*target)
+
+    def _rule_menu_failed(self) -> None:
+        self.notice = "notification_settings_store_error"
+        self.render()
 
     def _rule_moved(self, event: ft.Event[ft.IconButton]) -> None:
         app_id, rule_id, direction = event.control.data
@@ -1012,18 +1112,22 @@ class NotificationSettingsPanel:
     def _add_rule(self, event: ft.Event[ft.TextButton]) -> None:
         self._editor(event.control.data)
 
-    def _edit_rule(self, event: ft.Event[ft.TextButton]) -> None:
+    def _edit_rule(self, event: ft.Event[ft.IconButton]) -> None:
         app_id, rule_id = event.control.data
         self._editor(app_id, rule_id=rule_id)
 
-    def _duplicate_rule(self, event: ft.Event[ft.TextButton]) -> None:
+    def _duplicate_rule(self, event: ft.Event[ft.IconButton]) -> None:
         app_id, rule_id = event.control.data
         self._editor(app_id, rule_id=rule_id, duplicate=True)
 
-    def _confirm_delete(self, event: ft.Event[ft.TextButton]) -> None:
+    def _confirm_delete(self, event: ft.Event[ft.IconButton]) -> None:
         app_id, rule_id = event.control.data
+        self._delete_dialog(app_id, rule_id)
+
+    def _delete_dialog(self, app_id: str, rule_id: str, revision: str | None = None) -> None:
         try:
-            revision = self.store.rule_revision(app_id)
+            if revision is None:
+                revision = self.store.rule_revision(app_id)
         except sqlite3.Error:
             logger.exception("Notification rule deletion lookup failed")
             self.notice = "notification_settings_store_error"
@@ -1055,11 +1159,15 @@ class NotificationSettingsPanel:
                 self.render()
                 self.on_changed()
 
+        name = next(
+            (entry.rule.name for entry in self.rule_entries.get(app_id, ()) if entry.id == rule_id),
+            "",
+        )
         show_dialog(
             self.page,
             ft.AlertDialog(
                 modal=True,
-                title=self.tr("notification_settings_delete_title"),
+                title=self.tr("notification_settings_delete_title", name=name),
                 content=ft.Column(
                     [ft.Text(self.tr("notification_settings_delete_help")), error], tight=True
                 ),

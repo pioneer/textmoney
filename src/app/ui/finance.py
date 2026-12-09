@@ -4079,6 +4079,7 @@ class FinanceView(ft.Row):
                 show_codes=lambda: self.show_codes,
                 sharing=sharing,
                 on_sync=self._sync_notification_sharing,
+                mobile_actions=lambda: self._mobile_item_actions,
             )
             inbox = NotificationInbox(
                 self.tr,

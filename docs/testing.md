@@ -241,6 +241,13 @@ copy notification content into logs or notes:
     handle or title each leave the card unchanged. Scrolling the matches never
     closes the sheet, and the actions stay above the system navigation bar. Mark
     one as already entered and **Undo**; repeat and let the message close.
+37. In **Import from notifications** with five or more rules at 360 dp, in
+    Russian, light and dark themes: a tap anywhere on a rule card, including its
+    padding, ripples inside the card and opens a menu at the finger. Tapping the
+    switch or the drag handle does not open it, and scrolling the list never does.
+    Back closes it. **Delete** asks for confirmation naming the rule. **Move up**
+    and **Move down** are off for the first and last rule. TalkBack reads the card
+    as one button, with the switch and drag handle as separate controls.
 
 ### Two installs sharing one data folder
 

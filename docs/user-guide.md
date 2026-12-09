@@ -41,8 +41,10 @@ physical Android captures.
 ### Item actions
 
 On Android, **tap an item's label or body** to open its actions menu: transactions
-(including Home's recent activity), accounts, categories, budget cards/history
-and report category rows. Edit/Delete and other per-item buttons are not shown
+(including Home's recent activity), accounts, categories, budget cards/history,
+report category rows and notification rule cards (Settings, Import from
+notifications). A rule card's menu also moves the rule up or down; its switch and
+drag handle keep working on their own. Edit/Delete and other per-item buttons are not shown
 inline. Tap outside the menu or use system Back to dismiss it without changing
 anything. Choose an action to open the existing editor, confirmation or scoped
 transaction view. Menus open at the tap location, adjusted to fit screen edges,

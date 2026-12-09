@@ -3096,12 +3096,6 @@ msgstr "Приложения по этому запросу не найдены.
 msgid "ui.notification_settings_rules"
 msgstr "Правила"
 
-msgid "ui.notification_settings_rule_enabled"
-msgstr "Включено"
-
-msgid "ui.notification_settings_rule_disabled"
-msgstr "Выключено"
-
 msgid "ui.notification_settings_rule_move_up"
 msgstr "Переместить {name} выше"
 
@@ -3120,6 +3114,21 @@ msgstr "Дублировать"
 msgid "ui.notification_settings_delete"
 msgstr "Удалить"
 
+msgid "ui.notification_settings_rule_edit"
+msgstr "Изменить {name}"
+
+msgid "ui.notification_settings_rule_duplicate"
+msgstr "Дублировать {name}"
+
+msgid "ui.notification_settings_rule_delete"
+msgstr "Удалить {name}"
+
+msgid "ui.notification_settings_move_up"
+msgstr "Переместить вверх"
+
+msgid "ui.notification_settings_move_down"
+msgstr "Переместить вниз"
+
 msgid "ui.notification_settings_add_rule"
 msgstr "Добавить правило"
 
@@ -3133,7 +3142,7 @@ msgid "ui.notification_settings_store_error"
 msgstr "Не удалось изменить настройки или правила уведомлений. Обновите состояние и повторите попытку."
 
 msgid "ui.notification_settings_delete_title"
-msgstr "Удалить правило?"
+msgstr "Удалить «{name}»?"
 
 msgid "ui.notification_settings_delete_help"
 msgstr "Будет удалено только правило, в том числе в других ваших приложениях, использующих его совместно. Существующие черновики транзакций и уведомления других приложений-источников не изменятся."

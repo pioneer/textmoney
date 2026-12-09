@@ -12,7 +12,7 @@ from app.domain.notification_duplicates import DuplicateMatch, notification_dupl
 from app.infrastructure.notification_store import DAY, PENDING_AGE, QueueItem
 from app.infrastructure.notifications_android import NotificationApp
 from app.localization import format_date_compact, format_epoch_compact, translate_plural
-from app.ui.layout import menu_item
+from app.ui.layout import menu_item, tap_menu
 from app.ui.notification_draft import draft_lines, info_line, local_moment
 from app.ui.notification_journal import journal_line, targets_elsewhere
 from app.ui.notification_rules import describe_draft_errors
@@ -396,7 +396,12 @@ class NotificationCards:
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         )
         return ft.Container(
-            self._entry_menu(row, source or item.app_id, self._processed_menu(item)),
+            tap_menu(
+                row,
+                self.tr("item_actions", name=source or item.app_id),
+                self._processed_menu(item),
+                on_failed=self.handlers.menu_failed,
+            ),
             data=item,
             border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
         )
@@ -454,53 +459,6 @@ class NotificationCards:
                 item,
                 self.handlers.delete,
             )
-        )
-        return menu
-
-    def _entry_menu(
-        self, content: ft.Control, name: str, items: list[ft.PopupMenuItem]
-    ) -> ft.ContextMenu:
-        """A tappable entry with ripple inside its bounds, opening its menu where tapped."""
-        tap: ft.TapEvent[ft.Container] | None = None
-
-        def pressed(event: ft.TapEvent[ft.Container]) -> None:
-            nonlocal tap
-            tap = event
-
-        async def opening(event: ft.Event) -> None:
-            nonlocal tap
-            position = tap if isinstance(event.control, ft.Container) else None
-            tap = None
-            try:
-                await menu.open(
-                    local_position=position.local_position if position else None,
-                    global_position=position.global_position if position else None,
-                )
-            except Exception:
-                logger.exception("Processed entry menu could not be opened")
-                self.handlers.menu_failed()
-
-        label = self.tr("item_actions", name=name)
-        menu = ft.ContextMenu(
-            content=ft.MergeSemantics(
-                content=ft.Semantics(
-                    label=label,
-                    button=True,
-                    on_tap=opening,
-                    content=ft.Container(
-                        content,
-                        min_height=64,
-                        padding=ft.Padding.symmetric(horizontal=4, vertical=8),
-                        ink=True,
-                        clip_behavior=ft.ClipBehavior.HARD_EDGE,
-                        on_tap_down=pressed,
-                        on_click=opening,
-                    ),
-                ),
-            ),
-            secondary_trigger=None,
-            tertiary_trigger=None,
-            items=items,
         )
         return menu
 

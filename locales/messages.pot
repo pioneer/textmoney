@@ -2999,12 +2999,6 @@ msgstr ""
 msgid "ui.notification_settings_rules"
 msgstr ""
 
-msgid "ui.notification_settings_rule_enabled"
-msgstr ""
-
-msgid "ui.notification_settings_rule_disabled"
-msgstr ""
-
 msgid "ui.notification_settings_rule_move_up"
 msgstr ""
 
@@ -3021,6 +3015,21 @@ msgid "ui.notification_settings_duplicate"
 msgstr ""
 
 msgid "ui.notification_settings_delete"
+msgstr ""
+
+msgid "ui.notification_settings_rule_edit"
+msgstr ""
+
+msgid "ui.notification_settings_rule_duplicate"
+msgstr ""
+
+msgid "ui.notification_settings_rule_delete"
+msgstr ""
+
+msgid "ui.notification_settings_move_up"
+msgstr ""
+
+msgid "ui.notification_settings_move_down"
 msgstr ""
 
 msgid "ui.notification_settings_add_rule"

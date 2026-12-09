@@ -3095,12 +3095,6 @@ msgstr "Програм за цим запитом не знайдено."
 msgid "ui.notification_settings_rules"
 msgstr "Правила"
 
-msgid "ui.notification_settings_rule_enabled"
-msgstr "Увімкнено"
-
-msgid "ui.notification_settings_rule_disabled"
-msgstr "Вимкнено"
-
 msgid "ui.notification_settings_rule_move_up"
 msgstr "Перемістити {name} вище"
 
@@ -3119,6 +3113,21 @@ msgstr "Дублювати"
 msgid "ui.notification_settings_delete"
 msgstr "Видалити"
 
+msgid "ui.notification_settings_rule_edit"
+msgstr "Редагувати {name}"
+
+msgid "ui.notification_settings_rule_duplicate"
+msgstr "Дублювати {name}"
+
+msgid "ui.notification_settings_rule_delete"
+msgstr "Видалити {name}"
+
+msgid "ui.notification_settings_move_up"
+msgstr "Перемістити вгору"
+
+msgid "ui.notification_settings_move_down"
+msgstr "Перемістити вниз"
+
 msgid "ui.notification_settings_add_rule"
 msgstr "Додати правило"
 
@@ -3132,7 +3141,7 @@ msgid "ui.notification_settings_store_error"
 msgstr "Не вдалося змінити налаштування або правила сповіщень. Оновіть стан і повторіть спробу."
 
 msgid "ui.notification_settings_delete_title"
-msgstr "Видалити правило?"
+msgstr "Видалити «{name}»?"
 
 msgid "ui.notification_settings_delete_help"
 msgstr "Буде видалено лише правило, зокрема в інших ваших програмах, які його використовують спільно. Наявні чернетки транзакцій і сповіщення інших програм-джерел не зміняться."

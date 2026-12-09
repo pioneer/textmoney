@@ -1,9 +1,12 @@
 """Shared layouts and row feedback for primary screens."""
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
 import flet as ft
+
+logger = logging.getLogger(__name__)
 
 
 class HoverRow(ft.Container):
@@ -59,6 +62,66 @@ def menu_item(icon: ft.IconData, text: str | ft.Text, **options: Any) -> ft.Popu
     label = text if isinstance(text, ft.Text) else ft.Text(text)
     label.expand = True
     return ft.PopupMenuItem(content=ft.Row([ft.Icon(icon), label], spacing=12), **options)
+
+
+def tap_menu(
+    content: ft.Control,
+    label: str,
+    items: list[ft.PopupMenuItem],
+    *,
+    on_failed: Callable[[], None],
+    merge_semantics: bool = True,
+    padding: ft.PaddingValue | None = None,
+    min_height: int | None = 64,
+    border_radius: ft.BorderRadiusValue | None = None,
+) -> ft.ContextMenu:
+    """A tappable entry with ripple inside its bounds, opening its menu where tapped.
+
+    Merged semantics expose the entry as one button. Pass False when the content has
+    controls of its own, such as a switch, that must stay separate accessibility nodes.
+    """
+    tap: ft.TapEvent[ft.Container] | None = None
+
+    def pressed(event: ft.TapEvent[ft.Container]) -> None:
+        nonlocal tap
+        tap = event
+
+    async def opening(event: ft.Event) -> None:
+        nonlocal tap
+        position = tap if isinstance(event.control, ft.Container) else None
+        tap = None
+        try:
+            await menu.open(
+                local_position=position.local_position if position else None,
+                global_position=position.global_position if position else None,
+            )
+        except Exception:
+            logger.exception("Entry menu could not be opened")
+            on_failed()
+
+    target: ft.Control = ft.Semantics(
+        label=label,
+        button=True,
+        container=not merge_semantics,
+        on_tap=opening,
+        content=ft.Container(
+            content,
+            min_height=min_height,
+            padding=ft.Padding.symmetric(horizontal=4, vertical=8) if padding is None else padding,
+            border_radius=border_radius,
+            ink=True,
+            clip_behavior=ft.ClipBehavior.HARD_EDGE,
+            on_tap_down=pressed,
+            on_click=opening,
+        ),
+    )
+    menu = ft.ContextMenu(
+        content=ft.MergeSemantics(content=target) if merge_semantics else target,
+        secondary_trigger=None,
+        tertiary_trigger=None,
+        items=items,
+    )
+    return menu
 
 
 def settings_field(row: ft.Row) -> ft.Container:

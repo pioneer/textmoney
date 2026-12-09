@@ -20,6 +20,12 @@ from app.icons import (
 )
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.icon_cache import (
+    VERSION_DIRECTORY,
+    IconCacheError,
+    IconFileCache,
+    default_cache_root,
+)
 from app.infrastructure.icon_files import AndroidIconFiles, DesktopIconFiles
 from app.infrastructure.icon_sources import DATA, MAX_RESULTS, bundled_icons
 
@@ -383,3 +389,61 @@ def test_android_sidecar_transport_and_invalid_responses() -> None:
             await files.read_records()
 
     asyncio.run(scenario())
+
+
+def test_icon_cache_names_files_by_content(tmp_path: Path) -> None:
+    cache = IconFileCache(tmp_path)
+    picture = raster(48, 48)
+    svg = normalize_image(SVG)[0]
+    first = cache.path_for(picture)
+    assert cache.path_for(picture) == first
+    assert Path(first) == tmp_path / VERSION_DIRECTORY / f"{sha256(picture).hexdigest()}.png"
+    assert Path(first).read_bytes() == picture
+    assert cache.path_for(svg).endswith(".svg")
+    assert cache.path_for(raster(32, 32)) != first
+
+
+def test_icon_cache_never_leaves_a_partial_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache = IconFileCache(tmp_path)
+
+    def fail(*_: object) -> None:
+        raise OSError("disk full")
+
+    monkeypatch.setattr("app.infrastructure.icon_cache.os.replace", fail)
+    with pytest.raises(IconCacheError):
+        cache.path_for(raster(48, 48))
+    assert list((tmp_path / VERSION_DIRECTORY).iterdir()) == []
+
+
+def test_icon_cache_prunes_only_its_own_unused_files(tmp_path: Path) -> None:
+    cache = IconFileCache(tmp_path)
+    kept = cache.path_for(raster(48, 48))
+    unused = Path(cache.path_for(raster(32, 32)))
+    leftover = tmp_path / VERSION_DIRECTORY / ".partial-abc"
+    leftover.write_bytes(b"interrupted")
+    unrelated = tmp_path / VERSION_DIRECTORY / "notes.txt"
+    unrelated.write_text("not an icon", encoding="utf-8")
+    cache.prune([kept])
+    assert Path(kept).is_file() and unrelated.is_file()
+    assert not unused.exists() and not leftover.exists()
+
+
+def test_icon_cache_reports_an_unwritable_directory(tmp_path: Path) -> None:
+    blocker = tmp_path / "file"
+    blocker.write_bytes(b"")
+    with pytest.raises(IconCacheError):
+        IconFileCache(blocker).path_for(raster(48, 48))
+
+
+def test_icon_cache_prefers_the_packaged_app_cache_directory(tmp_path: Path) -> None:
+    packaged = {"FLET_APP_STORAGE_CACHE": str(tmp_path / "app"), "XDG_CACHE_HOME": "/x"}
+    assert default_cache_root(packaged, "linux") == tmp_path / "app"
+    assert default_cache_root({"XDG_CACHE_HOME": "/x", "HOME": "/h"}, "linux") == Path(
+        "/x/textmoney"
+    )
+    assert default_cache_root({"HOME": "/h"}, "linux") == Path("/h/.cache/textmoney")
+    assert default_cache_root({"LOCALAPPDATA": "C:/L", "HOME": "/h"}, "win32") == Path(
+        "C:/L/textmoney"
+    )

@@ -69,6 +69,7 @@ from app.icons import DISPLAY_SIZE, IconAsset, IconError, IconStore
 from app.infrastructure.ai import AIError, AIService, AISettings, Capability
 from app.infrastructure.android_storage import AndroidFolder, unwrap
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.icon_cache import IconCacheError, IconFileCache, default_cache_root
 from app.infrastructure.icon_files import AndroidIconFiles, DesktopIconFiles
 from app.infrastructure.notification_import import (
     NotificationProcessedElsewhere,
@@ -292,6 +293,19 @@ class BatchRow:
     container: ft.Column
 
 
+def _cached_icon_sources(cache: IconFileCache, asset: IconAsset) -> tuple[str, ...]:
+    layers = asset.adaptive_layers if asset.adaptive_layers is not None else (asset.data,)
+    return tuple(cache.path_for(data) for data in layers)
+
+
+def _cache_icon_files(
+    cache: IconFileCache, assets: list[IconAsset]
+) -> list[tuple[IconAsset, tuple[str, ...]]]:
+    found = [(asset, _cached_icon_sources(cache, asset)) for asset in assets]
+    cache.prune(path for _, sources in found for path in sources)
+    return found
+
+
 class MotionMode(StrEnum):
     SYSTEM = "system"
     REDUCED = "reduced"
@@ -307,6 +321,10 @@ class FinanceView(ft.Row):
         self.journal_label: str | None = None
         self.icons: IconStore | None = None
         self.icon_revision = 0
+        # Native clients read icons from these files; web keeps sending image data.
+        self.icon_cache: IconFileCache | None = None
+        self._icon_cache_checked = False
+        self._icon_sources: dict[int, tuple[IconAsset, tuple[str, ...]]] = {}
         self.next_icon_poll = 0.0
         self._rendered_key: tuple[object, ...] | None = None
         self.icon_notice = ft.Text("", visible=False, color=ft.Colors.ERROR, selectable=True)
@@ -2835,7 +2853,48 @@ class FinanceView(ft.Row):
         self, identifier: str, *, size: float = DISPLAY_SIZE
     ) -> ft.Image | ft.Stack | None:
         asset = self.icons.assets.get(identifier) if self.icons is not None else None
-        return icon_image(asset, size=size) if asset is not None else None
+        if asset is None:
+            return None
+        return icon_image(asset, size=size, sources=self._icon_sources_for(asset))
+
+    def _icon_sources_for(self, asset: IconAsset) -> tuple[str, ...] | None:
+        if self.icon_cache is None:
+            return None
+        known = self._icon_sources.get(id(asset))
+        if known is not None and known[0] is asset:
+            return known[1]
+        try:
+            sources = _cached_icon_sources(self.icon_cache, asset)
+        except IconCacheError:
+            self._disable_icon_cache()
+            return None
+        self._icon_sources[id(asset)] = (asset, sources)
+        return sources
+
+    def _disable_icon_cache(self) -> None:
+        # Called from an except block, so the original failure keeps its traceback.
+        logger.exception("Icon cache unavailable; icons are sent as image data instead")
+        self.icon_cache = None
+        self._icon_sources = {}
+
+    async def _refresh_icon_cache(self) -> None:
+        if self.icons is None:
+            return
+        if not self._icon_cache_checked:
+            self._icon_cache_checked = True
+            if not self.page.web:
+                self.icon_cache = IconFileCache(default_cache_root())
+        cache = self.icon_cache
+        if cache is None:
+            return
+        assets = list(self.icons.assets.values())
+        try:
+            found = await asyncio.to_thread(_cache_icon_files, cache, assets)
+        except IconCacheError:
+            self._disable_icon_cache()
+            return
+        if self.icon_cache is cache:
+            self._icon_sources = {id(asset): (asset, sources) for asset, sources in found}
 
     def _entity_dropdown_icon(self, identifier: str) -> ft.Container | None:
         image = self._entity_icon(identifier)
@@ -2983,6 +3042,7 @@ class FinanceView(ft.Row):
             if await self.icons.load():
                 self.icon_revision += 1
                 self.fee_choices_state = ()
+            await self._refresh_icon_cache()
             self.icon_notice.value = self.tr("icon_conflicts") if self.icons.conflicts else ""
             self.icon_notice.visible = bool(self.icons.conflicts)
         except (IconError, StorageError, TimeoutError) as exc:

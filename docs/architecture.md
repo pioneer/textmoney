@@ -31,6 +31,7 @@ src/app/budget_order.py     isolated budget-order revision group using shared si
 src/app/domain/budget_order.py hierarchy-preserving budget presentation ordering
 src/app/infrastructure/record_files.py bounded desktop/SAF immutable-record I/O
 src/app/infrastructure/icon_files.py icon-specific record policy
+src/app/infrastructure/icon_cache.py content-addressed icon files native clients read by path
 src/app/infrastructure/icon_sources.py offline snapshots of former icon collections
 src/app/icon_catalogue/     vendored Material artwork and source license texts
 src/app/ui/beancount.py    separate bundled-fixture action; lazy parser import

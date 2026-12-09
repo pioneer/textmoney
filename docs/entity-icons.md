@@ -252,6 +252,14 @@ There is no automatic history compaction; archive/rebuild a full directory only
 with all devices closed and after keeping an independent copy. Old records must
 not be individually pruned because later revisions can refer to them.
 
+On desktop and Android, each assigned icon is also copied into the app's private
+cache directory (`entity-icons-v1`, named by the image's SHA-256). Screens then pass
+a file path instead of the image bytes, so switching screens no longer re-sends
+every picture. Copies of icons that are no longer assigned are deleted whenever the
+icons reload. The cache is not part of the journal, is never synchronized and can be
+deleted at any time. Web previews keep sending image data. If the cache cannot be
+written, the app logs the failure and falls back to sending image data.
+
 ## Licensing
 
 Bundled Google Material Icons and Material Symbols are Apache-2.0. Simple Icons

@@ -148,9 +148,15 @@ async def _run_icon_action(
         status.value = translate(language, "icon_failed")
 
 
-def icon_image(asset: IconAsset, *, size: float = DISPLAY_SIZE) -> ft.Image | ft.Stack:
+def icon_image(
+    asset: IconAsset, *, size: float = DISPLAY_SIZE, sources: tuple[str, ...] | None = None
+) -> ft.Image | ft.Stack:
+    """Draw an icon from its bytes, or from cached files with the same content.
+
+    `sources` holds one path, or the fixed and neutral layer paths of an adaptive icon.
+    """
     if asset.adaptive_layers is not None:
-        fixed, neutral = asset.adaptive_layers
+        fixed, neutral = sources if sources is not None else asset.adaptive_layers
         return ft.Stack(
             [
                 ft.Image(
@@ -174,7 +180,7 @@ def icon_image(asset: IconAsset, *, size: float = DISPLAY_SIZE) -> ft.Image | ft
             tooltip=f"{asset.label} · {asset.license}",
         )
     return ft.Image(
-        src=asset.data,
+        src=sources[0] if sources is not None else asset.data,
         width=size,
         height=size,
         fit=ft.BoxFit.CONTAIN,

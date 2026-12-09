@@ -31,7 +31,7 @@ import app.ui.icons as icon_ui
 from app.domain.budgets import Budget
 from app.domain.ledger import EQUITY, Posting, Transaction
 from app.domain.reporting import period_report
-from app.icons import IconAsset, IconError, normalize_generated_image, normalize_image
+from app.icons import IconAsset, IconError, IconStore, normalize_generated_image, normalize_image
 from app.infrastructure.ai import (
     AIError,
     AIService,
@@ -41,6 +41,7 @@ from app.infrastructure.ai import (
     Model,
     Provider,
 )
+from app.infrastructure.icon_cache import IconCacheError, IconFileCache
 from app.infrastructure.icon_sources import bundled_icons
 from app.infrastructure.preferences import DesktopPreferences
 from app.journal import FILENAME, Journal
@@ -2596,4 +2597,135 @@ def test_system_back_closes_only_the_full_screen_picker(
         assert form.payee.value == "Synthetic unsaved draft"
         persist.assert_not_awaited()
 
+    asyncio.run(scenario())
+
+
+def _encoded_size(control: ft.Control) -> int:
+    import msgpack
+    from flet.controls.base_control import BaseControl
+    from flet.messaging.protocol import configure_encode_object_for_msgpack
+
+    packed = msgpack.packb(control, default=configure_encode_object_for_msgpack(BaseControl))
+    assert packed is not None
+    return len(packed)
+
+
+def _picture_view(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, web: bool
+) -> tuple[FinanceView, IconStore]:
+    page = MagicMock(spec=ft.Page)
+    page.web = web
+    monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+    view = FinanceView()
+    (tmp_path / "journal").mkdir()
+    store = store_at(tmp_path / "journal")
+    view.icons = store
+    return view, store
+
+
+def _expense() -> Transaction:
+    return Transaction(
+        "synthetic",
+        date(2026, 1, 1),
+        "",
+        "",
+        "Synthetic",
+        (
+            Posting("Assets:Bank", Decimal("-10"), "UAH"),
+            Posting("Expenses:Food", Decimal("10"), "UAH"),
+        ),
+        "expense",
+    )
+
+
+def test_native_clients_read_entity_icons_from_cached_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, store = _picture_view(tmp_path, monkeypatch, web=False)
+        picture = replace(asset("Food"), data=normalize_image(raster(96, 96))[0], monochrome=False)
+        await store.assign("Expenses:Food", picture, ())
+        uncached = _encoded_size(view._transaction_card(_expense(), {}))
+        await view._load_icons()
+        image = view._entity_icon("Expenses:Food")
+        assert isinstance(image, ft.Image) and isinstance(image.src, str)
+        assert Path(image.src).read_bytes() == picture.data
+        assert image.color is None and image.tooltip == "Food · CC0-1.0"
+        # A row now carries a path, not the picture.
+        cached = _encoded_size(view._transaction_card(_expense(), {}))
+        assert uncached - cached > len(picture.data) // 2
+        assert cached < 2048
+
+        first = image.src
+        other = replace(picture, data=normalize_image(raster(64, 64))[0])
+        await store.assign("Expenses:Food", other, store.heads["Expenses:Food"])
+        changed = view._entity_icon("Expenses:Food")
+        assert isinstance(changed, ft.Image) and changed.src != first
+        assert Path(str(changed.src)).read_bytes() == other.data
+        await view._load_icons()
+        assert not Path(first).exists() and Path(str(changed.src)).is_file()
+
+    asyncio.run(scenario())
+
+
+def test_adaptive_entity_icons_cache_both_layers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, store = _picture_view(tmp_path, monkeypatch, web=False)
+        image = Image.new("RGBA", (96, 96))
+        ImageDraw.Draw(image).rectangle((20, 20, 70, 70), fill=(40, 40, 40, 255))
+        ImageDraw.Draw(image).rectangle((30, 30, 50, 50), fill=(220, 30, 30, 255))
+        output = BytesIO()
+        image.save(output, format="PNG")
+        adaptive = IconAsset(
+            "Food",
+            normalize_image(output.getvalue())[0],
+            False,
+            "AI",
+            "",
+            "",
+            adaptive_neutrals=True,
+        )
+        assert adaptive.adaptive_layers is not None
+        await store.assign("Expenses:Food", adaptive, ())
+        await view._load_icons()
+        stack = view._entity_icon("Expenses:Food")
+        assert isinstance(stack, ft.Stack)
+        layers = [control for control in stack.controls if isinstance(control, ft.Image)]
+        assert [Path(str(layer.src)).read_bytes() for layer in layers] == list(
+            store.assets["Expenses:Food"].adaptive_layers or ()
+        )
+        assert layers[1].color == ft.Colors.ON_SURFACE
+
+    asyncio.run(scenario())
+
+
+def test_web_and_failed_caches_keep_sending_icon_data(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def scenario() -> None:
+        web, web_store = _picture_view(tmp_path / "web", monkeypatch, web=True)
+        await web_store.assign("Expenses:Food", asset("Food"), ())
+        await web._load_icons()
+        assert web.icon_cache is None
+        image = web._entity_icon("Expenses:Food")
+        assert isinstance(image, ft.Image) and isinstance(image.src, bytes)
+
+        native, native_store = _picture_view(tmp_path / "native", monkeypatch, web=False)
+        await native_store.assign("Expenses:Food", asset("Food"), ())
+
+        def fail(*_: object) -> str:
+            raise IconCacheError("icon_cache_write")
+
+        monkeypatch.setattr(IconFileCache, "path_for", fail)
+        await native._load_icons()
+        assert native.icon_cache is None
+        image = native._entity_icon("Expenses:Food")
+        assert isinstance(image, ft.Image) and isinstance(image.src, bytes)
+        record = next(r for r in caplog.records if "Icon cache unavailable" in r.message)
+        assert record.exc_info is not None
+
+    (tmp_path / "web").mkdir()
+    (tmp_path / "native").mkdir()
     asyncio.run(scenario())

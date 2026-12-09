@@ -8,6 +8,7 @@ import pytest
 from flet.controls.device_info import DeviceInfo
 
 from app.domain.ledger import Category
+from app.domain.setup import SetupState, SetupStatus, encode_state
 from app.infrastructure.preferences import DesktopPreferences
 from app.ui.finance import FinanceView
 from app.ui.tree_style import CategoryConnectorRow
@@ -72,6 +73,10 @@ def test_startup_shows_only_spinner_until_preferences_and_language_are_ready(
         monkeypatch.setenv("APPDATA", str(tmp_path))
         if saved:
             await DesktopPreferences().set("textmoney.language.v1", saved)
+        # A user who already finished setup; a fresh install opens the assistant instead.
+        await DesktopPreferences().set(
+            "textmoney.setup.v1", encode_state(SetupState(SetupStatus.DONE))
+        )
         page = MagicMock(spec=ft.Page)
         page.width = width
         page.platform = ft.PagePlatform.LINUX

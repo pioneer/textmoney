@@ -35,6 +35,7 @@ from app.domain.ledger import (
     display_name,
     money,
 )
+from app.domain.setup import SetupPlan
 from app.domain.storage import ConflictError
 from app.infrastructure.beancount_journal import (
     JournalCodec,
@@ -1157,6 +1158,51 @@ class Journal:
                     )
                 )
         return await self._save("\n".join(additions))
+
+    def setup_text(self, plan: SetupPlan, timestamp: str) -> str:
+        """The complete first journal for an assistant plan, built by the ordinary renderers."""
+        self._require_ready()
+        if self.source:
+            raise LedgerError("setup_journal_not_empty")
+        sections = [
+            [render(models.Option.from_value("operating_currency", c)) for c in plan.currencies],
+            [open_account(account) for account, _balance in plan.accounts],
+            [open_category(category) for category in plan.categories],
+        ]
+        openings = [(account, balance) for account, balance in plan.accounts if balance != ZERO]
+        if openings:
+            sections[1].append(equity_declaration(plan.start))
+            sections.extend(
+                [
+                    transaction_text(
+                        Transaction(
+                            str(uuid4()),
+                            plan.start,
+                            timestamp,
+                            "",
+                            "Opening balance",
+                            (
+                                Posting(account.id, signed, account.currency),
+                                Posting(EQUITY, -signed, account.currency),
+                            ),
+                            "opening",
+                        )
+                    )
+                ]
+                for account, balance in openings
+                for signed in [-balance if account.liability else balance]
+            )
+        blocks = ["\n".join(entry.strip("\n") for entry in section) for section in sections]
+        return "\n\n".join(block for block in blocks if block) + "\n"
+
+    async def create_setup(self, candidate: str, expected_source: str) -> str | None:
+        """Write the assistant's journal, only over a missing or zero-byte file."""
+        self._require_ready()
+        if expected_source != self.source:
+            raise ConflictError("crud_stale")
+        if self.source:
+            raise LedgerError("setup_journal_not_empty")
+        return await self._commit(candidate)
 
     async def add_incoming(
         self,

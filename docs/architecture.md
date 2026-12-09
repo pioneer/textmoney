@@ -22,6 +22,9 @@ src/app/ui/icons.py         icon catalogue, import, own pictures and AI icon pic
 src/app/ui/icon_samples.py  AI sample chooser: category and account trees with search
 src/app/ui/entity_labels.py  display names and code-free disambiguation of selector entries
 src/app/ui/shared_summary.py read-only summary of the published shared defaults
+src/app/domain/setup.py     first-run draft, single-commit setup plan, folder classification and resume rules
+src/app/domain/setup_presets.py fixed codes of suggested first accounts and categories
+src/app/ui/setup_wizard.py  first-run setup assistant screens and their host protocol
 src/app/ui/ai_settings.py   local AI credentials and independent capability selectors
 src/app/infrastructure/ai.py provider configuration and asynchronous AI calls
 src/app/icons.py            validated icon assets and immutable sidecar assignment policy
@@ -116,6 +119,18 @@ calculations or new navigation routes. The existing width classifier drives
 layout updates without replacing the form controls or drafts. Editors opened
 over another modal retain ordinary popup presentation for their lifetime;
 nested category/icon/date pickers and deletion confirmations are unchanged.
+
+The first-run setup assistant opens instead of the navigation shell when no folder
+preference exists and no local setup state is stored (a fresh install), when a
+stored run is unfinished, or on request from Settings or the Home welcome card.
+It uses the same folder selection as **Change folder**. Its draft, step and the
+SHA-256 of the journal text about to be written live only in the device-local
+`textmoney.setup.v1` preference. `Journal.create_setup` performs one guarded
+commit of standard `option`, `open` and opening-balance directives, rendered by
+the ordinary helpers, and refuses unless the loaded journal is missing or zero
+bytes and still unchanged. A resumed run recognises a completed save by that
+digest instead of writing again; any other non-empty journal discards the draft.
+The assistant writes no sidecar files and no journal metadata beyond `name`.
 
 Optional [entity icons](entity-icons.md) are stored beside the journal in an
 append-only sidecar directory, never in Beancount metadata. Icon selection uses

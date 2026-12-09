@@ -4422,3 +4422,426 @@ msgstr "Some shared history is missing or unreadable, so changes made in your ot
 #. Stable TextMoney key: ui.notification_undo_refused_combine; do not translate this identifier.
 msgid "ui.notification_undo_refused_combine"
 msgstr "One of your other apps made this decision. Merge rules first, so that both apps stay in step."
+
+msgid "ui.setup_title_folder"
+msgstr "Welcome to TextMoney"
+
+msgid "ui.setup_title_accounts"
+msgstr "Accounts"
+
+msgid "ui.setup_title_categories"
+msgstr "Categories"
+
+msgid "ui.setup_title_review"
+msgstr "Review"
+
+msgid "ui.setup_title_extras"
+msgstr "Optional extras"
+
+msgid "ui.setup_title_done"
+msgstr "You're ready"
+
+msgid "ui.setup_step"
+msgstr "Step {number} of {total}"
+
+msgid "ui.setup_folder_intro"
+msgstr "Your records are one plain-text file in a folder you choose. Nothing is uploaded anywhere."
+
+msgid "ui.setup_new_records"
+msgstr "Start new records"
+
+msgid "ui.setup_new_records_help"
+msgstr "Choose or create an empty folder, for example Documents/TextMoney."
+
+msgid "ui.setup_existing_records"
+msgstr "I already have records"
+
+msgid "ui.setup_existing_records_help"
+msgstr "Open the folder that holds textmoney.beancount."
+
+msgid "ui.setup_folder_rule_android"
+msgstr "Use a folder stored on this phone. Cloud-only folders and the Download folder itself do not work. Syncing is optional."
+
+msgid "ui.setup_folder_rule"
+msgstr "Use a folder on this computer that you can find again, outside the app's installation folder. Syncing is optional."
+
+msgid "ui.setup_folder_new"
+msgstr "Folder “{folder}” is ready. A new journal will be created when you finish."
+
+msgid "ui.setup_folder_unexpected"
+msgstr "Folder “{folder}” has no records yet. You can start new records here."
+
+msgid "ui.setup_folder_records"
+msgstr "Records found in “{folder}”"
+
+msgid "ui.setup_folder_records_body"
+msgstr "They will open as they are. Nothing will be changed."
+
+msgid "ui.setup_folder_traces"
+msgstr "This folder has TextMoney files, such as backups or settings, but no journal. If you sync it, wait until syncing finishes, then check again."
+
+msgid "ui.setup_folder_problem"
+msgstr "TextMoney cannot open the records in this folder. Nothing was changed."
+
+msgid "ui.setup_folder_unnamed"
+msgstr "the selected folder"
+
+msgid "ui.setup_folder_changed"
+msgstr "The folder now contains records, so the setup did not change it. Your choices were not applied."
+
+msgid "ui.setup_draft_discarded"
+msgstr "The folder now contains records, so the unfinished setup was not applied."
+
+msgid "ui.setup_change_folder"
+msgstr "Change folder"
+
+msgid "ui.setup_check_again"
+msgstr "Check again"
+
+msgid "ui.setup_create_here"
+msgstr "Create new records here anyway"
+
+msgid "ui.setup_start_here"
+msgstr "Start new records here"
+
+msgid "ui.setup_open_records"
+msgstr "Open these records"
+
+msgid "ui.setup_open_app"
+msgstr "Open the app to fix it"
+
+msgid "ui.setup_next"
+msgstr "Next"
+
+msgid "ui.setup_to_review"
+msgstr "Back to review"
+
+msgid "ui.setup_back"
+msgstr "Back"
+
+msgid "ui.setup_skip"
+msgstr "Skip"
+
+msgid "ui.setup_skip_all"
+msgstr "Skip setup"
+
+msgid "ui.setup_leave_title"
+msgstr "Leave setup?"
+
+msgid "ui.setup_leave_body"
+msgstr "Nothing has been saved yet. You can run setup again from Settings."
+
+msgid "ui.setup_leave"
+msgstr "Leave"
+
+msgid "ui.setup_stay"
+msgstr "Stay"
+
+msgid "ui.setup_accounts_intro"
+msgstr "Where do you keep money? Tick what you use. Balances are optional."
+
+msgid "ui.setup_main_currency"
+msgstr "Main currency"
+
+msgid "ui.setup_account_no_balance"
+msgstr "no balance yet"
+
+msgid "ui.setup_account_owe"
+msgstr "money you owe"
+
+msgid "ui.setup_account_owes"
+msgstr "owe {amount}"
+
+msgid "ui.setup_add_account"
+msgstr "Add another account"
+
+msgid "ui.setup_edit"
+msgstr "Edit"
+
+msgid "ui.setup_edit_named"
+msgstr "Edit {name}"
+
+msgid "ui.setup_account_new"
+msgstr "New account"
+
+msgid "ui.setup_name"
+msgstr "Name"
+
+msgid "ui.setup_account_have"
+msgstr "Money I have"
+
+msgid "ui.setup_account_owe_choice"
+msgstr "Money I owe"
+
+msgid "ui.setup_account_balance"
+msgstr "Current balance (optional)"
+
+msgid "ui.setup_account_owed_balance"
+msgstr "Amount owed (optional)"
+
+msgid "ui.setup_done"
+msgstr "Done"
+
+msgid "ui.setup_issue_name"
+msgstr "Enter a name."
+
+msgid "ui.setup_issue_currency"
+msgstr "Enter a three-letter currency code, for example UAH."
+
+msgid "ui.setup_issue_balance"
+msgstr "Enter an amount like 1250.50."
+
+msgid "ui.setup_issue_duplicate_account"
+msgstr "Another account has this name and currency."
+
+msgid "ui.setup_issue_duplicate_category"
+msgstr "Another category has this name."
+
+msgid "ui.setup_invalid"
+msgstr "Some entries need attention. Correct them and try again."
+
+msgid "ui.setup_categories_recommended"
+msgstr "Recommended"
+
+msgid "ui.setup_categories_empty"
+msgstr "Start empty"
+
+msgid "ui.setup_categories_intro"
+msgstr "Untick what you do not need. You can rename, nest and add more later."
+
+msgid "ui.setup_categories_empty_intro"
+msgstr "No suggested categories will be created. Add your own below or later in Categories."
+
+msgid "ui.setup_spending_group"
+msgstr "Spending · {chosen} of {total}"
+
+msgid "ui.setup_income_group"
+msgstr "Income · {chosen} of {total}"
+
+msgid "ui.setup_tick_all"
+msgstr "Tick all"
+
+msgid "ui.setup_untick_all"
+msgstr "Untick all"
+
+msgid "ui.setup_add_spending"
+msgstr "Add spending category"
+
+msgid "ui.setup_add_income"
+msgstr "Add income category"
+
+msgid "ui.setup_category_new_spending"
+msgstr "New spending category"
+
+msgid "ui.setup_category_new_income"
+msgstr "New income category"
+
+msgid "ui.setup_review_target"
+msgstr "This creates your records in “{folder}”."
+
+msgid "ui.setup_review_accounts"
+msgstr "Accounts ({count})"
+
+msgid "ui.setup_review_categories"
+msgstr "Categories ({count})"
+
+msgid "ui.setup_review_categories_summary"
+msgstr "{spending} for spending, {income} for income"
+
+msgid "ui.setup_review_none"
+msgstr "None"
+
+msgid "ui.setup_show"
+msgstr "Show"
+
+msgid "ui.setup_hide"
+msgstr "Hide"
+
+msgid "ui.setup_start_date"
+msgstr "Start date"
+
+msgid "ui.setup_start_help"
+msgstr "Accounts, categories and balances start on this date."
+
+msgid "ui.setup_start_date_invalid"
+msgstr "Choose a start date between 1 January 1970 and today."
+
+msgid "ui.setup_review_notice"
+msgstr "Nothing is saved until you choose Create. You can change everything later."
+
+msgid "ui.setup_create"
+msgstr "Create"
+
+msgid "ui.setup_continue_empty"
+msgstr "Continue without creating"
+
+msgid "ui.setup_creating"
+msgstr "Creating your records…"
+
+msgid "ui.setup_create_failed"
+msgstr "The records may not have been saved: {reason}"
+
+msgid "ui.setup_check_continue"
+msgstr "Check and continue"
+
+msgid "ui.setup_check_failed"
+msgstr "The folder could not be read. Check access to it and try again."
+
+msgid "ui.setup_journal_not_empty"
+msgstr "This folder already contains records. The setup assistant does not change existing records."
+
+msgid "ui.setup_notifications_title"
+msgstr "Import from notifications"
+
+msgid "ui.setup_notifications_experimental"
+msgstr "Experimental. Off by default."
+
+msgid "ui.setup_notifications_body"
+msgstr "Suggests transactions from notifications of apps you choose. You choose the apps and allow access later in Settings."
+
+msgid "ui.setup_ai_title"
+msgstr "AI assistance"
+
+msgid "ui.setup_ai_body"
+msgstr "Uses your own provider key. Set it up any time in Settings."
+
+msgid "ui.setup_done_created"
+msgstr "{accounts} and {categories} are saved in textmoney.beancount."
+
+msgid "ui.setup_done_records"
+msgstr "Your records are open."
+
+msgid "ui.setup_done_nothing"
+msgstr "Nothing was created. Add accounts and categories when you are ready."
+
+msgid "ui.setup_add_first"
+msgstr "Add your first transaction"
+
+msgid "ui.setup_go_home"
+msgstr "Go to Home"
+
+msgid "ui.setup_go_accounts"
+msgstr "Go to Accounts"
+
+msgid "ui.setup_notifications_setup"
+msgstr "Set up notification import"
+
+msgid "ui.setup_done_hint_compact"
+msgstr "Manage accounts and categories under More. Run setup again from Settings."
+
+msgid "ui.setup_done_hint_wide"
+msgstr "Manage accounts and categories in the sidebar. Run setup again from Settings."
+
+msgid "ui.setup_save_failed"
+msgstr "Setup progress could not be saved on this device. Setup continues, but cannot resume after a restart."
+
+msgid "ui.setup_run"
+msgstr "Run setup assistant"
+
+msgid "ui.setup_settings_help"
+msgstr "The setup assistant helps you start new records or open existing ones. It never changes existing records."
+
+msgid "ui.setup_home_link"
+msgstr "Set up with assistant"
+
+msgid "ui.setup_preset_cash"
+msgstr "Cash"
+
+msgid "ui.setup_preset_card"
+msgstr "Bank card"
+
+msgid "ui.setup_preset_credit_card"
+msgstr "Credit card"
+
+msgid "ui.setup_preset_groceries"
+msgstr "Groceries"
+
+msgid "ui.setup_preset_eating_out"
+msgstr "Eating out"
+
+msgid "ui.setup_preset_transport"
+msgstr "Transport"
+
+msgid "ui.setup_preset_housing"
+msgstr "Housing"
+
+msgid "ui.setup_preset_utilities"
+msgstr "Utilities"
+
+msgid "ui.setup_preset_phone_internet"
+msgstr "Phone and internet"
+
+msgid "ui.setup_preset_health"
+msgstr "Health"
+
+msgid "ui.setup_preset_clothing"
+msgstr "Clothes and shoes"
+
+msgid "ui.setup_preset_household"
+msgstr "Household"
+
+msgid "ui.setup_preset_personal_care"
+msgstr "Personal care"
+
+msgid "ui.setup_preset_entertainment"
+msgstr "Entertainment"
+
+msgid "ui.setup_preset_subscriptions"
+msgstr "Subscriptions"
+
+msgid "ui.setup_preset_education"
+msgstr "Education"
+
+msgid "ui.setup_preset_gifts_given"
+msgstr "Gifts and donations"
+
+msgid "ui.setup_preset_bank_fees"
+msgstr "Bank fees"
+
+msgid "ui.setup_preset_other_spending"
+msgstr "Other spending"
+
+msgid "ui.setup_preset_car"
+msgstr "Car"
+
+msgid "ui.setup_preset_children"
+msgstr "Children"
+
+msgid "ui.setup_preset_pets"
+msgstr "Pets"
+
+msgid "ui.setup_preset_travel"
+msgstr "Travel"
+
+msgid "ui.setup_preset_salary"
+msgstr "Salary"
+
+msgid "ui.setup_preset_side_income"
+msgstr "Side income"
+
+msgid "ui.setup_preset_interest_cashback"
+msgstr "Interest and cashback"
+
+msgid "ui.setup_preset_gifts_received"
+msgstr "Gifts received"
+
+msgid "ui.setup_preset_other_income"
+msgstr "Other income"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_accounts"
+msgid_plural "ui.setup_count_accounts.plural"
+msgstr[0] "{count} account"
+msgstr[1] "{count} accounts"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_categories"
+msgid_plural "ui.setup_count_categories.plural"
+msgstr[0] "{count} category"
+msgstr[1] "{count} categories"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_transactions"
+msgid_plural "ui.setup_count_transactions.plural"
+msgstr[0] "{count} transaction"
+msgstr[1] "{count} transactions"

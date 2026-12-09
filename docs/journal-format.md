@@ -67,6 +67,14 @@ file. See [Category budgets](budgets.md) for intervals, precision and history.
 - Accounts/categories with history cannot be deleted; deactivate them instead.
   Children and other directive references can also prevent deletion.
 
+The [setup assistant](user-guide.md#set-up-with-the-assistant) writes only these
+standard constructs: `operating_currency` options, account and category `open`
+declarations with `name`, `Equity:Opening-Balances` and opening-balance
+transactions, all dated on the chosen start date. It writes only when the journal
+is missing or empty. Suggested items use fixed English codes (for example
+`Assets:Cash:UAH`, `Expenses:Groceries` and the existing `Expenses:Bank-Fees`) with
+localized display names.
+
 New codes are suggested from names and existing conventions, but remain editable
 before creation. Existing codes are not automatically renamed when display names change.
 Inline category creation retains the unsaved transaction form.

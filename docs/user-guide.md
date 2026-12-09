@@ -69,6 +69,37 @@ so Android keeps tap menus in landscape and on tablets. iOS selects mobile
 menus and macOS desktop controls; web follows the reported operating system.
 Those targets are not released or device-validated.
 
+## Set up with the assistant
+
+On a fresh install, TextMoney opens a short setup assistant instead of the
+empty app. It has four steps (records folder, accounts, categories, review) and,
+on Android, an optional step for notification import. **Back** returns to the
+previous step; **Skip** leaves out accounts or categories; **Skip setup** closes
+the assistant. Run it again at any time from **Settings → Storage → Run setup
+assistant**, or from **Set up with assistant** on Home while there are no accounts.
+
+- **Folder:** the folder's contents decide what happens. A folder without
+  `textmoney.beancount` (or with an empty one) gets new records. A folder with
+  records opens them as they are and skips the account and category steps; the
+  assistant never adds to or changes existing records. If a folder has backups
+  or settings but no journal, another device may still be syncing it: wait for
+  syncing to finish and choose **Check again**.
+- **Accounts:** the suggested accounts are Cash, Bank card and Credit card. The
+  main currency comes from the device region and can be changed; each account
+  can also have its own currency. Tap an account's pencil to rename it, mark it
+  as money you owe, or enter its current balance. Balances are optional.
+- **Categories:** a recommended set of spending and income categories in your
+  language. Untick what you do not need, add your own, or choose **Start empty**.
+  Rename, nest or deactivate them later under **Categories**.
+- **Review:** the start date (today by default) is used for the new accounts,
+  categories and balances. **Create** saves everything in one journal save.
+
+Codes for new accounts and categories are chosen automatically and follow the
+[code display setting](shared-settings.md#showing-codes). Your progress is kept
+on this device, so closing the app mid-way resumes where you left off. If the
+folder gains records in the meantime, for example from a sync, nothing is written
+and the assistant shows the records it found.
+
 ## Add accounts, categories and opening balances
 
 1. Choose a dedicated local folder for your records.

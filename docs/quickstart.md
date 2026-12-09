@@ -10,9 +10,10 @@ No TextMoney sign-up or internet connection is needed to record your finances.
    phones. If you are unsure which file to choose, see
    [Android installation notes](platform-notes.md#android).
 2. Open the downloaded APK and follow Android's prompts to install TextMoney.
-3. Open TextMoney and choose a folder for your records. Use a local folder that
-   stays available on your phone; a cloud-only folder is not suitable. Allow
-   access when Android asks.
+3. Open TextMoney. The setup assistant starts and asks where to keep your
+   records. Use a local folder that stays available on your phone; a cloud-only
+   folder or the Download folder itself is not suitable. Allow access when
+   Android asks.
 
 ## On a desktop computer (Windows or Linux)
 
@@ -23,22 +24,31 @@ No TextMoney sign-up or internet connection is needed to record your finances.
    - **Linux:** Download `TextMoney-...-x86_64.AppImage`, make it executable,
      then open it. See [Linux AppImage instructions](platform-notes.md#linux-appimage)
      if you need help making it executable.
-2. When TextMoney opens, choose a folder for your records. Keep it somewhere
-   you can find again, outside the app's installation folder.
+2. When TextMoney opens, the setup assistant asks where to keep your records.
+   Choose a folder you can find again, outside the app's installation folder.
 
 ## Create your first records
 
-1. Open **Accounts** (on a phone, tap **More** first), then choose **Create
-   account**. For example, create **Cash** or **Bank** and choose its currency.
-   An account code is required, but TextMoney suggests one for you; you can
-   leave it as is.
-   If you want TextMoney to show the money you already have, enter its current
-   balance as the optional opening balance.
-2. Open **Transactions** and choose **Add transaction**. Enter what you spent
-   and how much, then choose the account and an expense category. Choose an
-   existing category or create one if needed, then save.
-3. Your balance and transaction appear in the app. You can add income,
-   transfers, budgets and other details later.
+The setup assistant takes you from an empty folder to your first transaction.
+Every step can be skipped, and everything can be changed later.
+
+1. **Records folder:** choose **Start new records** for an empty folder, or
+   **I already have records** to open a folder with `textmoney.beancount`.
+   Existing records open as they are; the assistant never changes them.
+2. **Accounts:** tick the accounts you use, such as **Cash** and **Bank card**.
+   The main currency comes from your device's region; change it if needed.
+   Tap the pencil to rename an account, choose its currency or enter its
+   current balance.
+3. **Categories:** keep the recommended spending and income categories,
+   untick the ones you do not need, or choose **Start empty**.
+4. **Review:** check the summary and the start date, then choose **Create**.
+   Nothing is saved before this.
+5. Choose **Add your first transaction**, enter what you spent and how much,
+   then save.
+
+You can run the assistant again from **Settings → Storage → Run setup
+assistant**. You can also create accounts and categories yourself under
+**Accounts** and **Categories** (on a phone, under **More**).
 
 ## Optional: use your records on another device
 

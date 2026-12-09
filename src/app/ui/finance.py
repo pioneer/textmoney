@@ -64,6 +64,17 @@ from app.domain.reporting import (
     period_report,
     shift_month,
 )
+from app.domain.setup import (
+    FolderFinding,
+    SetupState,
+    SetupStateInvalid,
+    SetupStatus,
+    classify_folder,
+    decode_state,
+    encode_state,
+    region_currency,
+    should_start,
+)
 from app.domain.storage import ConflictError
 from app.icons import DISPLAY_SIZE, IconAsset, IconError, IconStore
 from app.infrastructure.ai import AIError, AIService, AISettings, Capability
@@ -165,6 +176,7 @@ from app.ui.operation_summary import (
     transaction_title,
 )
 from app.ui.operations import OperationsLocation, OperationsView
+from app.ui.setup_wizard import SetupWizard
 from app.ui.shared_summary import summary_content, summary_panel
 from app.ui.theme import (
     DARK_NAVIGATION_SURFACE,
@@ -197,6 +209,7 @@ BACKUP_CLEANUP_KEY = "textmoney.backup-cleanup.v1"
 HOME_BUDGETS_KEY = "textmoney.home-budgets.v1"
 JOURNAL_VIEWER_KEY = "textmoney.journal-viewer.v1"
 NOTIFICATION_IMPORT_KEY = "textmoney.notification-import.v1"
+SETUP_KEY = "textmoney.setup.v1"
 DEFAULT_FEE_KEY = "textmoney.default-fee-category.v1"
 DEFAULT_ACCOUNT_KEY = "textmoney.default-account.v1"
 FEE_CATEGORIES_KEY = "textmoney.fee-categories.v1"
@@ -442,6 +455,8 @@ class FinanceView(ft.Row):
         self.error_message: str | None = None
         self.diagnostics_visible = False
         self.startup_complete = False
+        self.setup: SetupWizard | None = None
+        self.device_regions: tuple[str, ...] = ()
         self.startup_spinner = ft.Container(
             expand=True,
             alignment=ft.Alignment.CENTER,
@@ -752,6 +767,10 @@ class FinanceView(ft.Row):
         )
         self.select_button = ft.Button(on_click=self._select)
         self.welcome_select_button = ft.Button(on_click=self._select)
+        self.welcome_setup_button = ft.TextButton(
+            icon=ft.Icons.CHECKLIST, on_click=self._setup_requested
+        )
+        self.setup_button = ft.TextButton(icon=ft.Icons.CHECKLIST, on_click=self._setup_requested)
         self.reload_button = ft.Button(on_click=self._reload)
         self.diagnostics_toggle = ft.TextButton(on_click=self._diagnostics)
         self.diagnostics = ft.Column(visible=False, spacing=12)
@@ -1146,6 +1165,8 @@ class FinanceView(ft.Row):
             "change_folder" if self.journal is not None else "select_folder"
         )
         self.welcome_select_button.content = self.tr("select_folder")
+        self.welcome_setup_button.content = self.tr("setup_home_link")
+        self.setup_button.content = self.tr("setup_run")
         self.reload_button.content = self.tr("reload")
         self.language_choice.label = self.tr("language")
         self.language_choice.options = [
@@ -1480,6 +1501,7 @@ class FinanceView(ft.Row):
             ft.Text(self.tr("welcome_body"), selectable=True),
             ft.Text(self.tr("welcome_step")),
             self.welcome_select_button,
+            self.welcome_setup_button,
             ft.TextButton(
                 self.tr("create_account"),
                 icon=ft.Icons.PERSON_ADD,
@@ -1571,6 +1593,8 @@ class FinanceView(ft.Row):
                         self.folder_label,
                         self.access,
                         action_toolbar(self.select_button, self.reload_button),
+                        ft.Text(self.tr("setup_settings_help"), size=12),
+                        action_toolbar(self.setup_button),
                         ft.TextButton(
                             self.tr("recovery_review"),
                             on_click=self._review_recovery,
@@ -1733,8 +1757,12 @@ class FinanceView(ft.Row):
         self.budgets.update_category_menu_layout()
         _bottom, overflow = mobile_destination_groups()
         secondary = self._navigation_screen() in overflow
-        if not self.startup_complete:
-            self.controls = [self.startup_spinner]
+        if not self.startup_complete or self.setup is not None:
+            if self.setup is not None and self.startup_complete:
+                self.setup.apply_layout(width, self.screen_class == ScreenClass.COMPACT)
+                self.controls = [self.setup]
+            else:
+                self.controls = [self.startup_spinner]
             if self.page:
                 self.page.bottom_appbar = None
                 self.page.floating_action_button = None
@@ -3721,6 +3749,7 @@ class FinanceView(ft.Row):
         )
 
     async def _lifecycle(self) -> None:
+        has_folder = True
         try:
             if self.page.platform in {
                 ft.PagePlatform.LINUX,
@@ -3739,6 +3768,9 @@ class FinanceView(ft.Row):
                 raise LedgerError("error_system_language")
             self.system_language_name = system_language(
                 [locale.language_tag for locale in device.locales]
+            )
+            self.device_regions = tuple(
+                locale.country_code for locale in device.locales if locale.country_code
             )
             saved_language = await self.preferences.get(LANGUAGE_KEY)
             if isinstance(saved_language, str) and saved_language in LANGUAGES:
@@ -3794,6 +3826,7 @@ class FinanceView(ft.Row):
                 self.legacy_fee_preferences = FeePreferences()
             await self._sync_system_zone()
             saved_folder = await self.preferences.get(FOLDER_KEY)
+            has_folder = isinstance(saved_folder, str)
             if isinstance(saved_folder, str):
                 async with self.lock:
                     await self._attach(saved_folder)
@@ -3807,6 +3840,7 @@ class FinanceView(ft.Row):
             except Exception:
                 logger.exception("Could not read the notification import preference")
                 self.notification_preference_failed = True
+        await self._resume_setup(has_folder)
         self._refresh()
         self.startup_complete = True
         self._apply_layout(self.page.width or self.page.window.width)
@@ -3921,6 +3955,10 @@ class FinanceView(ft.Row):
 
     async def _language_changed(self, event: ft.Event[ft.Dropdown]) -> None:
         language = event.control.value
+        if isinstance(language, str):
+            await self._apply_language(language)
+
+    async def _apply_language(self, language: str) -> None:
         if language not in ("system", *LANGUAGES):
             return
         self.manual_language = language != "system"
@@ -3929,6 +3967,8 @@ class FinanceView(ft.Row):
         if configuration is not None:
             configuration.current_locale = ft.Locale(language_code=self.language)
         self._refresh()
+        if self.setup is not None:
+            self.setup.relabel()
         self.page.update()
         if self.preferences is None:
             self._set_message("error_language_save")
@@ -4049,6 +4089,8 @@ class FinanceView(ft.Row):
         if configuration is not None:
             configuration.current_locale = ft.Locale(language_code=self.language)
         self._refresh()
+        if self.setup is not None:
+            self.setup.relabel()
         self.page.update()
 
     def _resized(self, event: ft.PageResizeEvent) -> None:
@@ -4059,7 +4101,9 @@ class FinanceView(ft.Row):
     async def _notification_opt_in_changed(self, event: ft.Event[ft.Switch]) -> None:
         if not self.notification_supported or self.notification_toggle_tile.disabled:
             return
-        enabled = event.control.value
+        await self._set_notification_import(bool(event.control.value))
+
+    async def _set_notification_import(self, enabled: bool) -> None:
         self.notification_toggle_tile.disabled = True
         self.page.update()
         try:
@@ -4826,33 +4870,42 @@ class FinanceView(ft.Row):
     async def _select(self, event: ft.Event[ft.Button]) -> None:
         await self._choose_folder()
 
+    async def _pick_folder(self) -> str | None:
+        if self.preferences is None:
+            raise StorageError("Folder service is starting. Try again shortly.")
+        selected = (
+            unwrap(await self.bridge.call("select"))
+            if self.bridge is not None
+            else await ft.FilePicker().get_directory_path()
+        )
+        if selected is not None and not isinstance(selected, str):
+            raise StorageError("Invalid folder picker response.")
+        return selected
+
+    async def _open_folder(self, selected: str) -> None:
+        if self.preferences is None:
+            raise StorageError("Folder service is starting. Try again shortly.")
+        self.journal_viewer.clear()
+        self.journal_snapshots.select(None)
+        self.journal = None
+        try:
+            await self._attach(selected)
+        except RecoveryRequired:
+            if not await self.preferences.set(FOLDER_KEY, selected):
+                raise StorageError(
+                    "Recovery is required, but the selected folder could not be remembered."
+                ) from None
+            raise
+        if not await self.preferences.set(FOLDER_KEY, selected):
+            raise StorageError("Folder loaded, but could not remember it for restart.")
+
     async def _choose_folder(self) -> None:
         async def select() -> None:
-            if self.preferences is None:
-                raise StorageError("Folder service is starting. Try again shortly.")
-            selected = (
-                unwrap(await self.bridge.call("select"))
-                if self.bridge is not None
-                else await ft.FilePicker().get_directory_path()
-            )
+            selected = await self._pick_folder()
             if selected is None:
                 self._set_message("cancelled")
                 return
-            if not isinstance(selected, str):
-                raise StorageError("Invalid folder picker response.")
-            self.journal_viewer.clear()
-            self.journal_snapshots.select(None)
-            self.journal = None
-            try:
-                await self._attach(selected)
-            except RecoveryRequired:
-                if not await self.preferences.set(FOLDER_KEY, selected):
-                    raise StorageError(
-                        "Recovery is required, but the selected folder could not be remembered."
-                    ) from None
-                raise
-            if not await self.preferences.set(FOLDER_KEY, selected):
-                raise StorageError("Folder loaded, but could not remember it for restart.")
+            await self._open_folder(selected)
 
         await self._action(select)
 
@@ -9229,9 +9282,13 @@ class FinanceView(ft.Row):
         self._forward()
 
     def _navigation_key(self, event: ft.KeyboardEvent) -> None:
-        if not self.desktop_navigation or any(
-            not isinstance(dialog, ft.SnackBar) and getattr(dialog, "open", False)
-            for dialog in self.page._dialogs.controls
+        if (
+            not self.desktop_navigation
+            or self.setup is not None
+            or any(
+                not isinstance(dialog, ft.SnackBar) and getattr(dialog, "open", False)
+                for dialog in self.page._dialogs.controls
+            )
         ):
             return
         if event.shift or event.ctrl:
@@ -9278,6 +9335,11 @@ class FinanceView(ft.Row):
             await event.control.confirm_pop(False)
         elif self.page.pop_dialog() is not None:
             await event.control.confirm_pop(False)
+        elif self.setup is not None:
+            handled = self.setup.back()
+            await event.control.confirm_pop(not handled)
+            if handled:
+                self.page.update()
         else:
             await event.control.confirm_pop(not self._back())
 
@@ -9292,6 +9354,170 @@ class FinanceView(ft.Row):
 
     def _go_accounts(self, event: ft.Event[ft.TextButton]) -> None:
         self._navigate("accounts")
+
+    # First-run setup assistant -------------------------------------------------
+
+    async def _resume_setup(self, has_folder: bool) -> None:
+        if self.preferences is None:
+            return
+        try:
+            state = decode_state(await self.preferences.get(SETUP_KEY))
+        except SetupStateInvalid:
+            logger.warning("Stored setup progress is unreadable; treating it as absent")
+            state = None
+        except Exception:
+            logger.exception("Could not read setup progress")
+            return
+        if should_start(state, has_folder=has_folder):
+            await self._show_setup(state or SetupState(SetupStatus.IN_PROGRESS))
+
+    async def _show_setup(self, state: SetupState) -> None:
+        wizard = SetupWizard(
+            self, state, currency=region_currency(self.device_regions, date.today())
+        )
+        await wizard.start()
+        self.setup = wizard
+        if not await self.setup_save(wizard.state):
+            wizard.save_failed = True
+            wizard.render()
+
+    async def _setup_requested(self, event: ft.Event[ft.TextButton]) -> None:
+        if self.setup is not None or self.lock.locked():
+            return
+        await self._show_setup(SetupState(SetupStatus.IN_PROGRESS, manual=True))
+        self._apply_layout(self.page.width or self.page.window.width)
+        self.page.update()
+
+    def setup_language_choice(self) -> str:
+        return self.language if self.manual_language else "system"
+
+    async def setup_set_language(self, value: str) -> None:
+        await self._apply_language(value)
+
+    def setup_android(self) -> bool:
+        return self.page.platform == ft.PagePlatform.ANDROID and not self.page.web
+
+    def setup_compact(self) -> bool:
+        return self.screen_class == ScreenClass.COMPACT
+
+    def setup_today(self) -> date:
+        try:
+            return self._today()
+        except LedgerError:
+            # The device timezone is not known yet; the system date is the best estimate.
+            return date.today()
+
+    def setup_timestamp(self) -> str:
+        return datetime.now().astimezone().isoformat()
+
+    def setup_zones(self) -> tuple[str, str | None]:
+        try:
+            return self._effective_zone(), self._picker_zone()
+        except LedgerError:
+            return "system", None
+
+    def setup_folder_name(self) -> str:
+        journal = self.journal
+        if journal is not None and isinstance(journal.storage.folder, DesktopFolder):
+            root = journal.storage.folder.root
+            return root.name or root.as_posix()
+        return self.journal_label or self.tr("setup_folder_unnamed")
+
+    async def setup_pick_folder(self) -> str | None:
+        try:
+            return await self._pick_folder()
+        except Exception as exc:
+            self._error(exc, notify=True)
+            return None
+
+    async def setup_open_folder(self, location: str) -> str | None:
+        """Open the chosen folder as Change folder does; return a problem to show, if any."""
+        async with self.lock:
+            try:
+                await self._open_folder(location)
+            except Exception as exc:
+                self._set_error(exc)
+                return self.message.value or self.tr("setup_folder_problem")
+            finally:
+                self._refresh()
+        return None
+
+    async def setup_folder_state(self) -> tuple[FolderFinding, str]:
+        journal = self.journal
+        if journal is None or not journal.ready:
+            return FolderFinding.PROBLEM, self.message.value or ""
+        traces = not journal.source and await self._setup_traces(journal)
+        return classify_folder(journal.source, traces=traces), ""
+
+    async def _setup_traces(self, journal: Journal) -> bool:
+        """Other TextMoney files without a journal suggest an unfinished sync."""
+        if (
+            self.possible_conflict_copies
+            or (self.shared_defaults is not None and self.shared_defaults.heads)
+            or (self.icons is not None and self.icons.heads)
+        ):
+            return True
+        try:
+            return bool(await journal.storage.folder.list_backups())
+        except (StorageError, OSError, TimeoutError) as exc:
+            logger.warning("Backup listing for setup failed (%s)", type(exc).__name__)
+            return False
+
+    async def setup_reload(self) -> None:
+        async with self.lock:
+            journal = self.journal
+            if journal is None:
+                return
+            try:
+                await journal.load()
+                await self._scan_conflict_copies()
+            except Exception as exc:
+                self._set_error(exc)
+            self._refresh()
+
+    async def setup_create(self, candidate: str, expected_source: str) -> None:
+        async with self.lock:
+            journal = self._require_journal()
+            try:
+                backup = await journal.create_setup(candidate, expected_source)
+            except Exception as exc:
+                self._set_error(exc)
+                raise
+            finally:
+                self._refresh()
+            self._saved(backup)
+
+    async def setup_save(self, state: SetupState) -> bool:
+        if self.preferences is None:
+            return False
+        try:
+            return bool(await self.preferences.set(SETUP_KEY, encode_state(state)))
+        except Exception:
+            logger.exception("Could not save setup progress")
+            return False
+
+    async def setup_set_notification_import(self, enabled: bool) -> None:
+        if self.notification_supported:
+            await self._set_notification_import(enabled)
+
+    def setup_close(self, destination: str) -> None:
+        self.setup = None
+        self._refresh()
+        journal = self.journal
+        if destination == "notifications" and self.notification_available:
+            self._notification_open_settings()
+        else:
+            self._navigate(destination if destination in RAIL_DESTINATIONS else "home")
+        self._apply_layout(self.page.width or self.page.window.width)
+        self.page.update()
+        if destination == "transaction" and journal is not None and journal.ready:
+            try:
+                self._transaction_dialog(journal)
+            except Exception as exc:
+                self._error(exc, notify=True)
+
+    def setup_redraw(self) -> None:
+        self.page.update()
 
     def _picker_zone(self) -> str | None:
         if self.bridge is not None and self.system_zone == "system":

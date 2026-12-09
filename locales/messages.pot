@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.32-alpha1\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-09 22:21+0200\n"
-"PO-Revision-Date: 2026-12-09 22:21+0200\n"
+"POT-Creation-Date: 2026-12-10 00:22+0200\n"
+"PO-Revision-Date: 2026-12-10 00:22+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -4426,4 +4426,427 @@ msgstr ""
 #. this identifier.
 msgid "ui.notification_undo_refused_combine"
 msgstr ""
+
+msgid "ui.setup_title_folder"
+msgstr ""
+
+msgid "ui.setup_title_accounts"
+msgstr ""
+
+msgid "ui.setup_title_categories"
+msgstr ""
+
+msgid "ui.setup_title_review"
+msgstr ""
+
+msgid "ui.setup_title_extras"
+msgstr ""
+
+msgid "ui.setup_title_done"
+msgstr ""
+
+msgid "ui.setup_step"
+msgstr ""
+
+msgid "ui.setup_folder_intro"
+msgstr ""
+
+msgid "ui.setup_new_records"
+msgstr ""
+
+msgid "ui.setup_new_records_help"
+msgstr ""
+
+msgid "ui.setup_existing_records"
+msgstr ""
+
+msgid "ui.setup_existing_records_help"
+msgstr ""
+
+msgid "ui.setup_folder_rule_android"
+msgstr ""
+
+msgid "ui.setup_folder_rule"
+msgstr ""
+
+msgid "ui.setup_folder_new"
+msgstr ""
+
+msgid "ui.setup_folder_unexpected"
+msgstr ""
+
+msgid "ui.setup_folder_records"
+msgstr ""
+
+msgid "ui.setup_folder_records_body"
+msgstr ""
+
+msgid "ui.setup_folder_traces"
+msgstr ""
+
+msgid "ui.setup_folder_problem"
+msgstr ""
+
+msgid "ui.setup_folder_unnamed"
+msgstr ""
+
+msgid "ui.setup_folder_changed"
+msgstr ""
+
+msgid "ui.setup_draft_discarded"
+msgstr ""
+
+msgid "ui.setup_change_folder"
+msgstr ""
+
+msgid "ui.setup_check_again"
+msgstr ""
+
+msgid "ui.setup_create_here"
+msgstr ""
+
+msgid "ui.setup_start_here"
+msgstr ""
+
+msgid "ui.setup_open_records"
+msgstr ""
+
+msgid "ui.setup_open_app"
+msgstr ""
+
+msgid "ui.setup_next"
+msgstr ""
+
+msgid "ui.setup_to_review"
+msgstr ""
+
+msgid "ui.setup_back"
+msgstr ""
+
+msgid "ui.setup_skip"
+msgstr ""
+
+msgid "ui.setup_skip_all"
+msgstr ""
+
+msgid "ui.setup_leave_title"
+msgstr ""
+
+msgid "ui.setup_leave_body"
+msgstr ""
+
+msgid "ui.setup_leave"
+msgstr ""
+
+msgid "ui.setup_stay"
+msgstr ""
+
+msgid "ui.setup_accounts_intro"
+msgstr ""
+
+msgid "ui.setup_main_currency"
+msgstr ""
+
+msgid "ui.setup_account_no_balance"
+msgstr ""
+
+msgid "ui.setup_account_owe"
+msgstr ""
+
+msgid "ui.setup_account_owes"
+msgstr ""
+
+msgid "ui.setup_add_account"
+msgstr ""
+
+msgid "ui.setup_edit"
+msgstr ""
+
+msgid "ui.setup_edit_named"
+msgstr ""
+
+msgid "ui.setup_account_new"
+msgstr ""
+
+msgid "ui.setup_name"
+msgstr ""
+
+msgid "ui.setup_account_have"
+msgstr ""
+
+msgid "ui.setup_account_owe_choice"
+msgstr ""
+
+msgid "ui.setup_account_balance"
+msgstr ""
+
+msgid "ui.setup_account_owed_balance"
+msgstr ""
+
+msgid "ui.setup_done"
+msgstr ""
+
+msgid "ui.setup_issue_name"
+msgstr ""
+
+msgid "ui.setup_issue_currency"
+msgstr ""
+
+msgid "ui.setup_issue_balance"
+msgstr ""
+
+msgid "ui.setup_issue_duplicate_account"
+msgstr ""
+
+msgid "ui.setup_issue_duplicate_category"
+msgstr ""
+
+msgid "ui.setup_invalid"
+msgstr ""
+
+msgid "ui.setup_categories_recommended"
+msgstr ""
+
+msgid "ui.setup_categories_empty"
+msgstr ""
+
+msgid "ui.setup_categories_intro"
+msgstr ""
+
+msgid "ui.setup_categories_empty_intro"
+msgstr ""
+
+msgid "ui.setup_spending_group"
+msgstr ""
+
+msgid "ui.setup_income_group"
+msgstr ""
+
+msgid "ui.setup_tick_all"
+msgstr ""
+
+msgid "ui.setup_untick_all"
+msgstr ""
+
+msgid "ui.setup_add_spending"
+msgstr ""
+
+msgid "ui.setup_add_income"
+msgstr ""
+
+msgid "ui.setup_category_new_spending"
+msgstr ""
+
+msgid "ui.setup_category_new_income"
+msgstr ""
+
+msgid "ui.setup_review_target"
+msgstr ""
+
+msgid "ui.setup_review_accounts"
+msgstr ""
+
+msgid "ui.setup_review_categories"
+msgstr ""
+
+msgid "ui.setup_review_categories_summary"
+msgstr ""
+
+msgid "ui.setup_review_none"
+msgstr ""
+
+msgid "ui.setup_show"
+msgstr ""
+
+msgid "ui.setup_hide"
+msgstr ""
+
+msgid "ui.setup_start_date"
+msgstr ""
+
+msgid "ui.setup_start_help"
+msgstr ""
+
+msgid "ui.setup_start_date_invalid"
+msgstr ""
+
+msgid "ui.setup_review_notice"
+msgstr ""
+
+msgid "ui.setup_create"
+msgstr ""
+
+msgid "ui.setup_continue_empty"
+msgstr ""
+
+msgid "ui.setup_creating"
+msgstr ""
+
+msgid "ui.setup_create_failed"
+msgstr ""
+
+msgid "ui.setup_check_continue"
+msgstr ""
+
+msgid "ui.setup_check_failed"
+msgstr ""
+
+msgid "ui.setup_journal_not_empty"
+msgstr ""
+
+msgid "ui.setup_notifications_title"
+msgstr ""
+
+msgid "ui.setup_notifications_experimental"
+msgstr ""
+
+msgid "ui.setup_notifications_body"
+msgstr ""
+
+msgid "ui.setup_ai_title"
+msgstr ""
+
+msgid "ui.setup_ai_body"
+msgstr ""
+
+msgid "ui.setup_done_created"
+msgstr ""
+
+msgid "ui.setup_done_records"
+msgstr ""
+
+msgid "ui.setup_done_nothing"
+msgstr ""
+
+msgid "ui.setup_add_first"
+msgstr ""
+
+msgid "ui.setup_go_home"
+msgstr ""
+
+msgid "ui.setup_go_accounts"
+msgstr ""
+
+msgid "ui.setup_notifications_setup"
+msgstr ""
+
+msgid "ui.setup_done_hint_compact"
+msgstr ""
+
+msgid "ui.setup_done_hint_wide"
+msgstr ""
+
+msgid "ui.setup_save_failed"
+msgstr ""
+
+msgid "ui.setup_run"
+msgstr ""
+
+msgid "ui.setup_settings_help"
+msgstr ""
+
+msgid "ui.setup_home_link"
+msgstr ""
+
+msgid "ui.setup_preset_cash"
+msgstr ""
+
+msgid "ui.setup_preset_card"
+msgstr ""
+
+msgid "ui.setup_preset_credit_card"
+msgstr ""
+
+msgid "ui.setup_preset_groceries"
+msgstr ""
+
+msgid "ui.setup_preset_eating_out"
+msgstr ""
+
+msgid "ui.setup_preset_transport"
+msgstr ""
+
+msgid "ui.setup_preset_housing"
+msgstr ""
+
+msgid "ui.setup_preset_utilities"
+msgstr ""
+
+msgid "ui.setup_preset_phone_internet"
+msgstr ""
+
+msgid "ui.setup_preset_health"
+msgstr ""
+
+msgid "ui.setup_preset_clothing"
+msgstr ""
+
+msgid "ui.setup_preset_household"
+msgstr ""
+
+msgid "ui.setup_preset_personal_care"
+msgstr ""
+
+msgid "ui.setup_preset_entertainment"
+msgstr ""
+
+msgid "ui.setup_preset_subscriptions"
+msgstr ""
+
+msgid "ui.setup_preset_education"
+msgstr ""
+
+msgid "ui.setup_preset_gifts_given"
+msgstr ""
+
+msgid "ui.setup_preset_bank_fees"
+msgstr ""
+
+msgid "ui.setup_preset_other_spending"
+msgstr ""
+
+msgid "ui.setup_preset_car"
+msgstr ""
+
+msgid "ui.setup_preset_children"
+msgstr ""
+
+msgid "ui.setup_preset_pets"
+msgstr ""
+
+msgid "ui.setup_preset_travel"
+msgstr ""
+
+msgid "ui.setup_preset_salary"
+msgstr ""
+
+msgid "ui.setup_preset_side_income"
+msgstr ""
+
+msgid "ui.setup_preset_interest_cashback"
+msgstr ""
+
+msgid "ui.setup_preset_gifts_received"
+msgstr ""
+
+msgid "ui.setup_preset_other_income"
+msgstr ""
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_accounts"
+msgid_plural "ui.setup_count_accounts.plural"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_categories"
+msgid_plural "ui.setup_count_categories.plural"
+msgstr[0] ""
+msgstr[1] ""
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_transactions"
+msgid_plural "ui.setup_count_transactions.plural"
+msgstr[0] ""
+msgstr[1] ""
 

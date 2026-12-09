@@ -4443,3 +4443,429 @@ msgstr "Часть общей истории отсутствует или не 
 #. Stable TextMoney key: ui.notification_undo_refused_combine; do not translate this identifier.
 msgid "ui.notification_undo_refused_combine"
 msgstr "Это решение принято в другом вашем приложении. Сначала объедините правила, чтобы оба приложения оставались согласованными."
+
+msgid "ui.setup_title_folder"
+msgstr "Добро пожаловать в TextMoney"
+
+msgid "ui.setup_title_accounts"
+msgstr "Счета"
+
+msgid "ui.setup_title_categories"
+msgstr "Категории"
+
+msgid "ui.setup_title_review"
+msgstr "Проверка"
+
+msgid "ui.setup_title_extras"
+msgstr "Дополнительные возможности"
+
+msgid "ui.setup_title_done"
+msgstr "Всё готово"
+
+msgid "ui.setup_step"
+msgstr "Шаг {number} из {total}"
+
+msgid "ui.setup_folder_intro"
+msgstr "Ваши записи — это один текстовый файл в папке, которую вы выберете. Ничего никуда не отправляется."
+
+msgid "ui.setup_new_records"
+msgstr "Начать новые записи"
+
+msgid "ui.setup_new_records_help"
+msgstr "Выберите или создайте пустую папку, например Documents/TextMoney."
+
+msgid "ui.setup_existing_records"
+msgstr "У меня уже есть записи"
+
+msgid "ui.setup_existing_records_help"
+msgstr "Откройте папку, в которой лежит textmoney.beancount."
+
+msgid "ui.setup_folder_rule_android"
+msgstr "Выберите папку, которая хранится на этом телефоне. Облачные папки без локальной копии и сама папка Download не подойдут. Синхронизация — по желанию."
+
+msgid "ui.setup_folder_rule"
+msgstr "Выберите папку на этом компьютере, которую легко найти, вне папки установки программы. Синхронизация — по желанию."
+
+msgid "ui.setup_folder_new"
+msgstr "Папка «{folder}» готова. Новый журнал будет создан в конце."
+
+msgid "ui.setup_folder_unexpected"
+msgstr "В папке «{folder}» ещё нет записей. Здесь можно начать новые."
+
+msgid "ui.setup_folder_records"
+msgstr "В папке «{folder}» найдены записи"
+
+msgid "ui.setup_folder_records_body"
+msgstr "Они откроются как есть. Ничего не изменится."
+
+msgid "ui.setup_folder_traces"
+msgstr "В этой папке есть файлы TextMoney, например резервные копии или настройки, но нет журнала. Если вы её синхронизируете, дождитесь окончания синхронизации и проверьте ещё раз."
+
+msgid "ui.setup_folder_problem"
+msgstr "TextMoney не может открыть записи в этой папке. Ничего не изменено."
+
+msgid "ui.setup_folder_unnamed"
+msgstr "выбранная папка"
+
+msgid "ui.setup_folder_changed"
+msgstr "В папке теперь есть записи, поэтому настройка её не изменила. Ваш выбор не применён."
+
+msgid "ui.setup_draft_discarded"
+msgstr "В папке теперь есть записи, поэтому незавершённая настройка не применена."
+
+msgid "ui.setup_change_folder"
+msgstr "Сменить папку"
+
+msgid "ui.setup_check_again"
+msgstr "Проверить ещё раз"
+
+msgid "ui.setup_create_here"
+msgstr "Всё равно создать здесь новые записи"
+
+msgid "ui.setup_start_here"
+msgstr "Начать здесь новые записи"
+
+msgid "ui.setup_open_records"
+msgstr "Открыть эти записи"
+
+msgid "ui.setup_open_app"
+msgstr "Открыть программу, чтобы исправить"
+
+msgid "ui.setup_next"
+msgstr "Далее"
+
+msgid "ui.setup_to_review"
+msgstr "К проверке"
+
+msgid "ui.setup_back"
+msgstr "Назад"
+
+msgid "ui.setup_skip"
+msgstr "Пропустить"
+
+msgid "ui.setup_skip_all"
+msgstr "Пропустить настройку"
+
+msgid "ui.setup_leave_title"
+msgstr "Выйти из настройки?"
+
+msgid "ui.setup_leave_body"
+msgstr "Ничего ещё не сохранено. Помощника настройки можно снова запустить в Настройках."
+
+msgid "ui.setup_leave"
+msgstr "Выйти"
+
+msgid "ui.setup_stay"
+msgstr "Остаться"
+
+msgid "ui.setup_accounts_intro"
+msgstr "Где вы держите деньги? Отметьте то, чем пользуетесь. Остатки — по желанию."
+
+msgid "ui.setup_main_currency"
+msgstr "Основная валюта"
+
+msgid "ui.setup_account_no_balance"
+msgstr "без остатка"
+
+msgid "ui.setup_account_owe"
+msgstr "ваш долг"
+
+msgid "ui.setup_account_owes"
+msgstr "долг {amount}"
+
+msgid "ui.setup_add_account"
+msgstr "Добавить ещё счёт"
+
+msgid "ui.setup_edit"
+msgstr "Изменить"
+
+msgid "ui.setup_edit_named"
+msgstr "Изменить: {name}"
+
+msgid "ui.setup_account_new"
+msgstr "Новый счёт"
+
+msgid "ui.setup_name"
+msgstr "Название"
+
+msgid "ui.setup_account_have"
+msgstr "Мои деньги"
+
+msgid "ui.setup_account_owe_choice"
+msgstr "Мой долг"
+
+msgid "ui.setup_account_balance"
+msgstr "Текущий остаток (необязательно)"
+
+msgid "ui.setup_account_owed_balance"
+msgstr "Сумма долга (необязательно)"
+
+msgid "ui.setup_done"
+msgstr "Готово"
+
+msgid "ui.setup_issue_name"
+msgstr "Введите название."
+
+msgid "ui.setup_issue_currency"
+msgstr "Введите трёхбуквенный код валюты, например UAH."
+
+msgid "ui.setup_issue_balance"
+msgstr "Введите сумму, например 1250.50."
+
+msgid "ui.setup_issue_duplicate_account"
+msgstr "У другого счёта такое же название и валюта."
+
+msgid "ui.setup_issue_duplicate_category"
+msgstr "У другой категории такое же название."
+
+msgid "ui.setup_invalid"
+msgstr "Некоторые записи требуют внимания. Исправьте их и попробуйте ещё раз."
+
+msgid "ui.setup_categories_recommended"
+msgstr "Рекомендуемые"
+
+msgid "ui.setup_categories_empty"
+msgstr "Без категорий"
+
+msgid "ui.setup_categories_intro"
+msgstr "Снимите отметки с ненужного. Переименовать, вложить и добавить новые можно позже."
+
+msgid "ui.setup_categories_empty_intro"
+msgstr "Предложенные категории не будут созданы. Добавьте свои ниже или позже в Категориях."
+
+msgid "ui.setup_spending_group"
+msgstr "Расходы · {chosen} из {total}"
+
+msgid "ui.setup_income_group"
+msgstr "Доходы · {chosen} из {total}"
+
+msgid "ui.setup_tick_all"
+msgstr "Отметить все"
+
+msgid "ui.setup_untick_all"
+msgstr "Снять все"
+
+msgid "ui.setup_add_spending"
+msgstr "Добавить категорию расходов"
+
+msgid "ui.setup_add_income"
+msgstr "Добавить категорию доходов"
+
+msgid "ui.setup_category_new_spending"
+msgstr "Новая категория расходов"
+
+msgid "ui.setup_category_new_income"
+msgstr "Новая категория доходов"
+
+msgid "ui.setup_review_target"
+msgstr "Записи будут созданы в папке «{folder}»."
+
+msgid "ui.setup_review_accounts"
+msgstr "Счета ({count})"
+
+msgid "ui.setup_review_categories"
+msgstr "Категории ({count})"
+
+msgid "ui.setup_review_categories_summary"
+msgstr "Расходы: {spending}, доходы: {income}"
+
+msgid "ui.setup_review_none"
+msgstr "Нет"
+
+msgid "ui.setup_show"
+msgstr "Показать"
+
+msgid "ui.setup_hide"
+msgstr "Скрыть"
+
+msgid "ui.setup_start_date"
+msgstr "Дата начала"
+
+msgid "ui.setup_start_help"
+msgstr "Счета, категории и остатки действуют с этой даты."
+
+msgid "ui.setup_start_date_invalid"
+msgstr "Выберите дату начала между 1 января 1970 года и сегодняшним днём."
+
+msgid "ui.setup_review_notice"
+msgstr "Ничего не сохранится, пока вы не нажмёте «Создать». Всё можно изменить позже."
+
+msgid "ui.setup_create"
+msgstr "Создать"
+
+msgid "ui.setup_continue_empty"
+msgstr "Продолжить без создания"
+
+msgid "ui.setup_creating"
+msgstr "Создаём записи…"
+
+msgid "ui.setup_create_failed"
+msgstr "Записи могли не сохраниться: {reason}"
+
+msgid "ui.setup_check_continue"
+msgstr "Проверить и продолжить"
+
+msgid "ui.setup_check_failed"
+msgstr "Не удалось прочитать папку. Проверьте доступ к ней и попробуйте ещё раз."
+
+msgid "ui.setup_journal_not_empty"
+msgstr "В этой папке уже есть записи. Помощник настройки не изменяет существующие записи."
+
+msgid "ui.setup_notifications_title"
+msgstr "Импорт из уведомлений"
+
+msgid "ui.setup_notifications_experimental"
+msgstr "Экспериментально. По умолчанию выключено."
+
+msgid "ui.setup_notifications_body"
+msgstr "Предлагает операции из уведомлений выбранных вами приложений. Приложения и доступ настраиваются позже в Настройках."
+
+msgid "ui.setup_ai_title"
+msgstr "Помощь ИИ"
+
+msgid "ui.setup_ai_body"
+msgstr "Работает с вашим собственным ключом поставщика. Настроить можно в любой момент в Настройках."
+
+msgid "ui.setup_done_created"
+msgstr "Сохранено в textmoney.beancount: {accounts}, {categories}."
+
+msgid "ui.setup_done_records"
+msgstr "Ваши записи открыты."
+
+msgid "ui.setup_done_nothing"
+msgstr "Ничего не создано. Добавьте счета и категории, когда будете готовы."
+
+msgid "ui.setup_add_first"
+msgstr "Добавить первую операцию"
+
+msgid "ui.setup_go_home"
+msgstr "На главную"
+
+msgid "ui.setup_go_accounts"
+msgstr "К счетам"
+
+msgid "ui.setup_notifications_setup"
+msgstr "Настроить импорт уведомлений"
+
+msgid "ui.setup_done_hint_compact"
+msgstr "Счета и категории — в разделе «Ещё». Помощника настройки можно снова запустить в Настройках."
+
+msgid "ui.setup_done_hint_wide"
+msgstr "Счета и категории — на боковой панели. Помощника настройки можно снова запустить в Настройках."
+
+msgid "ui.setup_save_failed"
+msgstr "Не удалось сохранить ход настройки на этом устройстве. Настройка продолжается, но после перезапуска начнётся сначала."
+
+msgid "ui.setup_run"
+msgstr "Запустить помощника настройки"
+
+msgid "ui.setup_settings_help"
+msgstr "Помощник настройки поможет начать новые записи или открыть существующие. Он никогда не изменяет существующие записи."
+
+msgid "ui.setup_home_link"
+msgstr "Настроить с помощником"
+
+msgid "ui.setup_preset_cash"
+msgstr "Наличные"
+
+msgid "ui.setup_preset_card"
+msgstr "Банковская карта"
+
+msgid "ui.setup_preset_credit_card"
+msgstr "Кредитная карта"
+
+msgid "ui.setup_preset_groceries"
+msgstr "Продукты"
+
+msgid "ui.setup_preset_eating_out"
+msgstr "Кафе и рестораны"
+
+msgid "ui.setup_preset_transport"
+msgstr "Транспорт"
+
+msgid "ui.setup_preset_housing"
+msgstr "Жильё"
+
+msgid "ui.setup_preset_utilities"
+msgstr "Коммунальные платежи"
+
+msgid "ui.setup_preset_phone_internet"
+msgstr "Связь и интернет"
+
+msgid "ui.setup_preset_health"
+msgstr "Здоровье"
+
+msgid "ui.setup_preset_clothing"
+msgstr "Одежда и обувь"
+
+msgid "ui.setup_preset_household"
+msgstr "Дом и быт"
+
+msgid "ui.setup_preset_personal_care"
+msgstr "Красота и уход"
+
+msgid "ui.setup_preset_entertainment"
+msgstr "Развлечения"
+
+msgid "ui.setup_preset_subscriptions"
+msgstr "Подписки"
+
+msgid "ui.setup_preset_education"
+msgstr "Образование"
+
+msgid "ui.setup_preset_gifts_given"
+msgstr "Подарки и благотворительность"
+
+msgid "ui.setup_preset_bank_fees"
+msgstr "Банковские комиссии"
+
+msgid "ui.setup_preset_other_spending"
+msgstr "Прочие расходы"
+
+msgid "ui.setup_preset_car"
+msgstr "Автомобиль"
+
+msgid "ui.setup_preset_children"
+msgstr "Дети"
+
+msgid "ui.setup_preset_pets"
+msgstr "Питомцы"
+
+msgid "ui.setup_preset_travel"
+msgstr "Путешествия"
+
+msgid "ui.setup_preset_salary"
+msgstr "Зарплата"
+
+msgid "ui.setup_preset_side_income"
+msgstr "Подработка"
+
+msgid "ui.setup_preset_interest_cashback"
+msgstr "Кешбэк и проценты"
+
+msgid "ui.setup_preset_gifts_received"
+msgstr "Полученные подарки"
+
+msgid "ui.setup_preset_other_income"
+msgstr "Прочие доходы"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_accounts"
+msgid_plural "ui.setup_count_accounts.plural"
+msgstr[0] "{count} счёт"
+msgstr[1] "{count} счёта"
+msgstr[2] "{count} счетов"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_categories"
+msgid_plural "ui.setup_count_categories.plural"
+msgstr[0] "{count} категория"
+msgstr[1] "{count} категории"
+msgstr[2] "{count} категорий"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_transactions"
+msgid_plural "ui.setup_count_transactions.plural"
+msgstr[0] "{count} операция"
+msgstr[1] "{count} операции"
+msgstr[2] "{count} операций"

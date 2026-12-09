@@ -1135,6 +1135,49 @@ def test_watch_executes_with_streamed_output(
     assert command.call_args.kwargs["stdout"] is None
 
 
+def test_transient_github_api_error_retries_once(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    command = MagicMock(
+        side_effect=[
+            subprocess.CalledProcessError(
+                1,
+                ["gh", "run", "watch"],
+                stderr="failed to get run: HTTP 502: Server Error\n",
+            ),
+            subprocess.CompletedProcess([], 0, stdout=None),
+        ]
+    )
+    delays: list[float] = []
+    monkeypatch.setattr(release.subprocess, "run", command)
+    monkeypatch.setattr(release.time, "sleep", delays.append)
+
+    release.run(tmp_path, "gh", "run", "watch", "123")
+
+    assert command.call_count == 2
+    assert delays == [release.GH_RETRY_SECONDS]
+
+
+def test_nontransient_github_error_fails_without_retry(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    command = MagicMock(
+        side_effect=subprocess.CalledProcessError(
+            1,
+            ["gh", "run", "watch"],
+            stderr="workflow run failed\n",
+        )
+    )
+    monkeypatch.setattr(release.subprocess, "run", command)
+
+    with pytest.raises(RuntimeError, match="gh command failed"):
+        release.run(tmp_path, "gh", "run", "watch", "123")
+
+    command.assert_called_once()
+
+
 @pytest.fixture
 def artifacts(tmp_path: Path) -> Path:
     directory = tmp_path / "artifacts"

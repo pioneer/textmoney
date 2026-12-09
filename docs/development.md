@@ -414,6 +414,8 @@ It dispatches the release workflow with the full candidate commit SHA and versio
 waits for that exact candidate's run, and reports its result. There is **no final
 tag during checks or platform builds**. CI creates the annotated `vX.Y.Z` tag
 only after all builds and uploaded artifact digests have been verified.
+The coordinator retries only explicit transient GitHub API 502 responses while
+running `gh` commands; workflow failures and other command errors still stop it.
 The requested version must be newer than **every** published release, including
 prereleases. It may equal the
 current project version when retrying an unpublished candidate. A new version
@@ -726,6 +728,8 @@ production task. It builds all three ABIs sequentially with Flet's supported
 Flet clears `build/apk/` on each build, so completed release APKs live outside it.
 Separate single-ABI builds preserve the exact project version code; Flutter's
 `--split-per-abi` would add ABI-specific version-code offsets.
+Release builds retry only Maven/Gradle HTTP 429 rate-limit failures with backoff;
+other build and verification errors fail immediately.
 It requires `FLET_ANDROID_SIGNING_KEY_STORE`,
 `FLET_ANDROID_SIGNING_KEY_ALIAS`, `FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD`,
 and `FLET_ANDROID_SIGNING_KEY_PASSWORD`; the alias must be `android-release`.

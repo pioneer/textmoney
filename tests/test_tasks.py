@@ -1072,6 +1072,32 @@ def test_release_build_passes_explicit_signing_environment(
     assert execute.call_args.kwargs["unset_env"] == ()
 
 
+def test_android_abi_build_retries_transient_failure(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    attempts: list[str] = []
+    delays: list[float] = []
+
+    def build(
+        target: str,
+        *extra: str,
+        signing: bool,
+        env: dict[str, str],
+        retry_transient_network_errors: bool,
+    ) -> None:
+        assert retry_transient_network_errors
+        attempts.append(extra[1])
+        if len(attempts) == 1:
+            raise tasks.RetryableCommandFailure("flet failed after a transient error")
+
+    monkeypatch.setattr(tasks, "build_target", build)
+    monkeypatch.setattr(tasks.time, "sleep", delays.append)
+    tasks.build_android_abi("x86_64", {})
+    assert attempts == ["x86_64", "x86_64"]
+    assert delays == [tasks.ANDROID_BUILD_RETRY_SECONDS]
+    assert "attempt 1 of" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("failure", ["none", "build", "verify"])
 def test_production_task_builds_and_preserves_each_standalone_architecture(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
@@ -1085,8 +1111,15 @@ def test_production_task_builds_and_preserves_each_standalone_architecture(
     calls: list[str] = []
     intermediate = tmp_path / "build/apk/textmoney-0.3.13.apk"
 
-    def build(target: str, *extra: str, signing: bool, env: dict[str, str]) -> None:
+    def build(
+        target: str,
+        *extra: str,
+        signing: bool,
+        env: dict[str, str],
+        retry_transient_network_errors: bool,
+    ) -> None:
         assert target == "apk" and signing and env == signing_env
+        assert retry_transient_network_errors
         assert extra[0] == "--arch" and len(extra) == 2
         abi = extra[1]
         calls.append(abi)
@@ -1844,6 +1877,30 @@ def test_long_command_heartbeat_preserves_failure_code(
             progress_label="Synthetic build",
             progress_interval=0.02,
         )
+    assert failure.value.code == 9
+
+
+@pytest.mark.parametrize(
+    "message, retryable",
+    [("Received status code 429 from server", True), ("compiler error", False)],
+)
+def test_long_command_only_marks_known_transient_failures_retryable(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    message: str,
+    retryable: bool,
+) -> None:
+    monkeypatch.setattr(tasks, "ROOT", tmp_path)
+    with pytest.raises(Exit) as failure:
+        tasks.execute(
+            sys.executable,
+            "-c",
+            f"print({message!r}, flush=True); raise SystemExit(9)",
+            progress_label="Synthetic build",
+            progress_interval=0.02,
+            retryable_failure_markers=tasks.ANDROID_TRANSIENT_BUILD_MARKERS,
+        )
+    assert isinstance(failure.value, tasks.RetryableCommandFailure) is retryable
     assert failure.value.code == 9
 
 

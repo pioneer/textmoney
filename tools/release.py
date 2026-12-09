@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import subprocess
+import sys
 import time
 import tomllib
 from collections.abc import Callable
@@ -16,6 +17,9 @@ PLATFORMS = ("android", "linux", "windows")
 PLATFORM_LABELS = {"android": "Android", "linux": "Linux", "windows": "Windows"}
 STAGES = {"alpha": 0, "beta": 1, "rc": 2}
 FINAL_STAGE = len(STAGES)
+GH_TRANSIENT_FAILURE_MARKERS = ("HTTP 502",)
+GH_COMMAND_ATTEMPTS = 3
+GH_RETRY_SECONDS = 2
 VERSION_PATTERN = re.compile(
     r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([A-Za-z]+)(0|[1-9]\d*))?"
 )
@@ -70,19 +74,46 @@ class CandidateRun(TypedDict):
 
 
 def run(root: Path, *args: str) -> str:
-    try:
-        result = subprocess.run(
-            args,
-            cwd=root,
-            check=True,
-            text=True,
-            stdout=None if args[:3] == ("gh", "run", "watch") else subprocess.PIPE,
-        )
-        return "" if result.stdout is None else result.stdout.strip()
-    except (OSError, subprocess.CalledProcessError) as exc:
-        raise RuntimeError(
-            f"{args[0]} command failed. See tool diagnostics; no automatic rollback was attempted."
-        ) from exc
+    for attempt in range(1, GH_COMMAND_ATTEMPTS + 1):
+        try:
+            result = subprocess.run(
+                args,
+                cwd=root,
+                check=True,
+                text=True,
+                stdout=None if args[:3] == ("gh", "run", "watch") else subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            if result.stderr:
+                print(result.stderr, end="", file=sys.stderr, flush=True)
+            return "" if result.stdout is None else result.stdout.strip()
+        except OSError as exc:
+            raise RuntimeError(
+                f"{args[0]} command failed. See tool diagnostics; "
+                "no automatic rollback was attempted."
+            ) from exc
+        except subprocess.CalledProcessError as exc:
+            diagnostics = exc.stderr or ""
+            if diagnostics:
+                print(diagnostics, end="", file=sys.stderr, flush=True)
+            retryable = args[0] == "gh" and any(
+                marker in diagnostics for marker in GH_TRANSIENT_FAILURE_MARKERS
+            )
+            if retryable and attempt < GH_COMMAND_ATTEMPTS:
+                delay = GH_RETRY_SECONDS * attempt
+                print(
+                    f"GitHub API transient failure; retrying in {delay}s "
+                    f"(attempt {attempt} of {GH_COMMAND_ATTEMPTS})...",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                time.sleep(delay)
+                continue
+            raise RuntimeError(
+                f"{args[0]} command failed. See tool diagnostics; "
+                "no automatic rollback was attempted."
+            ) from exc
+    raise AssertionError("unreachable")
 
 
 def version_numbers(version: str) -> tuple[int, int, int]:

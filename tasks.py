@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import tomllib
 from base64 import b64decode, b64encode
@@ -48,6 +49,16 @@ WORKERS_HELP = (
     f"Default: CPU count, at most {MAX_TEST_WORKERS}."
 )
 COMMAND_PROGRESS_INTERVAL_SECONDS = 15.0
+ANDROID_BUILD_ATTEMPTS = 3
+ANDROID_BUILD_RETRY_SECONDS = 60
+ANDROID_TRANSIENT_BUILD_MARKERS = (
+    "Received status code 429 from server",
+    "Too Many Requests",
+)
+
+
+class RetryableCommandFailure(Exit):
+    """A command failed with a known transient error."""
 
 
 def progress(message: str, *, stderr: bool = False) -> None:
@@ -72,6 +83,7 @@ def execute(
     unset_env: tuple[str, ...] = (),
     progress_label: str = "",
     progress_interval: float = COMMAND_PROGRESS_INTERVAL_SECONDS,
+    retryable_failure_markers: tuple[str, ...] = (),
 ) -> None:
     sys.stdout.flush()
     process_env = os.environ | (env or {})
@@ -89,8 +101,29 @@ def execute(
         return
 
     started = time.monotonic()
+    output_lines: list[str] = []
+    output_thread: threading.Thread | None = None
     try:
-        process = subprocess.Popen(args, cwd=cwd or ROOT, env=process_env)
+        process = subprocess.Popen(
+            args,
+            cwd=cwd or ROOT,
+            env=process_env,
+            stdout=subprocess.PIPE if retryable_failure_markers else None,
+            stderr=subprocess.STDOUT if retryable_failure_markers else None,
+            text=bool(retryable_failure_markers),
+            errors="replace" if retryable_failure_markers else None,
+        )
+        if retryable_failure_markers:
+            assert process.stdout is not None
+
+            def forward_output() -> None:
+                assert process.stdout is not None
+                for line in process.stdout:
+                    output_lines.append(line)
+                    print(line, end="", flush=True)
+
+            output_thread = threading.Thread(target=forward_output, daemon=True)
+            output_thread.start()
     except FileNotFoundError as exc:
         raise Exit(f"Required command not found: {args[0]}", code=1) from exc
     try:
@@ -109,9 +142,18 @@ def execute(
             process.kill()
         process.wait()
         raise
+    finally:
+        if output_thread is not None:
+            output_thread.join()
     elapsed = format_elapsed(time.monotonic() - started)
     if returncode:
         failure = subprocess.CalledProcessError(returncode, args)
+        output = "".join(output_lines)
+        if any(marker in output for marker in retryable_failure_markers):
+            raise RetryableCommandFailure(
+                f"{args[0]} failed with exit code {returncode} after a transient error",
+                code=returncode,
+            ) from failure
         raise Exit(f"{args[0]} failed with exit code {returncode}", code=returncode) from failure
     progress(f"{progress_label} finished in {elapsed}.")
 
@@ -610,6 +652,7 @@ def build_target(
     *extra: str,
     signing: bool = False,
     env: dict[str, str] | None = None,
+    retry_transient_network_errors: bool = False,
 ) -> None:
     if signing and target != "apk":
         raise Exit("Production signing is supported only for Android APK builds.", code=1)
@@ -633,6 +676,9 @@ def build_target(
         env=debug_env(False) | (env or {}),
         unset_env=() if signing else ANDROID_SIGNING_ENV,
         progress_label=f"Flet {target} build",
+        retryable_failure_markers=(
+            ANDROID_TRANSIENT_BUILD_MARKERS if retry_transient_network_errors else ()
+        ),
     )
     if target == "apk":
         version, _ = release_identity()
@@ -1447,6 +1493,32 @@ def validate_android_release(context: Context, tag: str = "") -> None:
     validate_android_release_version(release_tag)
 
 
+def build_android_abi(abi: str, env: dict[str, str]) -> None:
+    # Shared CI runners are occasionally rate-limited by Maven repositories (HTTP 429).
+    for attempt in range(1, ANDROID_BUILD_ATTEMPTS + 1):
+        try:
+            build_target(
+                "apk",
+                "--arch",
+                abi,
+                signing=True,
+                env=env,
+                retry_transient_network_errors=True,
+            )
+            return
+        except RetryableCommandFailure as exc:
+            if attempt == ANDROID_BUILD_ATTEMPTS:
+                raise
+            delay = ANDROID_BUILD_RETRY_SECONDS * attempt
+            progress(
+                f"Android {abi} build failed (attempt {attempt} of {ANDROID_BUILD_ATTEMPTS}): "
+                f"{exc}. "
+                f"Retrying in {delay}s...",
+                stderr=True,
+            )
+            time.sleep(delay)
+
+
 @task
 def build_android_release(context: Context, tag: str = "") -> None:
     """Build and verify three standalone production APKs, one per architecture."""
@@ -1462,7 +1534,7 @@ def build_android_release(context: Context, tag: str = "") -> None:
         release_tools.ANDROID_ABIS, release_tools.android_apk_names(version), strict=True
     ):
         # Single-ABI builds retain the project version code, unlike --split-per-abi.
-        build_target("apk", "--arch", abi, signing=True, env=signing_env)
+        build_android_abi(abi, signing_env)
         apk = output / name
         (ROOT / "build/apk" / f"textmoney-{version}.apk").replace(apk)
         verify_android_release_apk(apk, abi)

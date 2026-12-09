@@ -3033,10 +3033,10 @@ msgid "ui.notification_settings_never_checked"
 msgstr "Notifications have not been checked yet."
 
 msgid "ui.notification_settings_help"
-msgstr "In {transactions}, open {inbox}, tap {check}, then review the suggested transactions. The check reads current Android notifications without dismissing them."
+msgstr "In {inbox}, tap {check}, then review the suggested transactions. The check reads current Android notifications without dismissing them."
 
-msgid "ui.notification_settings_open_transactions"
-msgstr "Open Transactions"
+msgid "ui.notification_settings_import_needs_app"
+msgstr "Choose an app to monitor first."
 
 msgid "ui.notification_settings_mode_off"
 msgstr "Monitoring is off."

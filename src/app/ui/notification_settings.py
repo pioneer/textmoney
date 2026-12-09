@@ -113,7 +113,7 @@ class NotificationSettingsPanel:
         ledger: Callable[[], Ledger | None],
         today: Callable[[], date],
         on_changed: Callable[[], None],
-        on_open_transactions: Callable[[], None],
+        on_open_inbox: Callable[[], None],
         on_ai: Callable[[str], AIStarter | None] | None = None,
         on_ai_settings: AISettingsOpener | None = None,
         ai_ready: Callable[[], bool] = lambda: True,
@@ -171,7 +171,12 @@ class NotificationSettingsPanel:
         self.access_button = ft.TextButton(on_click=self._open_access)
         self.refresh = ft.TextButton(on_click=self._refresh)
         self.about_access = ft.TextButton(on_click=self._about_access)
-        self.open_transactions = ft.OutlinedButton(on_click=lambda _: on_open_transactions())
+        self.on_open_inbox = on_open_inbox
+        self.open_inbox = ft.OutlinedButton(on_click=self._open_inbox)
+        self.open_inbox_hint = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.open_inbox_group = ft.Column(
+            [self.open_inbox, self.open_inbox_hint], spacing=4, tight=True
+        )
         self.choose_apps = ft.TextButton(on_click=self._open_apps)
         self.apps_dialog: ft.AlertDialog | None = None
         self.search: ft.TextField
@@ -216,7 +221,7 @@ class NotificationSettingsPanel:
                 ),
                 self.status,
                 self.help,
-                self.open_transactions,
+                self.open_inbox_group,
                 self.choose_apps,
                 self.rules_heading,
                 self.rules,
@@ -230,11 +235,15 @@ class NotificationSettingsPanel:
     def render(self) -> None:
         self.help.value = self.tr(
             "notification_settings_help",
-            transactions=self.tr("nav_transactions"),
             inbox=self.tr("notification_inbox_title"),
             check=self.tr("notification_inbox_check"),
         )
-        self.open_transactions.content = self.tr("notification_settings_open_transactions")
+        self.open_inbox.content = self.tr("notification_inbox_title")
+        # Disabled, never silent: the reason sits right below the button.
+        needs_setup = self._needs_setup()
+        self.open_inbox.disabled = needs_setup
+        self.open_inbox_hint.value = self.tr("notification_settings_import_needs_app")
+        self.open_inbox_hint.visible = needs_setup
         self.mode.value = self.tr(f"notification_settings_mode_{self.store.mode()}")
         if self.access is None:
             access_key = "notification_settings_access_unknown"
@@ -717,6 +726,17 @@ class NotificationSettingsPanel:
 
     async def _refresh(self, event: ft.Event) -> None:
         await self.load()
+
+    def _needs_setup(self) -> bool:
+        try:
+            return self.store.needs_setup()
+        except (NotificationStoreError, sqlite3.Error):
+            # Left enabled: opening the inbox reports the storage failure itself.
+            logger.exception("Notification setup state could not be read")
+            return False
+
+    def _open_inbox(self, event: ft.Event) -> None:
+        self.on_open_inbox()
 
     def _access_granted(self) -> bool:
         return self.access is not None and self.access.granted

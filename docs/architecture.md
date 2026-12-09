@@ -458,9 +458,12 @@ each app's Android launcher icon; the picker requests icons for the listed apps
 after it opens. Each rule shows its action as a colored badge and its enabled
 state as a colored icon and label. Settings
 shows the connection status and offers a shortcut to Android settings when
-access needs attention. **Open Transactions** leads to the screen where users
-open the import inbox and check notifications. The inbox connects to the rule
-editor, optional AI consent and reviewed journal saves.
+access needs attention. **Import notifications** opens the import inbox in one
+tap; it neither checks nor changes anything. It is disabled, with a reason below it,
+while no app is selected and nothing was ever captured. Android Back returns from
+the inbox to that section of Settings; the inbox's own arrow still goes to
+Transactions. The inbox connects to the rule editor, optional AI consent and
+reviewed journal saves.
 
 Notification access is a system-wide permission, and selecting apps limits only
 what TextMoney processes and keeps. While access is not granted, or its status is

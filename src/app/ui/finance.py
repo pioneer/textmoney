@@ -4070,7 +4070,7 @@ class FinanceView(ft.Row):
                 ledger=lambda: self.journal.ledger if self.journal and self.journal.ready else None,
                 today=self._today,
                 on_changed=self._notification_changed,
-                on_open_transactions=self._notification_open_transactions,
+                on_open_inbox=self._show_notification_inbox,
                 on_ai=self._notification_ai_starter,
                 on_ai_settings=self._open_notification_ai_settings,
                 ai_ready=lambda: self.notification_ai_ready,
@@ -4244,6 +4244,9 @@ class FinanceView(ft.Row):
             self.page.update()
 
     def _open_notification_inbox(self, event: ft.Event) -> None:
+        self._show_notification_inbox()
+
+    def _show_notification_inbox(self) -> None:
         if not self.notification_available:
             return
         store = self.notification_store
@@ -4251,19 +4254,7 @@ class FinanceView(ft.Row):
             self._notification_open_settings()
             return
         try:
-            needs_setup = not store.selected_apps() and not store.count(
-                (
-                    "pending",
-                    "saving",
-                    "unmatched",
-                    "ignored",
-                    "uncertain",
-                    "imported",
-                    "skipped",
-                    "expired",
-                    "cleared",
-                )
-            )
+            needs_setup = store.needs_setup()
         except sqlite3.Error:
             logger.exception("Notification inbox storage failed")
             self._error(NotificationStoreError("Notification storage is unavailable."), notify=True)
@@ -9044,15 +9035,21 @@ class FinanceView(ft.Row):
             )
 
     def _restore_visit(self, index: int) -> None:
+        left_inbox = self._inbox_shown()
         self._save_visit()
         self.history_index = index
         visit = self._history[index]
         self.notification_inbox_open = visit.notification_inbox and self.notification_available
+        # Settings opened the inbox, so return to its import section, not the page top.
+        reveal = left_inbox and visit.screen == "settings" and self.notification_available
+        if reveal:
+            self.notification_settings_reveal = True
         if visit.operations is not None:
             self.operations.restore(visit.operations)
             self._refresh()
         self._show_screen(visit.screen)
-        self._start_visit_at_top()
+        if not reveal:
+            self._start_visit_at_top()
         if self.notification_inbox_open and self.notification_settings is not None:
             self.page.run_task(self.notification_settings.load_status)
 

@@ -48,7 +48,7 @@ def _panel(store: NotificationStore) -> tuple[NotificationSettingsPanel, MagicMo
             ledger=lambda: None,
             today=lambda: date(2026, 11, 23),
             on_changed=lambda: None,
-            on_open_transactions=lambda: None,
+            on_open_inbox=lambda: None,
         ),
         bridge,
     )
@@ -336,7 +336,7 @@ def test_rule_list_is_phone_safe_and_keeps_actions_reachable(tmp_path: Path, cou
             ledger=lambda: None,
             today=lambda: date(2026, 11, 23),
             on_changed=lambda: None,
-            on_open_transactions=lambda: None,
+            on_open_inbox=lambda: None,
         )
         asyncio.run(panel.load())
 
@@ -1057,3 +1057,40 @@ def test_failed_deletion_keeps_the_data_and_says_so(
         cast(MagicMock, panel.page).pop_dialog.assert_not_called()
         assert store.captured_data().drafts == 1
         assert "deletion storage failed" in caplog.text
+
+
+def test_import_button_is_disabled_with_a_reason_until_an_app_is_selected(
+    tmp_path: Path,
+) -> None:
+    opened = MagicMock()
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        panel, _bridge = _panel(store)
+        panel.on_open_inbox = opened
+        assert panel.open_inbox.content == "notification_inbox_title"
+        assert panel.open_inbox.disabled
+        assert panel.open_inbox_hint.visible
+        assert panel.open_inbox_hint.value == "notification_settings_import_needs_app"
+        assert panel.open_inbox_group.controls == [panel.open_inbox, panel.open_inbox_hint]
+
+        store.set_app_selected("bank.app", True)
+        panel.render()
+        assert not panel.open_inbox.disabled and not panel.open_inbox_hint.visible
+        click(panel.open_inbox)
+        opened.assert_called_once_with()
+
+        store.set_app_selected("bank.app", False)
+        panel.render()
+        assert panel.open_inbox.disabled and panel.open_inbox_hint.visible
+
+
+def test_import_button_stays_available_when_setup_state_cannot_be_read(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        panel, _bridge = _panel(store)
+        store.needs_setup = MagicMock(side_effect=sqlite3.OperationalError("failed"))  # type: ignore[method-assign]
+        with caplog.at_level("ERROR"):
+            panel.render()
+        assert not panel.open_inbox.disabled and not panel.open_inbox_hint.visible
+        assert "Notification setup state could not be read" in caplog.text
+        assert any(record.exc_info for record in caplog.records)

@@ -1782,3 +1782,25 @@ def test_a_store_from_before_presence_was_recorded_lists_everything(tmp_path: Pa
         assert processed_keys(store) == []
     finally:
         store.close()
+
+
+def test_needs_setup_until_an_app_is_selected_or_something_was_recorded(
+    store: NotificationStore,
+) -> None:
+    assert store.needs_setup()
+    store.set_app_selected("bank.app", True)
+    assert not store.needs_setup()
+    store.set_app_selected("bank.app", False)
+    assert store.needs_setup()
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    store.intake(
+        incoming(),
+        now=NOW,
+        source="manual",
+        evaluate=lambda _: Evaluation("pending", draft={"amount": "5"}),
+    )
+    assert store.count(("pending",)) == 1
+    store.set_app_selected("bank.app", False)
+    # Captured records keep the inbox meaningful even with no app selected.
+    assert not store.needs_setup()

@@ -325,19 +325,36 @@ def test_android_notification_composition_navigation_and_badge(
     asyncio.run(view._reveal_notification_settings(MagicMock(control=view.notification_section)))
     scroll.assert_awaited_once_with(scroll_key=view.notification_section.key, duration=0)
     assert not view.notification_settings_reveal
-    for label in ("nav_transactions", "notification_inbox_title", "notification_inbox_check"):
-        assert view.tr(label) in view.notification_settings.help.value
+    help_text = view.notification_settings.help.value
+    for label in ("notification_inbox_title", "notification_inbox_check"):
+        assert view.tr(label) in help_text
+    # The button opens the inbox itself, so the help no longer asks for that step.
+    assert view.tr("nav_transactions") not in help_text
+    panel = view.notification_settings
+    panel.render()
+    assert panel.open_inbox.content == view.tr("notification_inbox_title")
+    assert not panel.open_inbox.disabled and not panel.open_inbox_hint.visible
+    page.run_task.reset_mock()
+    click(panel.open_inbox)
+    # One tap from the import settings; nothing is checked or changed by opening it.
+    assert view.current_screen == "transactions" and view.notification_inbox_open
+    assert view.transactions_screen.controls == [view.notification_inbox.control]
+    # Android Back returns to the import section, not to the top of Settings.
     scroll = AsyncMock()
     monkeypatch.setattr(view.body, "scroll_to", scroll)
     page.run_task.reset_mock()
-    click(view.notification_settings.open_transactions)
-    assert view.current_screen == "transactions"
-    assert not view.notification_inbox_open
-    assert view.notification_import_button.content == view.tr("notification_inbox_title")
-    page.run_task.assert_called_once_with(view._scroll_to_top)
-    asyncio.run(view._scroll_to_top())
-    scroll.assert_awaited_once_with(offset=0, duration=0)
     assert view._back() and view.current_screen == "settings"
+    assert not view.notification_inbox_open
+    assert view.notification_settings_reveal
+    assert mock_call(view._scroll_to_top) not in page.run_task.call_args_list
+    asyncio.run(view._reveal_notification_settings(MagicMock(control=view.notification_section)))
+    scroll.assert_awaited_once_with(scroll_key=view.notification_section.key, duration=0)
+    # Leaving Settings another way, or returning from other screens, still starts at the top.
+    view._navigate("transactions")
+    page.run_task.reset_mock()
+    assert view._back() and view.current_screen == "settings"
+    assert not view.notification_settings_reveal
+    page.run_task.assert_any_call(view._scroll_to_top)
     native.call.assert_awaited_once_with("storage_dir")
     store.close()
 

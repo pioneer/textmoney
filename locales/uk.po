@@ -3039,10 +3039,10 @@ msgid "ui.notification_settings_never_checked"
 msgstr "Сповіщення ще не перевірялися."
 
 msgid "ui.notification_settings_help"
-msgstr "У розділі «{transactions}» відкрийте «{inbox}», натисніть «{check}» і перегляньте запропоновані операції. Перевірка читає лише сповіщення, які ще видно в Android, і не закриває їх."
+msgstr "У розділі «{inbox}» натисніть «{check}» і перегляньте запропоновані операції. Перевірка читає лише сповіщення, які ще видно в Android, і не закриває їх."
 
-msgid "ui.notification_settings_open_transactions"
-msgstr "Перейти до операцій"
+msgid "ui.notification_settings_import_needs_app"
+msgstr "Спочатку виберіть програму для моніторингу."
 
 msgid "ui.notification_settings_mode_off"
 msgstr "Моніторинг вимкнено."

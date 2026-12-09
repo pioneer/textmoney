@@ -67,7 +67,7 @@ def _panel(
         ledger=lambda: None,
         today=lambda: TODAY,
         on_changed=lambda: None,
-        on_open_transactions=lambda: None,
+        on_open_inbox=lambda: None,
         sharing=sharing,
         on_sync=AsyncMock(),
         now=lambda: NOW,

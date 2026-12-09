@@ -1270,6 +1270,10 @@ class NotificationStore:
             raise NotificationStoreError("Invalid notification status filter.")
         return ",".join("?" for _ in statuses)
 
+    def needs_setup(self) -> bool:
+        """Whether no app is selected and no notification was ever recorded."""
+        return not self.selected_apps() and not self.count(tuple(sorted(_STATUSES)))
+
     def count(self, statuses: tuple[str, ...]) -> int:
         placeholders = self._status_filter(statuses)
         return self._db.execute(

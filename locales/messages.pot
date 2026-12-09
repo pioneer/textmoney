@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.32-alpha1\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-09 05:40+0200\n"
-"PO-Revision-Date: 2026-12-09 05:40+0200\n"
+"POT-Creation-Date: 2026-12-09 07:26+0200\n"
+"PO-Revision-Date: 2026-12-09 07:26+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3066,6 +3066,12 @@ msgid "ui.notification_settings_reset_title"
 msgstr ""
 
 msgid "ui.notification_settings_reset_help"
+msgstr ""
+
+msgid "ui.notification_settings_data_title"
+msgstr ""
+
+msgid "ui.notification_settings_busy"
 msgstr ""
 
 msgid "ui.notification_settings_history_failed"

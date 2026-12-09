@@ -59,6 +59,38 @@ def _app_icon(icon: bytes | None, size: int) -> ft.Control:
     )
 
 
+def _faded(opacity: float) -> ft.ColorValue:
+    return ft.Colors.with_opacity(opacity, ft.Colors.ON_SURFACE)
+
+
+# Every state is given explicitly: a state-less colour would stay vivid while disabled.
+_PRIMARY_STYLE = ft.ButtonStyle(
+    bgcolor={ft.ControlState.DEFAULT: ft.Colors.PRIMARY, ft.ControlState.DISABLED: _faded(0.12)},
+    color={ft.ControlState.DEFAULT: ft.Colors.ON_PRIMARY, ft.ControlState.DISABLED: _faded(0.38)},
+)
+_TONAL_STYLE = ft.ButtonStyle(
+    bgcolor={
+        ft.ControlState.DEFAULT: ft.Colors.SECONDARY_CONTAINER,
+        ft.ControlState.DISABLED: _faded(0.12),
+    },
+    color={
+        ft.ControlState.DEFAULT: ft.Colors.ON_SECONDARY_CONTAINER,
+        ft.ControlState.DISABLED: _faded(0.38),
+    },
+)
+_DESTRUCTIVE_STYLE = ft.ButtonStyle(
+    color={ft.ControlState.DEFAULT: ft.Colors.ERROR, ft.ControlState.DISABLED: _faded(0.38)},
+    side={
+        ft.ControlState.DEFAULT: ft.BorderSide(1, ft.Colors.ERROR),
+        ft.ControlState.DISABLED: ft.BorderSide(1, _faded(0.12)),
+    },
+)
+
+
+def _set_emphasis(button: ft.FilledButton, primary: bool) -> None:
+    button.style = _PRIMARY_STYLE if primary else _TONAL_STYLE
+
+
 def _rule_traits(rule: Rule, translate: Callable[..., str]) -> ft.Container:
     """A rule's action as a filled badge; the switch beside the name shows its state."""
     if rule.action == "ignore":
@@ -142,29 +174,56 @@ class NotificationSettingsPanel:
         self.notice: str | None = None
         self.rule_entries: dict[str, tuple[StoredRule, ...]] = {}
         self.rule_revisions: dict[str, str] = {}
-        self.help = ft.Text()
-        self.mode = ft.Text()
+        self.help = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.mode = ft.Text(size=14)
         self.permission = ft.Text(size=16, weight=ft.FontWeight.W_600, expand=True)
         self.access_icon = ft.Icon(ft.Icons.INFO_OUTLINE, size=22)
+        self.last_checked = ft.Text(size=14, expand=True)
+        self.refresh_icon = ft.Icon(ft.Icons.REFRESH)
+        self.refresh = ft.IconButton(icon=self.refresh_icon, on_click=self._refresh)
+        self.refresh_progress = ft.ProgressRing(width=20, height=20, stroke_width=2)
+        # One fixed slot, so swapping the button for the ring never moves the text.
+        self.refresh_slot = ft.Container(
+            content=self.refresh, width=48, height=48, alignment=ft.Alignment.CENTER
+        )
         self.access_status = ft.Container(
-            content=ft.Row([self.access_icon, self.permission]),
-            padding=12,
+            content=ft.Column(
+                [
+                    ft.Semantics(
+                        content=ft.Row(
+                            [self.access_icon, self.permission],
+                            vertical_alignment=ft.CrossAxisAlignment.START,
+                        ),
+                        container=True,
+                        live_region=True,
+                    ),
+                    self.mode,
+                    ft.Row(
+                        [self.last_checked, self.refresh_slot],
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                ],
+                spacing=4,
+            ),
+            padding=ft.Padding.only(left=12, top=12, right=4, bottom=4),
             border_radius=12,
         )
-        self.last_checked = ft.Text()
         self.status = ft.Text(color=ft.Colors.ERROR, selectable=True)
-        self.enable = ft.TextButton(on_click=self._enable)
-        self.disable = ft.TextButton(on_click=self._disable)
-        self.access_button = ft.TextButton(on_click=self._open_access)
-        self.refresh = ft.TextButton(on_click=self._refresh)
-        self.about_access = ft.TextButton(on_click=self._about_access)
+        self.enable = ft.FilledButton(
+            icon=ft.Icons.NOTIFICATIONS_ACTIVE_OUTLINED, on_click=self._enable
+        )
+        self.disable = ft.TextButton(icon=ft.Icons.POWER_SETTINGS_NEW, on_click=self._disable)
+        self.access_button = ft.FilledButton(icon=ft.Icons.OPEN_IN_NEW, on_click=self._open_access)
+        # Shown only while the status is unknown, when reading it is the next step.
+        self.refresh_action = ft.FilledButton(icon=ft.Icons.REFRESH, on_click=self._refresh)
+        self.about_access = ft.TextButton(icon=ft.Icons.HELP_OUTLINE, on_click=self._about_access)
         self.on_open_inbox = on_open_inbox
-        self.open_inbox = ft.OutlinedButton(on_click=self._open_inbox)
+        self.open_inbox = ft.FilledButton(icon=ft.Icons.MOVE_TO_INBOX, on_click=self._open_inbox)
         self.open_inbox_hint = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.open_inbox_group = ft.Column(
-            [self.open_inbox, self.open_inbox_hint], spacing=4, tight=True
+            [self.open_inbox, self.help, self.open_inbox_hint], spacing=4, tight=True
         )
-        self.choose_apps = ft.TextButton(on_click=self._open_apps)
+        self.choose_apps = ft.FilledButton(icon=ft.Icons.APP_REGISTRATION, on_click=self._open_apps)
         self.apps_dialog: ft.AlertDialog | None = None
         self.search: ft.TextField
         self.app_list: ft.Column
@@ -189,31 +248,37 @@ class NotificationSettingsPanel:
             spacing=8,
             visible=sharing is not None,
         )
-        self.clear = ft.TextButton(on_click=self._confirm_clear)
-        self.reset = ft.TextButton(on_click=self._confirm_reset)
+        self.data_heading = ft.Text(size=18)
+        self.clear = ft.OutlinedButton(
+            icon=ft.Icons.DELETE_OUTLINE, style=_DESTRUCTIVE_STYLE, on_click=self._confirm_clear
+        )
+        self.reset = ft.OutlinedButton(
+            icon=ft.Icons.RESTART_ALT, style=_DESTRUCTIVE_STYLE, on_click=self._confirm_reset
+        )
         self.control = ft.Column(
             [
-                ft.Semantics(content=self.access_status, container=True, live_region=True),
-                self.mode,
-                self.last_checked,
+                self.access_status,
                 ft.Row(
                     [
+                        self.refresh_action,
                         self.enable,
-                        self.disable,
                         self.access_button,
-                        self.refresh,
                         self.about_access,
+                        self.disable,
                     ],
                     wrap=True,
+                    spacing=8,
+                    run_spacing=8,
                 ),
                 self.status,
-                self.help,
                 self.open_inbox_group,
-                self.choose_apps,
                 self.rules_heading,
+                self.choose_apps,
                 self.rules,
                 self.sharing_section,
-                ft.Row([self.clear, self.reset], wrap=True),
+                ft.Divider(),
+                self.data_heading,
+                ft.Row([self.clear, self.reset], wrap=True, spacing=8, run_spacing=8),
             ],
             spacing=8,
         )
@@ -226,11 +291,12 @@ class NotificationSettingsPanel:
             check=self.tr("notification_inbox_check"),
         )
         self.open_inbox.content = self.tr("notification_inbox_title")
-        # Disabled, never silent: the reason sits right below the button.
+        # Disabled, never silent: the reason replaces the help below the button.
         needs_setup = self._needs_setup()
         self.open_inbox.disabled = needs_setup
         self.open_inbox_hint.value = self.tr("notification_settings_import_needs_app")
         self.open_inbox_hint.visible = needs_setup
+        self.help.visible = not needs_setup
         self.mode.value = self.tr(f"notification_settings_mode_{self.store.mode()}")
         if self.access is None:
             access_key = "notification_settings_access_unknown"
@@ -250,6 +316,7 @@ class NotificationSettingsPanel:
             background, foreground = ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER
         self.permission.value = self.tr(access_key)
         self.permission.color = self.access_icon.color = foreground
+        self.mode.color = self.last_checked.color = foreground
         self.access_icon.icon = icon
         self.access_status.bgcolor = background
         self.access_button.visible = access_key != "notification_settings_connected"
@@ -269,17 +336,33 @@ class NotificationSettingsPanel:
         self.disable.content = self.tr("notification_settings_disable")
         self.disable.visible = self.store.mode() != "off"
         self.access_button.content = self.tr("notification_settings_access_button")
-        self.refresh.content = self.tr("notification_settings_refresh")
+        refresh_label = self.tr("notification_settings_refresh")
+        self.refresh.tooltip = self.refresh_icon.semantics_label = refresh_label
+        self.refresh_action.content = refresh_label
+        self.refresh_progress.semantics_label = self.tr("notification_settings_busy")
+        self.refresh_slot.content = self.refresh_progress if self.busy else self.refresh
         self.about_access.content = self.tr("notification_access_about")
         self.choose_apps.content = self.tr("notification_settings_apps")
         self.rules_heading.value = self.tr("notification_settings_rules")
+        self.data_heading.value = self.tr("notification_settings_data_title")
         self.clear.content = self.tr("notification_settings_clear")
         self.reset.content = self.tr("notification_settings_reset")
+        primary = self._primary()
+        self.refresh_action.visible = primary is self.refresh_action
+        for button in (
+            self.enable,
+            self.access_button,
+            self.refresh_action,
+            self.choose_apps,
+            self.open_inbox,
+        ):
+            _set_emphasis(button, button is primary)
         for control in (
             self.enable,
             self.disable,
             self.access_button,
             self.refresh,
+            self.refresh_action,
             self.choose_apps,
             self.clear,
             self.reset,
@@ -325,12 +408,18 @@ class NotificationSettingsPanel:
                     listing.on_reorder_start = self._rule_reorder_started
                     listing.on_reorder_end = self._rule_reorder_ended
                 controls.append(listing)
+            # A row keeps the button at its natural width, left-aligned in the stretched column.
             controls.append(
-                ft.TextButton(
-                    self.tr("notification_settings_add_rule"),
-                    data=app_id,
-                    on_click=self._add_rule,
-                    disabled=self.busy,
+                ft.Row(
+                    [
+                        ft.TextButton(
+                            self.tr("notification_settings_add_rule"),
+                            icon=ft.Icons.ADD,
+                            data=app_id,
+                            on_click=self._add_rule,
+                            disabled=self.busy,
+                        )
+                    ]
                 )
             )
         if not controls:
@@ -346,6 +435,18 @@ class NotificationSettingsPanel:
         self._render_sharing()
         if self.control.parent is not None:
             self.control.update()
+
+    def _primary(self) -> ft.FilledButton:
+        """The one action that matters now; the first matching step wins."""
+        if self.store.mode() == "off":
+            return self.enable
+        if self.access is None:
+            return self.refresh_action
+        if not (self.access.granted and self.access.connected):
+            return self.access_button
+        if not self.store.selected_apps():
+            return self.choose_apps
+        return self.open_inbox
 
     def _platform_is_mobile(self) -> bool:
         return self.page.platform in {ft.PagePlatform.ANDROID, ft.PagePlatform.IOS}

@@ -457,10 +457,17 @@ apply immediately, and the rules for selected apps appear in Settings. Both show
 each app's Android launcher icon; the picker requests icons for the listed apps
 after it opens. Each rule shows its action as a colored badge and its enabled
 state as a colored icon and label. Settings
-shows the connection status and offers a shortcut to Android settings when
-access needs attention. **Import notifications** opens the import inbox in one
-tap; it neither checks nor changes anything. It is disabled, with a reason below it,
-while no app is selected and nothing was ever captured. Android Back returns from
+shows the connection status, checking mode and last check in one status card, with
+a refresh icon as its only icon-only action, and offers a shortcut to Android
+settings when access needs attention. Exactly one action is filled: the first that
+applies of **Enable manual checking**, **Refresh status** (only while the status
+is unknown), **Open Android settings**, **Apps to monitor** and **Import
+notifications**; the rest are tonal or text. **Delete captured data** and **Reset
+import history** sit last, under **Data on this device**, as red outlined buttons.
+**Import notifications** opens the import inbox in one
+tap; it neither checks nor changes anything. Its short help sits below it. It is
+disabled, with a reason instead of the help, while no app is selected and nothing
+was ever captured. Android Back returns from
 the inbox to that section of Settings; the inbox's own arrow still goes to
 Transactions. The inbox connects to the rule editor, optional AI consent and
 reviewed journal saves.

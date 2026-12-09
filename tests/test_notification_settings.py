@@ -389,10 +389,13 @@ def test_rule_list_is_phone_safe_and_keeps_actions_reachable(tmp_path: Path, cou
             ]
 
         add_rule = next(
-            control
-            for control in panel.rules.controls
-            if isinstance(control, ft.TextButton) and control.content == "Додати правило"
+            button
+            for row in panel.rules.controls
+            if isinstance(row, ft.Row)
+            for button in row.controls
+            if isinstance(button, ft.TextButton) and button.content == "Додати правило"
         )
+        assert add_rule.icon == ft.Icons.ADD
         assert add_rule.data == "bank.app"
         assert add_rule.on_click is not None and not add_rule.disabled
     finally:
@@ -1278,17 +1281,24 @@ def test_import_button_is_disabled_with_a_reason_until_an_app_is_selected(
         assert panel.open_inbox.disabled
         assert panel.open_inbox_hint.visible
         assert panel.open_inbox_hint.value == "notification_settings_import_needs_app"
-        assert panel.open_inbox_group.controls == [panel.open_inbox, panel.open_inbox_hint]
+        assert panel.open_inbox_group.controls == [
+            panel.open_inbox,
+            panel.help,
+            panel.open_inbox_hint,
+        ]
+        assert not panel.help.visible
 
         store.set_app_selected("bank.app", True)
         panel.render()
         assert not panel.open_inbox.disabled and not panel.open_inbox_hint.visible
+        assert panel.help.visible
         click(panel.open_inbox)
         opened.assert_called_once_with()
 
         store.set_app_selected("bank.app", False)
         panel.render()
         assert panel.open_inbox.disabled and panel.open_inbox_hint.visible
+        assert not panel.help.visible
 
 
 def test_import_button_stays_available_when_setup_state_cannot_be_read(
@@ -1302,3 +1312,182 @@ def test_import_button_stays_available_when_setup_state_cannot_be_read(
         assert not panel.open_inbox.disabled and not panel.open_inbox_hint.visible
         assert "Notification setup state could not be read" in caplog.text
         assert any(record.exc_info for record in caplog.records)
+
+
+def _primary_buttons(panel: NotificationSettingsPanel) -> list[ft.Control]:
+    buttons = (
+        panel.enable,
+        panel.access_button,
+        panel.refresh_action,
+        panel.choose_apps,
+        panel.open_inbox,
+    )
+    return [button for button in buttons if button.visible and button.style is _PRIMARY]
+
+
+_PRIMARY = notification_settings._PRIMARY_STYLE
+
+
+@pytest.mark.parametrize(
+    ("mode", "access", "app", "primary"),
+    [
+        ("off", None, False, "enable"),
+        ("off", NotificationAccess(False, False), True, "enable"),
+        ("manual", None, True, "refresh_action"),
+        ("manual", NotificationAccess(False, False), True, "access_button"),
+        ("manual", NotificationAccess(True, False), True, "access_button"),
+        ("manual", NotificationAccess(True, True), False, "choose_apps"),
+        ("manual", NotificationAccess(True, True), True, "open_inbox"),
+    ],
+)
+def test_exactly_one_action_is_highlighted_for_the_current_state(
+    tmp_path: Path,
+    mode: Literal["off", "manual"],
+    access: NotificationAccess | None,
+    app: bool,
+    primary: str,
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode(mode)
+        store.set_app_selected("bank.app", app)
+        panel, _bridge = _panel(store)
+        panel.access = access
+        panel.render()
+
+        assert _primary_buttons(panel) == [getattr(panel, primary)]
+        for other in (panel.enable, panel.access_button, panel.choose_apps, panel.open_inbox):
+            if other is not getattr(panel, primary):
+                assert other.style is notification_settings._TONAL_STYLE
+        assert panel.refresh_action.visible == (primary == "refresh_action")
+
+
+@pytest.mark.parametrize(
+    ("mode", "access", "visible"),
+    [
+        ("off", None, {"enable", "access_button", "about_access"}),
+        ("manual", NotificationAccess(False, False), {"disable", "access_button", "about_access"}),
+        ("manual", NotificationAccess(True, True), {"disable", "about_access"}),
+    ],
+)
+def test_state_actions_follow_the_mode_and_access(
+    tmp_path: Path,
+    mode: Literal["off", "manual"],
+    access: NotificationAccess | None,
+    visible: set[str],
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode(mode)
+        panel, _bridge = _panel(store)
+        panel.access = access
+        panel.render()
+
+        names = ("enable", "disable", "access_button", "about_access")
+        assert {name for name in names if getattr(panel, name).visible} == visible
+        assert panel.refresh_slot.content is panel.refresh
+
+
+def test_busy_disables_actions_swaps_refresh_for_progress_and_keeps_emphasis(
+    tmp_path: Path,
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        panel, _bridge = _panel(store)
+        panel.render()
+        before = [panel.open_inbox.style, panel.choose_apps.style]
+
+        panel.busy = True
+        panel.render()
+
+        for control in (
+            panel.enable,
+            panel.disable,
+            panel.access_button,
+            panel.refresh,
+            panel.refresh_action,
+            panel.choose_apps,
+            panel.clear,
+            panel.reset,
+        ):
+            assert control.disabled
+        assert not panel.about_access.disabled and not panel.open_inbox.disabled
+        assert panel.refresh_slot.content is panel.refresh_progress
+        assert panel.refresh_progress.semantics_label == "notification_settings_busy"
+        assert [panel.open_inbox.style, panel.choose_apps.style] == before
+        add_rule = [
+            button
+            for row in panel.rules.controls
+            if isinstance(row, ft.Row)
+            for button in row.controls
+            if isinstance(button, ft.TextButton)
+        ]
+        assert add_rule and all(button.disabled for button in add_rule)
+
+        panel.busy = False
+        panel.render()
+        assert panel.refresh_slot.content is panel.refresh and not panel.refresh.disabled
+
+
+def test_both_refresh_controls_read_the_status(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_mode("manual")
+        panel, bridge = _panel(store)
+        panel.access = None
+        panel.render()
+
+        asyncio.run(click_async(panel.refresh_action))
+        asyncio.run(click_async(panel.refresh))
+        assert bridge.status.await_count == 2
+
+
+def test_data_actions_are_a_separate_error_styled_group(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        panel, _bridge = _panel(store)
+        controls = panel.control.controls
+        heading = controls.index(panel.data_heading)
+        group = controls[heading + 1]
+
+        assert isinstance(controls[heading - 1], ft.Divider)
+        assert panel.data_heading.value == "notification_settings_data_title"
+        assert isinstance(group, ft.Row) and group.controls == [panel.clear, panel.reset]
+        assert heading + 2 == len(controls)
+        style = panel.clear.style
+        assert style is panel.reset.style and style is not None
+        color = cast(dict[ft.ControlState, ft.ColorValue], style.color)
+        side = cast(dict[ft.ControlState, ft.BorderSide], style.side)
+        assert color[ft.ControlState.DEFAULT] == ft.Colors.ERROR
+        assert color[ft.ControlState.DISABLED] != ft.Colors.ERROR
+        assert side[ft.ControlState.DISABLED] != side[ft.ControlState.DEFAULT]
+
+
+@pytest.mark.parametrize("language", ["en", "uk", "ru"])
+def test_every_action_has_a_localized_label(tmp_path: Path, language: str) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        panel = NotificationSettingsPanel(
+            MagicMock(spec=ft.Page),
+            lambda key, **values: translate(language, key, **values),
+            MagicMock(spec=AndroidNotifications),
+            store,
+            ledger=lambda: None,
+            today=lambda: date(2026, 11, 23),
+            on_changed=lambda: None,
+            on_open_inbox=lambda: None,
+        )
+        label = translate(language, "notification_settings_refresh")
+        assert panel.refresh.tooltip == label and panel.refresh_icon.semantics_label == label
+        assert panel.refresh_progress.semantics_label == translate(
+            language, "notification_settings_busy"
+        )
+        assert panel.data_heading.value == translate(language, "notification_settings_data_title")
+        for button in (
+            panel.enable,
+            panel.disable,
+            panel.access_button,
+            panel.refresh_action,
+            panel.about_access,
+            panel.choose_apps,
+            panel.open_inbox,
+            panel.clear,
+            panel.reset,
+        ):
+            assert isinstance(button.content, str) and button.content

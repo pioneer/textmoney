@@ -3158,6 +3158,12 @@ msgstr "Reset import history?"
 msgid "ui.notification_settings_reset_help"
 msgstr "Delete captured drafts, samples and this app's duplicate-suppression history. Decisions already shared stay in the data folder. Ordinary checks will not resuggest old notifications, but deliberately recovering older notifications may create duplicates. Source notifications are unchanged."
 
+msgid "ui.notification_settings_data_title"
+msgstr "Data on this device"
+
+msgid "ui.notification_settings_busy"
+msgstr "Updating…"
+
 msgid "ui.notification_settings_history_failed"
 msgstr "Could not change history. Resolve any uncertain saves, then refresh and try again."
 

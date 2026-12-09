@@ -248,6 +248,15 @@ copy notification content into logs or notes:
     Back closes it. **Delete** asks for confirmation naming the rule. **Move up**
     and **Move down** are off for the first and last rule. TalkBack reads the card
     as one button, with the switch and drag handle as separate controls.
+38. In **Import from notifications** at 360 dp, in Russian, light and dark themes:
+    with access revoked and checking on, **Открыть настройки Android** is the only
+    filled button. After granting and returning, **Приложения для мониторинга** or
+    **Импорт из уведомлений** becomes the filled one. The refresh icon in the
+    status card ripples inside its circle, shows a ring while the status is read, and
+    TalkBack reads it as "Обновить состояние". **Удалить сохранённые данные** and
+    **Сбросить историю импорта** are red, under **Данные на этом устройстве**, and
+    still ask for confirmation. Nothing is truncated, and scrolling never triggers a
+    button.
 
 ### Two installs sharing one data folder
 

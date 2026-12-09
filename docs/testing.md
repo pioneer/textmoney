@@ -236,6 +236,11 @@ copy notification content into logs or notes:
 35. **About notification access** explains the rule. The note above **Processed**
     wraps at 360 dp in light and dark themes, in English, Ukrainian and Russian,
     and shows no ripple on tap.
+36. Open **Similar journal entries** with one match and with enough matches to
+    scroll, in portrait and landscape. **Cancel**, Back and swiping down by the
+    handle or title each leave the card unchanged. Scrolling the matches never
+    closes the sheet, and the actions stay above the system navigation bar. Mark
+    one as already entered and **Undo**; repeat and let the message close.
 
 ### Two installs sharing one data folder
 

@@ -1,71 +1,73 @@
 """Review possible journal duplicates for one pending notification."""
 
-import logging
-import sqlite3
-import time
 from collections.abc import Callable
 
 import flet as ft
 
 from app.domain.notification_duplicates import DuplicateMatch
-from app.infrastructure.notification_import import dismiss_notification
-from app.infrastructure.notification_store import (
-    NotificationStore,
-    NotificationStoreError,
-    QueueItem,
-)
+from app.infrastructure.notification_store import QueueItem
 from app.localization import format_date_compact
 from app.ui.entity_labels import entity_display_name
 from app.ui.operation_summary import transaction_title
 
-logger = logging.getLogger(__name__)
-
 
 class NotificationDuplicateSheet:
+    """Ask whether a suggestion is already in the journal.
+
+    Leaving by Cancel, Back, Escape or a swipe decides nothing. Nothing here writes.
+    """
+
     def __init__(
         self,
         page: ft.Page,
         translate: Callable[..., str],
-        store: NotificationStore,
         item: QueueItem,
         matches: tuple[DuplicateMatch, ...],
         account_names: dict[str, str],
         *,
         language: Callable[[], str] = lambda: "en",
         on_review: Callable[[QueueItem], None],
-        on_changed: Callable[[], None],
-        now: Callable[[], int] = lambda: int(time.time()),
+        on_entered: Callable[[QueueItem], None],
     ) -> None:
         self.page = page
         self.tr = translate
-        self.store = store
         self.item = item
         self.matches = matches
         self.account_names = account_names
         self.language = language
         self.on_review = on_review
-        self.on_changed = on_changed
-        self.now = now
-        self.status = ft.Text(color=ft.Colors.ERROR, selectable=True)
+        self.on_entered = on_entered
+        self._resolved = False
         self.sheet = ft.BottomSheet(
-            content=ft.Container(
-                content=self._content(),
-                padding=16,
+            # The sheet's own safe area leaves out the bottom, where the actions are.
+            content=ft.SafeArea(
+                content=ft.Container(
+                    content=self._content(),
+                    padding=ft.Padding.only(left=16, right=16, bottom=16),
+                ),
+                avoid_intrusions_top=False,
             ),
             show_drag_handle=True,
+            draggable=True,
             scrollable=True,
             use_safe_area=True,
         )
 
     def _content(self) -> ft.Column:
-        controls: list[ft.Control] = [
-            ft.Text(
-                self.tr("notification_duplicate_title"),
-                size=20,
-                weight=ft.FontWeight.W_600,
-            ),
-            ft.Text(self.tr("notification_duplicate_count", count=len(self.matches))),
-        ]
+        """Scroll the matches between a fixed heading and fixed actions."""
+        heading = ft.Column(
+            [
+                ft.Text(
+                    self.tr("notification_duplicate_title"),
+                    size=20,
+                    weight=ft.FontWeight.W_600,
+                ),
+                ft.Text(self.tr("notification_duplicate_count", count=len(self.matches))),
+            ],
+            spacing=4,
+            tight=True,
+        )
+        cards: list[ft.Control] = []
         for match in self.matches:
             transaction = match.transaction
             account = " → ".join(
@@ -99,7 +101,7 @@ class NotificationDuplicateSheet:
                     f"{match.time_difference_minutes} "
                     f"{self.tr('notification_duplicate_minutes')}"
                 )
-            controls.append(
+            cards.append(
                 ft.Container(
                     content=ft.Column(
                         [
@@ -135,11 +137,10 @@ class NotificationDuplicateSheet:
                     border_radius=10,
                 )
             )
-        controls.extend(
+        actions = ft.Column(
             [
-                self.status,
                 ft.Text(self.tr("notification_duplicate_source_stays")),
-                ft.Button(
+                ft.OutlinedButton(
                     self.tr("notification_duplicate_mark_entered"),
                     on_click=self._mark_entered,
                 ),
@@ -147,32 +148,47 @@ class NotificationDuplicateSheet:
                     self.tr("notification_duplicate_import_separate"),
                     on_click=self._import_separate,
                 ),
-            ]
+                ft.TextButton(self.tr("crud_cancel"), on_click=self._cancel),
+            ],
+            spacing=8,
+            tight=True,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
-        return ft.Column(controls, spacing=12)
+        return ft.Column(
+            [
+                heading,
+                ft.Column(
+                    cards,
+                    spacing=12,
+                    scroll=ft.ScrollMode.AUTO,
+                    expand=True,
+                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                ),
+                actions,
+            ],
+            spacing=12,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
 
     def open(self) -> ft.BottomSheet:
         self.page.show_dialog(self.sheet)
         return self.sheet
 
-    async def _mark_entered(self, event: ft.Event) -> None:
-        try:
-            dismiss_notification(self.store, self.item, "entered", now=self.now())
-        except NotificationStoreError:
-            logger.warning("Duplicate notification acknowledgement was refused")
-            self.status.value = self.tr("notification_duplicate_failed")
-            if self.status.parent is not None:
-                self.status.update()
-            return
-        except sqlite3.Error:
-            logger.exception("Duplicate notification acknowledgement storage failed")
-            self.status.value = self.tr("notification_duplicate_failed")
-            if self.status.parent is not None:
-                self.status.update()
-            return
+    def _close(self) -> bool:
+        # A second tap while the sheet is leaving must not act.
+        if self._resolved:
+            return False
+        self._resolved = True
         self.page.pop_dialog()
-        self.on_changed()
+        return True
 
-    async def _import_separate(self, event: ft.Event) -> None:
-        self.page.pop_dialog()
-        self.on_review(self.item)
+    def _cancel(self, event: ft.Event) -> None:
+        self._close()
+
+    def _mark_entered(self, event: ft.Event) -> None:
+        if self._close():
+            self.on_entered(self.item)
+
+    def _import_separate(self, event: ft.Event) -> None:
+        if self._close():
+            self.on_review(self.item)

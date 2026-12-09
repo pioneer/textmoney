@@ -8,7 +8,7 @@ from datetime import date
 from decimal import Decimal
 from functools import partial
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
@@ -98,7 +98,12 @@ def _walk(control: ft.Control):
     yield control
     if isinstance(
         control,
-        ft.Container | ft.SelectionArea | ft.ContextMenu | ft.MergeSemantics | ft.Semantics,
+        ft.Container
+        | ft.SelectionArea
+        | ft.ContextMenu
+        | ft.MergeSemantics
+        | ft.Semantics
+        | ft.SafeArea,
     ):
         if control.content is not None:
             yield from _walk(control.content)
@@ -1837,14 +1842,11 @@ def test_pending_duplicate_row_opens_sheet_before_review(
         _review.assert_not_called()
         cast(MagicMock, inbox.page).show_dialog.assert_not_called()
         assert store.count(("pending",)) == 1
-
-        inbox._duplicate_changed()
-        assert _message(_snackbars(inbox)[-1]) == "notification_inbox_marked_processed"
     finally:
         store.close()
 
 
-def test_duplicate_sheet_marks_entered_or_continues_import(tmp_path: Path) -> None:
+def test_duplicate_sheet_reports_the_choice(tmp_path: Path) -> None:
     store = NotificationStore(tmp_path / "notifications.sqlite")
     try:
         store.set_mode("manual")
@@ -1895,17 +1897,16 @@ def test_duplicate_sheet_marks_entered_or_continues_import(tmp_path: Path) -> No
         )
         page = MagicMock(spec=ft.Page)
         reviewed = MagicMock()
-        changed = MagicMock()
+        entered = MagicMock()
         sheet = NotificationDuplicateSheet(
             page,
             lambda key, **values: key,
-            store,
             item,
             matches,
             {"Assets:Bank:UAH": "Main account"},
             language=lambda: "uk",
             on_review=reviewed,
-            on_changed=changed,
+            on_entered=entered,
         )
         # Marking as entered must say the Android notification is not touched.
         assert "notification_duplicate_source_stays" in [
@@ -1914,13 +1915,12 @@ def test_duplicate_sheet_marks_entered_or_continues_import(tmp_path: Path) -> No
         single = NotificationDuplicateSheet(
             page,
             lambda key, **values: key,
-            store,
             item,
             matches[:1],
             {"Assets:Bank:UAH": "Main account"},
             language=lambda: "uk",
             on_review=reviewed,
-            on_changed=changed,
+            on_entered=entered,
         )
         assert (
             len(
@@ -1952,19 +1952,21 @@ def test_duplicate_sheet_marks_entered_or_continues_import(tmp_path: Path) -> No
         ]
         # The heading an operation row uses: description first, payee only as a fallback.
         assert titles == ["YouTube", "Subscription renewal"]
-        asyncio.run(sheet._mark_entered(MagicMock()))
-        assert store.count(("skipped",)) == 1
-        changed.assert_called_once_with()
+        _click(_buttons(sheet.sheet.content, "notification_duplicate_mark_entered")[0])
+        entered.assert_called_once_with(item)
+        page.pop_dialog.assert_called_once()
+        # A second tap while the sheet is leaving does nothing.
+        _click(_buttons(sheet.sheet.content, "notification_duplicate_import_separate")[0])
+        reviewed.assert_not_called()
         page.pop_dialog.assert_called_once()
 
-        reviewed.reset_mock()
-        asyncio.run(sheet._import_separate(MagicMock()))
+        _click(_buttons(single.sheet.content, "notification_duplicate_import_separate")[0])
         reviewed.assert_called_once_with(item)
     finally:
         store.close()
 
 
-def test_duplicate_sheet_dates_other_days_and_names_transfers(tmp_path: Path) -> None:
+def test_duplicate_sheet_dates_other_days_and_names_transfers() -> None:
     transfer = Transaction(
         "transfer",
         date(2026, 11, 27),
@@ -1990,22 +1992,20 @@ def test_duplicate_sheet_dates_other_days_and_names_transfers(tmp_path: Path) ->
     matches = notification_inbox.notification_duplicates(
         ledger, {"date": "2026-11-28", "amount": "5", "currency": "EUR"}
     )
-    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
-        sheet = NotificationDuplicateSheet(
-            MagicMock(spec=ft.Page),
-            lambda key, **values: key,
-            store,
-            MagicMock(),
-            matches,
-            {"Assets:Cash": "Cash", "Assets:Savings": "Savings"},
-            on_review=MagicMock(),
-            on_changed=MagicMock(),
-        )
-        text = [
-            control.value or ""
-            for control in _walk(sheet.sheet.content)
-            if isinstance(control, ft.Text)
-        ]
+    sheet = NotificationDuplicateSheet(
+        MagicMock(spec=ft.Page),
+        lambda key, **values: key,
+        MagicMock(),
+        matches,
+        {"Assets:Cash": "Cash", "Assets:Savings": "Savings"},
+        on_review=MagicMock(),
+        on_entered=MagicMock(),
+    )
+    text = [
+        control.value or ""
+        for control in _walk(sheet.sheet.content)
+        if isinstance(control, ft.Text)
+    ]
 
     assert text.count("kind_transfer") == 2
     assert sum("Cash → " in value and "Savings" in value for value in text) == 2
@@ -2013,6 +2013,94 @@ def test_duplicate_sheet_dates_other_days_and_names_transfers(tmp_path: Path) ->
     assert "11/29/2026 · notification_duplicate_no_time" in text
     assert "notification_duplicate_amount · notification_duplicate_day_earlier" in text
     assert "notification_duplicate_amount · notification_duplicate_day_later" in text
+
+
+def _duplicate_sheet_inbox(
+    store: NotificationStore,
+) -> tuple[NotificationInbox, NotificationDuplicateSheet, MagicMock]:
+    """An inbox with one suggestion and the sheet its Review button opens."""
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    store.intake(
+        IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid"),
+        now=101,
+        source="manual",
+        evaluate=lambda _: Evaluation(
+            "pending", draft={"date": "2026-01-01", "amount": "100", "currency": "EUR"}
+        ),
+    )
+    journal = MagicMock()
+    journal.ready = True
+    journal.ledger = Ledger(
+        accounts=(Account("Assets:Example", "Example", "EUR", date(2020, 1, 1)),),
+        transactions=(
+            Transaction(
+                "entry",
+                date(2026, 1, 1),
+                "2026-01-01T10:00:00",
+                "Example Store",
+                "",
+                (
+                    Posting("Assets:Example", Decimal("-100"), "EUR"),
+                    Posting("Expenses:Example", Decimal("100"), "EUR"),
+                ),
+                "expense",
+            ),
+        ),
+    )
+    inbox, _bridge, review = _inbox(store)
+    inbox.journal = lambda: journal
+    inbox.render()
+    _click(_buttons(_cards(inbox)[0], "notification_inbox_review_short")[0])
+    show = cast(MagicMock, inbox.page).show_dialog
+    show.assert_called_once()
+    bottom_sheet = show.call_args.args[0]
+    sheet = cast(Any, _buttons(bottom_sheet.content, "crud_cancel")[0].on_click).__self__
+    return inbox, sheet, review
+
+
+def test_leaving_the_duplicate_sheet_changes_nothing(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        inbox, sheet, review = _duplicate_sheet_inbox(store)
+        before = store.items(("pending",), with_content=True)
+
+        # Back, Escape, an outside tap and a swipe are the client's own dismissal,
+        # which runs no handler here.
+        assert sheet.sheet.dismissible and sheet.sheet.draggable
+        assert sheet.sheet.on_dismiss is None
+        _click(_buttons(sheet.sheet.content, "crud_cancel")[0])
+
+        cast(MagicMock, inbox.page).pop_dialog.assert_called_once_with()
+        inbox.leave()
+        assert store.items(("pending",), with_content=True) == before
+        assert _snackbars(inbox) == []
+        review.assert_not_called()
+
+
+@pytest.mark.parametrize("undone", [True, False], ids=["undo", "expire"])
+def test_marking_as_entered_waits_behind_undo(tmp_path: Path, undone: bool) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        inbox, sheet, review = _duplicate_sheet_inbox(store)
+        before = store.items(("pending",), with_content=True)
+
+        _click(_buttons(sheet.sheet.content, "notification_duplicate_mark_entered")[0])
+
+        bar = _snackbars(inbox)[-1]
+        assert _message(bar) == "notification_inbox_entered"
+        assert bar.action == "notification_inbox_undo"
+        assert _cards(inbox) == []
+        assert store.items(("pending",), with_content=True) == before
+        if undone:
+            _undo(bar)
+        _dismiss(bar)
+
+        if undone:
+            assert store.items(("pending",), with_content=True) == before
+            assert len(_cards(inbox)) == 1
+        else:
+            (item,) = store.items(("skipped",))
+            assert (item.decision, item.body, item.draft) == ("entered", None, None)
+        review.assert_not_called()
 
 
 def test_inbox_reports_access_failure_and_stale_skip(tmp_path: Path) -> None:

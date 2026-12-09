@@ -3291,9 +3291,6 @@ msgstr "Отметить как уже внесённое"
 msgid "ui.notification_duplicate_import_separate"
 msgstr "Импортировать как отдельную операцию"
 
-msgid "ui.notification_duplicate_failed"
-msgstr "Уведомление изменилось. Обновите список и повторите попытку."
-
 msgid "ui.notification_inbox_posted"
 msgstr "Время уведомления: {time}"
 
@@ -3795,6 +3792,9 @@ msgstr "Принято · перенесено в обработанные. Ув
 
 msgid "ui.notification_inbox_skipped"
 msgstr "Пропущено · перенесено в обработанные. Уведомление в Android не изменено."
+
+msgid "ui.notification_inbox_entered"
+msgstr "Уже внесено · перенесено в обработанные. Уведомление в Android не изменено."
 
 msgid "ui.notification_inbox_undo"
 msgstr "Отменить"

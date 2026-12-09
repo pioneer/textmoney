@@ -3290,9 +3290,6 @@ msgstr "Позначити як уже внесене"
 msgid "ui.notification_duplicate_import_separate"
 msgstr "Імпортувати як окрему операцію"
 
-msgid "ui.notification_duplicate_failed"
-msgstr "Сповіщення змінилося. Оновіть список і спробуйте ще раз."
-
 msgid "ui.notification_inbox_posted"
 msgstr "Час сповіщення: {time}"
 
@@ -3794,6 +3791,9 @@ msgstr "Прийнято · перенесено в оброблені. Спов
 
 msgid "ui.notification_inbox_skipped"
 msgstr "Пропущено · перенесено в оброблені. Сповіщення в Android не змінено."
+
+msgid "ui.notification_inbox_entered"
+msgstr "Уже внесено · перенесено в оброблені. Сповіщення в Android не змінено."
 
 msgid "ui.notification_inbox_undo"
 msgstr "Скасувати"

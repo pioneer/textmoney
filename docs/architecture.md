@@ -554,18 +554,21 @@ Cards are not tappable; every action is a labelled control. A suggestion leads
 with its signed amount, lists any fields still to complete inline and offers
 **Review** or **Complete** beside **Skip**. Skipping a suggestion asks for
 confirmation and offers review instead; with a possible journal duplicate it
-opens the duplicate choices. A notification ignored by a rule offers **Accept**,
+opens the duplicate choices. That sheet scrolls the matches between a fixed title
+and fixed actions. **Cancel**, Back, Escape and swiping the sheet down leave it
+without deciding or writing anything. A notification
+ignored by a rule offers **Accept**,
 and two or more offer **Accept all**. Unmatched ones offer **Create rule** and
 **Skip**. Possible duplicates say why they are uncertain and offer **Apply
 rules** and **Skip**, with **Create rule** in their menu. **Apply rules** previews
 the current rules, shows how many journal transactions share the suggested date
 and amount, and changes nothing until the duplicate risk is acknowledged. A card
 with linked re-posts has a **Posted again** row that opens the same preview to add
-the newest one as a separate purchase; ignored cards show no row. Accepting and
-skipping both erase the item's captured text and write
+the newest one as a separate purchase; ignored cards show no row. Accepting,
+skipping and **Mark as already entered** erase the item's captured text and write
 nothing to the journal, so they wait behind a five-second **Undo**: the cards
-leave at once, and the queue is written only when the snackbar closes. Accepting
-or skipping something else, re-evaluating, leaving the inbox, pausing the app or
+leave at once, and the queue is written only when the snackbar closes. Processing
+something else this way, re-evaluating, leaving the inbox, pausing the app or
 recording the results of a check writes what is waiting first. A result message
 never does: it waits until the Undo has ended, and only the latest one is shown.
 Undo never writes, and an app that ends before the write leaves the items

@@ -1084,20 +1084,16 @@ class NotificationInbox:
         NotificationDuplicateSheet(
             self.page,
             self.tr,
-            self.store,
             item,
             matches,
             account_names,
             language=self.language,
             on_review=self.on_review,
-            on_changed=self._duplicate_changed,
-            now=self.now,
+            on_entered=self._mark_entered,
         ).open()
 
-    def _duplicate_changed(self) -> None:
-        self._succeeded("notification_inbox_marked_processed")
-        self.render()
-        self.on_changed()
+    def _mark_entered(self, item: QueueItem) -> None:
+        self._hold((item,), "entered", self.tr("notification_inbox_entered"))
 
     def _rules(self, event: ft.Event) -> None:
         self.on_rules(event.control.data)

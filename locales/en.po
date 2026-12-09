@@ -3284,9 +3284,6 @@ msgstr "Mark as already entered"
 msgid "ui.notification_duplicate_import_separate"
 msgstr "Import as a separate transaction"
 
-msgid "ui.notification_duplicate_failed"
-msgstr "The notification changed. Refresh and try again."
-
 msgid "ui.notification_inbox_posted"
 msgstr "Notification time: {time}"
 
@@ -3787,6 +3784,9 @@ msgstr "Accepted · moved to Processed. The Android notification is left as it i
 
 msgid "ui.notification_inbox_skipped"
 msgstr "Skipped · moved to Processed. The Android notification is left as it is."
+
+msgid "ui.notification_inbox_entered"
+msgstr "Already entered · moved to Processed. The Android notification is left as it is."
 
 msgid "ui.notification_inbox_undo"
 msgstr "Undo"

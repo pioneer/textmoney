@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.32-alpha1\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-09 04:42+0200\n"
-"PO-Revision-Date: 2026-12-09 04:42+0200\n"
+"POT-Creation-Date: 2026-12-09 05:11+0200\n"
+"PO-Revision-Date: 2026-12-09 05:11+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3194,9 +3194,6 @@ msgstr ""
 msgid "ui.notification_duplicate_import_separate"
 msgstr ""
 
-msgid "ui.notification_duplicate_failed"
-msgstr ""
-
 msgid "ui.notification_inbox_posted"
 msgstr ""
 
@@ -3696,6 +3693,9 @@ msgid "ui.notification_inbox_accepted"
 msgstr ""
 
 msgid "ui.notification_inbox_skipped"
+msgstr ""
+
+msgid "ui.notification_inbox_entered"
 msgstr ""
 
 msgid "ui.notification_inbox_undo"

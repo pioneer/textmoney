@@ -14,7 +14,6 @@ from app.domain.ledger import LedgerError, Transaction
 from app.domain.storage import ConflictError
 from app.infrastructure.notification_import import journal_identity, rules_evaluator
 from app.infrastructure.notification_store import (
-    MAX_PENDING,
     Evaluation,
     IncomingNotification,
     NotificationGone,
@@ -115,7 +114,7 @@ def _check_record(store: NotificationStore, item: QueueItem, *, now: int) -> Non
         raise UndoRefused("clock") from exc
     if store.mode() == "off" or item.app_id not in store.selected_apps():
         raise UndoRefused("unselected")
-    if store.count(("pending", "saving")) >= MAX_PENDING:
+    if store.queue_full():
         raise UndoRefused("capacity")
     if any(undo.item_id == item.id for undo in store.pending_undos()):
         raise UndoRefused("unfinished")

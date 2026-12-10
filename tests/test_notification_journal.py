@@ -372,7 +372,7 @@ def test_the_review_names_the_journal_save_writes_to(
 ) -> None:
     async def scenario(opened: Harness) -> None:
         opened.view._notification_review(_item(opened.store))
-        assert "Saves to journal Household" in opened.texts
+        assert "Saves to folder Household" in opened.texts
         # Opening, and cancelling, leaves an unassigned draft unassigned.
         assert _item(opened.store).journal_id == journal_id
 
@@ -450,7 +450,7 @@ def test_using_the_open_journal_retargets_and_starts_the_review_there(
         retargeted = _item(opened.store)
         assert retargeted.journal_id == HERE and retargeted.draft == item.draft
         assert opened.view.notification_reviews[item.id] is not stale
-        assert "Saves to journal Household" in opened.texts
+        assert "Saves to folder Household" in opened.texts
 
     _run(tmp_path, monkeypatch, scenario, journal_id=THERE)
 

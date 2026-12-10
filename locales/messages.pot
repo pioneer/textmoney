@@ -4841,3 +4841,10 @@ msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] ""
 msgstr[1] ""
 
+#. Stable TextMoney key: ui.notification_inbox_set_aside; do not translate this identifier.
+msgid "ui.notification_inbox_set_aside"
+msgstr ""
+
+#. Stable TextMoney key: ui.notification_inbox_set_aside_unknown; do not translate this identifier.
+msgid "ui.notification_inbox_set_aside_unknown"
+msgstr ""

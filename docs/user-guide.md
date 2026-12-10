@@ -509,10 +509,10 @@ suggestion that belongs to another journal.
 
 ### Which journal
 
-Each suggestion names the **Journal** it is for, by the name of its data
-folder, and its review says where **Save** writes. A suggestion made before any
-folder was open is for whichever journal you save it to. A red **not the open
-journal** line means another folder is open now. **Review** then offers
+Each suggestion names the **Folder** whose journal it is for, and its review
+says where **Save** writes. A suggestion made before any folder was open is for
+whichever journal you save it to. A red **not the open folder** line means
+another folder is open now. **Review** then offers
 **Choose data folder**, to switch back, or **Use open journal**, to save it here
 instead; accounts and categories this journal lacks are left for you to choose.
 An interrupted save can only be checked in the folder where it started.
@@ -701,6 +701,10 @@ rules differ. **Sharing between apps** in Settings shows the state.
   Grant access again, or use the refresh icon, then check.
 - **A different journal is open.** Suggestions stay tied to the journal they
   were made for; see [Which journal](#which-journal).
+- **A folder with other rules is open.** Waiting notifications sorted by the
+  previous folder's rules are set aside, and **Import notifications** says how
+  many wait for that folder. They return unchanged when you open it again.
+  Notifications that arrive meanwhile are sorted by the open folder's rules.
 - **The journal changed.** Review uses the journal as it is now: fields that no
   longer fit, such as a closed account, are marked as still to complete, and the
   similar-entries check reads the current entries. Saving needs a journal that

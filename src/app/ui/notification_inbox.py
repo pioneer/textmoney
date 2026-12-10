@@ -613,6 +613,7 @@ class NotificationInbox:
         recent = self._recent_banner()
         if recent is not None:
             banners.append(recent)
+        banners.extend(self._set_aside_banners())
         expired = self.store.expired_count()
         if self.tab == "unprocessed" and expired:
             banners.append(
@@ -632,6 +633,23 @@ class NotificationInbox:
                 )
             )
         return banners
+
+    def _set_aside_banners(self) -> list[ft.Control]:
+        """Say that another folder's notifications are waiting, not gone."""
+        if self.tab != "unprocessed":
+            return []
+        return [
+            banner(
+                "notification_inbox_set_aside",
+                self.tr("notification_inbox_set_aside_unknown", count=count)
+                if name is None
+                else self.tr("notification_inbox_set_aside", name=name, count=count),
+                ft.Icons.FOLDER_OUTLINED,
+                "info",
+                [],
+            )
+            for name, count in self.store.set_aside_counts()
+        ]
 
     def _sharing_banners(self) -> list[ft.Control]:
         if self.sharing is None or not self.sharing.status.attached:

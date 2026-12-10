@@ -4037,19 +4037,19 @@ msgstr "The notification in Android is left as it is."
 
 #. Stable TextMoney key: ui.notification_journal_label; do not translate this identifier.
 msgid "ui.notification_journal_label"
-msgstr "Journal"
+msgstr "Folder"
 
 #. Stable TextMoney key: ui.notification_journal_unknown; do not translate this identifier.
 msgid "ui.notification_journal_unknown"
-msgstr "a folder used earlier"
+msgstr "chosen earlier"
 
 #. Stable TextMoney key: ui.notification_journal_not_open; do not translate this identifier.
 msgid "ui.notification_journal_not_open"
-msgstr "{name} · not the open journal"
+msgstr "{name} · not the open folder"
 
 #. Stable TextMoney key: ui.notification_review_saves_to; do not translate this identifier.
 msgid "ui.notification_review_saves_to"
-msgstr "Saves to journal {name}"
+msgstr "Saves to folder {name}"
 
 #. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate this identifier.
 msgid "ui.notification_review_saves_to_open"
@@ -4839,3 +4839,11 @@ msgid "ui.setup_count_transactions"
 msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] "{count} transaction"
 msgstr[1] "{count} transactions"
+
+#. Stable TextMoney key: ui.notification_inbox_set_aside; do not translate this identifier.
+msgid "ui.notification_inbox_set_aside"
+msgstr "Waiting for folder “{name}”: {count}. Its rules sorted them, and they show again when you open it."
+
+#. Stable TextMoney key: ui.notification_inbox_set_aside_unknown; do not translate this identifier.
+msgid "ui.notification_inbox_set_aside_unknown"
+msgstr "Waiting for another folder: {count}. Its rules sorted them, and they show again when you open it."

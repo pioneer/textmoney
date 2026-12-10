@@ -237,8 +237,8 @@ copy notification content into logs or notes:
     Ukrainian and Russian, the new dialogs and messages are not truncated.
 20. With data folder A selected, **Check now**: the suggestion card names A as its
     journal and its review says **Save** writes to A.
-21. Select folder B in Settings and return to the inbox: the card names A, in red,
-    as not the open journal, with no duplicate row. **Review** names both folders;
+21. Select folder B, with the same rules as A, and return to the inbox: the card names A, in red,
+    as not the open folder, with no duplicate row. **Review** names both folders;
     **Cancel** changes nothing.
 22. **Choose data folder** and pick A: the card is normal again and **Review** opens.
 23. With B selected, **Use open journal**: the review names B, accounts B lacks are
@@ -346,7 +346,10 @@ select the same disposable folder and the same synthetic source app in both:
 7. Put a damaged `.json` file into `textmoney-notifications/`: both screens warn,
    **Undo** is refused and saving an import asks for the acknowledgement. Remove
    the file and use **Check again**.
-8. Select another folder, then the first again: each shows its own rules.
+8. Select another folder, then the first again: each shows its own rules. With
+   a suggestion and an ignored card waiting, select an empty folder: neither is
+   listed or counted, and one line says how many wait for the first folder.
+   Select the first folder again: both return unchanged.
 9. Swipe a processed notification away and check in one app: only that app drops
    the entry. After the other checks too, both show the same **Processed** list.
 

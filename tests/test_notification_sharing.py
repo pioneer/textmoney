@@ -3,6 +3,7 @@
 import asyncio
 import itertools
 import json
+import shutil
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import date
@@ -1112,3 +1113,79 @@ def test_leaving_android_is_never_shared(installs: tuple[Install, Install]) -> N
         NOW, second.store.selected_apps(), frozenset({(APP, "key", (NOW - 100) * 1000)})
     )
     assert second.processed() == () and first.processed() == ()
+
+
+def _waiting(install: Install) -> list[tuple[str, str | None]]:
+    return [(item.status, item.rule_name) for item in install.items()]
+
+
+def test_another_folders_notifications_wait_for_it(installs: tuple[Install, Install]) -> None:
+    a, _ = installs
+    a.store.save_rule("first", _rule("Ignore paid"))
+    a.sync()
+    a.check(_reading("known"), _reading("other", "Declined"))
+    home, sorted_there = a.folder, a.items()
+    assert sorted(_waiting(a)) == [("ignored", "Ignore paid"), ("unmatched", None)]
+
+    a.attach(home.with_name("empty"), scope="empty-folder")
+    a.sync()
+    assert a.names() == []
+    assert a.items() == () and a.store.count(("ignored", "unmatched")) == 0
+    assert [count for _, count in a.store.set_aside_counts()] == [2]
+    # Still known, so a later check does not offer them again.
+    assert a.check(_reading("known"), scope="empty-folder") == ["duplicate"]
+    a.check(_reading("new"), scope="empty-folder")
+    assert _waiting(a) == [("unmatched", None)]
+
+    a.attach(home)
+    a.sync()
+    assert a.items() == sorted_there
+    # What arrived under the other folder's rules waits for that folder in turn.
+    assert [count for _, count in a.store.set_aside_counts()] == [1]
+
+
+def test_a_folder_with_the_same_rules_hides_nothing(installs: tuple[Install, Install]) -> None:
+    a, _ = installs
+    a.store.save_rule("first", _rule("Ignore paid"))
+    a.sync()
+    a.check(_reading())
+    moved = a.folder.with_name("moved")
+    shutil.copytree(a.folder, moved)
+
+    a.attach(moved, scope="moved-folder")
+    a.sync()
+
+    assert _waiting(a) == [("ignored", "Ignore paid")]
+    assert a.store.set_aside_counts() == ()
+
+
+def test_changed_text_brings_a_set_aside_notification_back(
+    installs: tuple[Install, Install],
+) -> None:
+    a, _ = installs
+    a.store.save_rule("first", _rule("Ignore paid"))
+    a.sync()
+    a.check(_reading(body="Paid 5 EUR"))
+    a.attach(a.folder.with_name("empty"), scope="empty-folder")
+    a.sync()
+    assert a.items() == ()
+
+    assert a.check(_reading(body="Paid 6 EUR"), scope="empty-folder") == ["updated"]
+
+    assert _waiting(a) == [("unmatched", None)]
+    assert a.store.set_aside_counts() == ()
+
+
+def test_an_unfinished_save_is_never_set_aside(installs: tuple[Install, Install]) -> None:
+    a, _ = installs
+    a.store.save_rule("first", _suggesting())
+    a.sync()
+    a.check(_reading())
+    (item,) = a.items()
+    a.store.begin_import(item.id, journal_id=SCOPE)
+
+    a.attach(a.folder.with_name("empty"), scope="empty-folder")
+    a.sync()
+
+    assert [entry.status for entry in a.items("saving")] == ["saving"]
+    assert a.store.set_aside_counts() == ()

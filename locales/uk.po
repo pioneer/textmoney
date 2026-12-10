@@ -4055,19 +4055,19 @@ msgstr "Сповіщення в Android залишиться без змін."
 
 #. Stable TextMoney key: ui.notification_journal_label; do not translate this identifier.
 msgid "ui.notification_journal_label"
-msgstr "Журнал"
+msgstr "Папка"
 
 #. Stable TextMoney key: ui.notification_journal_unknown; do not translate this identifier.
 msgid "ui.notification_journal_unknown"
-msgstr "з раніше обраної папки"
+msgstr "раніше обрана"
 
 #. Stable TextMoney key: ui.notification_journal_not_open; do not translate this identifier.
 msgid "ui.notification_journal_not_open"
-msgstr "{name} · зараз не відкритий"
+msgstr "{name} · зараз не відкрита"
 
 #. Stable TextMoney key: ui.notification_review_saves_to; do not translate this identifier.
 msgid "ui.notification_review_saves_to"
-msgstr "Буде збережено в журнал {name}"
+msgstr "Буде збережено в папку {name}"
 
 #. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate this identifier.
 msgid "ui.notification_review_saves_to_open"
@@ -4863,3 +4863,11 @@ msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] "{count} операція"
 msgstr[1] "{count} операції"
 msgstr[2] "{count} операцій"
+
+#. Stable TextMoney key: ui.notification_inbox_set_aside; do not translate this identifier.
+msgid "ui.notification_inbox_set_aside"
+msgstr "Чекають на папку «{name}»: {count}. Їх розподілено за її правилами, і вони з’являться, коли ви її відкриєте."
+
+#. Stable TextMoney key: ui.notification_inbox_set_aside_unknown; do not translate this identifier.
+msgid "ui.notification_inbox_set_aside_unknown"
+msgstr "Чекають на іншу папку: {count}. Їх розподілено за її правилами, і вони з’являться, коли ви її відкриєте."

@@ -64,11 +64,15 @@ _DECISION_COLUMNS = (
     # Whether the last successful check of the record's app saw none of its occurrences
     # in Android. Local to this install: not shared and not part of a snapshot.
     ("absent", "INTEGER NOT NULL DEFAULT 0 CHECK (absent IN (0, 1))"),
+    # The folder whose rules sorted a waiting notification, while a folder with other
+    # rules is open. Local to this install, like `absent`.
+    ("set_aside", "TEXT"),
 )
 # A record of `notification_items AS item` that is listed. A processed one leaves the
-# list while it is absent, unless an unfinished undo still needs it.
+# list while it is absent, unless an unfinished undo still needs it, and a waiting one
+# while it is set aside for another folder.
 _LISTED = (
-    "item.hidden = 0 AND (item.absent = 0 "
+    "item.hidden = 0 AND item.set_aside IS NULL AND (item.absent = 0 "
     f"OR item.status NOT IN ({', '.join(repr(status) for status in _PROCESSED)}) "
     "OR EXISTS (SELECT 1 FROM notification_undo WHERE item_id = item.id))"
 )
@@ -746,6 +750,7 @@ class NotificationStore:
             DELETE FROM notification_journals
             WHERE seen <= ? AND journal_id NOT IN (
                 SELECT journal_id FROM notification_items WHERE journal_id IS NOT NULL
+                UNION SELECT set_aside FROM notification_items WHERE set_aside IS NOT NULL
             )
             """,
             (now - PENDING_AGE,),
@@ -930,7 +935,8 @@ class NotificationStore:
             """
             UPDATE notification_items
             SET version = ?, status = ?, rule_name = ?, title = ?, body = ?, draft = ?,
-                journal_id = COALESCE(journal_id, ?), rule_revision = ?, changed = 0
+                journal_id = COALESCE(journal_id, ?), rule_revision = ?, changed = 0,
+                set_aside = NULL
             WHERE id = ?
             """,
             (
@@ -1053,7 +1059,30 @@ class NotificationStore:
         return cursor.lastrowid
 
     def _pending_full(self) -> bool:
-        return self.count(("pending", "saving")) >= MAX_PENDING
+        return self.queue_full()
+
+    def queue_full(self) -> bool:
+        """Capacity counts every waiting notification, including those set aside."""
+        return (
+            self._db.execute(
+                "SELECT COUNT(*) FROM notification_items "
+                "WHERE status IN ('pending', 'saving') AND hidden = 0"
+            ).fetchone()[0]
+            >= MAX_PENDING
+        )
+
+    def set_aside_counts(self) -> tuple[tuple[str | None, int], ...]:
+        """Notifications waiting for another folder, by that folder's name when known."""
+        rows = self._db.execute(
+            """
+            SELECT journal.label AS label, COUNT(*) AS total
+            FROM notification_items AS item
+            LEFT JOIN notification_journals AS journal ON journal.journal_id = item.set_aside
+            WHERE item.set_aside IS NOT NULL AND item.hidden = 0
+            GROUP BY item.set_aside ORDER BY journal.label, item.set_aside
+            """
+        )
+        return tuple((row["label"], row["total"]) for row in rows)
 
     def _linked_repost(self, app_id: str, key: str, posted_millis: int) -> sqlite3.Row | None:
         """The record this occurrence is attached to as an identical re-post."""
@@ -1275,7 +1304,9 @@ class NotificationStore:
 
     def needs_setup(self) -> bool:
         """Whether no app is selected and no notification was ever recorded."""
-        return not self.selected_apps() and not self.count(tuple(sorted(_STATUSES)))
+        if self.selected_apps() or self.set_aside_counts():
+            return False
+        return not self.count(tuple(sorted(_STATUSES)))
 
     def count(self, statuses: tuple[str, ...]) -> int:
         placeholders = self._status_filter(statuses)
@@ -1457,7 +1488,7 @@ class NotificationStore:
                 SELECT item.id, item.app_id, item.title, item.body, item.rule_revision
                 FROM notification_items AS item
                 JOIN notification_apps AS app ON app.app_id = item.app_id
-                WHERE item.status = 'pending' AND app.selected = 1
+                WHERE item.status = 'pending' AND app.selected = 1 AND item.set_aside IS NULL
                   AND (item.title IS NOT NULL OR item.body IS NOT NULL)
                   AND (item.journal_id IS NULL OR item.journal_id = ?)
                 """,
@@ -1918,7 +1949,8 @@ class NotificationStore:
             SET status = ?, version = ?, first_seen = ?, rule_name = ?, rule_revision = ?,
                 title = ?, body = ?, draft = ?, journal_id = ?, editing = 0, changed = 0,
                 decision = NULL, processed_at = NULL, rule_id = NULL, txn_fp = NULL,
-                txn_date = NULL, decided_by = NULL, import_count = 0, shared_version = 0
+                txn_date = NULL, decided_by = NULL, import_count = 0, shared_version = 0,
+                set_aside = NULL
             WHERE id = ?
             """,
             (

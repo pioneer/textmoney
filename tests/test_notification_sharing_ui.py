@@ -303,3 +303,26 @@ def test_inbox_warns_about_unreadable_shared_files(tmp_path: Path) -> None:
             assert "notification_sharing_problem_unreadable" in _texts(inbox.content)
 
         asyncio.run(scenario())
+
+
+def test_inbox_says_how_many_wait_for_another_folder(tmp_path: Path) -> None:
+    with closing(_store(tmp_path, "a")) as store:
+
+        async def scenario() -> None:
+            sharing = _sharing(store, tmp_path)
+            store.save_rule("one", _rule("Paid"))
+            await sharing.sync()
+            store.remember_journal(SCOPE, "Records", now=NOW)
+            _record(store)
+            empty = tmp_path / "empty"
+            empty.mkdir()
+            sharing.attach("b" * 64, DesktopSharingFiles(DesktopFolder(str(empty), FILENAME)))
+            await sharing.sync()
+
+            inbox = _inbox(store, sharing, MagicMock())
+            inbox.render()
+
+            assert "notification_inbox_set_aside:Records" in _texts(inbox.content)
+            assert inbox.pending_count() == 0
+
+        asyncio.run(scenario())

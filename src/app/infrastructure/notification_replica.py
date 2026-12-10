@@ -672,8 +672,21 @@ class Replica:
         return True
 
     def _join(self, scope: str) -> None:
+        previous = self.rules_scope
         self._db.execute("UPDATE notification_sharing SET rules_scope = ? WHERE id = 1", (scope,))
-        self._rebuild_rules(scope)
+        changed = self._rebuild_rules(scope)
+        # What the previous folder's rules sorted waits for that folder, so it is not
+        # shown or sorted again under rules that never applied to it. Unfinished saves
+        # stay listed, and a folder with the very same rules changes nothing.
+        if changed and previous is not None and previous != scope:
+            self._db.execute(
+                "UPDATE notification_items SET set_aside = ? WHERE set_aside IS NULL "
+                "AND status IN ('pending', 'unmatched', 'ignored')",
+                (previous,),
+            )
+        self._db.execute(
+            "UPDATE notification_items SET set_aside = NULL WHERE set_aside = ?", (scope,)
+        )
 
     @staticmethod
     def _validate_rule(entry: RuleEntry) -> None:

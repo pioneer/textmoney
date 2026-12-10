@@ -3045,10 +3045,10 @@ msgid "ui.notification_settings_import_needs_app"
 msgstr "Спочатку виберіть програму для моніторингу."
 
 msgid "ui.notification_settings_mode_off"
-msgstr "Моніторинг вимкнено."
+msgstr "Перевірку вимкнено."
 
 msgid "ui.notification_settings_mode_manual"
-msgstr "Увімкнено ручну перевірку."
+msgstr "Перевірку ввімкнено."
 
 msgid "ui.notification_settings_mode_background"
 msgstr "Вибрано фонове виявлення."
@@ -3066,7 +3066,7 @@ msgid "ui.notification_settings_connected"
 msgstr "Доступ до сповіщень підключено."
 
 msgid "ui.notification_settings_enable"
-msgstr "Увімкнути ручну перевірку"
+msgstr "Увімкнути перевірку"
 
 msgid "ui.notification_settings_disable"
 msgstr "Вимкнути"
@@ -4030,7 +4030,7 @@ msgid "ui.notification_captured_delete_failed"
 msgstr "Не вдалося видалити збережені дані. Спробуйте ще раз."
 
 msgid "ui.notification_stopped_monitoring_title"
-msgstr "Моніторинг вимкнено"
+msgstr "Перевірку вимкнено"
 
 msgid "ui.notification_stopped_monitoring_kept"
 msgstr "Якщо не видалити ці дані зараз, текст запропонованих операцій і незавершених збережень зберігається до 30 днів, а інших зразків — до 7 днів."

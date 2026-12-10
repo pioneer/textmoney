@@ -483,7 +483,7 @@ AI-drafted rules start disabled. Settings
 shows the connection status, checking mode and last check in one status card, with
 a refresh icon as its only icon-only action, and offers a shortcut to Android
 settings when access needs attention. Exactly one action is filled: the first that
-applies of **Enable manual checking**, **Refresh status** (only while the status
+applies of **Enable checking**, **Refresh status** (only while the status
 is unknown), **Open Android settings**, **Apps to monitor** and **Import
 notifications**; the rest are tonal or text. **Delete captured data** and **Reset
 import history** sit last, under **Data on this device**, as red outlined buttons.
@@ -502,7 +502,7 @@ reviewed journal saves.
 
 Notification access is a system-wide permission, and selecting apps limits only
 what TextMoney processes and keeps. While access is not granted, or its status is
-unknown, **Enable manual checking** and **Open Android settings** first explain
+unknown, **Enable checking** and **Open Android settings** first explain
 this; Android's screen opens only on **Continue**. **About notification access**
 repeats the explanation at any time. No "already seen" flag is stored.
 

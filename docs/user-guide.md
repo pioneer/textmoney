@@ -424,7 +424,7 @@ made-up apps and amounts.
 ### Set up
 
 1. In **Settings**, turn on **Enable notification imports**.
-2. Choose **Enable manual checking**. If Android has not given TextMoney
+2. Choose **Enable checking**. If Android has not given TextMoney
    access, TextMoney explains what that access means first. **Continue** opens
    Android's notification access screen, where you allow TextMoney; then return
    to the app.
@@ -432,10 +432,9 @@ made-up apps and amounts.
    200 apps can be chosen.
 4. Choose **Import notifications**.
 
-The status card shows whether access is connected, that manual checking is on
+The status card shows whether access is connected, that checking is on
 and when notifications were last checked. Its refresh icon reads the status
-again. One button is highlighted at a time, the next step: **Enable manual
-checking**, **Refresh status** (only while the status is unknown), **Open Android
+again. One button is highlighted at a time, the next step: **Enable checking**, **Refresh status** (only while the status is unknown), **Open Android
 settings**, **Apps to monitor**, then **Import notifications**.
 
 **Import notifications** opens the inbox without checking anything, and Back
@@ -445,7 +444,7 @@ top of **Transactions**, where a badge counts suggestions waiting for you.
 **About notification access** repeats the explanation at any time.
 
 Android's permission covers the notifications of every app. Choosing apps limits
-only what TextMoney processes and keeps. **Turn off** stops manual checking but
+only what TextMoney processes and keeps. **Turn off** stops checking but
 does not change Android's permission; manage that in Android's settings.
 
 ### Check and review

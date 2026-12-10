@@ -3039,10 +3039,10 @@ msgid "ui.notification_settings_import_needs_app"
 msgstr "Choose an app to monitor first."
 
 msgid "ui.notification_settings_mode_off"
-msgstr "Monitoring is off."
+msgstr "Checking is off."
 
 msgid "ui.notification_settings_mode_manual"
-msgstr "Manual checking is enabled."
+msgstr "Checking is on."
 
 msgid "ui.notification_settings_mode_background"
 msgstr "Background detection is selected."
@@ -3060,7 +3060,7 @@ msgid "ui.notification_settings_connected"
 msgstr "Notification access is connected."
 
 msgid "ui.notification_settings_enable"
-msgstr "Enable manual checking"
+msgstr "Enable checking"
 
 msgid "ui.notification_settings_disable"
 msgstr "Turn off"
@@ -4012,7 +4012,7 @@ msgid "ui.notification_captured_delete_failed"
 msgstr "Could not delete the captured data. Try again."
 
 msgid "ui.notification_stopped_monitoring_title"
-msgstr "Monitoring is off"
+msgstr "Checking is off"
 
 msgid "ui.notification_stopped_monitoring_kept"
 msgstr "Unless you delete this now, suggested transactions and unfinished saves keep their text for up to 30 days, and other samples for up to 7 days."

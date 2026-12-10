@@ -3046,10 +3046,10 @@ msgid "ui.notification_settings_import_needs_app"
 msgstr "Сначала выберите приложение для мониторинга."
 
 msgid "ui.notification_settings_mode_off"
-msgstr "Мониторинг выключен."
+msgstr "Проверка выключена."
 
 msgid "ui.notification_settings_mode_manual"
-msgstr "Включена ручная проверка."
+msgstr "Проверка включена."
 
 msgid "ui.notification_settings_mode_background"
 msgstr "Выбрано фоновое обнаружение."
@@ -3067,7 +3067,7 @@ msgid "ui.notification_settings_connected"
 msgstr "Доступ к уведомлениям подключен."
 
 msgid "ui.notification_settings_enable"
-msgstr "Включить ручную проверку"
+msgstr "Включить проверку"
 
 msgid "ui.notification_settings_disable"
 msgstr "Выключить"
@@ -4031,7 +4031,7 @@ msgid "ui.notification_captured_delete_failed"
 msgstr "Не удалось удалить сохранённые данные. Повторите попытку."
 
 msgid "ui.notification_stopped_monitoring_title"
-msgstr "Мониторинг выключен"
+msgstr "Проверка выключена"
 
 msgid "ui.notification_stopped_monitoring_kept"
 msgstr "Если не удалить эти данные сейчас, текст предложенных операций и незавершённых сохранений хранится до 30 дней, а других примеров — до 7 дней."

@@ -4172,15 +4172,15 @@ msgstr "Запись удалена."
 
 #. Stable TextMoney key: ui.notification_undo_title; do not translate this identifier.
 msgid "ui.notification_undo_title"
-msgstr "Отменить решение?"
+msgstr "Вернуть в «Необработанные»?"
 
 #. Stable TextMoney key: ui.notification_undo_body; do not translate this identifier.
 msgid "ui.notification_undo_body"
-msgstr "Вернуть это уведомление в «Необработанные»? Текущие правила распределят его заново."
+msgstr "Текущие правила распределят это уведомление заново."
 
 #. Stable TextMoney key: ui.notification_undo_import_title; do not translate this identifier.
 msgid "ui.notification_undo_import_title"
-msgstr "Отменить импорт?"
+msgstr "Вернуть в «Необработанные»?"
 
 #. Stable TextMoney key: ui.notification_undo_import_body; do not translate this identifier.
 msgid "ui.notification_undo_import_body"
@@ -4196,7 +4196,7 @@ msgstr "Текущие правила распределят его заново
 
 #. Stable TextMoney key: ui.notification_undo_confirm; do not translate this identifier.
 msgid "ui.notification_undo_confirm"
-msgstr "Отменить"
+msgstr "Вернуть"
 
 #. Stable TextMoney key: ui.notification_undo_returned; do not translate this identifier.
 msgid "ui.notification_undo_returned"

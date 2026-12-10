@@ -18,7 +18,7 @@ from app.domain.storage import ConflictError
 from app.infrastructure.beancount_journal import transaction_time
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.journal import FILENAME, Journal
-from app.localization import translate
+from app.localization import format_amount, format_date, translate
 from app.storage import StorageError
 from app.ui.finance import FinanceView, ScreenClass
 from tools.check_beancount_apk import MVP_SMOKE
@@ -679,6 +679,46 @@ def test_unified_editor_keeps_complex_and_external_movements_readonly(
         assert all(value in text for value in expected)
         assert journal.source == source
         assert (tmp_path / FILENAME).read_text(newline="") == source
+
+    asyncio.run(scenario())
+
+
+def test_saved_reimbursement_shows_the_linked_expense_not_its_code(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        journal = await seeded(tmp_path)
+        expense = next(t for t in journal.ledger.transactions if t.kind == "expense")
+        await journal.add_incoming(
+            "Assets:Cash",
+            "Expenses:Food",
+            "5",
+            "",
+            "2026-02-01",
+            "reimbursement",
+            timestamp=STAMP,
+            related_expense=expense.id,
+        )
+        saved = next(t for t in journal.ledger.transactions if t.kind == "reimbursement")
+        assert saved.related_expense
+        view = FinanceView()
+        view.journal = journal
+        page = MagicMock(spec=ft.Page)
+        monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+
+        view._transaction_dialog(journal, saved)
+        form = transaction_form(page.show_dialog.call_args.args[0])
+        assert form.advanced.controls
+        content = form.advanced.controls[0]
+        assert isinstance(content, ft.Column)
+        texts = [str(c.value) for c in content.controls if isinstance(c, ft.Text)]
+        linked = journal.ledger.transactions_by_id[saved.related_expense]
+        posting = journal.ledger.cashflow_details(linked).category
+        shown = next(text for text in texts if text.startswith("Expense: "))
+        assert format_date(linked.date, view.language) in shown
+        assert format_amount(posting.amount, view.language, posting.currency) in shown
+        assert "Groceries and cola" in shown
+        assert saved.related_expense not in shown
 
     asyncio.run(scenario())
 

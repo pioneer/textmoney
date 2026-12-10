@@ -1380,7 +1380,7 @@ msgstr "No linked expense"
 
 #. Stable TextMoney key: ui.incoming_linked; do not translate this identifier.
 msgid "ui.incoming_linked"
-msgstr "Expense reference: {identifier}"
+msgstr "Expense: {details}"
 
 #. Stable TextMoney key: ui.incoming_category; do not translate this identifier.
 msgid "ui.incoming_category"

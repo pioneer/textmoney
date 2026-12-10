@@ -6690,6 +6690,14 @@ class FinanceView(ft.Row):
         )
         references_filled = False
 
+        def expense_label(item: Transaction) -> str:
+            posting = journal.ledger.cashflow_details(item).category
+            return (
+                f"{format_date(item.date, self.language)} · "
+                f"{item.narration or self.tr('kind_expense')} · "
+                f"{format_amount(posting.amount, self.language, posting.currency)}"
+            )
+
         def fill_references() -> None:
             # Every expense in the journal is a choice, so build them only when shown.
             nonlocal references_filled
@@ -6697,15 +6705,7 @@ class FinanceView(ft.Row):
                 return
             references_filled = True
             for item in journal.reimbursable_expenses():
-                posting = journal.ledger.cashflow_details(item).category
-                reference.options.append(
-                    ft.DropdownOption(
-                        key=item.id,
-                        text=f"{format_date(item.date, self.language)} · "
-                        f"{item.narration or self.tr('kind_expense')} · "
-                        f"{format_amount(posting.amount, self.language, posting.currency)}",
-                    )
-                )
+                reference.options.append(ft.DropdownOption(key=item.id, text=expense_label(item)))
 
         if review is not None and review.state is not None:
             if review.state.reference:
@@ -6713,6 +6713,11 @@ class FinanceView(ft.Row):
             reference.value = review.state.reference
         reference.visible = False
         reference.disabled = transaction is not None
+        linked = (
+            journal.ledger.transactions_by_id.get(transaction.related_expense)
+            if transaction and transaction.related_expense
+            else None
+        )
         advanced = ft.ExpansionTile(
             data="advanced",
             title=self.tr("transaction_advanced"),
@@ -6727,14 +6732,8 @@ class FinanceView(ft.Row):
                         *([] if surface_time else [when.time_controls]),
                         *([self._transaction_code(transaction)] if transaction else []),
                         *(
-                            [
-                                ft.Text(
-                                    self.tr(
-                                        "incoming_linked", identifier=transaction.related_expense
-                                    )
-                                )
-                            ]
-                            if transaction and transaction.related_expense
+                            [ft.Text(self.tr("incoming_linked", details=expense_label(linked)))]
+                            if linked
                             else []
                         ),
                     ],

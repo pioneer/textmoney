@@ -1381,7 +1381,7 @@ msgstr "Без посилання на витрату"
 
 #. Stable TextMoney key: ui.incoming_linked; do not translate this identifier.
 msgid "ui.incoming_linked"
-msgstr "Посилання на витрату: {identifier}"
+msgstr "Витрата: {details}"
 
 #. Stable TextMoney key: ui.incoming_category; do not translate this identifier.
 msgid "ui.incoming_category"

@@ -54,6 +54,7 @@ def test_all_locales_have_a_nonempty_translation_for_each_ui_key() -> None:
                 identifier="synthetic-id",
                 name="Synthetic item",
                 code="synthetic-code",
+                details="Synthetic expense",
                 debited="105 USD",
                 credited="4200 UAH",
                 amount="100 UAH",

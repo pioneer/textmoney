@@ -394,6 +394,8 @@ class NotificationSettingsPanel:
                 if any(entry.id.startswith(CONFLICT_PREFIX) for entry in entries):
                     row_height += 48
                 listing = ft.ReorderableListView(
+                    # Keyed so a redraw updates the list in place and keeps its scroll position.
+                    key=f"notification-rules-{app_id}",
                     data=app_id,
                     controls=[
                         self._rule_card(app_id, position, entry, len(entries), mobile=mobile)

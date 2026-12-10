@@ -9,7 +9,10 @@ from typing import Literal, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
+import msgpack
 import pytest
+from flet.controls.object_patch import ObjectPatch
+from flet.messaging.protocol import configure_encode_object_for_msgpack
 from form_controls import click, click_async
 
 import app.ui.notification_settings as notification_settings
@@ -665,6 +668,26 @@ def test_rule_list_can_toggle_and_move_rules_directly(tmp_path: Path) -> None:
             "2. First",
         ]
         assert panel.notice is None
+
+
+def test_rule_list_keeps_its_scroll_position_when_a_rule_changes(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _three_rules(store)
+        panel, _bridge = _panel(store)
+        encode = configure_encode_object_for_msgpack(ft.BaseControl)
+        msgpack.packb(panel.rules, default=encode)
+        client_id = _rule_lists(panel)[0]._i
+
+        enabled = _rule_switch(_rule_cards(panel)[2])
+        enabled.value = False
+        assert enabled.on_change is not None
+        cast(Callable[[ft.Event[ft.Switch]], None], enabled.on_change)(
+            ft.Event(name="change", control=enabled)
+        )
+        ObjectPatch.from_diff(panel.rules, panel.rules, ft.BaseControl)
+
+        # A new id would replace the list on screen and lose where it was scrolled to.
+        assert _rule_lists(panel)[0]._i == client_id
 
 
 def test_rule_list_drag_reorders_only_through_mobile_handle(tmp_path: Path) -> None:

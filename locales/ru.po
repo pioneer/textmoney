@@ -3145,7 +3145,7 @@ msgid "ui.notification_settings_delete_title"
 msgstr "Удалить «{name}»?"
 
 msgid "ui.notification_settings_delete_help"
-msgstr "Будет удалено только правило, в том числе на других ваших устройствах, использующих его совместно. Существующие черновики транзакций и уведомления других приложений-источников не изменятся."
+msgstr "Будет удалено только правило. Существующие черновики транзакций и уведомления других приложений-источников не изменятся."
 
 msgid "ui.notification_settings_clear"
 msgstr "Удалить сохранённые данные"
@@ -4160,7 +4160,7 @@ msgstr "Удалить запись?"
 
 #. Stable TextMoney key: ui.notification_delete_body; do not translate this identifier.
 msgid "ui.notification_delete_body"
-msgstr "Это уведомление больше не будет предлагаться ни здесь, ни на других ваших устройствах, использующих эту папку совместно. Журнал не изменится."
+msgstr "Это уведомление больше не будет предлагаться. Журнал не изменится."
 
 #. Stable TextMoney key: ui.notification_delete_import_body; do not translate this identifier.
 msgid "ui.notification_delete_import_body"
@@ -4324,7 +4324,7 @@ msgstr "Некоторые изменения ещё не переданы."
 
 #. Stable TextMoney key: ui.notification_sharing_not_combined; do not translate this identifier.
 msgid "ui.notification_sharing_not_combined"
-msgstr "В этой папке данных другие правила уведомлений. Объедините их, чтобы иметь общие правила с другими вашими устройствами."
+msgstr "В этой папке данных другие правила уведомлений. Объедините их, чтобы у приложений TextMoney на этом телефоне был общий набор."
 
 #. Stable TextMoney key: ui.notification_sharing_refresh; do not translate this identifier.
 msgid "ui.notification_sharing_refresh"
@@ -4336,7 +4336,7 @@ msgstr "Общие правила для приложений, не выбран
 
 #. Stable TextMoney key: ui.notification_sharing_conflict_copy; do not translate this identifier.
 msgid "ui.notification_sharing_conflict_copy"
-msgstr "Другая версия правила, изменённого на двух устройствах. Удалите ненужную."
+msgstr "Другая версия правила, изменённого в двух местах. Удалите ненужную."
 
 #. Stable TextMoney key: ui.notification_sharing_acknowledge; do not translate this identifier.
 msgid "ui.notification_sharing_acknowledge"
@@ -4348,7 +4348,7 @@ msgstr "Общая история неполная, поэтому это уже
 
 #. Stable TextMoney key: ui.notification_sharing_processed_elsewhere; do not translate this identifier.
 msgid "ui.notification_sharing_processed_elsewhere"
-msgstr "Одно из других ваших устройств уже обработало это уведомление. Ничего не сохранено."
+msgstr "Другое приложение TextMoney на этом телефоне уже обработало это уведомление. Ничего не сохранено."
 
 #. Stable TextMoney key: ui.notification_combine_title; do not translate this identifier.
 msgid "ui.notification_combine_title"
@@ -4389,11 +4389,11 @@ msgstr[2] "{count} одинаковых правил не будет дубли�
 
 #. Stable TextMoney key: ui.notification_combine_after; do not translate this identifier.
 msgid "ui.notification_combine_after"
-msgstr "Дальше изменения правил будут общими с другими вашими устройствами."
+msgstr "Дальше изменения правил будут общими для приложений TextMoney на этом телефоне."
 
 #. Stable TextMoney key: ui.notification_combine_history_note; do not translate this identifier.
 msgid "ui.notification_combine_history_note"
-msgstr "История обработанных уведомлений этого устройства тоже станет общей, без их текста."
+msgstr "История обработанных здесь уведомлений тоже станет общей, без их текста."
 
 #. Stable TextMoney key: ui.notification_combine_failed; do not translate this identifier.
 msgid "ui.notification_combine_failed"
@@ -4409,11 +4409,11 @@ msgstr "Пока нельзя удалить эту запись"
 
 #. Stable TextMoney key: ui.notification_undo_refused_incomplete; do not translate this identifier.
 msgid "ui.notification_undo_refused_incomplete"
-msgstr "Часть общей истории отсутствует или не читается, поэтому изменения с других ваших устройств могут быть неизвестны."
+msgstr "Часть общей истории отсутствует или не читается, поэтому изменения из других приложений TextMoney на этом телефоне могут быть неизвестны."
 
 #. Stable TextMoney key: ui.notification_undo_refused_combine; do not translate this identifier.
 msgid "ui.notification_undo_refused_combine"
-msgstr "Это решение принято на другом вашем устройстве. Сначала объедините правила, чтобы оба устройства оставались согласованными."
+msgstr "Это решение принято в другом приложении TextMoney на этом телефоне. Сначала объедините правила, чтобы оба оставались согласованными."
 
 msgid "ui.setup_title_folder"
 msgstr "Добро пожаловать в TextMoney"

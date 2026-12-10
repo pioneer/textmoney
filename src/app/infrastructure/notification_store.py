@@ -327,7 +327,9 @@ class NotificationStore:
                 "ON notification_items (previous_id)"
             )
         # Shared decisions and rules; a local change is recorded there with its write.
-        self.replica = Replica(self._db)
+        self.replica = Replica(
+            self._db, drop_captured=self._drop_captured, app_limit=MAX_SELECTED_APPS
+        )
 
     def close(self) -> None:
         self._db.close()
@@ -435,14 +437,19 @@ class NotificationStore:
                 (app_id, int(selected)),
             )
             if not selected:
-                self._db.execute(
-                    """
-                    UPDATE notification_items SET title = NULL, body = NULL, draft = NULL
-                    WHERE app_id = ? AND status IN ('unmatched', 'ignored', 'uncertain')
-                    """,
-                    (app_id,),
-                )
-                self._retire_textless_samples()
+                self._drop_captured(app_id)
+            self.replica.apps.record(app_id, selected)
+
+    def _drop_captured(self, app_id: str) -> None:
+        """Erase what an unticked app left unsorted or ignored, within a transaction."""
+        self._db.execute(
+            """
+            UPDATE notification_items SET title = NULL, body = NULL, draft = NULL
+            WHERE app_id = ? AND status IN ('unmatched', 'ignored', 'uncertain')
+            """,
+            (app_id,),
+        )
+        self._retire_textless_samples()
 
     def selected_apps(self) -> tuple[str, ...]:
         rows = self._db.execute(

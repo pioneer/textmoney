@@ -343,7 +343,7 @@ select the same disposable folder and the same synthetic source app in both:
    still shown: one transaction is removed and the notification returns to both.
 6. **Delete entry** in one; check notifications in both, then restart both: it
    does not return.
-7. Put a damaged `.json` file into `textmoney-notifications/`: both screens warn,
+7. Put a damaged `.json` file into `textmoney-phone-notifications/`: both screens warn,
    **Undo** is refused and saving an import asks for the acknowledgement. Remove
    the file and use **Check again**.
 8. Select another folder, then the first again: each shows its own rules. With
@@ -352,6 +352,10 @@ select the same disposable folder and the same synthetic source app in both:
    Select the first folder again: both return unchanged.
 9. Swipe a processed notification away and check in one app: only that app drops
    the entry. After the other checks too, both show the same **Processed** list.
+10. Tick an app in one, then open the other: it is ticked there. Untick it and
+    switch back: it is unticked, with no confirmation either time.
+11. On a second phone, select a copy of the folder: no apps, rules or processed
+    entries from the first phone appear, and nothing changes on the first.
 
 Record each run below: date, device model, Android version, the numbered checks that
 passed, and any that failed or could not be run, with the limitation. Android

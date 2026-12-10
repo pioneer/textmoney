@@ -38,6 +38,7 @@ from app.domain.notification_sharing import (
     parse_rule,
     rule_data,
 )
+from app.infrastructure.notification_app_choices import AppChoices
 from app.infrastructure.notification_rule_codec import decode_rule
 
 # The same age the private queue keeps its records for.
@@ -99,9 +100,23 @@ def effective_rules(state: State) -> dict[str, list[RuleEntry]]:
 
 
 class Replica:
-    def __init__(self, db: sqlite3.Connection) -> None:
+    def __init__(
+        self,
+        db: sqlite3.Connection,
+        *,
+        drop_captured: Callable[[str], None],
+        app_limit: int,
+    ) -> None:
         self._db = db
         self.clock: Callable[[], int] = lambda: int(time.time())
+        self.apps = AppChoices(
+            db,
+            install_id=lambda: self.install_id,
+            clock=lambda: self.clock(),
+            touch=self._touch,
+            drop_captured=drop_captured,
+            limit=app_limit,
+        )
         db.executescript(
             """
             CREATE TABLE IF NOT EXISTS notification_sharing (
@@ -281,7 +296,7 @@ class Replica:
             else:
                 outcome = parse_outcome(data)
                 outcomes[(outcome.app_id, outcome.key, outcome.posted_millis)] = outcome
-        return State(rules, orders, outcomes, cutoffs)
+        return State(rules, orders, outcomes, cutoffs, self.apps.state(scope))
 
     def _touch(self, scope: str) -> None:
         """Note that this folder has something this install has not published."""
@@ -644,46 +659,57 @@ class Replica:
             )
         return True
 
-    def adopt_rules(self, scope: str) -> bool:
+    def adopt(self, scope: str) -> bool:
         """Join a folder by itself unless it already has different rules.
 
         An install without rules, or one that already shares, takes the rules of
         whichever folder is open; the previous folder's stay in its copy. Rules never
         shared before are published when the folder has none, and joined to the
-        folder's when they are the same. Different ones wait for the user.
+        folder's when they are the same. Different ones wait for the user. The
+        monitored apps follow the folder too, which needs no answer.
         """
-        if self.rules_scope == scope or self.combine_offer(scope):
+        offered = self.combine_offer(scope)
+        join_rules = self.rules_scope != scope and not offered
+        if not join_rules and self.apps.scope == scope:
             return False
         with transaction(self._db):
-            if not self.needs_combine():
-                self._join(scope)
-                return True
-            # The folder either has these very rules already, or none at all.
-            added = (
-                []
-                if effective_rules(self.state(scope))
-                else [
-                    (rule_id, app_id, encoded)
-                    for app_id, rules in self._local_rules().items()
-                    for rule_id, encoded in rules
-                ]
-            )
-            self._combine(scope, added)
+            previous = self.rules_scope or self.apps.scope
+            changed = self.apps.adopt(scope)
+            if join_rules:
+                if self.needs_combine():
+                    # The folder either has these very rules already, or none at all.
+                    added = (
+                        []
+                        if effective_rules(self.state(scope))
+                        else [
+                            (rule_id, app_id, encoded)
+                            for app_id, rules in self._local_rules().items()
+                            for rule_id, encoded in rules
+                        ]
+                    )
+                    self._combine(scope, added)
+                else:
+                    changed = self._join(scope) or changed
+            # What the previous folder's rules and apps sorted waits for that folder, so
+            # it is not shown or sorted again under others that never applied to it.
+            # Unfinished saves stay listed, and a folder with the very same rules and
+            # apps changes nothing.
+            if changed and previous is not None and previous != scope:
+                self._db.execute(
+                    "UPDATE notification_items SET set_aside = ? WHERE set_aside IS NULL "
+                    "AND status IN ('pending', 'unmatched', 'ignored')",
+                    (previous,),
+                )
+            self._release(scope)
         return True
 
-    def _join(self, scope: str) -> None:
-        previous = self.rules_scope
+    def _join(self, scope: str) -> bool:
+        """Take the folder's rules; report whether they differ from those held."""
         self._db.execute("UPDATE notification_sharing SET rules_scope = ? WHERE id = 1", (scope,))
-        changed = self._rebuild_rules(scope)
-        # What the previous folder's rules sorted waits for that folder, so it is not
-        # shown or sorted again under rules that never applied to it. Unfinished saves
-        # stay listed, and a folder with the very same rules changes nothing.
-        if changed and previous is not None and previous != scope:
-            self._db.execute(
-                "UPDATE notification_items SET set_aside = ? WHERE set_aside IS NULL "
-                "AND status IN ('pending', 'unmatched', 'ignored')",
-                (previous,),
-            )
+        return self._rebuild_rules(scope)
+
+    def _release(self, scope: str) -> None:
+        """List again what waited for this folder."""
         self._db.execute(
             "UPDATE notification_items SET set_aside = NULL WHERE set_aside = ?", (scope,)
         )
@@ -720,6 +746,7 @@ class Replica:
             return False
         with transaction(self._db):
             before = self._db.total_changes
+            self.apps.merge(scope, (document.state.apps for _, document in documents))
             changed_outcomes: list[Outcome] = []
             rules_changed = False
             for name, document in documents:
@@ -960,4 +987,5 @@ class Replica:
                 scope, OrderEntry(app_id, tuple(orders[app_id]), next_stamp(stamps, install, at))
             )
         self._join(scope)
+        self._release(scope)
         self._touch(scope)

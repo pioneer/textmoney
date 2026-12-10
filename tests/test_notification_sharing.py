@@ -25,6 +25,7 @@ from app.domain.notification_sharing import (
     decode_document,
     merge_outcome,
     merge_rule,
+    phone_key,
 )
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
@@ -64,6 +65,7 @@ from app.storage import StorageError
 APP = "bank.app"
 SCOPE = "a" * 64
 NOW = 10_000_000
+PHONE = "f" * 16
 TODAY = date(2026, 11, 23)
 DAY = 24 * 60 * 60
 
@@ -134,7 +136,7 @@ def installs(tmp_path: Path, clock: list[int]) -> Iterator[tuple[Install, Instal
         store.set_app_selected(APP, True)
         install = Install(
             store,
-            NotificationSharing(store, now=lambda: clock[0]),
+            NotificationSharing(store, phone=PHONE, now=lambda: clock[0]),
             tmp_path / "data",
             clock,
         )
@@ -154,6 +156,15 @@ def android_identity(monkeypatch: pytest.MonkeyPatch) -> None:
 def _shared_files(install: Install) -> list[Path]:
     directory = install.folder / DIRECTORY
     return sorted(directory.glob("*.json")) if directory.exists() else []
+
+
+def _own_files(install: Install) -> list[Path]:
+    identity = install.store.replica.install_id
+    return [path for path in _shared_files(install) if f"-{identity}-" in path.name]
+
+
+def _name(install: str = "f" * 16, *, phone: str = PHONE) -> str:
+    return f"{phone}-{install}-00000001.json"
 
 
 def _share(first: Install, second: Install) -> None:
@@ -233,7 +244,7 @@ def test_delete_stays_deleted_through_rereads_restarts_and_late_files(
     b.sync()
     a.skip()
     a.sync()
-    [before_delete] = _shared_files(a)
+    [before_delete] = _own_files(a)
     late = (before_delete.name, before_delete.read_bytes())
     b.sync()
     item = b.processed()[0]
@@ -450,7 +461,7 @@ def test_unusable_file_pauses_undo_and_asks_before_saving(
     dismiss_notification(b.store, item, "skipped", now=NOW)
     b.sync()
     directory = a.folder / DIRECTORY
-    name = f"{'f' * 16}-00000001.json"
+    name = _name()
     published = _shared_files(a)[0].read_bytes()
     if damage == "partial":
         (directory / name).write_bytes(published[: len(published) // 2])
@@ -460,7 +471,7 @@ def test_unusable_file_pauses_undo_and_asks_before_saving(
         (directory / name).write_bytes(published)
     else:
         value = json.loads(published)
-        value.update(version=2, install="f" * 16, sequence=1)
+        value.update(version=3, install="f" * 16, sequence=1)
         (directory / name).write_text(json.dumps(value))
 
     async def scenario() -> None:
@@ -497,19 +508,20 @@ def test_failed_publication_is_kept_and_retried(
     a.skip()
     files = a.sharing.files
     assert files is not None
+    published = _own_files(a)
     with monkeypatch.context() as patch:
         patch.setattr(files, "create", AsyncMock(side_effect=StorageError("no space")))
         assert a.sync().unpublished
-    assert not _shared_files(a)
+    assert _own_files(a) == published
 
     assert not a.sync().unpublished
-    assert len(_shared_files(a)) == 1
+    assert len(_own_files(a)) == 1 and _own_files(a) != published
     b.sync()
     assert b.processed()
     # Nothing new: nothing is written again.
-    before = _shared_files(a)
+    before = _own_files(a)
     a.sync()
-    assert _shared_files(a) == before
+    assert _own_files(a) == before
 
 
 def test_one_file_per_install_and_a_lost_one_is_restored(
@@ -521,10 +533,10 @@ def test_one_file_per_install_and_a_lost_one_is_restored(
         a.check(_reading(f"key{number}"))
         a.skip()
         a.sync()
-    assert len(_shared_files(a)) == 1
-    _shared_files(a)[0].unlink()
+    assert len(_own_files(a)) == 1
+    _own_files(a)[0].unlink()
     a.sync()
-    assert len(_shared_files(a)) == 1
+    assert len(_own_files(a)) == 1
 
 
 def test_history_made_before_sharing_is_published_when_an_install_joins(
@@ -652,7 +664,7 @@ def test_rules_are_not_shared_while_a_file_cannot_be_read(
     a, _ = installs
     a.store.save_rule("one", _rule("Cards"))
     (a.folder / DIRECTORY).mkdir()
-    damaged = a.folder / DIRECTORY / f"{'f' * 16}-00000001.json"
+    damaged = a.folder / DIRECTORY / _name()
     damaged.write_text("{")
 
     status = a.sync()
@@ -858,7 +870,8 @@ def test_rules_belong_to_their_data_folder(
     _joined(installs)
     a.attach(tmp_path / "other", "b" * 64)
     a.sync()
-    assert a.names() == []
+    assert a.names() == [] and a.store.selected_apps() == ()
+    a.store.set_app_selected(APP, True)
     a.store.save_rule("elsewhere", _rule("Elsewhere"))
     a.sync()
     a.attach(tmp_path / "data")
@@ -875,9 +888,11 @@ def test_rules_for_an_app_not_selected_here_are_kept_and_reported(
     installs: tuple[Install, Install],
 ) -> None:
     a, b = installs
-    b.store.set_app_selected(APP, False)
     _joined(installs)
-    assert b.store.unmonitored_rules() == ((APP, 2),)
+    b.store.set_app_selected(APP, False)
+    b.sync()
+    a.sync()
+    assert a.store.unmonitored_rules() == b.store.unmonitored_rules() == ((APP, 2),)
 
 
 def test_shared_rule_naming_a_missing_account_asks_for_it(
@@ -950,7 +965,7 @@ def test_concurrent_rule_copies_are_the_same_in_either_direction() -> None:
 
 
 def test_android_files_pass_only_known_names_and_report_bridge_failures() -> None:
-    name = "0" * 16 + "-00000001.json"
+    name = _name("0" * 16)
     bridge = MagicMock(spec=FinanceSaf)
     files = AndroidSharingFiles(AndroidFolder(bridge, "content://synthetic/tree/one", FILENAME))
 
@@ -991,8 +1006,8 @@ def test_android_bridge_implements_the_shared_directory_contract() -> None:
     assert f"const directoryName = '{DIRECTORY}';" in bridge
     assert f"const maxFile = {MAX_DOCUMENT};" in bridge
     assert f"const maxFiles = {MAX_FILES};" in bridge
-    assert "r'^[a-f0-9]{16}-[0-9]{8}\\.json$'" in bridge
-    assert FILE_NAME.fullmatch("0" * 16 + "-00000001.json")
+    assert "r'^[a-f0-9]{16}-[a-f0-9]{16}-[0-9]{8}\\.json$'" in bridge
+    assert FILE_NAME.fullmatch(_name())
 
 
 def test_moved_data_folder_brings_back_its_rules_from_this_installs_own_file(
@@ -1132,6 +1147,8 @@ def test_another_folders_notifications_wait_for_it(installs: tuple[Install, Inst
     assert a.names() == []
     assert a.items() == () and a.store.count(("ignored", "unmatched")) == 0
     assert [count for _, count in a.store.set_aside_counts()] == [2]
+    assert a.store.selected_apps() == ()
+    a.store.set_app_selected(APP, True)
     # Still known, so a later check does not offer them again.
     assert a.check(_reading("known"), scope="empty-folder") == ["duplicate"]
     a.check(_reading("new"), scope="empty-folder")
@@ -1169,6 +1186,7 @@ def test_changed_text_brings_a_set_aside_notification_back(
     a.attach(a.folder.with_name("empty"), scope="empty-folder")
     a.sync()
     assert a.items() == ()
+    a.store.set_app_selected(APP, True)
 
     assert a.check(_reading(body="Paid 6 EUR"), scope="empty-folder") == ["updated"]
 
@@ -1189,3 +1207,121 @@ def test_an_unfinished_save_is_never_set_aside(installs: tuple[Install, Install]
 
     assert [entry.status for entry in a.items("saving")] == ["saving"]
     assert a.store.set_aside_counts() == ()
+
+
+OTHER = "wallet.app"
+
+
+def test_another_phone_shares_nothing_through_the_folder(
+    installs: tuple[Install, Install],
+) -> None:
+    a, b = installs
+    b.sharing.phone = "e" * 16
+    a.store.set_app_selected(OTHER, True)
+    a.store.save_rule("one", _rule("Cards"))
+    a.check(_reading())
+    a.skip()
+    a.sync()
+
+    status = b.sync()
+
+    assert status.problem is None and not status.needs_combine
+    assert b.store.selected_apps() == (APP,) and b.names() == []
+    assert b.check(_reading()) == ["recorded"]
+    # Each phone keeps its own file, and neither removes the other's.
+    b.store.save_rule("two", _rule("Refused"))
+    b.sync()
+    a.sync()
+    assert a.names() == ["Cards"] and len(_shared_files(a)) == 2
+
+
+def test_installs_on_one_phone_are_told_apart_from_other_phones() -> None:
+    key = phone_key("Maker", "Model 1", "My phone")
+    assert key == phone_key("Maker", "Model 1", "My phone") and len(key) == 16
+    assert key != phone_key("Maker", "Model 1", "Another phone")
+    assert key != phone_key("Maker", "Model 2", "My phone")
+
+
+def test_a_renamed_phone_replaces_its_file(installs: tuple[Install, Install]) -> None:
+    a, _ = installs
+    a.store.save_rule("one", _rule("Cards"))
+    a.sync()
+    a.sharing.phone = "e" * 16
+
+    a.sync()
+
+    [published] = _own_files(a)
+    assert published.name.startswith("e" * 16)
+    assert a.names() == ["Cards"]
+
+
+def test_apps_ticked_in_either_install_are_combined_at_first(
+    installs: tuple[Install, Install],
+) -> None:
+    a, b = installs
+    a.store.set_app_selected(APP, False)
+    a.store.set_app_selected(OTHER, True)
+    a.sync()
+
+    assert b.sync().changed
+    a.sync()
+
+    assert a.store.selected_apps() == b.store.selected_apps() == (APP, OTHER)
+
+
+def test_later_ticks_and_unticks_reach_the_other_install(
+    installs: tuple[Install, Install], clock: list[int]
+) -> None:
+    a, b = installs
+    _share(a, b)
+    b.check(_reading())
+    clock[0] += 1
+    a.store.set_app_selected(APP, False)
+    a.store.set_app_selected(OTHER, True)
+    assert a.sharing.pending()
+    a.sync()
+
+    assert b.sync().changed
+
+    assert b.store.selected_apps() == (OTHER,)
+    # As if unticked there: the captured text is gone.
+    assert b.items() == () and b.processed()[0].body is None
+    clock[0] += 1
+    b.store.set_app_selected(APP, True)
+    b.sync()
+    a.sync()
+    assert a.store.selected_apps() == b.store.selected_apps() == (APP, OTHER)
+
+
+def test_of_two_choices_made_apart_the_later_one_wins(
+    installs: tuple[Install, Install], clock: list[int]
+) -> None:
+    a, b = installs
+    _share(a, b)
+    a.sync()
+    a.store.set_app_selected(APP, False)
+    clock[0] += 1
+    b.store.set_app_selected(APP, False)
+    b.store.set_app_selected(APP, True)
+
+    _share(a, b)
+    a.sync()
+
+    assert a.store.selected_apps() == b.store.selected_apps() == (APP,)
+
+
+def test_the_app_list_follows_the_folder_without_erasing_text(
+    installs: tuple[Install, Install], tmp_path: Path
+) -> None:
+    a, _ = installs
+    a.sync()
+    a.check(_reading())
+    home, captured = a.folder, a.items()
+
+    a.attach(tmp_path / "empty", scope="empty-folder")
+    a.sync()
+    assert a.store.selected_apps() == () and a.items() == ()
+
+    a.attach(home)
+    a.sync()
+    assert a.store.selected_apps() == (APP,) and a.items() == captured

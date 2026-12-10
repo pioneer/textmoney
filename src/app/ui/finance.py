@@ -52,6 +52,7 @@ from app.domain.ledger import (
 from app.domain.notification_review import Gap, ReviewForm, arrival_time, review_gaps
 from app.domain.notification_rules import Draft as NotificationDraft
 from app.domain.notification_rules import Rule as NotificationRule
+from app.domain.notification_sharing import phone_key
 from app.domain.operations import PAGE_SIZE, OperationScope, transaction_key
 from app.domain.reporting import (
     AccountBalance,
@@ -353,6 +354,8 @@ class FinanceView(ft.Row):
         self.bridge: FinanceSaf | None = None
         self.notification_store: NotificationStore | None = None
         self.notification_sharing: NotificationSharing | None = None
+        # Tells the installs on this phone from those on other devices.
+        self.phone_key: str | None = None
         self.notification_inbox: NotificationInbox | None = None
         self.notification_settings: NotificationSettingsPanel | None = None
         self.notification_supported = False
@@ -3779,6 +3782,8 @@ class FinanceView(ft.Row):
             device = await self.page.get_device_info()
             if device is None:
                 raise LedgerError("error_system_language")
+            if isinstance(device, ft.AndroidDeviceInfo):
+                self.phone_key = phone_key(device.manufacturer, device.model, device.name)
             self.system_language_name = system_language(
                 [locale.language_tag for locale in device.locales]
             )
@@ -4180,7 +4185,11 @@ class FinanceView(ft.Row):
             # Side-by-side installs are told apart by Android's application directory.
             development = any(part.endswith(".dev") for part in directory.parts)
             store.replica.set_label(f"{APP_NAME} Dev" if development else APP_NAME)
-            sharing = NotificationSharing(store)
+            sharing = (
+                NotificationSharing(store, phone=self.phone_key)
+                if self.phone_key is not None
+                else None
+            )
             panel = NotificationSettingsPanel(
                 self.page,
                 self.tr,
@@ -4288,6 +4297,7 @@ class FinanceView(ft.Row):
         if sharing is None or not self.notification_available:
             return
         previous = replace(sharing.status, changed=False)
+        apps = sharing.store.selected_apps()
         try:
             status = await sharing.sync()
         except Exception:
@@ -4296,6 +4306,15 @@ class FinanceView(ft.Row):
             return
         if status.changed:
             self._notification_changed()
+            panel = self.notification_settings
+            if panel is not None:
+                panel.render()
+                # Apps ticked in another install have no icons here yet.
+                if sharing.store.selected_apps() != apps and (
+                    self.current_screen == "settings" or self.notification_inbox_open
+                ):
+                    self.page.run_task(panel.load_status)
+            self.page.update()
         elif replace(status, changed=False) != previous:
             if self.notification_inbox is not None:
                 self.notification_inbox.render()

@@ -527,9 +527,8 @@ keeps its rules but hides them.
 
 On Android, tap a rule card for a menu: **Edit**, **Duplicate**, **Move up**,
 **Move down**, **Delete**. The first rule cannot move up and the last cannot
-move down. **Delete** asks for confirmation; it deletes only the rule, also on
-your other devices that share it. The drag handle also reorders, and the switch
-turns a rule on or off.
+move down. **Delete** asks for confirmation; it deletes only the rule. The drag
+handle also reorders, and the switch turns a rule on or off.
 
 **Add rule** (or **Create rule** on a card) opens the editor. A new, duplicated
 or AI-drafted rule starts switched off: test it, then tick **Enable this rule**
@@ -676,21 +675,28 @@ saved to. Both need the notification to be still in Android. **Undo import**
 needs that journal open and without unsaved changes, and exactly one
 transaction identical to the imported one; otherwise it explains why and changes
 nothing. **Delete entry** hides the entry behind a five-second **Undo** and keeps
-the notification from being offered again, here and on your other devices that
-share the folder; the import can then no longer be undone.
+the notification from being offered again; the import can then no longer be
+undone.
 
-### Several devices sharing a folder
+### TextMoney apps sharing a folder
 
-Installs that open the same data folder share rules, their order and which
-notifications were processed through the `textmoney-notifications` folder next
-to the journal. The files are not encrypted. They hold app identifiers, hashed
-notification keys, post times, decisions, rule names and patterns, the
-fingerprints and dates of imported transactions and each install's name, but no
-notification text, drafts or API keys. Another phone posts its own notification,
-so a decision made on one phone does not stop a duplicate on another. An install
-that already has rules asks you to confirm **Merge rules** when the folder's
-rules differ. Settings and **Import notifications** mention sharing only then, or
-when shared files cannot be read or a change has not reached the folder.
+TextMoney apps on one phone, such as TextMoney and TextMoney Dev, that open the
+same data folder share the apps to monitor, rules and their order, and which
+notifications were processed, through the `textmoney-phone-notifications` folder
+next to the journal. Other phones and computers using the folder neither get nor
+change any of it, so a new phone starts without rules. The phone is recognised by
+its make, model and device name: after renaming it, an app kept installed carries
+its data over, but a newly installed one does not find the earlier data.
+
+The files are not encrypted. They hold app identifiers, hashed notification keys,
+post times, decisions, rule names and patterns, the fingerprints and dates of
+imported transactions and each install's name, but no notification text, drafts
+or API keys. An app that already has rules asks you to confirm **Merge rules**
+when the folder's rules differ. Settings and **Import notifications** mention
+sharing only then, or when shared files cannot be read or a change has not reached
+the folder. Version 0.4.31 and the 0.4.32 alphas used a `textmoney-notifications`
+folder, which is no longer read; update the app you already use rather than
+reinstalling it, so that its rules carry over.
 
 ### When access or the journal changes
 
@@ -702,10 +708,12 @@ when shared files cannot be read or a change has not reached the folder.
   Grant access again, or use the refresh icon, then check.
 - **A different journal is open.** Suggestions stay tied to the journal they
   were made for; see [Which journal](#which-journal).
-- **A folder with other rules is open.** Waiting notifications sorted by the
-  previous folder's rules are set aside, and **Import notifications** says how
-  many wait for that folder. They return unchanged when you open it again.
-  Notifications that arrive meanwhile are sorted by the open folder's rules.
+- **A folder with other rules or apps is open.** The apps to monitor and the
+  rules are the open folder's, so a new folder has none until you choose them.
+  Waiting notifications sorted by the previous folder's rules are set aside, and
+  **Import notifications** says how many wait for that folder. They return
+  unchanged when you open it again. Notifications that arrive meanwhile are sorted
+  by the open folder's rules.
 - **The journal changed.** Review uses the journal as it is now: fields that no
   longer fit, such as a closed account, are marked as still to complete, and the
   similar-entries check reads the current entries. Saving needs a journal that

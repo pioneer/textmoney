@@ -12,7 +12,6 @@ from unittest.mock import call as mock_call
 import flet as ft
 import pytest
 from finance_saf import FinanceSaf
-from flet.controls.device_info import DeviceInfo
 from form_controls import TransactionForm, change, click, click_async, transaction_form
 from popup_keyboard import PopupMenuBackScope
 
@@ -20,6 +19,7 @@ import app.infrastructure.notification_import as notification_import
 import app.ui.finance as finance_ui
 from app.domain.ledger import EPOCH, Account, Category, Ledger, LedgerError
 from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Value
+from app.domain.notification_sharing import phone_key
 from app.infrastructure.ai import AIError, AISettings, Capability, Model, Provider
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
@@ -75,7 +75,10 @@ def test_experimental_notification_import_is_an_opt_in(
         page = MagicMock(spec=ft.Page)
         page.platform, page.web, page.width = ft.PagePlatform.ANDROID, False, 390
         page._dialogs = MagicMock(controls=[])
-        page.get_device_info = AsyncMock(return_value=DeviceInfo(locales=[ft.Locale("uk")]))
+        device = MagicMock(spec=ft.AndroidDeviceInfo)
+        device.locales = [ft.Locale("uk")]
+        device.manufacturer, device.model, device.name = "Maker", "Model 1", "My phone"
+        page.get_device_info = AsyncMock(return_value=device)
         monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
         preferences = DesktopPreferences(tmp_path / "preferences.json")
         monkeypatch.setattr(ft, "SharedPreferences", lambda: preferences)
@@ -115,6 +118,8 @@ def test_experimental_notification_import_is_an_opt_in(
         panel, store = view.notification_settings, view.notification_store
         assert panel is not None and store is not None
         try:
+            assert view.notification_sharing is not None
+            assert view.notification_sharing.phone == phone_key("Maker", "Model 1", "My phone")
             assert view.notification_details.controls == [panel.control]
             # Suggested operations and rule previews draw the operation rows' artwork.
             assert view.notification_inbox is not None

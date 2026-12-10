@@ -43,7 +43,7 @@ def _store(tmp_path: Path, name: str) -> NotificationStore:
 def _sharing(store: NotificationStore, tmp_path: Path) -> NotificationSharing:
     folder = tmp_path / "data"
     folder.mkdir(exist_ok=True)
-    sharing = NotificationSharing(store, now=lambda: NOW)
+    sharing = NotificationSharing(store, phone="f" * 16, now=lambda: NOW)
     sharing.attach(SCOPE, DesktopSharingFiles(DesktopFolder(str(folder), FILENAME)))
     return sharing
 

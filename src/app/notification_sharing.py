@@ -1,4 +1,7 @@
-"""Keep notification rules and decisions in step through the open data folder."""
+"""Keep this phone's installs in step through the open data folder.
+
+They share the monitored apps, rules and decisions. Files of other phones are left alone.
+"""
 
 import asyncio
 import logging
@@ -42,9 +45,14 @@ class SharingStatus:
 
 class NotificationSharing:
     def __init__(
-        self, store: NotificationStore, *, now: Callable[[], int] = lambda: int(time.time())
+        self,
+        store: NotificationStore,
+        *,
+        phone: str,
+        now: Callable[[], int] = lambda: int(time.time()),
     ) -> None:
         self.store = store
+        self.phone = phone
         self.now = now
         self.scope: str | None = None
         self.files: SharingFiles | None = None
@@ -95,8 +103,8 @@ class NotificationSharing:
                 logger.warning("Unrecognised file in the shared notification folder")
                 unusable = True
                 continue
-            install, sequence = match[1], int(match[2])
-            if sequence >= latest.get(install, (0, ""))[0]:
+            phone, install, sequence = match[1], match[2], int(match[3])
+            if phone == self.phone and sequence >= latest.get(install, (0, ""))[0]:
                 latest[install] = (sequence, name)
         seen = replica.seen(scope)
         documents: list[tuple[str, Document]] = []
@@ -133,7 +141,7 @@ class NotificationSharing:
         now = self.now()
         changed = replica.merge(scope, tuple(documents), now=now)
         if not unusable:
-            changed = replica.adopt_rules(scope) or changed
+            changed = replica.adopt(scope) or changed
         if replica.joined:
             replica.backfill(scope)
             replica.expire(scope, now)
@@ -150,22 +158,23 @@ class NotificationSharing:
     async def _publish(self, files: SharingFiles, scope: str, names: list[str]) -> None:
         replica = self.store.replica
         own = [
-            (int(match[2]), name)
+            (match[1], int(match[3]), name)
             for name in names
-            if (match := FILE_NAME.fullmatch(name)) and match[1] == replica.install_id
+            if (match := FILE_NAME.fullmatch(name)) and match[2] == replica.install_id
         ]
-        # Also restore this install's file if the folder lost it.
-        if not replica.unpublished(scope) and (own or not replica.state(scope)):
+        here = [sequence for phone, sequence, _ in own if phone == self.phone]
+        # Also restore this install's file if the folder lost it, or the phone was renamed.
+        if not replica.unpublished(scope) and (here or not replica.state(scope)):
             return
         try:
-            data, revision, sequence = replica.export(scope, max((n for n, _ in own), default=0))
-            name = f"{replica.install_id}-{sequence:08d}.json"
+            data, revision, sequence = replica.export(scope, max(here, default=0))
+            name = f"{self.phone}-{replica.install_id}-{sequence:08d}.json"
             await files.create(name, data)
         except (*_FILE_ERRORS, SharedStateError):
             logger.warning("Shared notification state was not published", exc_info=True)
             return
         replica.published(scope, revision, sequence, name)
-        for _, older in own:
+        for _, _, older in own:
             try:
                 await files.delete(older)
             except _FILE_ERRORS:

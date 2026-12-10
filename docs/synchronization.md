@@ -12,7 +12,7 @@ merge financial changes, resolve journal conflicts or certify synchronization co
    and recovery operations.
 2. Configure an external client to synchronize the **whole folder**, not just
    the journal. Include `backups/`, `textmoney-icons/`, `textmoney-settings/`,
-   `textmoney-budget-order/` and `textmoney-notifications/` when present, and
+   `textmoney-budget-order/` and `textmoney-phone-notifications/` when present, and
    Android's hidden recovery files. The latter folder carries
    [shared notification rules and decisions](architecture.md#sharing-notification-state-between-installs),
    which are not encrypted.

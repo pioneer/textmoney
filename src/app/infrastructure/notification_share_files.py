@@ -13,9 +13,9 @@ from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.storage import StorageError
 
-DIRECTORY = "textmoney-notifications"
-# One install's published state: its identity and a growing sequence number.
-FILE_NAME = re.compile(r"^([a-f0-9]{16})-([0-9]{8})\.json$")
+DIRECTORY = "textmoney-phone-notifications"
+# One install's published state: its phone, its identity and a growing sequence number.
+FILE_NAME = re.compile(r"^([a-f0-9]{16})-([a-f0-9]{16})-([0-9]{8})\.json$")
 MAX_FILES = 256
 
 

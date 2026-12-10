@@ -151,12 +151,13 @@ class FinanceSafService extends FletService {
   }
 
   /// Shared notification state: immutable files in one directory, each written
-  /// by a single install, which also removes the ones it has superseded.
+  /// by a single install, which also removes the ones it has superseded. The
+  /// name starts with the phone, whose installs are the only ones to read it.
   Future<dynamic> _notifications(String uri, String method, dynamic args) async {
-    const directoryName = 'textmoney-notifications';
+    const directoryName = 'textmoney-phone-notifications';
     const maxFile = 8388608;
     const maxFiles = 256;
-    final validName = RegExp(r'^[a-f0-9]{16}-[0-9]{8}\.json$');
+    final validName = RegExp(r'^[a-f0-9]{16}-[a-f0-9]{16}-[0-9]{8}\.json$');
     var directory = await _util.child(uri, [directoryName]);
     if (directory != null && !directory.isDir) {
       throw StateError('Shared notification storage is not a directory.');

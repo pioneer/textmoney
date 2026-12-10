@@ -787,30 +787,36 @@ when it is reopened against another journal.
 
 ### Sharing notification state between installs
 
-Installs that open the same data folder share rules, their order and what was
-decided about each notification through `textmoney-notifications/` beside the
-journal. The journal itself is not changed. The files are not encrypted and hold
-source app identifiers, hashed Android notification keys, post times, decisions,
-rule names and patterns (which can contain literal wording from notifications),
-the fingerprints and dates of imported transactions and each install's name.
-They never hold notification titles or text, drafts or API keys. Whether an entry
-is still in Android is not shared: each install's own check decides, so a
-decision received from another install is listed until the next check.
+Installs on one phone that open the same data folder share which apps are
+monitored, the rules, their order and what was decided about each notification,
+through `textmoney-phone-notifications/` beside the journal. Nothing of it
+reaches another phone: rules name its apps, and it posts its own notifications.
+A phone is recognised by a hash of its make, model and device name, which every
+install reads alike whatever key signed it. Two phones of one model with the same
+name count as one, and a new or renamed phone does not read the earlier files,
+though an install kept through a rename publishes its copy again. The journal is
+not changed. The files are not encrypted and hold app identifiers, including those
+of monitored apps, hashed Android notification keys, post times, decisions, rule
+names and patterns (which can contain literal wording from notifications), the
+fingerprints and dates of imported transactions and each install's name. They
+never hold notification titles or text, drafts or API keys. Whether an entry is
+still in Android is not shared: each install's own check decides, so a decision
+received from another install is listed until the next check.
 
-Each install writes one file, `<install>-<sequence>.json`, holding its whole
-merged copy. A change is written under the next sequence and read back before the
-install removes its own older files; no install writes or removes another's.
-Merging is commutative and idempotent, so files may arrive late, twice or in any
-order. A local decision or rule change is recorded in the private store in the
-same transaction as the change itself, so publishing can be retried after any
-interruption. The folder is read when it is opened, on the journal poll, on
-resume, when the inbox opens, and before an import is saved or undone.
+Each install writes one file, `<phone>-<install>-<sequence>.json`, holding its
+whole merged copy. A change is written under the next sequence and read back
+before the install removes its own older files; no install writes or removes
+another's. Merging is commutative and idempotent, so files may arrive late, twice
+or in any order. A local decision, rule or app choice is recorded in the private
+store in the same transaction as the change itself, so publishing can be retried
+after any interruption. The folder is read when it is opened, on the journal
+poll, on resume, when the inbox opens, and before an import is saved or undone.
+The `textmoney-notifications/` folder of earlier versions is no longer read or
+written: an updated install publishes what it already holds.
 
 - A notification is identified by app, key and post time, or a linked re-post.
-  Installs on one phone read the same identity. Another phone posts its own
-  notification with its own, so rules reach other devices but decisions do not
-  suppress duplicates there. A decision made in one install closes the card in the others, keeps no text and
-  is never offered again. A later post under a key known only from another
+  Installs on one phone read the same identity. A decision made in one install
+  closes the card in the others, keeps no text and is never offered again. A later post under a key known only from another
   install is a possible duplicate, since its text cannot be compared.
 - Every entry carries a version vector. A change made knowing another replaces
   it. Between changes made apart, an import beats a dismissal and a dismissal
@@ -821,6 +827,11 @@ resume, when the inbox opens, and before an import is saved or undone.
   shared file cannot be read. Saving an import then needs an explicit
   acknowledgement, and a review made stale by another install's decision saves
   nothing.
+- The monitored apps follow the folder too, without a confirmation. The first
+  folder an install joins gets both lists combined, so nothing is unticked; after
+  that the later choice wins. An untick received from another install erases that
+  app's unsorted and ignored text, as unticking it here would. Opening another
+  folder takes its list and erases nothing.
 - Rules are kept per data folder. An install without rules joins a folder by
   itself, and one that shares takes the rules of whichever folder is open; the
   rules of the previous folder are kept. When that changes the rules, the

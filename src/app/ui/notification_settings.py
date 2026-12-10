@@ -231,22 +231,17 @@ class NotificationSettingsPanel:
         self.app_rows: dict[str, tuple[ft.MergeSemantics, ft.ListTile, ft.Checkbox]] = {}
         self.rules_heading = ft.Text(size=18)
         self.rules = ft.Column(spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
-        self.sharing_heading = ft.Text(size=18)
-        self.sharing_help = ft.Text()
+        # Sharing needs no mention while it works; this appears only to ask or warn.
         self.sharing_state = ft.Text(weight=ft.FontWeight.W_600)
-        self.sharing_others = ft.Text()
         self.combine = ft.OutlinedButton(on_click=lambda _: self.open_combine())
         self.sharing_refresh = ft.TextButton(on_click=self._check_sharing)
         self.sharing_section = ft.Column(
             [
-                self.sharing_heading,
-                self.sharing_help,
                 ft.Semantics(content=self.sharing_state, container=True, live_region=True),
-                self.sharing_others,
                 ft.Row([self.combine, self.sharing_refresh], wrap=True),
             ],
             spacing=8,
-            visible=sharing is not None,
+            visible=False,
         )
         self.data_heading = ft.Text(size=18)
         self.clear = ft.OutlinedButton(
@@ -458,35 +453,27 @@ class NotificationSettingsPanel:
         if sharing is None:
             return
         status = sharing.status
-        self.sharing_heading.value = self.tr("notification_sharing_title")
-        self.sharing_help.value = self.tr(
-            "notification_sharing_help", name=self.store.replica.label
-        )
+        state = None
         if not status.attached:
-            state = "notification_sharing_no_folder"
+            pass
         elif status.problem is not None:
             state = f"notification_sharing_problem_{status.problem}"
         elif status.needs_combine:
             state = "notification_sharing_not_combined"
         elif status.unpublished:
             state = "notification_sharing_unpublished"
-        else:
-            state = "notification_sharing_current"
-        self.sharing_state.value = self.tr(state)
+        self.sharing_section.visible = state is not None
+        self.sharing_state.value = "" if state is None else self.tr(state)
         self.sharing_state.color = (
             ft.Colors.ERROR if status.problem is not None or status.unpublished else None
         )
-        self.sharing_others.value = (
-            self.tr("notification_sharing_others", names=", ".join(status.others))
-            if status.others
-            else self.tr("notification_sharing_alone")
-        )
-        self.sharing_others.visible = status.attached
         self.combine.content = self.tr("notification_combine_review")
         self.combine.visible = status.needs_combine
         self.combine.disabled = self.busy or status.problem is not None
         self.sharing_refresh.content = self.tr("notification_sharing_refresh")
-        self.sharing_refresh.visible = status.attached and self.on_sync is not None
+        self.sharing_refresh.visible = (
+            status.problem is not None or status.unpublished
+        ) and self.on_sync is not None
         self.sharing_refresh.disabled = self.busy
 
     def open_combine(self) -> None:

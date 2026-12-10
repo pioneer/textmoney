@@ -3145,7 +3145,7 @@ msgid "ui.notification_settings_delete_title"
 msgstr "Удалить «{name}»?"
 
 msgid "ui.notification_settings_delete_help"
-msgstr "Будет удалено только правило, в том числе в других ваших приложениях, использующих его совместно. Существующие черновики транзакций и уведомления других приложений-источников не изменятся."
+msgstr "Будет удалено только правило, в том числе на других ваших устройствах, использующих его совместно. Существующие черновики транзакций и уведомления других приложений-источников не изменятся."
 
 msgid "ui.notification_settings_clear"
 msgstr "Удалить сохранённые данные"
@@ -3163,7 +3163,7 @@ msgid "ui.notification_settings_reset_title"
 msgstr "Сбросить историю импорта?"
 
 msgid "ui.notification_settings_reset_help"
-msgstr "Удалить сохранённые черновики, примеры и историю предотвращения дубликатов этого приложения. Уже переданные решения останутся в папке данных. Обычные проверки не предложат старые уведомления повторно, но намеренное восстановление старых уведомлений может создать дубликаты. Исходные уведомления не изменятся."
+msgstr "Удалить сохранённые черновики, примеры и историю предотвращения дубликатов на этом устройстве. Уже переданные решения останутся в папке данных. Обычные проверки не предложат старые уведомления повторно, но намеренное восстановление старых уведомлений может создать дубликаты. Исходные уведомления не изменятся."
 
 msgid "ui.notification_settings_data_title"
 msgstr "Данные на этом устройстве"
@@ -4160,7 +4160,7 @@ msgstr "Удалить запись?"
 
 #. Stable TextMoney key: ui.notification_delete_body; do not translate this identifier.
 msgid "ui.notification_delete_body"
-msgstr "Это уведомление больше не будет предлагаться ни здесь, ни в других ваших приложениях, использующих эту папку совместно. Журнал не изменится."
+msgstr "Это уведомление больше не будет предлагаться ни здесь, ни на других ваших устройствах, использующих эту папку совместно. Журнал не изменится."
 
 #. Stable TextMoney key: ui.notification_delete_import_body; do not translate this identifier.
 msgid "ui.notification_delete_import_body"
@@ -4310,22 +4310,6 @@ msgstr "Операция удалена. Её уведомление больш�
 msgid "ui.notification_undo_unsettled"
 msgstr "Откройте журнал, в который это импортировано, проверьте доступ к уведомлениям и выбрано ли приложение, и попробуйте ещё раз."
 
-#. Stable TextMoney key: ui.notification_sharing_title; do not translate this identifier.
-msgid "ui.notification_sharing_title"
-msgstr "Общие данные между приложениями"
-
-#. Stable TextMoney key: ui.notification_sharing_help; do not translate this identifier.
-msgid "ui.notification_sharing_help"
-msgstr "Правила и обработанные уведомления общие через папку данных, без текста уведомлений. Это приложение — {name}."
-
-#. Stable TextMoney key: ui.notification_sharing_no_folder; do not translate this identifier.
-msgid "ui.notification_sharing_no_folder"
-msgstr "Откройте папку данных, чтобы делиться."
-
-#. Stable TextMoney key: ui.notification_sharing_current; do not translate this identifier.
-msgid "ui.notification_sharing_current"
-msgstr "Актуально"
-
 #. Stable TextMoney key: ui.notification_sharing_problem_unreadable; do not translate this identifier.
 msgid "ui.notification_sharing_problem_unreadable"
 msgstr "Некоторые общие файлы не удаётся прочитать. Отмена приостановлена, а перед сохранением импорта будет запрошено подтверждение."
@@ -4340,15 +4324,7 @@ msgstr "Некоторые изменения ещё не переданы."
 
 #. Stable TextMoney key: ui.notification_sharing_not_combined; do not translate this identifier.
 msgid "ui.notification_sharing_not_combined"
-msgstr "В этой папке данных другие правила уведомлений. Объедините их, чтобы иметь общие правила с другими вашими приложениями."
-
-#. Stable TextMoney key: ui.notification_sharing_others; do not translate this identifier.
-msgid "ui.notification_sharing_others"
-msgstr "Также в этой папке: {names}"
-
-#. Stable TextMoney key: ui.notification_sharing_alone; do not translate this identifier.
-msgid "ui.notification_sharing_alone"
-msgstr "Другие ваши приложения здесь ещё ничем не делились."
+msgstr "В этой папке данных другие правила уведомлений. Объедините их, чтобы иметь общие правила с другими вашими устройствами."
 
 #. Stable TextMoney key: ui.notification_sharing_refresh; do not translate this identifier.
 msgid "ui.notification_sharing_refresh"
@@ -4360,7 +4336,7 @@ msgstr "Общие правила для приложений, не выбран
 
 #. Stable TextMoney key: ui.notification_sharing_conflict_copy; do not translate this identifier.
 msgid "ui.notification_sharing_conflict_copy"
-msgstr "Другая версия правила, изменённого в двух приложениях. Удалите ненужную."
+msgstr "Другая версия правила, изменённого на двух устройствах. Удалите ненужную."
 
 #. Stable TextMoney key: ui.notification_sharing_acknowledge; do not translate this identifier.
 msgid "ui.notification_sharing_acknowledge"
@@ -4372,7 +4348,7 @@ msgstr "Общая история неполная, поэтому это уже
 
 #. Stable TextMoney key: ui.notification_sharing_processed_elsewhere; do not translate this identifier.
 msgid "ui.notification_sharing_processed_elsewhere"
-msgstr "Одно из других ваших приложений уже обработало это уведомление. Ничего не сохранено."
+msgstr "Одно из других ваших устройств уже обработало это уведомление. Ничего не сохранено."
 
 #. Stable TextMoney key: ui.notification_combine_title; do not translate this identifier.
 msgid "ui.notification_combine_title"
@@ -4400,9 +4376,9 @@ msgstr[2] "В этой папке данных уже есть {count} общи�
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_combine_added"
 msgid_plural "ui.notification_combine_added.plural"
-msgstr[0] "{count} правило из этого приложения будет добавлено после общих."
-msgstr[1] "{count} правила из этого приложения будут добавлены после общих."
-msgstr[2] "{count} правил из этого приложения будет добавлено после общих."
+msgstr[0] "{count} правило с этого устройства будет добавлено после общих."
+msgstr[1] "{count} правила с этого устройства будут добавлены после общих."
+msgstr[2] "{count} правил с этого устройства будет добавлено после общих."
 
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_combine_duplicates"
@@ -4413,11 +4389,11 @@ msgstr[2] "{count} одинаковых правил не будет дубли�
 
 #. Stable TextMoney key: ui.notification_combine_after; do not translate this identifier.
 msgid "ui.notification_combine_after"
-msgstr "Дальше изменения правил будут общими с другими вашими приложениями."
+msgstr "Дальше изменения правил будут общими с другими вашими устройствами."
 
 #. Stable TextMoney key: ui.notification_combine_history_note; do not translate this identifier.
 msgid "ui.notification_combine_history_note"
-msgstr "История обработанных уведомлений этого приложения тоже станет общей, без их текста."
+msgstr "История обработанных уведомлений этого устройства тоже станет общей, без их текста."
 
 #. Stable TextMoney key: ui.notification_combine_failed; do not translate this identifier.
 msgid "ui.notification_combine_failed"
@@ -4433,11 +4409,11 @@ msgstr "Пока нельзя удалить эту запись"
 
 #. Stable TextMoney key: ui.notification_undo_refused_incomplete; do not translate this identifier.
 msgid "ui.notification_undo_refused_incomplete"
-msgstr "Часть общей истории отсутствует или не читается, поэтому изменения из других ваших приложений могут быть неизвестны."
+msgstr "Часть общей истории отсутствует или не читается, поэтому изменения с других ваших устройств могут быть неизвестны."
 
 #. Stable TextMoney key: ui.notification_undo_refused_combine; do not translate this identifier.
 msgid "ui.notification_undo_refused_combine"
-msgstr "Это решение принято в другом вашем приложении. Сначала объедините правила, чтобы оба приложения оставались согласованными."
+msgstr "Это решение принято на другом вашем устройстве. Сначала объедините правила, чтобы оба устройства оставались согласованными."
 
 msgid "ui.setup_title_folder"
 msgstr "Добро пожаловать в TextMoney"

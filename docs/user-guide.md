@@ -527,8 +527,8 @@ keeps its rules but hides them.
 
 On Android, tap a rule card for a menu: **Edit**, **Duplicate**, **Move up**,
 **Move down**, **Delete**. The first rule cannot move up and the last cannot
-move down. **Delete** asks for confirmation; it deletes only the rule, also in
-your other apps that share it. The drag handle also reorders, and the switch
+move down. **Delete** asks for confirmation; it deletes only the rule, also on
+your other devices that share it. The drag handle also reorders, and the switch
 turns a rule on or off.
 
 **Add rule** (or **Create rule** on a card) opens the editor. A new, duplicated
@@ -676,7 +676,7 @@ saved to. Both need the notification to be still in Android. **Undo import**
 needs that journal open and without unsaved changes, and exactly one
 transaction identical to the imported one; otherwise it explains why and changes
 nothing. **Delete entry** hides the entry behind a five-second **Undo** and keeps
-the notification from being offered again, here and in your other apps that
+the notification from being offered again, here and on your other devices that
 share the folder; the import can then no longer be undone.
 
 ### Several devices sharing a folder
@@ -689,7 +689,8 @@ fingerprints and dates of imported transactions and each install's name, but no
 notification text, drafts or API keys. Another phone posts its own notification,
 so a decision made on one phone does not stop a duplicate on another. An install
 that already has rules asks you to confirm **Merge rules** when the folder's
-rules differ. **Sharing between apps** in Settings shows the state.
+rules differ. Settings and **Import notifications** mention sharing only then, or
+when shared files cannot be read or a change has not reached the folder.
 
 ### When access or the journal changes
 

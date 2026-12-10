@@ -4265,26 +4265,6 @@ msgstr ""
 msgid "ui.notification_undo_unsettled"
 msgstr ""
 
-#. Stable TextMoney key: ui.notification_sharing_title; do not translate this
-#. identifier.
-msgid "ui.notification_sharing_title"
-msgstr ""
-
-#. Stable TextMoney key: ui.notification_sharing_help; do not translate this
-#. identifier.
-msgid "ui.notification_sharing_help"
-msgstr ""
-
-#. Stable TextMoney key: ui.notification_sharing_no_folder; do not translate
-#. this identifier.
-msgid "ui.notification_sharing_no_folder"
-msgstr ""
-
-#. Stable TextMoney key: ui.notification_sharing_current; do not translate this
-#. identifier.
-msgid "ui.notification_sharing_current"
-msgstr ""
-
 #. Stable TextMoney key: ui.notification_sharing_problem_unreadable; do not
 #. translate this identifier.
 msgid "ui.notification_sharing_problem_unreadable"
@@ -4303,16 +4283,6 @@ msgstr ""
 #. Stable TextMoney key: ui.notification_sharing_not_combined; do not translate
 #. this identifier.
 msgid "ui.notification_sharing_not_combined"
-msgstr ""
-
-#. Stable TextMoney key: ui.notification_sharing_others; do not translate this
-#. identifier.
-msgid "ui.notification_sharing_others"
-msgstr ""
-
-#. Stable TextMoney key: ui.notification_sharing_alone; do not translate this
-#. identifier.
-msgid "ui.notification_sharing_alone"
 msgstr ""
 
 #. Stable TextMoney key: ui.notification_sharing_refresh; do not translate this

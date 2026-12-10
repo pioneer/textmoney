@@ -160,7 +160,7 @@ def test_merge_confirmation_is_short_and_shares_only_on_merge(
             dialog = page.show_dialog.call_args.args[0]
             body = _texts(dialog.content)[0]
             assert body.startswith("This data folder already has 1 shared rule. ")
-            assert "1 rule from this app will be added after the shared ones." in body
+            assert "1 rule from this device will be added after the shared ones." in body
             assert ("1 identical rule is kept once." in body) is identical
             assert "notification_combine_history_note" in body
             assert "notification_combine_after" in body
@@ -174,7 +174,7 @@ def test_merge_confirmation_is_short_and_shares_only_on_merge(
             await click_async(confirm)
             panel.render()
             assert [entry.rule.name for entry in b.rules(APP)] == ["Cards", "Salary"]
-            assert panel.sharing_state.value == "notification_sharing_current"
+            assert not panel.sharing_section.visible
             assert not panel.combine.visible
             assert page.pop_dialog.call_count == 2
             assert _published(tmp_path) == 2

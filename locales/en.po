@@ -3138,7 +3138,7 @@ msgid "ui.notification_settings_delete_title"
 msgstr "Delete \"{name}\"?"
 
 msgid "ui.notification_settings_delete_help"
-msgstr "This deletes only the rule, also in your other apps that share it. Existing transaction drafts and notifications from other source apps are unchanged."
+msgstr "This deletes only the rule, also on your other devices that share it. Existing transaction drafts and notifications from other source apps are unchanged."
 
 msgid "ui.notification_settings_clear"
 msgstr "Delete captured data"
@@ -3156,7 +3156,7 @@ msgid "ui.notification_settings_reset_title"
 msgstr "Reset import history?"
 
 msgid "ui.notification_settings_reset_help"
-msgstr "Delete captured drafts, samples and this app's duplicate-suppression history. Decisions already shared stay in the data folder. Ordinary checks will not resuggest old notifications, but deliberately recovering older notifications may create duplicates. Source notifications are unchanged."
+msgstr "Delete captured drafts, samples and this device's duplicate-suppression history. Decisions already shared stay in the data folder. Ordinary checks will not resuggest old notifications, but deliberately recovering older notifications may create duplicates. Source notifications are unchanged."
 
 msgid "ui.notification_settings_data_title"
 msgstr "Data on this device"
@@ -4141,7 +4141,7 @@ msgstr "Delete entry?"
 
 #. Stable TextMoney key: ui.notification_delete_body; do not translate this identifier.
 msgid "ui.notification_delete_body"
-msgstr "The notification won't be offered again, here or in your other apps that share this folder. Your journal isn't changed."
+msgstr "The notification won't be offered again, here or on your other devices that share this folder. Your journal isn't changed."
 
 #. Stable TextMoney key: ui.notification_delete_import_body; do not translate this identifier.
 msgid "ui.notification_delete_import_body"
@@ -4291,22 +4291,6 @@ msgstr "Transaction removed. Its notification is no longer shown in Android."
 msgid "ui.notification_undo_unsettled"
 msgstr "Open the journal this was imported into, check notification access and that the app is selected, then try again."
 
-#. Stable TextMoney key: ui.notification_sharing_title; do not translate this identifier.
-msgid "ui.notification_sharing_title"
-msgstr "Sharing between apps"
-
-#. Stable TextMoney key: ui.notification_sharing_help; do not translate this identifier.
-msgid "ui.notification_sharing_help"
-msgstr "Rules and processed notifications are shared through the data folder, without notification text. This app is {name}."
-
-#. Stable TextMoney key: ui.notification_sharing_no_folder; do not translate this identifier.
-msgid "ui.notification_sharing_no_folder"
-msgstr "Open a data folder to share."
-
-#. Stable TextMoney key: ui.notification_sharing_current; do not translate this identifier.
-msgid "ui.notification_sharing_current"
-msgstr "Up to date"
-
 #. Stable TextMoney key: ui.notification_sharing_problem_unreadable; do not translate this identifier.
 msgid "ui.notification_sharing_problem_unreadable"
 msgstr "Some shared files can't be read. Undo is paused, and saving an import asks first."
@@ -4321,15 +4305,7 @@ msgstr "Some changes aren't shared yet."
 
 #. Stable TextMoney key: ui.notification_sharing_not_combined; do not translate this identifier.
 msgid "ui.notification_sharing_not_combined"
-msgstr "This data folder has other notification rules. Merge them to share rules with your other apps."
-
-#. Stable TextMoney key: ui.notification_sharing_others; do not translate this identifier.
-msgid "ui.notification_sharing_others"
-msgstr "Also in this folder: {names}"
-
-#. Stable TextMoney key: ui.notification_sharing_alone; do not translate this identifier.
-msgid "ui.notification_sharing_alone"
-msgstr "No other app has shared here yet."
+msgstr "This data folder has other notification rules. Merge them to share rules with your other devices."
 
 #. Stable TextMoney key: ui.notification_sharing_refresh; do not translate this identifier.
 msgid "ui.notification_sharing_refresh"
@@ -4341,7 +4317,7 @@ msgstr "Shared rules for apps not selected here: {apps}"
 
 #. Stable TextMoney key: ui.notification_sharing_conflict_copy; do not translate this identifier.
 msgid "ui.notification_sharing_conflict_copy"
-msgstr "The other version of a rule changed in two apps. Delete the one you don't need."
+msgstr "The other version of a rule changed on two devices. Delete the one you don't need."
 
 #. Stable TextMoney key: ui.notification_sharing_acknowledge; do not translate this identifier.
 msgid "ui.notification_sharing_acknowledge"
@@ -4353,7 +4329,7 @@ msgstr "Shared history is incomplete, so this may already be imported. Tick the 
 
 #. Stable TextMoney key: ui.notification_sharing_processed_elsewhere; do not translate this identifier.
 msgid "ui.notification_sharing_processed_elsewhere"
-msgstr "One of your other apps has already processed this notification. Nothing was saved."
+msgstr "One of your other devices has already processed this notification. Nothing was saved."
 
 #. Stable TextMoney key: ui.notification_combine_title; do not translate this identifier.
 msgid "ui.notification_combine_title"
@@ -4380,8 +4356,8 @@ msgstr[1] "This data folder already has {count} shared rules."
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_combine_added"
 msgid_plural "ui.notification_combine_added.plural"
-msgstr[0] "{count} rule from this app will be added after the shared ones."
-msgstr[1] "{count} rules from this app will be added after the shared ones."
+msgstr[0] "{count} rule from this device will be added after the shared ones."
+msgstr[1] "{count} rules from this device will be added after the shared ones."
 
 #. Plural message; keep the named {count} placeholder.
 msgid "ui.notification_combine_duplicates"
@@ -4391,11 +4367,11 @@ msgstr[1] "{count} identical rules are kept once."
 
 #. Stable TextMoney key: ui.notification_combine_after; do not translate this identifier.
 msgid "ui.notification_combine_after"
-msgstr "From then on, rule changes are shared with your other apps."
+msgstr "From then on, rule changes are shared with your other devices."
 
 #. Stable TextMoney key: ui.notification_combine_history_note; do not translate this identifier.
 msgid "ui.notification_combine_history_note"
-msgstr "This app's processed history is shared too, without notification text."
+msgstr "This device's processed history is shared too, without notification text."
 
 #. Stable TextMoney key: ui.notification_combine_failed; do not translate this identifier.
 msgid "ui.notification_combine_failed"
@@ -4411,11 +4387,11 @@ msgstr "Can't delete this entry yet"
 
 #. Stable TextMoney key: ui.notification_undo_refused_incomplete; do not translate this identifier.
 msgid "ui.notification_undo_refused_incomplete"
-msgstr "Some shared history is missing or unreadable, so changes made in your other apps may be unknown."
+msgstr "Some shared history is missing or unreadable, so changes made on your other devices may be unknown."
 
 #. Stable TextMoney key: ui.notification_undo_refused_combine; do not translate this identifier.
 msgid "ui.notification_undo_refused_combine"
-msgstr "One of your other apps made this decision. Merge rules first, so that both apps stay in step."
+msgstr "One of your other devices made this decision. Merge rules first, so that both stay in step."
 
 msgid "ui.setup_title_folder"
 msgstr "Welcome to TextMoney"

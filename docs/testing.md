@@ -329,8 +329,8 @@ the Android folder provider. Install TextMoney and TextMoney Dev side by side,
 select the same disposable folder and the same synthetic source app in both:
 
 1. Start with an empty folder and give each app its own rules, one identical in
-   both. The first app shares without asking, and **Sharing between apps** in its
-   Settings reads **Up to date**. **Import notifications** in the second shows a
+   both. The first app shares without asking, and its Settings says nothing about
+   sharing. **Import notifications** in the second shows a
    banner with **Merge rules**. The confirmation is short; **Not now** changes
    nothing. After **Merge** both list the same rules in the same order, shared
    ones first and the identical one once.

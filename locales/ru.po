@@ -3175,25 +3175,25 @@ msgid "ui.notification_settings_history_failed"
 msgstr "Не удалось изменить историю. Определите результаты неизвестных сохранений, обновите состояние и повторите попытку."
 
 msgid "ui.notification_old_title"
-msgstr "Восстановить старые уведомления"
+msgstr "Добавить старое уведомление"
 
 msgid "ui.notification_old_select"
-msgstr "Выберите видимое уведомление"
+msgstr "Выберите уведомление"
 
 msgid "ui.notification_old_help"
-msgstr "Показаны только уведомления, видимые Android сейчас. Старые уведомления могли быть уже импортированы; перед продолжением проверьте журнал. Исходное уведомление не будет закрыто."
+msgstr "Android всё ещё показывает эти уведомления, но проверка их не добавляет: возможно, вы уже их обработали. Добавляйте уведомление в «Необработанные», только если его нет в журнале. Уведомление в Android останется."
 
 msgid "ui.notification_old_ack"
 msgstr "Я понимаю, что это может быть дубликат."
 
 msgid "ui.notification_old_confirm"
-msgstr "Проверить выбранное уведомление"
+msgstr "Добавить в «Необработанные»"
 
 msgid "ui.notification_old_failed"
 msgstr "Не удалось восстановить уведомление. Проверьте настройки источников и повторите попытку."
 
 msgid "ui.notification_old_empty"
-msgstr "Сейчас нет видимых старых уведомлений, которые можно восстановить."
+msgstr "Добавлять нечего: все уведомления в Android уже учтены."
 
 msgid "ui.notification_old_recovered"
 msgstr "Уведомление — в «Необработанных». Проверьте журнал, прежде чем импортировать его."
@@ -3659,7 +3659,7 @@ msgid "ui.notification_rule_save_failed"
 msgstr "Не удалось сохранить правило. Ваши изменения остались в форме."
 
 msgid "ui.notification_inbox_menu_older"
-msgstr "Старые уведомления"
+msgstr "Добавить старые уведомления"
 
 msgid "ui.notification_inbox_menu_reapply"
 msgstr "Применить правила заново"
@@ -3903,6 +3903,13 @@ msgstr[0] "Пропущено {count} уведомление: его текст 
 msgstr[1] "Пропущены {count} уведомления: их текст слишком большой."
 msgstr[2] "Пропущено {count} уведомлений: их текст слишком большой."
 
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_older_count"
+msgid_plural "ui.notification_inbox_older_count.plural"
+msgstr[0] "{count} старое уведомление в Android не добавлено: возможно, вы его уже обработали."
+msgstr[1] "{count} старых уведомления в Android не добавлено: возможно, вы их уже обработали."
+msgstr[2] "{count} старых уведомлений в Android не добавлено: возможно, вы их уже обработали."
+
 msgid "ui.notification_inbox_apply_rules"
 msgstr "Применить правила"
 
@@ -4050,14 +4057,6 @@ msgstr "Уведомление в Android останется без измене
 #. Stable TextMoney key: ui.notification_journal_label; do not translate this identifier.
 msgid "ui.notification_journal_label"
 msgstr "Журнал"
-
-#. Stable TextMoney key: ui.notification_journal_unassigned; do not translate this identifier.
-msgid "ui.notification_journal_unassigned"
-msgstr "будет выбран при проверке"
-
-#. Stable TextMoney key: ui.notification_journal_open_unnamed; do not translate this identifier.
-msgid "ui.notification_journal_open_unnamed"
-msgstr "открытый сейчас"
 
 #. Stable TextMoney key: ui.notification_journal_unknown; do not translate this identifier.
 msgid "ui.notification_journal_unknown"
@@ -4423,10 +4422,6 @@ msgstr "История обработанных уведомлений этог�
 #. Stable TextMoney key: ui.notification_combine_failed; do not translate this identifier.
 msgid "ui.notification_combine_failed"
 msgstr "Не удалось объединить правила: они изменились или некоторые общие файлы не читаются. Закройте это окно и попробуйте ещё раз."
-
-#. Stable TextMoney key: ui.notification_processed_elsewhere; do not translate this identifier.
-msgid "ui.notification_processed_elsewhere"
-msgstr "В {name}"
 
 #. Stable TextMoney key: ui.notification_processed_twice; do not translate this identifier.
 msgid "ui.notification_processed_twice"

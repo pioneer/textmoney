@@ -29,6 +29,7 @@ class NotificationOldHistory:
         recover: Callable[[IncomingNotification], int],
         on_recovered: Callable[[], None],
         language: Callable[[], str] = lambda: "en",
+        app_name: Callable[[str], str] = lambda app_id: app_id,
     ) -> None:
         self.page = page
         self.tr = translate
@@ -36,6 +37,7 @@ class NotificationOldHistory:
         self.recover = recover
         self.on_recovered = on_recovered
         self.language = language
+        self.app_name = app_name
         self.page_index = 0
         self.selection = ft.Dropdown(
             label=self.tr("notification_old_select"), on_select=self._selected
@@ -74,7 +76,8 @@ class NotificationOldHistory:
         self.selection.options = [
             ft.DropdownOption(
                 key=str(index),
-                text=f"{item.app_id} · " + format_epoch_compact(item.posted, self.language()),
+                text=f"{self.app_name(item.app_id)} · "
+                + format_epoch_compact(item.posted, self.language()),
             )
             for index, item in enumerate(self.candidates[start : start + PAGE_SIZE], start=start)
         ]

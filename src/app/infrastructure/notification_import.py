@@ -45,6 +45,8 @@ class CheckResult:
     changed: int = 0
     duplicates: int = 0
     excluded: int = 0
+    # Still in Android but posted before the app's cut-off, so not added by a check.
+    older: int = 0
     capacity: int = 0
     skipped: int = 0
 
@@ -588,6 +590,27 @@ def rules_evaluator(
     return evaluate
 
 
+def refresh_stale_suggestions(
+    store: NotificationStore,
+    ledger: Ledger,
+    *,
+    today: date,
+    journal_id: str,
+    skip_ids: frozenset[int] = frozenset(),
+) -> int:
+    """Give suggestions made under older rules the current rules' result."""
+    rules: dict[str, tuple[Rule, ...]] = {}
+
+    def evaluate(app_id: str, title: str | None, body: str | None) -> Evaluation:
+        if app_id not in rules:
+            rules[app_id] = tuple(entry.rule for entry in store.rules(app_id))
+        return _evaluate(
+            rules[app_id], app_id, title, body, ledger, today=today, journal_id=journal_id
+        )[0]
+
+    return store.refresh_stale_suggestions(evaluate, journal_id=journal_id, skip_ids=skip_ids)
+
+
 def recover_old_notification(
     store: NotificationStore,
     item: IncomingNotification,
@@ -642,6 +665,7 @@ async def check_notifications(
         changed=results.count("changed"),
         duplicates=results.count("duplicate") + results.count("reposted"),
         excluded=sum(results.count(kind) for kind in ("off", "unselected", "too_old", "empty")),
+        older=results.count("too_old"),
         capacity=results.count("capacity"),
         skipped=reading.skipped,
     )

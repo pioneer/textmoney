@@ -620,6 +620,38 @@ def test_rule_edit_does_not_invalidate_a_pending_transaction_review(
     assert len(store.items(("saving",))) == 1
 
 
+def test_stale_suggestions_take_the_current_rules_result(store: NotificationStore) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    for key in ("fresh", "editing", "held", "elsewhere", "stopped"):
+        assert intake(store, incoming(key)) == "recorded"
+    by_key = {item.key: item for item in store.items(("pending",))}
+    store.set_editing(by_key["editing"].id, True)
+    bind(store, by_key["elsewhere"].id, OTHER)
+    store.save_rule("new", Rule("New", "bank.app", "suggest", body=Pattern.parse("{message}")))
+
+    def evaluate(app_id: str, title: str | None, body: str | None) -> Evaluation:
+        assert (app_id, title, body) == ("bank.app", "Bank", "Paid 5 EUR")
+        return Evaluation("pending", "New", {"amount": "6", "currency": "EUR"}, journal_id=JOURNAL)
+
+    held = frozenset({by_key["held"].id})
+    assert store.refresh_stale_suggestions(evaluate, journal_id=JOURNAL, skip_ids=held) == 2
+    refreshed = {item.key: item for item in store.items(("pending",))}
+    for key in ("fresh", "stopped"):
+        assert refreshed[key].rule_name == "New" and not refreshed[key].stale_rule
+        assert refreshed[key].draft == {"amount": "6", "currency": "EUR"}
+        assert refreshed[key].journal_id == JOURNAL
+    for key in ("editing", "held", "elsewhere"):
+        assert refreshed[key].rule_name == "Purchases" and refreshed[key].stale_rule
+
+    # Once the held suggestion is free it follows; a rule that no longer suggests changes nothing.
+    assert store.refresh_stale_suggestions(evaluate, journal_id=JOURNAL) == 1
+    store.save_rule("new", Rule("New", "bank.app", "ignore", body=Pattern.parse("{message}")))
+    ignoring = Evaluation("ignored", "New")
+    assert store.refresh_stale_suggestions(lambda *_: ignoring, journal_id=JOURNAL) == 0
+    assert all(item.stale_rule for item in store.items(("pending",)))
+
+
 def test_legacy_pending_rule_revision_is_unknown_until_re_evaluated(tmp_path: Path) -> None:
     path = tmp_path / "notifications.sqlite"
     store = NotificationStore(path)

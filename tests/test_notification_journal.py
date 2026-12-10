@@ -19,6 +19,7 @@ from finance_saf import FinanceSaf
 import app.infrastructure.notification_import as notification_import
 import app.ui.finance as finance_ui
 from app.domain.ledger import EPOCH, Account, Ledger, LedgerError, Posting, Transaction
+from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Value
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.notification_import import journal_identity, preview_re_evaluation
@@ -203,7 +204,7 @@ async def _click_async(control: ft.BaseControl) -> None:
         await result
 
 
-def test_cards_name_the_journal_a_suggestion_targets(tmp_path: Path) -> None:
+def test_cards_name_the_journal_only_when_it_is_not_the_open_one(tmp_path: Path) -> None:
     journal = _android_journal()
     here = journal_identity(journal)
     with _store(tmp_path) as store:
@@ -213,9 +214,9 @@ def test_cards_name_the_journal_a_suggestion_targets(tmp_path: Path) -> None:
         store.remember_journal(THERE, "Savings", now=NOW)
         inbox = _inbox(store, journal, label="Household")
 
-        assert _line(_card(inbox, "mine")) == ("Household", False)
+        assert _journal_row(_card(inbox, "mine")) is None
+        assert _journal_row(_card(inbox, "free")) is None
         assert _line(_card(inbox, "theirs")) == ("notification_journal_not_open Savings", True)
-        assert _line(_card(inbox, "free")) == ("notification_journal_unassigned", False)
 
         closed = _inbox(store, None)
         assert _line(_card(closed, "theirs")) == ("Savings", False)
@@ -225,15 +226,41 @@ def test_cards_name_the_journal_a_suggestion_targets(tmp_path: Path) -> None:
 def test_cards_say_when_a_journal_name_is_unknown(tmp_path: Path) -> None:
     journal = _android_journal()
     with _store(tmp_path) as store:
-        _record(store, "mine", journal_identity(journal))
         _record(store, "theirs", THERE)
         inbox = _inbox(store, journal)
 
-        assert _line(_card(inbox, "mine")) == ("notification_journal_open_unnamed", False)
         assert _line(_card(inbox, "theirs")) == (
             "notification_journal_not_open notification_journal_unknown",
             True,
         )
+
+
+def test_opening_the_inbox_shows_suggestions_under_the_current_rules(tmp_path: Path) -> None:
+    journal = _android_journal()
+    with _store(tmp_path) as store:
+        _record(store, "key", journal_identity(journal))
+        store.save_rule(
+            "new",
+            Rule(
+                "Renamed purchase",
+                "bank.app",
+                "suggest",
+                body=Pattern.parse("Paid {amount} EUR"),
+                mapping=TransactionMapping(amount=Value("amount", captured=True)),
+            ),
+        )
+        inbox = _inbox(store, journal)
+        assert _item(store).stale_rule
+        assert "notification_inbox_stale_rule" in _texts(_card(inbox))
+
+        inbox.focus_available()
+        inbox.render()
+
+        item = _item(store)
+        assert item.rule_name == "Renamed purchase" and not item.stale_rule
+        texts = _texts(_card(inbox))
+        assert "Renamed purchase" in texts
+        assert "notification_inbox_stale_rule" not in texts
 
 
 def test_only_suggestions_and_unresolved_saves_have_a_journal_line(tmp_path: Path) -> None:

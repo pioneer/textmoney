@@ -203,7 +203,6 @@ class CardContext:
     entity_icon: EntityIcon = no_entity_icon
     # The attached journal, to tell which notifications target another one.
     journal_id: str | None = None
-    journal_label: str | None = None
     # By item id; absent while the journal cannot tell.
     imports: dict[int, ImportLine] = field(default_factory=dict)
 
@@ -318,7 +317,9 @@ class NotificationCards:
                     else context
                 )
                 details.extend(self._draft(item, shown))
-            details.append(journal_line(self.tr, item, context.journal_id, context.journal_label))
+            line = journal_line(self.tr, item, context.journal_id)
+            if line is not None:
+                details.append(line)
         details.extend(self._flags(item, textless=textless, unselected=unselected))
         if item.status == "pending" and context.ledger is not None and not elsewhere:
             duplicates = notification_duplicates(context.ledger, item.draft)
@@ -443,14 +444,6 @@ class NotificationCards:
                 spacing=6,
             ),
         ]
-        if item.decided_by is not None:
-            lines.append(
-                ft.Text(
-                    self.tr("notification_processed_elsewhere", name=item.decided_by),
-                    size=12,
-                    color=ft.Colors.ON_SURFACE_VARIANT,
-                )
-            )
         if item.status == "imported" and item.import_count > 1:
             lines.append(
                 info_line(

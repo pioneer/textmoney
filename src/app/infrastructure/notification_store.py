@@ -1432,6 +1432,61 @@ class NotificationStore:
                 confirm_possible_duplicate=confirm_possible_duplicate,
             )
 
+    def refresh_stale_suggestions(
+        self,
+        evaluate: Callable[[str, str | None, str | None], Evaluation],
+        *,
+        journal_id: str,
+        skip_ids: frozenset[int] = frozenset(),
+    ) -> int:
+        """Re-evaluate pending suggestions written under older rules; return how many changed.
+
+        A suggestion that is being edited, targets another journal, or would stop being
+        a suggestion under the current rules is left as it is, still flagged as stale.
+        """
+        refreshed = 0
+        with self._transaction():
+            revisions: dict[str, str] = {}
+            rows = self._db.execute(
+                """
+                SELECT item.id, item.app_id, item.title, item.body, item.rule_revision
+                FROM notification_items AS item
+                JOIN notification_apps AS app ON app.app_id = item.app_id
+                WHERE item.status = 'pending' AND item.editing = 0 AND app.selected = 1
+                  AND (item.title IS NOT NULL OR item.body IS NOT NULL)
+                  AND (item.journal_id IS NULL OR item.journal_id = ?)
+                """,
+                (journal_id,),
+            ).fetchall()
+            for row in rows:
+                app_id: str = row["app_id"]
+                if row["id"] in skip_ids:
+                    continue
+                if app_id not in revisions:
+                    revisions[app_id] = self.rule_revision(app_id)
+                if row["rule_revision"] == revisions[app_id]:
+                    continue
+                result = evaluate(app_id, row["title"], row["body"])
+                if result.outcome != "pending":
+                    continue
+                self._db.execute(
+                    """
+                    UPDATE notification_items
+                    SET rule_name = ?, draft = ?, journal_id = COALESCE(journal_id, ?),
+                        rule_revision = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        result.rule_name,
+                        self._encode(result),
+                        result.journal_id,
+                        revisions[app_id],
+                        row["id"],
+                    ),
+                )
+                refreshed += 1
+        return refreshed
+
     def apply_recent_evaluations(
         self, evaluations: tuple[tuple[int, str, Evaluation], ...], *, now: int
     ) -> None:

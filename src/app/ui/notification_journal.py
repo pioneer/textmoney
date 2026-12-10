@@ -34,24 +34,23 @@ def _named(translate: Callable[..., str], key: str, name: str) -> list[ft.TextSp
 
 
 def journal_line(
-    translate: Callable[..., str], item: QueueItem, identity: str | None, label: str | None
-) -> ft.Control:
-    """Which journal a suggestion or unresolved save targets; not a tap target."""
+    translate: Callable[..., str], item: QueueItem, identity: str | None
+) -> ft.Control | None:
+    """Which journal a suggestion or unresolved save targets, when it is not the open one.
+
+    The usual case is the open journal, which needs no mention. Not a tap target.
+    """
+    if item.journal_id is None or item.journal_id == identity:
+        return None
     elsewhere = targets_elsewhere(item, identity)
     color = ft.Colors.ERROR if elsewhere else ft.Colors.ON_SURFACE_VARIANT
     emphasis = ft.TextStyle(weight=ft.FontWeight.W_600)
-    if item.journal_id is None:
-        value = [ft.TextSpan(translate("notification_journal_unassigned"), style=emphasis)]
-    elif item.journal_id == identity:
-        name = label or translate("notification_journal_open_unnamed")
-        value = [ft.TextSpan(name, style=emphasis)]
-    else:
-        name = item.journal_label or translate("notification_journal_unknown")
-        value = (
-            _named(translate, "notification_journal_not_open", name)
-            if elsewhere
-            else [ft.TextSpan(name, style=emphasis)]
-        )
+    name = item.journal_label or translate("notification_journal_unknown")
+    value = (
+        _named(translate, "notification_journal_not_open", name)
+        if elsewhere
+        else [ft.TextSpan(name, style=emphasis)]
+    )
     text_color = ft.Colors.ERROR if elsewhere else None
     return ft.MergeSemantics(
         content=ft.Row(

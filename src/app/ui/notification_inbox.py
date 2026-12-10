@@ -21,6 +21,7 @@ from app.infrastructure.notification_import import (
     preview_recent_re_evaluation,
     recent_outcome_changes,
     recover_old_notification,
+    refresh_stale_suggestions,
 )
 from app.infrastructure.notification_store import (
     Dismissal,
@@ -134,7 +135,6 @@ class NotificationInbox:
         self.store = store
         self.page = page
         self.journal = journal
-        self.journal_label = journal_label
         self.on_review = on_review
         self.on_rules = on_rules
         self.on_recovery = on_recovery
@@ -329,8 +329,31 @@ class NotificationInbox:
         return self.store.count(("pending", "saving"))
 
     def focus_available(self) -> None:
+        self._refresh_suggestions()
         if self._tab_count("unprocessed"):
             self.tab = "unprocessed"
+
+    def _refresh_suggestions(self) -> None:
+        """Show suggestions made under older rules the way the current rules read them.
+
+        On failure the suggestions keep their stale-rules notice.
+        """
+        try:
+            journal = self.journal()
+            if journal is None or not journal.ready:
+                return
+            refresh_stale_suggestions(
+                self.store,
+                journal.ledger,
+                today=journal.today(),
+                journal_id=journal_identity(journal),
+                # A suggestion waiting behind Undo must stay as the pending write expects.
+                skip_ids=self.snackbar.held_ids,
+            )
+        except (NotificationStoreError, ValueError):
+            logger.warning("Refreshing suggestions for changed rules was refused")
+        except sqlite3.Error:
+            logger.exception("Refreshing suggestions for changed rules failed in storage")
 
     def _tab_count(self, tab: InboxTab) -> int:
         if self.snackbar.held_ids:
@@ -410,7 +433,6 @@ class NotificationInbox:
             apps_loaded=self.apps_loaded(),
             entity_icon=self.entity_icon,
             journal_id=open_identity(journal),
-            journal_label=self.journal_label(),
             imports=self._import_lines(journal) if self.tab == "processed" else {},
         )
         rows = self._unprocessed(context) if self.tab == "unprocessed" else self._processed(context)
@@ -795,7 +817,12 @@ class NotificationInbox:
             self.render()
             self.on_changed()
         if result is not None:
-            self.snackbar.show(check_summary(self.language(), result))
+            self.snackbar.show(
+                check_summary(self.language(), result),
+                action=(self.tr("notification_recent_review"), self._review_older)
+                if result.older
+                else None,
+            )
             await self.processed.settle()
 
     async def _run_check(self) -> CheckResult | None:
@@ -946,7 +973,13 @@ class NotificationInbox:
     async def _scroll_to_top(self) -> None:
         await self.content.scroll_to(offset=0, duration=0)
 
+    def _review_older(self) -> None:
+        self.page.run_task(self._show_old_history)
+
     async def _old_history(self, event: ft.Event) -> None:
+        await self._show_old_history()
+
+    async def _show_old_history(self) -> None:
         if self.busy:
             return
         self.busy = True
@@ -968,6 +1001,7 @@ class NotificationInbox:
                     recover=self._recover_notification,
                     language=self.language,
                     on_recovered=self._old_recovered,
+                    app_name=self._app_name,
                 ).open()
         except NotificationBridgeError as exc:
             logger.warning("Old notification lookup failed (code=%s)", exc.code)
@@ -981,6 +1015,9 @@ class NotificationInbox:
         finally:
             self.busy = False
             self.render()
+
+    def _app_name(self, app_id: str) -> str:
+        return next((app.name for app in self.apps() if app.id == app_id), app_id)
 
     def _recover_notification(self, notification: IncomingNotification) -> int:
         """Recover against the journal as it is when the user confirms."""

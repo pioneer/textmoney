@@ -129,6 +129,8 @@ def check_summary(language: str, result: CheckResult) -> str:
         parts.append(counted("notification_inbox_capacity_count", result.capacity))
     if result.skipped:
         parts.append(counted("notification_inbox_skipped_count", result.skipped))
+    if result.older:
+        parts.append(counted("notification_inbox_older_count", result.older))
     return " ".join(parts)
 
 

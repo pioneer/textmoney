@@ -532,7 +532,10 @@ The inbox has its own fixed app bar and tabs above the only scrolling list;
 while it is open the shared page header and the add-operation button are hidden,
 and wide screens keep the same column, centred. The app bar returns to
 Transactions, states when notifications were last checked, runs **Check now** and
-holds settings, old-notification recovery and re-evaluation in its menu. A notice
+holds settings, old-notification recovery (**Add older notifications**) and
+re-evaluation in its menu. When a check leaves out notifications that Android still
+shows because they are older than the app's replay cutoff, its message says how
+many and offers **Review**, which opens the same recovery. A notice
 on the **Not processed** tab also offers the re-evaluation preview when the current
 rules would sort recent samples differently.
 
@@ -718,8 +721,11 @@ the current rules at once and marks it recovered; one whose key already has a
 record stays a possible duplicate. Multi-line notifications are keyed by line
 position, so an app that adds a line can still make an old one look new.
 
-Pending drafts retain their reviewed values when source-app rules change; a
-warning identifies changed or unknown rule revisions without invalidating an open
+Pending drafts retain their reviewed values when source-app rules change, except
+that opening the inbox or checking re-evaluates each one that is not being edited,
+is not waiting behind Undo and targets the open journal, and takes the current
+rules' result when it is still a suggestion. Otherwise a warning identifies
+changed or unknown rule revisions without invalidating an open
 transaction review. From transaction review, editing the matching rule is
 available only while its source and source-app rules remain unchanged; creating a
 separate rule remains available. Applying a saved rule to the open draft first
@@ -764,7 +770,8 @@ are unassigned. Opening or cancelling their review binds nothing: **Save** binds
 them, in the same write that marks them `saving`. A refused save returns the
 draft to pending, still bound.
 
-Cards of suggestions and unresolved saves carry a non-tappable journal line, and
+Cards of suggestions and unresolved saves carry a non-tappable journal line only
+when they target a journal other than the open one, and
 the review names the journal **Save** writes to. A card for another journal is
 marked, shows its draft without the open journal's names or icons, and offers no
 duplicate check against it. Its **Review** explains the mismatch and offers

@@ -279,7 +279,7 @@ def test_inbox_offers_merging_and_names_the_other_install(tmp_path: Path) -> Non
             assert "notification_sharing_not_combined" in _texts(inbox.content)
             inbox.tab = "processed"
             inbox.render()
-            assert "notification_processed_elsewhere:TextMoney" in _texts(inbox.content)
+            assert "notification_processed_elsewhere:TextMoney" not in _texts(inbox.content)
 
             # The other install made the decision, so deleting it waits for the merge.
             item = b.items(("skipped",))[0]

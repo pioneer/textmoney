@@ -3168,25 +3168,25 @@ msgid "ui.notification_settings_history_failed"
 msgstr "Could not change history. Resolve any uncertain saves, then refresh and try again."
 
 msgid "ui.notification_old_title"
-msgstr "Recover old notifications"
+msgstr "Add an older notification"
 
 msgid "ui.notification_old_select"
-msgstr "Choose a visible notification"
+msgstr "Choose a notification"
 
 msgid "ui.notification_old_help"
-msgstr "Only notifications currently visible to Android are shown. Old notifications may already have been imported; compare them with your journal before proceeding. The original notification will not be dismissed."
+msgstr "Android still shows these notifications, but a check does not add them: you may have handled them already. Add one to Not processed only if it is missing from your journal. The notification in Android stays."
 
 msgid "ui.notification_old_ack"
 msgstr "I understand this could be a duplicate."
 
 msgid "ui.notification_old_confirm"
-msgstr "Review selected notification"
+msgstr "Add to Not processed"
 
 msgid "ui.notification_old_failed"
 msgstr "Could not recover this notification. Check the source settings and try again."
 
 msgid "ui.notification_old_empty"
-msgstr "No recoverable old notifications are currently visible."
+msgstr "Nothing to add: every notification Android shows is already accounted for."
 
 msgid "ui.notification_old_recovered"
 msgstr "The notification is in Not processed. Check your journal before importing it."
@@ -3649,7 +3649,7 @@ msgid "ui.notification_rule_save_failed"
 msgstr "Could not save this rule. Your edits are still here."
 
 msgid "ui.notification_inbox_menu_older"
-msgstr "Older notifications"
+msgstr "Add older notifications"
 
 msgid "ui.notification_inbox_menu_reapply"
 msgstr "Apply rules again"
@@ -3888,6 +3888,12 @@ msgid_plural "ui.notification_inbox_skipped_count.plural"
 msgstr[0] "{count} notification skipped: its text is too large."
 msgstr[1] "{count} notifications skipped: their text is too large."
 
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_older_count"
+msgid_plural "ui.notification_inbox_older_count.plural"
+msgstr[0] "{count} older notification in Android was not added; you may have handled it already."
+msgstr[1] "{count} older notifications in Android were not added; you may have handled them already."
+
 msgid "ui.notification_inbox_apply_rules"
 msgstr "Apply rules"
 
@@ -4032,14 +4038,6 @@ msgstr "The notification in Android is left as it is."
 #. Stable TextMoney key: ui.notification_journal_label; do not translate this identifier.
 msgid "ui.notification_journal_label"
 msgstr "Journal"
-
-#. Stable TextMoney key: ui.notification_journal_unassigned; do not translate this identifier.
-msgid "ui.notification_journal_unassigned"
-msgstr "chosen when you review"
-
-#. Stable TextMoney key: ui.notification_journal_open_unnamed; do not translate this identifier.
-msgid "ui.notification_journal_open_unnamed"
-msgstr "the open journal"
 
 #. Stable TextMoney key: ui.notification_journal_unknown; do not translate this identifier.
 msgid "ui.notification_journal_unknown"
@@ -4402,10 +4400,6 @@ msgstr "This app's processed history is shared too, without notification text."
 #. Stable TextMoney key: ui.notification_combine_failed; do not translate this identifier.
 msgid "ui.notification_combine_failed"
 msgstr "The rules couldn't be merged. They changed, or some shared files can't be read. Close this and try again."
-
-#. Stable TextMoney key: ui.notification_processed_elsewhere; do not translate this identifier.
-msgid "ui.notification_processed_elsewhere"
-msgstr "In {name}"
 
 #. Stable TextMoney key: ui.notification_processed_twice; do not translate this identifier.
 msgid "ui.notification_processed_twice"

@@ -2,10 +2,10 @@
 # Stable msgids are translation keys; translate msgstr values only.
 msgid ""
 msgstr ""
-"Project-Id-Version: TextMoney 0.4.32-alpha1\n"
+"Project-Id-Version: TextMoney 0.4.32-alpha2\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-10 00:22+0200\n"
-"PO-Revision-Date: 2026-12-10 00:22+0200\n"
+"POT-Creation-Date: 2026-12-10 07:22+0200\n"
+"PO-Revision-Date: 2026-12-10 07:22+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3798,6 +3798,12 @@ msgid_plural "ui.notification_inbox_skipped_count.plural"
 msgstr[0] ""
 msgstr[1] ""
 
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_older_count"
+msgid_plural "ui.notification_inbox_older_count.plural"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "ui.notification_inbox_apply_rules"
 msgstr ""
 
@@ -3942,16 +3948,6 @@ msgstr ""
 #. Stable TextMoney key: ui.notification_journal_label; do not translate this
 #. identifier.
 msgid "ui.notification_journal_label"
-msgstr ""
-
-#. Stable TextMoney key: ui.notification_journal_unassigned; do not translate
-#. this identifier.
-msgid "ui.notification_journal_unassigned"
-msgstr ""
-
-#. Stable TextMoney key: ui.notification_journal_open_unnamed; do not translate
-#. this identifier.
-msgid "ui.notification_journal_open_unnamed"
 msgstr ""
 
 #. Stable TextMoney key: ui.notification_journal_unknown; do not translate this
@@ -4400,11 +4396,6 @@ msgstr ""
 #. Stable TextMoney key: ui.notification_combine_failed; do not translate this
 #. identifier.
 msgid "ui.notification_combine_failed"
-msgstr ""
-
-#. Stable TextMoney key: ui.notification_processed_elsewhere; do not translate
-#. this identifier.
-msgid "ui.notification_processed_elsewhere"
 msgstr ""
 
 #. Stable TextMoney key: ui.notification_processed_twice; do not translate this

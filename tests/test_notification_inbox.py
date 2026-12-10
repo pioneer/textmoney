@@ -3056,6 +3056,43 @@ def test_old_history_checks_only_on_request_and_recovers_one_selected_item(
         store.close()
 
 
+def test_a_check_that_leaves_older_notifications_out_offers_to_review_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        store.reset_history(100)
+        inbox, bridge, _review = _inbox(store)
+        inbox.language = lambda: "en"
+        bridge.active.return_value = (
+            IncomingNotification("bank.app", "old", 90, "v1", "Bank", "Paid 5 EUR"),
+        )
+        opened: list[NotificationOldHistory] = []
+        monkeypatch.setattr(NotificationOldHistory, "open", lambda view: opened.append(view))
+        cast(MagicMock, inbox.page).run_task.side_effect = lambda task: asyncio.run(task())
+
+        asyncio.run(inbox._check(MagicMock()))
+
+        (bar,) = _snackbars(inbox)
+        assert "1 older notification in Android was not added" in _message(bar)
+        assert bar.action == "notification_recent_review" and bar.on_action is not None
+        cast(Callable[[], None], bar.on_action)()
+        assert len(opened) == 1 and len(opened[0].candidates) == 1
+
+
+def test_old_history_names_apps_rather_than_package_ids(tmp_path: Path) -> None:
+    candidates = (IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid"),)
+    view = NotificationOldHistory(
+        MagicMock(),
+        lambda key, **values: key,
+        candidates,
+        recover=MagicMock(),
+        on_recovered=MagicMock(),
+        app_name=lambda app_id: "My Bank",
+    )
+    (option,) = view.selection.options
+    assert option.text is not None and option.text.startswith("My Bank · ")
+
+
 def test_old_history_requires_fresh_source_selection_and_pages_results(tmp_path: Path) -> None:
     store = NotificationStore(tmp_path / "notifications.sqlite")
     try:
@@ -3319,6 +3356,24 @@ def test_missing_access_is_a_banner_leading_to_settings(
             "Не додано 5 сповіщень: черга перевірки заповнена.",
         ),
         ("uk", CheckResult(recorded=12), "Імпортовано 12 нових сповіщень."),
+        (
+            "en",
+            CheckResult(older=1),
+            "No new notifications. 1 older notification in Android was not added; "
+            "you may have handled it already.",
+        ),
+        (
+            "ru",
+            CheckResult(recorded=1, older=3),
+            "Импортировано 1 новое уведомление. 3 старых уведомления в Android не добавлено: "
+            "возможно, вы их уже обработали.",
+        ),
+        (
+            "uk",
+            CheckResult(older=5),
+            "Нових сповіщень немає. 5 старіших сповіщень в Android не додано: "
+            "можливо, ви їх вже опрацювали.",
+        ),
         (
             "uk",
             CheckResult(changed=1, capacity=1),

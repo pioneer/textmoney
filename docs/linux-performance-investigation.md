@@ -12,7 +12,9 @@ every expense in the journal, and scales quadratically: 0.65 s with 3.8k transac
 40 s with 36k. Picture icons are re-sent as bytes in every row and option, which inflates
 a screen switch to 2.7 MB and 1.7 s. Rendering is limited by Flutter's Linux embedder:
 even a bare spinner reaches only ~55 fps in a 1280×720 window and ~38 fps when
-maximised on a 4K screen, with either renderer.
+maximised on a 4K screen, with either renderer. Flutter 3.50.2, first shipped in
+Flet 1.2.0.dev1, holds 57–60 fps maximised; see the
+[Flutter 3.50 re-measurement](#flutter-350-re-measurement-44).
 
 From Vommet, three ideas carry over with verified Flet mechanisms: build rarely used
 option lists only when they are needed, keep image identity stable instead of
@@ -239,7 +241,8 @@ own during any step.
 - **Engine frame pacing and window size.** The bare-spinner baseline loses about a third
   of its frame rate when maximised, with either renderer. This is Flutter's GTK
   embedder (flutter/flutter#191245, flutter/flutter#191425) and cannot be fixed from
-  Python.
+  Python. Flutter 3.50.2 removes the window-size penalty; see the
+  [Flutter 3.50 re-measurement](#flutter-350-re-measurement-44).
 - **No GTK header bar; opaque view and default visual.** Flet's Linux runner uses a
   header bar on GNOME and an RGBA visual with a transparent Flutter view. Vommet uses
   neither. Changing this needs a forked build template (`flet build --template`).
@@ -335,3 +338,70 @@ Notes:
   Reaching the target needs screen wrappers that are built once and reused; that is a
   larger refactor of `_build_screens` and is left for a separate decision.
 - Remaining load time is autobean-refactor's parser, out of scope by decision D5.
+
+## Flutter 3.50 re-measurement (#44)
+
+Flet 1.2.0.dev1 (pre-release, 2026-12-09) is the first Flet that ships Flutter 3.50.2
+([`.fvmrc`](https://github.com/flet-dev/flet/blob/v1.2.0.dev1/.fvmrc)). Flutter 3.50
+renders into a Wayland subsurface, and 3.50.2 carries the cherry-picked
+[flutter/flutter#195287](https://github.com/flutter/flutter/pull/195287), which stops
+redrawing the GTK window on every frame.
+
+Measured on 2026-12-10 on the machine above with `baseline.py`, Skia, each Flet's stock
+desktop client and no TextMoney code. Three runs per cell, with the versions alternated.
+Load average 4–6. Both versions were maximised to the same 1920×1032 logical window.
+CPU is a percentage of one core over five seconds of spinner, read from `/proc`.
+
+| Bare spinner | Flet 1.1.4, Flutter 3.47.9 | Flet 1.2.0.dev1, Flutter 3.50.2 |
+| --- | --- | --- |
+| fps, 1280×720 | 53–55 | 59–60 |
+| fps, maximised | 37–52 | 57–60 |
+| p95 frame gap, maximised | 28–36 ms | 18 ms |
+| Client CPU | 64–70% | 10–20% |
+| gnome-shell CPU | 12–25% | 17–31% |
+
+One maximised run of the 1,000-row scrolling lists:
+
+| Animated scroll, maximised | Flutter 3.47.9 | Flutter 3.50.2 |
+| --- | --- | --- |
+| `Column` | 9 fps | 14 fps |
+| `ListView` | 19–33 fps | 48 fps |
+| `ListView` with `item_extent` | 25–27 fps | 52–54 fps |
+
+The window-size penalty in the spinner is gone, and the client uses about a quarter of
+the CPU. gnome-shell is within noise. The 3.50 client created a desynchronised
+`wl_subsurface`, confirming the new path. There was no black window or hang.
+
+TextMoney itself was measured with `run_probe.sh` on the realistic journal and Skia. Each
+version used its own extension-enabled client from `uv run inv build-linux`, Flet 1.2
+from a trial upgrade that is not on `main`. Medians of two alternating runs at load
+average 3–6, plus one maximised run each:
+
+| Realistic journal | 1280×720, Flet 1.1.4 → 1.2.0.dev1 | Maximised, Flet 1.1.4 → 1.2.0.dev1 |
+| --- | --- | --- |
+| Screen switch, first frame | 278–498 → 189–377 ms | 198–684 → 160–435 ms |
+| Theme switch, first frame | 281–322 → 194–222 ms | 322–394 → 155–207 ms |
+| Open transaction dialog, first frame | 360 → 272 ms | 287 → 360 ms |
+| Scroll Transactions, fps | 18–28 → 29–45 | 15–22 → 25–43 |
+| Scroll Categories, fps | 17–37 → 21–59 | 14–36 → 17–57 |
+| Scroll start, first frame | 37–59 → 11–15 ms | 43–70 → 14–19 ms |
+
+Python time per action and app start are unchanged within noise. Flutter 3.50 shortens
+what happens after Python is done, not the Python work that #99 tracks.
+
+What remains upstream does not affect this 60 Hz display.
+[flutter/flutter#191245](https://github.com/flutter/flutter/issues/191245) still tracks a
+fixed 60 Hz frame clock, with display-driven VSync in review as
+[flutter/flutter#196776](https://github.com/flutter/flutter/pull/196776).
+[flutter/flutter#191425](https://github.com/flutter/flutter/issues/191425) is still open
+but was reported against 3.47. Flutter 3.50 also brings new Wayland issues:
+start-up or resize hangs
+([flutter/flutter#196529](https://github.com/flutter/flutter/issues/196529),
+[flutter/flutter#196663](https://github.com/flutter/flutter/issues/196663)) and a stale
+scale when a window moves between monitors
+([flutter/flutter#196476](https://github.com/flutter/flutter/issues/196476)).
+
+Reproduce: create a separate environment with `flet==1.2.0.dev1` and
+`flet-desktop==1.2.0.dev1`. Run `baseline.py` with `FLET_NO_IMPELLER=1`,
+`WAYLAND_DEBUG=client` and optionally `PROBE_MAXIMIZE=1`, once with each environment's
+Python. Summarise with `analyze.py`.

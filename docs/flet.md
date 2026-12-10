@@ -98,8 +98,11 @@ Track Linux frame pacing in [Flutter #191245](https://github.com/flutter/flutter
 and GTK window-size scaling in [Flutter #191425](https://github.com/flutter/flutter/issues/191425).
 [Flet 1.2.2](https://github.com/flet-dev/flet/blob/v1.2.2/.fvmrc) pins Flutter
 3.50.4, which carries the
-[Wayland redraw fix](https://github.com/flutter/flutter/pull/195287). Re-profile
-Linux when display-driven VSync or later frame-pacing changes land. Compare input-to-visible feedback and UI/raster frame
+[Wayland redraw fix](https://github.com/flutter/flutter/pull/195287). It holds the bare
+spinner near 60 fps when maximised, at under a third of the client CPU; see the
+[re-measurement](linux-performance-investigation.md#flutter-350-re-measurement-44).
+Re-profile Linux when display-driven VSync or later frame-pacing changes land.
+Compare input-to-visible feedback and UI/raster frame
 timings in a release build at the same window size, display scale, and motion
 setting. Record whether the run is on native Wayland or XWayland.
 The [Linux performance investigation](linux-performance-investigation.md) has the

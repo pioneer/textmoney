@@ -209,7 +209,11 @@ copy notification content into logs or notes:
     the later one naming the one it replaced. Make both share date, amount and
     currency, import the first, and **Review** on the second opens the duplicate
     choices. Repeat with the imported entry moved one day (still offered, with its
-    date) and two days (not offered), and with a transfer of that amount.
+    date) and two days (not offered), and with a transfer of that amount. Import a
+    transfer with a fee, and an exchange whose fee is in the sent currency, then
+    post the same text again: each is offered with **Account matches**. A top-up
+    into the account is not offered for an expense of that amount, and an entry at
+    23:58 is shown five minutes from a suggestion at 00:03 the next day.
 14. Import one, post its text again and check: a possible-duplicate card that says
     why, with **Apply rules** and **Skip**, and **Create rule** in its menu.
 15. Use **Reset import history** in settings, then **Recover old notifications** on one

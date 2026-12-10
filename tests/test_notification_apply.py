@@ -1,6 +1,6 @@
 import asyncio
 from contextlib import closing
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import cast
@@ -294,15 +294,18 @@ def _dated_purchase_rule(store: NotificationStore) -> None:
 
 
 def _ledger_with(count: int) -> Ledger:
+    """``count`` matching entries alternating between the suggested day and the day before,
+    beside one two days earlier that does not count."""
     opened = date(2020, 1, 1)
+    suggested = date(2026, 11, 20)
     return Ledger(
         accounts=(Account("Assets:Bank", "Bank", "EUR", opened),),
         categories=(Category("Expenses:Food", "Food", opened),),
         transactions=tuple(
             Transaction(
-                f"entry-{index}",
-                date(2026, 11, 20),
-                "2026-11-20T00:00:00",
+                identifier,
+                occurred,
+                f"{occurred.isoformat()}T00:00:00",
                 "Shop",
                 "Purchase",
                 (
@@ -311,7 +314,13 @@ def _ledger_with(count: int) -> Ledger:
                 ),
                 "expense",
             )
-            for index in range(count)
+            for identifier, occurred in (
+                *(
+                    (f"entry-{index}", suggested - timedelta(days=index % 2))
+                    for index in range(count)
+                ),
+                ("too-early", suggested - timedelta(days=2)),
+            )
         ),
     )
 

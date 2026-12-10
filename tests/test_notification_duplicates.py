@@ -1,10 +1,12 @@
-from datetime import date, timedelta
+from dataclasses import replace
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 
-from app.domain.ledger import Account, Ledger, Posting, Transaction
+from app.domain.ledger import Account, Category, Ledger, Posting, Transaction
 from app.domain.notification_duplicates import notification_duplicates
+from app.infrastructure.beancount_journal import JournalCodec
 
 
 def _transaction(
@@ -140,7 +142,32 @@ def test_entries_within_a_day_match_with_same_day_first() -> None:
         ("day-before", -1),
         ("day-after", 1),
     ]
-    assert matches[1].time_matches is None and matches[1].time_difference_minutes is None
+    assert matches[1].time_matches is False and matches[1].time_difference_minutes == 24 * 60
+
+
+def test_time_gap_is_measured_across_midnight() -> None:
+    ledger = Ledger(
+        accounts=_LEDGER_ACCOUNTS,
+        transactions=(
+            _purchase("morning-before", days=-1, clock="08:00"),
+            _purchase("just-before-midnight", days=-1, clock="23:58"),
+            _entry(
+                "unrelated-same-day",
+                Posting("Assets:Savings", Decimal("-5"), "EUR"),
+                Posting("Expenses:Food", Decimal("5"), "EUR"),
+                clock="18:00",
+            ),
+        ),
+    )
+
+    matches = notification_duplicates(ledger, _draft("5", account="Assets:Cash", time="00:03"))
+
+    # Same-day entries still come first; among the others the closer time leads.
+    assert [(match.transaction.id, match.time_difference_minutes) for match in matches] == [
+        ("unrelated-same-day", 18 * 60 - 3),
+        ("just-before-midnight", 5),
+        ("morning-before", 16 * 60 + 3),
+    ]
 
 
 _SAME_CURRENCY = _entry(
@@ -165,8 +192,12 @@ _EXCHANGE = _entry(
     ("transaction", "amount", "currency", "side"),
     [
         (_SAME_CURRENCY, "101", "EUR", "Assets:Cash"),
+        # Sent before the fee taken from the same account.
+        (_SAME_CURRENCY, "100", "EUR", "Assets:Cash"),
         (_SAME_CURRENCY, "100", "EUR", "Assets:Savings"),
         (_EXCHANGE, "90", "EUR", "Assets:Cash"),
+        # Debited with the fee, as an exchange is entered.
+        (_EXCHANGE, "92", "EUR", "Assets:Cash"),
         (_EXCHANGE, "100", "USD", "Assets:Travel"),
     ],
 )
@@ -185,10 +216,8 @@ def test_either_side_of_a_transfer_matches(
     )
 
 
-@pytest.mark.parametrize(("amount", "currency"), [("90", "USD"), ("92", "EUR"), ("2", "EUR")])
-def test_transfer_totals_fees_and_crossed_currencies_do_not_match(
-    amount: str, currency: str
-) -> None:
+@pytest.mark.parametrize(("amount", "currency"), [("90", "USD"), ("2", "EUR"), ("102", "USD")])
+def test_fees_alone_and_crossed_currencies_do_not_match(amount: str, currency: str) -> None:
     assert _matched_ids((_EXCHANGE,), _draft(amount, currency)) == []
 
 
@@ -229,3 +258,161 @@ def test_no_suggested_transaction_gives_no_matches(draft: dict[str, object] | No
     ledger = Ledger(accounts=_LEDGER_ACCOUNTS, transactions=(_purchase("same-day", days=0),))
 
     assert notification_duplicates(ledger, draft) == ()
+
+
+_TOP_UP = _entry(
+    "top-up",
+    Posting("Assets:Savings", Decimal("-5"), "EUR"),
+    Posting("Assets:Cash", Decimal("5"), "EUR"),
+    kind="transfer",
+)
+_REFUND = _entry(
+    "refund",
+    Posting("Assets:Cash", Decimal("5"), "EUR"),
+    Posting("Income:Refunds", Decimal("-5"), "EUR"),
+    kind="income",
+)
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected"),
+    [
+        # The top-up left Savings; it never counts as money leaving Cash.
+        ("expense", [("same-day", "Assets:Cash", True), ("top-up", "Assets:Savings", False)]),
+        ("income", [("refund", "Assets:Cash", True), ("top-up", "Assets:Cash", True)]),
+        # A suggestion of unknown kind is compared in either direction.
+        (
+            "",
+            [
+                ("refund", "Assets:Cash", True),
+                ("same-day", "Assets:Cash", True),
+                ("top-up", "Assets:Cash", True),
+            ],
+        ),
+    ],
+)
+def test_money_leaving_and_arriving_match_only_each_other(
+    kind: str, expected: list[tuple[str, str, bool]]
+) -> None:
+    ledger = Ledger(
+        accounts=_LEDGER_ACCOUNTS,
+        transactions=(_TOP_UP, _REFUND, _purchase("same-day", days=0)),
+    )
+    draft = _draft("5", account="Assets:Cash", **({"kind": kind} if kind else {}))
+
+    matches = notification_duplicates(ledger, draft)
+
+    assert (
+        sorted((match.transaction.id, match.account, match.account_matches) for match in matches)
+        == expected
+    )
+
+
+def _imported(values: dict[str, str]) -> Ledger:
+    """A journal holding a transfer made by the app from a suggestion with these values."""
+    opened = date(2020, 1, 1)
+    ledger = Ledger(
+        accounts=_LEDGER_ACCOUNTS, categories=(Category("Expenses:Fees", "Fees", opened),)
+    )
+    received = values.get("destination_amount")
+    transfer = ledger.transfer(
+        "Assets:Cash",
+        values["destination"],
+        Decimal(values["amount"]),
+        Decimal(values["fee"]),
+        "Expenses:Fees",
+        values.get("fee_mode", "added"),
+        _DAY,
+        datetime(2026, 3, 10, 9, 0),
+        "imported",
+        today=_DAY,
+        destination_amount=Decimal(received) if received is not None else None,
+        fee_currency=values.get("fee_currency"),
+    )
+    # Saving writes the time, so the entry read back has one.
+    return replace(ledger, transactions=(replace(transfer, has_time=True),))
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"destination": "Assets:Savings", "amount": "100", "fee": "1", "fee_mode": "added"},
+        {"destination": "Assets:Savings", "amount": "100", "fee": "1", "fee_mode": "deducted"},
+        {
+            "destination": "Assets:Travel",
+            "amount": "92",
+            "fee": "2",
+            "fee_currency": "EUR",
+            "destination_amount": "100",
+        },
+        {
+            "destination": "Assets:Travel",
+            "amount": "90",
+            "fee": "1",
+            "fee_currency": "USD",
+            "destination_amount": "99",
+        },
+    ],
+    ids=["fee-added", "fee-deducted", "exchange-fee-sent", "exchange-fee-received"],
+)
+def test_the_same_transfer_suggested_again_matches_its_import(values: dict[str, str]) -> None:
+    draft = {
+        **_draft(values["amount"], account="Assets:Cash", kind="transfer", time="09:00"),
+        **{key: value for key, value in values.items() if key != "amount"},
+    }
+
+    (match,) = notification_duplicates(_imported(values), draft)
+
+    assert match.account == "Assets:Cash" and match.account_matches is True
+    assert match.time_matches is True
+
+
+def test_a_transfer_suggestion_finds_the_receipt_entered_from_the_other_bank() -> None:
+    receipt = _entry(
+        "receipt",
+        Posting("Assets:Travel", Decimal("100"), "USD"),
+        Posting("Income:Transfers", Decimal("-100"), "USD"),
+        kind="income",
+    )
+    draft = _draft(
+        "92",
+        account="Assets:Cash",
+        kind="transfer",
+        destination="Assets:Travel",
+        destination_amount="100.00",
+    )
+
+    (match,) = notification_duplicates(
+        Ledger(accounts=_LEDGER_ACCOUNTS, transactions=(receipt,)), draft
+    )
+
+    assert (match.account, match.currency, match.account_matches) == (
+        "Assets:Travel",
+        "USD",
+        True,
+    )
+
+
+def test_transfers_read_from_a_journal_match_on_either_side() -> None:
+    ledger = JournalCodec(today=lambda: _DAY).parse(
+        "2020-01-01 open Assets:Cash EUR\n"
+        "2020-01-01 open Assets:Savings EUR\n"
+        "2020-01-01 open Assets:Travel USD\n"
+        "\n"
+        '2026-03-09 * "Top up"\n'
+        '  time: "23:58"\n'
+        "  Assets:Savings  -5 EUR\n"
+        "  Assets:Cash  5 EUR\n"
+        "\n"
+        '2026-03-10 * "Buy dollars"\n'
+        "  Assets:Cash  -90 EUR @@ 100 USD\n"
+        "  Assets:Travel  100 USD\n"
+    )
+
+    arrived = notification_duplicates(
+        ledger, _draft("5", account="Assets:Cash", kind="income", time="00:03")
+    )
+    exchanged = notification_duplicates(ledger, _draft("100", "USD", account="Assets:Travel"))
+
+    assert [(match.days_apart, match.time_difference_minutes) for match in arrived] == [(-1, 5)]
+    assert [match.transfer_accounts for match in exchanged] == [("Assets:Cash", "Assets:Travel")]

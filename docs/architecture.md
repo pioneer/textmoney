@@ -702,9 +702,14 @@ No earlier record is reopened or marked changed by a later occurrence, and none
 of this writes to the journal. A status update with new text can therefore yield
 a second suggestion; the journal-duplicate check is what catches it before a
 second import. It flags entries with the same amount and currency dated within one
-day of the suggestion, listing same-day ones first. Either side of a transfer
-counts. Fees are not added to an amount, and entries split across categories are
-not compared. Forgetting a record advances the app's
+day of the suggestion, listing same-day ones first. Direction counts: an expense
+or transfer suggestion matches money leaving an account, an income suggestion
+money arriving, and one of unknown kind either. Either side of a transfer counts,
+and a transfer suggestion also matches money arriving in its destination. A
+transfer's sending side matches with or without a fee taken from that account;
+no other amount includes a fee. When both times are known the gap is measured
+across midnight, and within each day the closer time ranks first. Entries split
+across categories are not compared. Forgetting a record advances the app's
 replay cutoff past its newest linked re-post, so a still-visible one does not
 return as new. **Recover old notifications** sorts an item with an unseen key by
 the current rules at once and marks it recovered; one whose key already has a

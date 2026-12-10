@@ -1968,7 +1968,7 @@ def test_duplicate_sheet_reports_the_choice(tmp_path: Path) -> None:
         store.close()
 
 
-def test_duplicate_sheet_dates_other_days_and_names_transfers() -> None:
+def test_duplicate_sheet_dates_other_days_and_names_transfers(tmp_path: Path) -> None:
     transfer = Transaction(
         "transfer",
         date(2026, 11, 27),
@@ -1991,18 +1991,13 @@ def test_duplicate_sheet_dates_other_days_and_names_transfers() -> None:
             replace(transfer, id="later", date=date(2026, 11, 29)),
         ),
     )
-    matches = notification_inbox.notification_duplicates(
-        ledger, {"date": "2026-11-28", "amount": "5", "currency": "EUR"}
-    )
-    sheet = NotificationDuplicateSheet(
-        MagicMock(spec=ft.Page),
-        lambda key, **values: key,
-        MagicMock(),
-        matches,
-        {"Assets:Cash": "Cash", "Assets:Savings": "Savings"},
-        on_review=MagicMock(),
-        on_entered=MagicMock(),
-    )
+    # Through the card and its Review button, as the inbox finds the matches.
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        _, sheet, _ = _duplicate_sheet_inbox(
+            store,
+            draft={"date": "2026-11-28", "amount": "5", "currency": "EUR"},
+            ledger=ledger,
+        )
     text = [
         control.value or ""
         for control in _walk(sheet.sheet.content)
@@ -2017,8 +2012,30 @@ def test_duplicate_sheet_dates_other_days_and_names_transfers() -> None:
     assert "notification_duplicate_amount · notification_duplicate_day_later" in text
 
 
+_EXAMPLE_LEDGER = Ledger(
+    accounts=(Account("Assets:Example", "Example", "EUR", date(2020, 1, 1)),),
+    transactions=(
+        Transaction(
+            "entry",
+            date(2026, 1, 1),
+            "2026-01-01T10:00:00",
+            "Example Store",
+            "",
+            (
+                Posting("Assets:Example", Decimal("-100"), "EUR"),
+                Posting("Expenses:Example", Decimal("100"), "EUR"),
+            ),
+            "expense",
+        ),
+    ),
+)
+
+
 def _duplicate_sheet_inbox(
     store: NotificationStore,
+    *,
+    draft: dict[str, object] | None = None,
+    ledger: Ledger = _EXAMPLE_LEDGER,
 ) -> tuple[NotificationInbox, NotificationDuplicateSheet, MagicMock]:
     """An inbox with one suggestion and the sheet its Review button opens."""
     store.set_mode("manual")
@@ -2028,28 +2045,12 @@ def _duplicate_sheet_inbox(
         now=101,
         source="manual",
         evaluate=lambda _: Evaluation(
-            "pending", draft={"date": "2026-01-01", "amount": "100", "currency": "EUR"}
+            "pending", draft=draft or {"date": "2026-01-01", "amount": "100", "currency": "EUR"}
         ),
     )
     journal = MagicMock()
     journal.ready = True
-    journal.ledger = Ledger(
-        accounts=(Account("Assets:Example", "Example", "EUR", date(2020, 1, 1)),),
-        transactions=(
-            Transaction(
-                "entry",
-                date(2026, 1, 1),
-                "2026-01-01T10:00:00",
-                "Example Store",
-                "",
-                (
-                    Posting("Assets:Example", Decimal("-100"), "EUR"),
-                    Posting("Expenses:Example", Decimal("100"), "EUR"),
-                ),
-                "expense",
-            ),
-        ),
-    )
+    journal.ledger = ledger
     inbox, _bridge, review = _inbox(store)
     inbox.journal = lambda: journal
     inbox.render()

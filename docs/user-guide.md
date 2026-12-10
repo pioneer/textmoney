@@ -494,15 +494,17 @@ why.
 
 If your journal already holds a transaction with the same amount and currency,
 dated the same day or one day earlier or later, the suggestion shows **May
-already be entered**. For a transfer, either side counts; fees are not added to
-an amount, and entries split across categories are not compared. **Review** and
-**Skip** open the **Similar journal entries** sheet too.
+already be entered**. Money spent is compared with money that left an account,
+and money received with money that arrived. For a transfer, either side counts,
+and the sending side matches with or without its fee; entries split across
+categories are not compared. **Review** and **Skip** open the **Similar journal
+entries** sheet too.
 
 The sheet lists each match with its date, time and account, and says what
-matches. Choose **Mark as already entered**, **Import as a separate
-transaction**, or **Cancel**. **Cancel**, Back and swiping the sheet down leave
-the card as it was. The sheet does not appear for a suggestion that belongs to
-another journal.
+matches, including how many minutes apart the times are, even across midnight.
+Choose **Mark as already entered**, **Import as a separate transaction**, or
+**Cancel**. **Cancel**, Back and swiping the sheet down leave the card as it
+was. The sheet does not appear for a suggestion that belongs to another journal.
 
 ### Which journal
 

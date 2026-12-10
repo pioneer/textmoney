@@ -1,10 +1,10 @@
 """Find journal transactions that may already represent a notification."""
 
-from dataclasses import dataclass, replace
-from datetime import date, datetime, time
-from decimal import Decimal, InvalidOperation
+from dataclasses import dataclass
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal, InvalidOperation, localcontext
 
-from app.domain.ledger import Ledger, LedgerError, Posting, Transaction
+from app.domain.ledger import ZERO, Ledger, LedgerError, Transaction
 
 
 @dataclass(frozen=True)
@@ -23,21 +23,103 @@ class DuplicateMatch:
     transfer_accounts: tuple[str, str] | None = None
 
 
-def _sides(ledger: Ledger, transaction: Transaction) -> tuple[Posting, ...]:
-    """Account postings an amount is compared with, outflow as a positive value.
+@dataclass(frozen=True)
+class _Side:
+    """Money moving in or out of one account, with the amounts it is compared with."""
 
-    Fee postings are never added to a side. Entries of any other shape, such as
-    those split across categories, have no sides.
+    account: str
+    currency: str
+    amounts: tuple[Decimal, ...]
+    incoming: bool
+
+
+@dataclass(frozen=True)
+class _Target:
+    """What the suggestion says moved; ``incoming`` is None when its direction is unknown."""
+
+    account: str | None
+    currency: str
+    amount: Decimal
+    incoming: bool | None
+
+
+def _sides(ledger: Ledger, transaction: Transaction) -> tuple[_Side, ...]:
+    """Account sides an amount is compared with, as positive values.
+
+    A transfer's sending side matches what left the account with or without a fee
+    taken from that account, as either can be the amount the transfer was entered
+    with. No other side counts a fee. Entries of any other shape, such as those
+    split across categories, have no sides.
     """
     try:
         if transaction.kind == "transfer":
             transfer = ledger.transfer_details(transaction)
-            source = replace(transfer.source, amount=-transfer.source.amount)
-            return (source, transfer.target)
+            source, target = transfer.source, transfer.target
+            fee = transfer.fee if transfer.fee_currency == source.currency else ZERO
+            with localcontext() as context:
+                context.prec = 50
+                sent = (transfer.debited - fee, transfer.debited) if fee else (transfer.debited,)
+            return (
+                _Side(source.account, source.currency, sent, incoming=False),
+                _Side(target.account, target.currency, (target.amount,), incoming=True),
+            )
         cashflow = ledger.cashflow_details(transaction)
     except LedgerError:
         return ()
-    return (replace(cashflow.account, amount=cashflow.amount),)
+    account = cashflow.account
+    return (
+        _Side(
+            account.account,
+            account.currency,
+            (cashflow.amount,),
+            incoming=cashflow.kind == "income",
+        ),
+    )
+
+
+def _targets(
+    ledger: Ledger,
+    draft: dict[str, object],
+    account: str | None,
+    amount: Decimal,
+    currency: str,
+) -> tuple[_Target, ...]:
+    """Money leaves the account for an expense or transfer and arrives for income.
+
+    A transfer also arrives in its destination, so either notice of one transfer
+    finds the other's entry.
+    """
+    kind = draft.get("kind")
+    incoming = {"expense": False, "income": True, "transfer": False}.get(
+        kind if isinstance(kind, str) else ""
+    )
+    targets = [_Target(account, currency, amount, incoming)]
+    destination = draft.get("destination")
+    if kind != "transfer" or not isinstance(destination, str):
+        return tuple(targets)
+    received = next((item for item in ledger.accounts if item.id == destination), None)
+    if received is None:
+        return tuple(targets)
+    raw_received = draft.get("destination_amount")
+    if isinstance(raw_received, str) and raw_received:
+        received_amount = _decimal(raw_received)
+        if received_amount is not None:
+            targets.append(_Target(destination, received.currency, received_amount, True))
+    elif received.currency == currency:
+        targets.append(_Target(destination, currency, amount, True))
+    return tuple(targets)
+
+
+def _decimal(text: str) -> Decimal | None:
+    """An amount the suggestion states, or None when it cannot be read and so is not compared."""
+    try:
+        return Decimal(text)
+    except InvalidOperation:
+        return None
+
+
+def _minutes(day: date, clock: time) -> int:
+    return day.toordinal() * 24 * 60 + clock.hour * 60 + clock.minute
 
 
 def notification_duplicates(
@@ -71,40 +153,56 @@ def notification_duplicates(
         )
     except ValueError:
         target_time = None
+    targets = _targets(ledger, draft, target_account, target_amount, currency)
+    # Compared as dates, not differences, as every journal entry passes through here.
+    try:
+        earliest = target_date - timedelta(days=1)
+    except OverflowError:
+        earliest = date.min
+    try:
+        latest = target_date + timedelta(days=1)
+    except OverflowError:
+        latest = date.max
 
     matches: list[DuplicateMatch] = []
     for transaction in ledger.transactions:
-        days_apart = (transaction.date - target_date).days
-        if abs(days_apart) > 1:
+        if not earliest <= transaction.date <= latest:
             continue
         sides = _sides(ledger, transaction)
-        matching = [
-            side for side in sides if side.amount == target_amount and side.currency == currency
+        pairs = [
+            (side, target)
+            for side in sides
+            for target in targets
+            if side.currency == target.currency
+            and target.amount in side.amounts
+            and target.incoming in (None, side.incoming)
         ]
-        if not matching:
+        if not pairs:
             continue
         # Both sides of a transfer can match; the suggested account decides which is shown.
-        side = next((side for side in matching if side.account == target_account), matching[0])
+        side, target = next(
+            (pair for pair in pairs if pair[0].account == pair[1].account), pairs[0]
+        )
+        days_apart = (transaction.date - target_date).days
         transaction_time = None
         if transaction.has_time:
             try:
                 transaction_time = datetime.fromisoformat(transaction.timestamp).time()
             except ValueError:
                 transaction_time = None
-        account_matches = side.account == target_account if target_account is not None else None
+        account_matches = side.account == target.account if target.account is not None else None
         time_difference = None
         time_matches = None
-        # Clock times on different dates are not comparable.
-        if days_apart == 0 and target_time is not None and transaction_time is not None:
+        # Measured across midnight, so 23:58 and 00:03 the next day are five minutes apart.
+        if target_time is not None and transaction_time is not None:
             time_difference = abs(
-                (transaction_time.hour * 60 + transaction_time.minute)
-                - (target_time.hour * 60 + target_time.minute)
+                _minutes(transaction.date, transaction_time) - _minutes(target_date, target_time)
             )
             time_matches = time_difference == 0
         matches.append(
             DuplicateMatch(
                 transaction,
-                side.amount,
+                next(amount for amount in side.amounts if amount == target.amount),
                 side.currency,
                 side.account,
                 transaction_time,

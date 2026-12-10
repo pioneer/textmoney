@@ -2916,7 +2916,7 @@ msgid "ui.notification_rule_unmapped"
 msgstr "Не задано"
 
 msgid "ui.notification_rule_fixed"
-msgstr "Стале"
+msgstr "Фіксоване"
 
 msgid "ui.notification_rule_capture"
 msgstr "З тексту"

@@ -275,10 +275,13 @@ copy notification content into logs or notes:
     wraps at 360 dp in light and dark themes, in English, Ukrainian and Russian,
     and shows no ripple on tap.
 36. Open **Similar journal entries** with one match and with enough matches to
-    scroll, in portrait and landscape. **Cancel**, Back and swiping down by the
-    handle or title each leave the card unchanged. Scrolling the matches never
-    closes the sheet, and the actions stay above the system navigation bar. Mark
-    one as already entered and **Undo**; repeat and let the message close.
+    scroll, in portrait and landscape. With one match the sheet is short and the
+    journal shows above it; tapping there leaves it. **Cancel**, Back, Escape on a
+    hardware keyboard and swiping down by the handle or title each leave the card
+    unchanged. Scrolling the matches never closes the sheet, and the actions stay
+    above the system navigation bar. Double-tap **Review**: one sheet opens. From
+    **Skip**, the sheet also offers **Skip**, which asks before erasing. Mark one
+    as already entered and **Undo**; repeat and let the message close.
 37. In **Import from notifications** with five or more rules at 360 dp, in
     Russian, light and dark themes: a tap anywhere on a rule card, including its
     padding, ripples inside the card and opens a menu at the finger. Tapping the

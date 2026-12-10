@@ -597,8 +597,10 @@ dialog or sheet. A suggestion leads
 with its signed amount, lists any fields still to complete inline and offers
 **Review** or **Complete** beside **Skip**. Skipping a suggestion asks for
 confirmation and offers review instead; with a possible journal duplicate it
-opens the duplicate choices. That sheet scrolls the matches between a fixed title
-and fixed actions. **Cancel**, Back, Escape and swiping the sheet down leave it
+opens the duplicate choices, which then also offer **Skip** and its usual
+confirmation. That sheet, shown only on Android, fits a few matches and scrolls
+many between a fixed title and fixed actions; a second tap while it is open opens
+no other. **Cancel**, Back, a tap outside and swiping the sheet down leave it
 without deciding or writing anything. A notification
 ignored by a rule offers **Accept**,
 and two or more offer **Accept all**. Unmatched ones offer **Create rule** and

@@ -503,8 +503,10 @@ entries** sheet too.
 The sheet lists each match with its date, time and account, and says what
 matches, including how many minutes apart the times are, even across midnight.
 Choose **Mark as already entered**, **Import as a separate transaction**, or
-**Cancel**. **Cancel**, Back and swiping the sheet down leave the card as it
-was. The sheet does not appear for a suggestion that belongs to another journal.
+**Cancel**. Opened from **Skip**, the sheet also offers **Skip**, which asks
+for confirmation as usual. **Cancel**, Back, a tap above the sheet and swiping
+the sheet down leave the card as it was. The sheet does not appear for a
+suggestion that belongs to another journal.
 
 ### Which journal
 

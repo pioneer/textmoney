@@ -165,6 +165,7 @@ class NotificationInbox:
         # What "Not now" put aside. Kept in memory only, so a restart asks again.
         self.hidden_changes: frozenset[RecentOutcomeChange] = frozenset()
         self._recent_cache: tuple[tuple[int, int], frozenset[RecentOutcomeChange]] | None = None
+        self._duplicate_sheet: NotificationDuplicateSheet | None = None
         self.title = ft.Text(
             size=18,
             weight=ft.FontWeight.W_600,
@@ -835,8 +836,11 @@ class NotificationInbox:
         item: QueueItem = event.control.data
         duplicates = self._duplicates(item)
         if duplicates:
-            self._open_duplicate_sheet(item, duplicates)
+            self._open_duplicate_sheet(item, duplicates, from_skip=True)
             return
+        self._confirm_skip(item)
+
+    def _confirm_skip(self, item: QueueItem) -> None:
         NotificationDiscardDialog(
             self.page,
             self.tr,
@@ -1078,14 +1082,23 @@ class NotificationInbox:
         item, matches = event.control.data
         self._open_duplicate_sheet(item, matches)
 
-    def _open_duplicate_sheet(self, item: QueueItem, matches: tuple[DuplicateMatch, ...]) -> None:
+    def _open_duplicate_sheet(
+        self,
+        item: QueueItem,
+        matches: tuple[DuplicateMatch, ...],
+        *,
+        from_skip: bool = False,
+    ) -> None:
+        # A second tap that arrives before the first sheet is drawn must not stack another.
+        if self._duplicate_sheet is not None and self._duplicate_sheet.showing:
+            return
         journal = self.journal()
         account_names = (
             {account.id: account.name for account in journal.ledger.accounts}
             if journal is not None and journal.ready
             else {}
         )
-        NotificationDuplicateSheet(
+        self._duplicate_sheet = NotificationDuplicateSheet(
             self.page,
             self.tr,
             item,
@@ -1094,7 +1107,9 @@ class NotificationInbox:
             language=self.language,
             on_review=self.on_review,
             on_entered=self._mark_entered,
-        ).open()
+            on_skip=self._confirm_skip if from_skip else None,
+        )
+        self._duplicate_sheet.open()
 
     def _mark_entered(self, item: QueueItem) -> None:
         self._hold((item,), "entered", self.tr("notification_inbox_entered"))

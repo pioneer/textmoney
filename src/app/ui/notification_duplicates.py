@@ -14,7 +14,8 @@ from app.ui.operation_summary import transaction_title
 class NotificationDuplicateSheet:
     """Ask whether a suggestion is already in the journal.
 
-    Leaving by Cancel, Back, Escape or a swipe decides nothing. Nothing here writes.
+    Leaving by Cancel, Back or a swipe decides nothing. Nothing here writes. Opened
+    from Skip, it also offers Skip, which hands over to the usual confirmation.
     """
 
     def __init__(
@@ -28,6 +29,7 @@ class NotificationDuplicateSheet:
         language: Callable[[], str] = lambda: "en",
         on_review: Callable[[QueueItem], None],
         on_entered: Callable[[QueueItem], None],
+        on_skip: Callable[[QueueItem], None] | None = None,
     ) -> None:
         self.page = page
         self.tr = translate
@@ -37,7 +39,10 @@ class NotificationDuplicateSheet:
         self.language = language
         self.on_review = on_review
         self.on_entered = on_entered
+        self.on_skip = on_skip
+        self._shown = False
         self._resolved = False
+        self._dismissed = False
         self.sheet = ft.BottomSheet(
             # The sheet's own safe area leaves out the bottom, where the actions are.
             content=ft.SafeArea(
@@ -51,7 +56,14 @@ class NotificationDuplicateSheet:
             draggable=True,
             scrollable=True,
             use_safe_area=True,
+            # Back, a swipe and a tap outside report here; they decide nothing.
+            on_dismiss=self._on_dismiss,
         )
+
+    @property
+    def showing(self) -> bool:
+        """Shown and not yet left by an action, Cancel, Back or a swipe."""
+        return self._shown and not self._resolved and not self._dismissed
 
     def _content(self) -> ft.Column:
         """Scroll the matches between a fixed heading and fixed actions."""
@@ -148,6 +160,11 @@ class NotificationDuplicateSheet:
                     self.tr("notification_duplicate_import_separate"),
                     on_click=self._import_separate,
                 ),
+                *(
+                    (ft.OutlinedButton(self.tr("notification_inbox_skip"), on_click=self._skip),)
+                    if self.on_skip is not None
+                    else ()
+                ),
                 ft.TextButton(self.tr("crud_cancel"), on_click=self._cancel),
             ],
             spacing=8,
@@ -157,26 +174,33 @@ class NotificationDuplicateSheet:
         return ft.Column(
             [
                 heading,
+                # Loose, so a few matches keep the sheet short and many scroll.
                 ft.Column(
                     cards,
                     spacing=12,
                     scroll=ft.ScrollMode.AUTO,
                     expand=True,
+                    expand_loose=True,
                     horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                 ),
                 actions,
             ],
             spacing=12,
+            tight=True,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
 
     def open(self) -> ft.BottomSheet:
+        self._shown = True
         self.page.show_dialog(self.sheet)
         return self.sheet
 
+    def _on_dismiss(self, event: ft.Event) -> None:
+        self._dismissed = True
+
     def _close(self) -> bool:
-        # A second tap while the sheet is leaving must not act.
-        if self._resolved:
+        # A second tap while the sheet is leaving, or after Back or a swipe, must not act.
+        if self._resolved or self._dismissed:
             return False
         self._resolved = True
         self.page.pop_dialog()
@@ -192,3 +216,7 @@ class NotificationDuplicateSheet:
     def _import_separate(self, event: ft.Event) -> None:
         if self._close():
             self.on_review(self.item)
+
+    def _skip(self, event: ft.Event) -> None:
+        if self.on_skip is not None and self._close():
+            self.on_skip(self.item)

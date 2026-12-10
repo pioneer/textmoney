@@ -12,7 +12,10 @@ from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
+import msgpack
 import pytest
+from flet.messaging.protocol import configure_encode_object_for_msgpack
+from flet.messaging.session import Session
 
 import app.infrastructure.notification_store as notification_store
 import app.ui.finance as finance_ui
@@ -2062,22 +2065,135 @@ def _duplicate_sheet_inbox(
     return inbox, sheet, review
 
 
-def test_leaving_the_duplicate_sheet_changes_nothing(tmp_path: Path) -> None:
+def _real_page_inbox(
+    store: NotificationStore, monkeypatch: pytest.MonkeyPatch
+) -> tuple[NotificationInbox, Session, MagicMock, list[ft.BaseControl]]:
+    """The suggestion of ``_duplicate_sheet_inbox`` on a Flet page that runs its own dialog
+    stack, so closing and dismissal go through Flet rather than a mock.
+
+    Snackbars stay on the first page's overlay, which is returned last.
+    """
+    inbox, sheet, review = _duplicate_sheet_inbox(store)
+    sheet._close()
+    overlay = inbox.page.overlay
+    connection = MagicMock()
+    encode = configure_encode_object_for_msgpack(ft.BaseControl)
+    connection.send_message.side_effect = lambda message: msgpack.packb(message, default=encode)
+    session = Session(connection)
+    session.page.platform = ft.PagePlatform.ANDROID
+    msgpack.packb(session.get_page_patch(), default=encode)
+    session.connection.loop = asyncio.get_running_loop()
+    monkeypatch.setattr(inbox, "page", session.page)
+    inbox.render()
+    return inbox, session, review, overlay
+
+
+def _sheets(page: ft.Page) -> list[ft.BottomSheet]:
+    return [dialog for dialog in page._dialogs.controls if isinstance(dialog, ft.BottomSheet)]
+
+
+def _bar_messages(overlay: list[ft.BaseControl]) -> list[str]:
+    return [_message(control) for control in overlay if isinstance(control, ft.SnackBar)]
+
+
+@pytest.mark.parametrize("route", ["cancel", "back", "swipe"])
+def test_leaving_the_duplicate_sheet_changes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, route: str
+) -> None:
+    async def scenario() -> None:
+        with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+            inbox, session, review, overlay = _real_page_inbox(store, monkeypatch)
+            before = store.items(("pending",), with_content=True)
+            _click(_buttons(_cards(inbox)[0], "notification_inbox_review_short")[0])
+            (sheet,) = _sheets(session.page)
+            assert sheet.open
+
+            if route == "cancel":
+                _click(_buttons(sheet.content, "crud_cancel")[0])
+            elif route == "back":
+                monkeypatch.setattr(FinanceView, "page", property(lambda _: session.page))
+                root = MagicMock(spec=ft.View)
+                await FinanceView()._system_back(MagicMock(control=root))
+                root.confirm_pop.assert_awaited_once_with(False)
+            # Flutter reports the sheet gone; a swipe or an outside tap reports only this.
+            sheet.open = False
+            await session.dispatch_event(sheet._i, "dismiss", None)
+
+            assert _sheets(session.page) == []
+            inbox.leave()
+            assert store.items(("pending",), with_content=True) == before
+            assert _bar_messages(overlay) == []
+            review.assert_not_called()
+            # The card still offers the choice.
+            _click(_buttons(_cards(inbox)[0], "notification_inbox_review_short")[0])
+            assert [sheet.open for sheet in _sheets(session.page)] == [True]
+
+    asyncio.run(scenario())
+
+
+def test_a_second_tap_does_not_stack_another_duplicate_sheet(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+            inbox, session, review, overlay = _real_page_inbox(store, monkeypatch)
+            card = _cards(inbox)[0]
+            _click(_buttons(card, "notification_inbox_review_short")[0])
+            # Both taps arrive before the first sheet is drawn.
+            _click(_buttons(card, "notification_inbox_review_short")[0])
+            _click(next(row for row in _walk(card) if isinstance(row.data, tuple)))
+
+            (sheet,) = _sheets(session.page)
+            _click(_buttons(sheet.content, "notification_duplicate_mark_entered")[0])
+            _click(_buttons(sheet.content, "notification_duplicate_import_separate")[0])
+
+            assert _bar_messages(overlay) == ["notification_inbox_entered"]
+            review.assert_not_called()
+
+    asyncio.run(scenario())
+
+
+def test_duplicate_sheet_scrolls_only_the_matches(tmp_path: Path) -> None:
     with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
-        inbox, sheet, review = _duplicate_sheet_inbox(store)
+        _, sheet, _ = _duplicate_sheet_inbox(store)
+    columns = [control for control in _walk(sheet.sheet.content) if isinstance(control, ft.Column)]
+    (matches,) = [column for column in columns if column.scroll is not None]
+    outer = next(column for column in columns if matches in column.controls)
+
+    # A short list leaves the sheet short; a long one scrolls under fixed actions.
+    assert outer.tight and matches.expand and matches.expand_loose
+    actions = [
+        button
+        for key in (
+            "notification_duplicate_mark_entered",
+            "notification_duplicate_import_separate",
+            "crud_cancel",
+        )
+        for button in _buttons(sheet.sheet.content, key)
+    ]
+    assert len(actions) == 3
+    assert not any(button in list(_walk(matches)) for button in actions)
+
+
+def test_skip_on_a_possible_duplicate_offers_skip_with_confirmation(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        inbox, from_review, _ = _duplicate_sheet_inbox(store)
+        assert _skip_buttons(from_review.sheet.content) == []
+        from_review._close()
+
+        _click(_skip_buttons(_cards(inbox)[0])[0])
+        sheet = cast(MagicMock, inbox.page).show_dialog.call_args.args[0]
+        assert isinstance(sheet, ft.BottomSheet)
         before = store.items(("pending",), with_content=True)
 
-        # Back, Escape, an outside tap and a swipe are the client's own dismissal,
-        # which runs no handler here.
-        assert sheet.sheet.dismissible and sheet.sheet.draggable
-        assert sheet.sheet.on_dismiss is None
-        _click(_buttons(sheet.sheet.content, "crud_cancel")[0])
+        _click(_skip_buttons(sheet.content)[0])
 
-        cast(MagicMock, inbox.page).pop_dialog.assert_called_once_with()
-        inbox.leave()
+        # Nothing is erased until the usual confirmation.
         assert store.items(("pending",), with_content=True) == before
-        assert _snackbars(inbox) == []
-        review.assert_not_called()
+        _dialog, discard = _shown_discard_dialog(inbox)
+        _click(discard)
+        (item,) = store.items(("skipped",))
+        assert item.decision == "skipped"
 
 
 @pytest.mark.parametrize("undone", [True, False], ids=["undo", "expire"])

@@ -205,6 +205,13 @@ class CardContext:
     journal_id: str | None = None
     # By item id; absent while the journal cannot tell.
     imports: dict[int, ImportLine] = field(default_factory=dict)
+    # The names an app's rules have now; an unprocessed card names no other rule.
+    rule_names: Callable[[str], frozenset[str]] = lambda _: frozenset()
+
+    def rule_name(self, item: QueueItem) -> str | None:
+        """The rule a notification was sorted by, unless it was since renamed or deleted."""
+        name = item.rule_name
+        return name if name and name in self.rule_names(item.app_id) else None
 
 
 class NotificationCards:
@@ -337,9 +344,10 @@ class NotificationCards:
             source = self._source(title, body, lines=4 if item.status in _UNDECIDED else 2)
             if source is not None:
                 details.append(source)
-        if item.status == "pending" and item.rule_name:
-            details.append(self._rule(item.rule_name))
-        actions = self._actions(item, textless=textless, unselected=unselected)
+        rule_name = context.rule_name(item)
+        if item.status == "pending" and rule_name:
+            details.append(self._rule(rule_name))
+        actions = self._actions(item, rule_name, textless=textless, unselected=unselected)
         column: list[ft.Control] = [self._header(item, context, menu)]
         if details:
             column.append(
@@ -747,7 +755,9 @@ class NotificationCards:
             spacing=6,
         )
 
-    def _actions(self, item: QueueItem, *, textless: bool, unselected: bool) -> ft.Row:
+    def _actions(
+        self, item: QueueItem, rule_name: str | None, *, textless: bool, unselected: bool
+    ) -> ft.Row:
         """One end-aligned row: at most one prominent action beside a quiet one."""
         skip = ft.TextButton(
             self.tr("notification_inbox_skip"),
@@ -796,7 +806,7 @@ class NotificationCards:
         elif item.status == "ignored" and not unselected:
             return ft.Row(
                 [
-                    self._ignored_by(item.rule_name),
+                    self._ignored_by(rule_name),
                     ft.FilledTonalButton(
                         self.tr("notification_inbox_accept"),
                         icon=ft.Icons.DONE,

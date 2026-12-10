@@ -541,6 +541,29 @@ def test_a_review_remembered_for_another_journal_starts_afresh(
     _run(tmp_path, monkeypatch, scenario, journal_id=None)
 
 
+@pytest.mark.parametrize("typed", [False, True])
+def test_cancelling_a_review_keeps_it_only_when_something_was_typed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, typed: bool
+) -> None:
+    async def scenario(opened: Harness) -> None:
+        item = _item(opened.store)
+        opened.view._notification_review(item)
+        if typed:
+            assert opened.dialog.content is not None
+            description = next(
+                control
+                for control in _walk(opened.dialog.content)
+                if isinstance(control, ft.TextField) and control.data == "description"
+            )
+            description.value = "Typed"
+
+        await opened.press("crud_cancel")
+
+        assert (item.id in opened.view.notification_reviews) is typed
+
+    _run(tmp_path, monkeypatch, scenario, journal_id=None)
+
+
 def test_a_refused_save_binds_the_draft_and_the_same_form_can_retry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

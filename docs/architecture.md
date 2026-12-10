@@ -722,13 +722,15 @@ record stays a possible duplicate. Multi-line notifications are keyed by line
 position, so an app that adds a line can still make an old one look new.
 
 Pending drafts retain their reviewed values when source-app rules change, except
-that opening the inbox or checking re-evaluates each one that is not being edited,
-is not waiting behind Undo and targets the open journal, and takes the current
-rules' result when it is still a suggestion. Otherwise a warning identifies
-changed or unknown rule revisions without invalidating an open
+that opening the inbox or checking re-evaluates each one that is not waiting behind
+Undo, has no review holding typed values this session and targets the open journal,
+and takes the current rules' result when it is still a suggestion. The stored
+editing mark does not exempt it: cancelling a review leaves the mark set. Otherwise
+a warning identifies changed or unknown rule revisions without invalidating an open
 transaction review. From transaction review, editing the matching rule is
 available only while its source and source-app rules remain unchanged; creating a
-separate rule remains available. Applying a saved rule to the open draft first
+separate rule remains available. A **Not processed** card and the review name only
+a rule the app still has; **Processed** rows keep the name recorded at the time. Applying a saved rule to the open draft first
 lists each field that would change with its old and new value, marks the ones the
 user edited and names them as replaced. If the rule no longer suggests a
 transaction, the dialog says the suggestion is removed and which edits are

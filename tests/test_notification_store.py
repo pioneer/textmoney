@@ -626,6 +626,7 @@ def test_stale_suggestions_take_the_current_rules_result(store: NotificationStor
     for key in ("fresh", "editing", "held", "elsewhere", "stopped"):
         assert intake(store, incoming(key)) == "recorded"
     by_key = {item.key: item for item in store.items(("pending",))}
+    # Opening a suggestion marks it for good, so the mark alone must not hold it back.
     store.set_editing(by_key["editing"].id, True)
     bind(store, by_key["elsewhere"].id, OTHER)
     store.save_rule("new", Rule("New", "bank.app", "suggest", body=Pattern.parse("{message}")))
@@ -635,13 +636,13 @@ def test_stale_suggestions_take_the_current_rules_result(store: NotificationStor
         return Evaluation("pending", "New", {"amount": "6", "currency": "EUR"}, journal_id=JOURNAL)
 
     held = frozenset({by_key["held"].id})
-    assert store.refresh_stale_suggestions(evaluate, journal_id=JOURNAL, skip_ids=held) == 2
+    assert store.refresh_stale_suggestions(evaluate, journal_id=JOURNAL, skip_ids=held) == 3
     refreshed = {item.key: item for item in store.items(("pending",))}
-    for key in ("fresh", "stopped"):
+    for key in ("fresh", "editing", "stopped"):
         assert refreshed[key].rule_name == "New" and not refreshed[key].stale_rule
         assert refreshed[key].draft == {"amount": "6", "currency": "EUR"}
         assert refreshed[key].journal_id == JOURNAL
-    for key in ("editing", "held", "elsewhere"):
+    for key in ("held", "elsewhere"):
         assert refreshed[key].rule_name == "Purchases" and refreshed[key].stale_rule
 
     # Once the held suggestion is free it follows; a rule that no longer suggests changes nothing.

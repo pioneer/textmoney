@@ -1150,6 +1150,29 @@ def test_a_suggestion_being_edited_is_never_re_evaluated(
         assert "notification_inbox_stale_rule" in _texts(_cards(inbox)[0])
 
 
+@pytest.mark.parametrize("status", ["pending", "ignored"])
+def test_cards_never_name_a_rule_that_no_longer_exists(tmp_path: Path, status: str) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        store.save_rule("purchase", _purchase_rule())
+        outcome: Outcome = "ignored" if status == "ignored" else "pending"
+        draft: dict[str, object] | None = {} if status == "pending" else None
+        store.intake(
+            IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid 5 EUR"),
+            now=101,
+            source="manual",
+            evaluate=lambda _: Evaluation(outcome, "Purchase", draft),
+        )
+        inbox, _bridge, _review = _inbox(store)
+
+        def shown() -> bool:
+            inbox.render()
+            return any("Purchase" in str(text) for text in _texts(inbox.content))
+
+        assert shown()
+        store.delete_rule("purchase")
+        assert not shown()
+
+
 def test_not_now_hides_the_notice_until_a_sample_joins_or_its_outcome_changes(
     tmp_path: Path,
 ) -> None:
@@ -1248,6 +1271,7 @@ def test_the_change_count_is_matched_again_only_after_a_write(
 
 def test_pending_card_is_compact_named_and_leads_with_the_signed_amount(tmp_path: Path) -> None:
     with closing(_configured_store(tmp_path)) as store:
+        store.save_rule("card", _purchase_rule("Card purchase"))
         store.intake(
             IncomingNotification("bank.app", "key", 100, "v1", " Example Bank ", " Paid 299 "),
             now=101,
@@ -1529,6 +1553,7 @@ def _every_card_state(store: NotificationStore) -> None:
     suggestion = Evaluation(
         "pending", "Purchase", draft={"amount": "5", "errors": []}, journal_id="a" * 64
     )
+    store.save_rule("declined", _purchase_rule("Declined"))
     _record(store, "saving", suggestion, now=100)
     _record(store, "suggested", suggestion, now=100)
     _record(store, "declined", Evaluation("ignored", "Declined"), now=100)
@@ -2618,6 +2643,7 @@ def test_inbox_shows_notification_time_mapped_fields_and_validation_errors(tmp_p
     try:
         store.set_mode("manual")
         store.set_app_selected("bank.app", True)
+        store.save_rule("purchase", _purchase_rule())
         store.intake(
             IncomingNotification("bank.app", "key", 100, "v1", None, "Paid 5 EUR"),
             now=101,

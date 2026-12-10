@@ -460,6 +460,9 @@ class NotificationStore:
             result.append(StoredRule(row["id"], rule))
         return tuple(result)
 
+    def rule_names(self, app_id: str) -> frozenset[str]:
+        return frozenset(entry.rule.name for entry in self.rules(app_id))
+
     def rule_revision(self, app_id: str) -> str:
         self._validate_identity(app_id, "App identity")
         rows = self._db.execute(
@@ -1441,8 +1444,10 @@ class NotificationStore:
     ) -> int:
         """Re-evaluate pending suggestions written under older rules; return how many changed.
 
-        A suggestion that is being edited, targets another journal, or would stop being
-        a suggestion under the current rules is left as it is, still flagged as stale.
+        A suggestion in ``skip_ids``, targeting another journal, or that would stop
+        being a suggestion under the current rules is left as it is, still flagged as
+        stale. The ``editing`` mark is not a reason to skip: opening a review sets it
+        and cancelling leaves it set, so the caller names the reviews still open.
         """
         refreshed = 0
         with self._transaction():
@@ -1452,7 +1457,7 @@ class NotificationStore:
                 SELECT item.id, item.app_id, item.title, item.body, item.rule_revision
                 FROM notification_items AS item
                 JOIN notification_apps AS app ON app.app_id = item.app_id
-                WHERE item.status = 'pending' AND item.editing = 0 AND app.selected = 1
+                WHERE item.status = 'pending' AND app.selected = 1
                   AND (item.title IS NOT NULL OR item.body IS NOT NULL)
                   AND (item.journal_id IS NULL OR item.journal_id = ?)
                 """,
@@ -1473,7 +1478,7 @@ class NotificationStore:
                     """
                     UPDATE notification_items
                     SET rule_name = ?, draft = ?, journal_id = COALESCE(journal_id, ?),
-                        rule_revision = ?
+                        rule_revision = ?, editing = 0
                     WHERE id = ?
                     """,
                     (

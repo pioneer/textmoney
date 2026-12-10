@@ -4203,6 +4203,7 @@ class FinanceView(ft.Row):
                 on_operations=self._notification_open_transactions,
                 language=lambda: self.language,
                 entity_icon=self._entity_icon,
+                reviewing=lambda: frozenset(self.notification_reviews),
                 on_ai=self._notification_ai_item,
                 on_ai_settings=self._open_notification_ai_settings,
                 ai_ready=lambda: self.notification_ai_ready,
@@ -7647,7 +7648,12 @@ class FinanceView(ft.Row):
                         title=self.tr("notification_source"),
                         controls=[
                             ft.Text(review.item.app_id, selectable=True),
-                            ft.Text(review.item.rule_name or self.tr("notification_no_rule")),
+                            ft.Text(
+                                review.item.rule_name
+                                if review.item.rule_name
+                                in review.store.rule_names(review.item.app_id)
+                                else self.tr("notification_no_rule")
+                            ),
                             ft.Text(
                                 format_timestamp(
                                     local_datetime(
@@ -7713,6 +7719,11 @@ class FinanceView(ft.Row):
 
         def remember_review() -> None:
             if review is None:
+                return
+            if review.state is None and form_fields() == review.prefilled:
+                # Nothing was typed: the next open reads the suggestion again,
+                # so a rule changed meanwhile may refresh it.
+                self.notification_reviews.pop(review.item.id, None)
                 return
             review.state = NotificationFormState(
                 list(sign.selected),

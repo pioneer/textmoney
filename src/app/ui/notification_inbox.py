@@ -6,7 +6,7 @@ import sqlite3
 import time
 from collections.abc import Awaitable, Callable
 from datetime import date
-from functools import partial
+from functools import cache, partial
 from typing import Literal
 
 import flet as ft
@@ -111,6 +111,7 @@ class NotificationInbox:
         on_ai: Callable[[QueueItem], Awaitable[None]] | None = None,
         on_ai_settings: Callable[[], Awaitable[None]] | None = None,
         ai_ready: Callable[[], bool] = lambda: True,
+        reviewing: Callable[[], frozenset[int]] = frozenset,
         access: Callable[[], NotificationAccess | None] = lambda: None,
         access_failed: Callable[[], bool] = lambda: False,
         access_loaded: Callable[[], bool] = lambda: True,
@@ -148,6 +149,8 @@ class NotificationInbox:
         self.on_ai = on_ai
         self.on_ai_settings = on_ai_settings
         self.ai_ready = ai_ready
+        # Suggestions whose review holds values typed this session.
+        self.reviewing = reviewing
         self.access = access
         self.access_failed = access_failed
         self.access_loaded = access_loaded
@@ -347,8 +350,9 @@ class NotificationInbox:
                 journal.ledger,
                 today=journal.today(),
                 journal_id=journal_identity(journal),
-                # A suggestion waiting behind Undo must stay as the pending write expects.
-                skip_ids=self.snackbar.held_ids,
+                # A suggestion waiting behind Undo must stay as the pending write expects,
+                # and a review with typed values must still match its suggestion.
+                skip_ids=self.snackbar.held_ids | self.reviewing(),
             )
         except (NotificationStoreError, ValueError):
             logger.warning("Refreshing suggestions for changed rules was refused")
@@ -434,6 +438,7 @@ class NotificationInbox:
             entity_icon=self.entity_icon,
             journal_id=open_identity(journal),
             imports=self._import_lines(journal) if self.tab == "processed" else {},
+            rule_names=cache(self.store.rule_names),
         )
         rows = self._unprocessed(context) if self.tab == "unprocessed" else self._processed(context)
         controls = self._banners(has_items=bool(rows))

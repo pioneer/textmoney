@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import json
+import random
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -2638,12 +2639,24 @@ def _expense() -> Transaction:
     )
 
 
+def _noise_png(side: int, seed: int) -> bytes:
+    # Incompressible pixels keep the encoded picture several kilobytes.
+    pixels = random.Random(seed).randbytes(side * side * 3)
+    output = BytesIO()
+    Image.frombytes("RGB", (side, side), pixels).save(output, format="PNG")
+    return output.getvalue()
+
+
 def test_native_clients_read_entity_icons_from_cached_files(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def scenario() -> None:
         view, store = _picture_view(tmp_path, monkeypatch, web=False)
-        picture = replace(asset("Food"), data=normalize_image(raster(96, 96))[0], monochrome=False)
+        picture = replace(
+            asset("Food"), data=normalize_image(_noise_png(64, 1))[0], monochrome=False
+        )
+        # The saving must dwarf the cache path, whose length differs per platform.
+        assert len(picture.data) > 8 * 1024
         await store.assign("Expenses:Food", picture, ())
         uncached = _encoded_size(view._transaction_card(_expense(), {}))
         await view._load_icons()
@@ -2657,7 +2670,7 @@ def test_native_clients_read_entity_icons_from_cached_files(
         assert cached < 2048
 
         first = image.src
-        other = replace(picture, data=normalize_image(raster(64, 64))[0])
+        other = replace(picture, data=normalize_image(_noise_png(48, 2))[0])
         await store.assign("Expenses:Food", other, store.heads["Expenses:Food"])
         changed = view._entity_icon("Expenses:Food")
         assert isinstance(changed, ft.Image) and changed.src != first

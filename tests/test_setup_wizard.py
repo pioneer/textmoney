@@ -263,13 +263,27 @@ def test_resume_after_an_interrupted_save_recognises_the_written_journal(
     tmp_path: Path,
 ) -> None:
     written = 'option "operating_currency" "UAH"\n'
-    (tmp_path / FILENAME).write_text(written, encoding="utf-8")
+    # Bytes, not text mode: Windows would translate the newline to CRLF.
+    (tmp_path / FILENAME).write_bytes(written.encode("utf-8"))
     host = Host(tmp_path)
     asyncio.run(host.setup_open_folder(str(tmp_path)))
     state = SetupState(SetupStatus.IN_PROGRESS, SetupStep.REVIEW, None, candidate_digest(written))
     wizard = start(host, state)
     assert wizard.step == SetupStep.DONE
     assert not wizard.records
+    assert host.writes == 0
+
+
+def test_resume_does_not_recognise_a_journal_whose_line_endings_differ(tmp_path: Path) -> None:
+    written = 'option "operating_currency" "UAH"\n'
+    crlf = written.replace("\n", "\r\n").encode("utf-8")
+    (tmp_path / FILENAME).write_bytes(crlf)
+    host = Host(tmp_path)
+    asyncio.run(host.setup_open_folder(str(tmp_path)))
+    state = SetupState(SetupStatus.IN_PROGRESS, SetupStep.REVIEW, None, candidate_digest(written))
+    wizard = start(host, state)
+    assert wizard.step == SetupStep.FOLDER
+    assert (tmp_path / FILENAME).read_bytes() == crlf
     assert host.writes == 0
 
 

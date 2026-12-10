@@ -150,6 +150,7 @@ from app.ui.journal_viewer import JournalViewer
 from app.ui.layout import (
     HoverRow,
     action_toolbar,
+    menu_key,
     month_navigation,
     settings_expander,
     settings_field,
@@ -2738,11 +2739,23 @@ class FinanceView(ft.Row):
                     local_position=position.local_position if position else None,
                     global_position=position.global_position if position else None,
                 )
-            except Exception as exc:
+            except Exception:
                 cancel(event)
-                self._error(exc, notify=True)
+                logger.exception("Item menu could not be opened")
+                # Nothing was written, so the journal stays usable.
+                show_dialog(
+                    self.page,
+                    ft.AlertDialog(
+                        modal=True,
+                        title=self.tr("action_failed"),
+                        actions=[
+                            ft.TextButton(self.tr("notification_close"), on_click=self._dismiss)
+                        ],
+                    ),
+                )
 
         menu = ft.ContextMenu(
+            key=menu_key(),
             content=ft.MergeSemantics(
                 content=ft.Semantics(
                     label=self.tr("item_actions", name=name),

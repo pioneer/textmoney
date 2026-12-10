@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Callable
 from typing import Any
+from uuid import uuid4
 
 import flet as ft
 
@@ -64,6 +65,16 @@ def menu_item(icon: ft.IconData, text: str | ft.Text, **options: Any) -> ft.Popu
     return ft.PopupMenuItem(content=ft.Row([ft.Icon(icon), label], spacing=12), **options)
 
 
+def menu_key() -> str:
+    """A key of its own for every context menu.
+
+    The client registers a menu for ``open`` only when it creates the menu's widget.
+    A redraw that keeps the row but replaces its menu would otherwise reuse that
+    widget, and ``open`` on the new menu would time out.
+    """
+    return f"menu-{uuid4().hex}"
+
+
 def tap_menu(
     content: ft.Control,
     label: str,
@@ -116,6 +127,7 @@ def tap_menu(
         ),
     )
     menu = ft.ContextMenu(
+        key=menu_key(),
         content=ft.MergeSemantics(content=target) if merge_semantics else target,
         secondary_trigger=None,
         tertiary_trigger=None,

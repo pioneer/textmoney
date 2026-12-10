@@ -17,6 +17,7 @@ from app.infrastructure.desktop_storage import DesktopFolder
 from app.journal import FILENAME, Journal
 from app.localization import format_date
 from app.ui.finance import FinanceView
+from app.ui.layout import tap_menu
 
 SOURCE = """option "operating_currency" "USD"
 2000-01-01 open Assets:Cash USD
@@ -778,6 +779,7 @@ def test_menu_open_failures_are_reported_and_cannot_dispatch(
         action = MagicMock()
         menu = host._item_menu(ft.Text("Item"), "Item", [ft.TextButton("Edit", on_click=action)])
         menu.open = AsyncMock(side_effect=RuntimeError("Menu unavailable"))
+        assert host.journal is not None
         if accessible:
             semantics = next(
                 child for child in walk(menu.content) if isinstance(child, ft.Semantics)
@@ -787,7 +789,23 @@ def test_menu_open_failures_are_reported_and_cannot_dispatch(
             await fire(menu, "open")
         menu.open.assert_awaited_once()
         assert page.show_dialog.call_args.args[0].title == host.tr("action_failed")
+        # A menu that cannot open writes nothing, so saving must stay available.
+        assert host.journal.ready and host.journal.storage.loaded
         await fire(menu.items[1], "click")
         action.assert_not_called()
 
     asyncio.run(scenario())
+
+
+def test_every_context_menu_has_its_own_key(view: tuple[FinanceView, MagicMock]) -> None:
+    # A redraw keeps the row and swaps its menu; equal keys would let the client
+    # reuse the old menu's widget, which never receives "open" for the new one.
+    host, _ = view
+    assert host.journal is not None
+    transaction = host.journal.ledger.transactions[-1]
+    built = [menus(host._transaction_card(transaction, {}))[0] for _ in range(2)]
+    built += [
+        tap_menu(ft.Text("Item"), label="Item", items=[], on_failed=MagicMock()) for _ in range(2)
+    ]
+    keys = [menu.key for menu in built]
+    assert all(keys) and len(set(keys)) == len(keys)

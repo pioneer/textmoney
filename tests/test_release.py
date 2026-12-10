@@ -1594,6 +1594,14 @@ def test_single_release_workflow_gates_publication_on_all_platforms() -> None:
     assert not (ROOT / ".github/workflows/linux-appimage.yml").exists()
 
 
+def test_android_release_installs_the_maven_mirror_before_building() -> None:
+    workflow = (ROOT / ".github/workflows/release.yml").read_text()
+    install = "cp tools/gradle-central-mirror.gradle ~/.gradle/init.d/"
+    assert workflow.index(install) < workflow.index("inv build-android-release")
+    script = (ROOT / "tools/gradle-central-mirror.gradle").read_text()
+    assert "https://maven-central.storage-download.googleapis.com/maven2/" in script
+
+
 @pytest.mark.parametrize("with_screenshots", [False, True])
 def test_release_pushes_candidate_commit_without_tag_in_disposable_repositories(
     workspace: Path,

@@ -534,7 +534,9 @@ The [release workflow](../.github/workflows/release.yml) runs:
 3. Parallel builds from that same commit, for the selected platforms only:
    - Three production-signed standalone Android APKs on Ubuntu, one each for
      `arm64-v8a`, `armeabi-v7a` and `x86_64`, using only the protected
-     `android-production` environment's existing signing secrets.
+     `android-production` environment's existing signing secrets. Gradle fetches
+     Maven Central artifacts from Google's mirror there, because Maven Central
+     rate-limits shared runners.
    - Linux x86_64 AppImage on Ubuntu 24.04, with structure and isolated Xvfb
      startup checks.
    - Windows x64 per-user EXE installer on `windows-2022`, with install,

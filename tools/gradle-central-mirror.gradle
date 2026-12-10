@@ -1,0 +1,29 @@
+// Release builds install this into ~/.gradle/init.d. Maven Central rate-limits shared
+// CI runners (HTTP 429) and the Gradle plugin portal redirects to it, so ask Google's
+// mirror of Maven Central instead.
+def mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+
+def useMirror = { repositories ->
+    repositories.configureEach { repository ->
+        if (repository instanceof MavenArtifactRepository &&
+                repository.url.host == "repo.maven.apache.org") {
+            repository.url = URI.create(mirror)
+        }
+    }
+}
+
+beforeSettings { settings ->
+    useMirror(settings.pluginManagement.repositories)
+    useMirror(settings.dependencyResolutionManagement.repositories)
+    // First in line, so that the plugin portal is not asked for what the mirror has.
+    settings.pluginManagement.repositories {
+        maven { url = URI.create(mirror) }
+        google()
+        gradlePluginPortal()
+    }
+}
+
+beforeProject { project ->
+    useMirror(project.buildscript.repositories)
+    useMirror(project.repositories)
+}

@@ -244,7 +244,16 @@ distribution build. The commands are Linux x86_64 only. Run
 `uv run inv validate-linux-appimage` to extract the artifact and check its
 architecture, launcher, desktop entry, icon, Python runtime and localization
 resources. `uv run inv smoke-linux-appimage` launches it under Xvfb for a short
-startup check. These checks do not exercise journal selection or real user data.
+startup check and reads its window's `WM_CLASS` with `xprop` (x11-utils). These
+checks do not exercise journal selection or real user data.
+
+The AppImage desktop entry is named after the application ID Flet compiles into
+the runner, and its `StartupWMClass` is the X11 class GTK derives from that ID
+(first letter upper-cased, e.g. `Com.pioneer.textmoney`). The bundled GTK hook
+forces GDK's X11 backend, so windows carry that class under Wayland too.
+Integration tools such as Gear Lever rename the entry they install, so desktops
+match the window through `StartupWMClass` alone; validation and the smoke test
+fail if it differs from the runtime class.
 
 The packager obtains the official linuxdeploy and appimagetool AppImages and
 the GTK bundling plugin into ignored `build/linux-appimage-tools/`. Each

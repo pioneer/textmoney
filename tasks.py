@@ -1653,11 +1653,12 @@ def validate_linux_appimage(context: Context) -> None:
 
 @task
 def smoke_linux_appimage(context: Context, timeout: int = 20) -> None:
-    """Launch the Linux AppImage under Xvfb and verify startup."""
+    """Launch the Linux AppImage under Xvfb and verify startup and its window class."""
     version, _ = release_identity()
     artifact = ROOT / "dist/linux" / f"TextMoney-{version}-x86_64.AppImage"
     try:
-        linux_appimage.smoke_test_appimage(artifact, timeout_seconds=timeout)
+        app_dir = linux_appimage.validate_appimage(artifact, version=version, project_root=ROOT)
+        linux_appimage.smoke_test_appimage(artifact, app_dir, timeout_seconds=timeout)
     except RuntimeError as exc:
         raise Exit(str(exc), code=1) from exc
 

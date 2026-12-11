@@ -1,14 +1,20 @@
 """Build and inspect the relocatable Linux AppImage from Flet's bundled output."""
 
+import contextlib
 import hashlib
 import os
 import platform
+import re
+import select
 import shutil
+import signal
 import stat
 import subprocess
 import tempfile
+import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
 
 LINUXDEPLOY_URL = (
@@ -26,6 +32,60 @@ GTK_PLUGIN_URL = (
 )
 GTK_PLUGIN_SHA256 = "b0f4cbc684a0103a9651f0955b635eaea0096b3a66c0f5a2c2aa337960375171"
 GTK_THEME_SETUP = Path(__file__).with_name("appimage_gtk_theme.sh")
+RUNNER_NAME = "textmoney"
+# linuxdeploy's GTK hook keeps the AppImage on GDK's X11 backend, also under
+# Wayland sessions (XWayland), so its windows carry an X11 WM_CLASS.
+FORCED_X11_BACKEND = "export GDK_BACKEND=x11"
+# g_application_id_is_valid(): two or more dot-separated elements of ASCII
+# letters, digits, `_` and `-`, none starting with a digit.
+_APPLICATION_ID = re.compile(r"[A-Za-z_-][A-Za-z0-9_-]*(?:\.[A-Za-z_-][A-Za-z0-9_-]*)+")
+_WM_CLASS = re.compile(r'^WM_CLASS\(STRING\) = "([^"]*)", "([^"]*)"$', re.MULTILINE)
+
+
+def application_id(bundle_dir: Path) -> str:
+    """Return the GTK application ID compiled into Flet's Linux runner.
+
+    Flet names the bundle's desktop entry after the runner's APPLICATION_ID,
+    which the runner also gives GApplication and g_set_prgname().
+    """
+    entries = sorted((bundle_dir / "share/applications").glob("*.desktop"))
+    if len(entries) != 1:
+        raise RuntimeError(
+            f"Expected one Flet desktop entry naming the application ID in {bundle_dir}."
+        )
+    app_id = entries[0].stem
+    if len(app_id) > 255 or not _APPLICATION_ID.fullmatch(app_id):
+        raise RuntimeError(f"Flet Linux bundle names an invalid application ID: {app_id!r}")
+    runner = bundle_dir / RUNNER_NAME
+    if not runner.is_file() or app_id.encode("ascii") + b"\0" not in runner.read_bytes():
+        raise RuntimeError(f"Flet Linux runner does not use the application ID {app_id!r}.")
+    return app_id
+
+
+def x11_window_class(app_id: str) -> str:
+    """Return the WM_CLASS class GTK 3 gives the runner's X11 windows.
+
+    The instance part is the program name, which the runner sets to the
+    application ID; gdk_get_program_class() is that name with its first
+    character in ASCII upper case. Desktops match StartupWMClass against it.
+    """
+    return app_id[:1].upper() + app_id[1:]
+
+
+def desktop_entry(path: Path) -> dict[str, str]:
+    """Return the keys of a desktop file's [Desktop Entry] group."""
+    values: dict[str, str] = {}
+    group = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            group = line[1:-1]
+        elif group == "Desktop Entry" and "=" in line:
+            key, value = line.split("=", 1)
+            values[key.strip()] = value.strip()
+    return values
 
 
 def _patch_gtk_hook(app_dir: Path) -> None:
@@ -34,7 +94,7 @@ def _patch_gtk_hook(app_dir: Path) -> None:
         raise RuntimeError("linuxdeploy GTK hook is missing or is a symlink.")
     source = hook.read_text(encoding="utf-8")
     start = '\nCOLOR_SCHEME="'
-    end = "export GDK_BACKEND=x11"
+    end = FORCED_X11_BACKEND
     data_dirs = (
         'export XDG_DATA_DIRS="$APPDIR/usr/share:/usr/share:$XDG_DATA_DIRS" '
         "# g_get_system_data_dirs() from GLib\n"
@@ -63,6 +123,24 @@ def _validate_gtk_hook(app_dir: Path) -> None:
         encoding="utf-8"
     ):
         raise RuntimeError("AppImage is missing the system GTK theme integration hook.")
+
+
+def _validate_window_class(app_dir: Path, app_id: str) -> None:
+    hook = app_dir / "apprun-hooks/linuxdeploy-plugin-gtk.sh"
+    if not re.search(
+        rf"^{re.escape(FORCED_X11_BACKEND)}\b", hook.read_text(encoding="utf-8"), re.M
+    ):
+        raise RuntimeError(
+            "AppImage no longer forces GDK's X11 backend; review its StartupWMClass, "
+            "which assumes an X11 WM_CLASS."
+        )
+    expected = x11_window_class(app_id)
+    declared = desktop_entry(app_dir / f"{app_id}.desktop").get("StartupWMClass")
+    if declared != expected:
+        raise RuntimeError(
+            f"AppImage desktop entry declares StartupWMClass={declared}, but its windows "
+            f"use the X11 class {expected}; desktops would not match them."
+        )
 
 
 def run_command(
@@ -195,10 +273,12 @@ def _runtime_from_tool(appimagetool: Path, runtime_path: Path) -> None:
         raise RuntimeError("The extracted AppImage runtime is not an ELF executable.")
 
 
-def _write_appdir(build_dir: Path, app_dir: Path, icon: Path) -> tuple[Path, Path]:
-    binary = build_dir / "textmoney"
+def _write_appdir(build_dir: Path, app_dir: Path) -> tuple[Path, Path, Path]:
+    binary = build_dir / RUNNER_NAME
     if not binary.is_file() or not os.access(binary, os.X_OK):
         raise RuntimeError(f"Flet Linux executable is missing or not executable: {binary}")
+    app_id = application_id(build_dir)
+    icon = build_dir / f"share/icons/hicolor/512x512/apps/{app_id}.png"
     if not icon.is_file():
         raise RuntimeError(f"Linux application icon is missing: {icon}")
     if app_dir.is_symlink():
@@ -209,21 +289,26 @@ def _write_appdir(build_dir: Path, app_dir: Path, icon: Path) -> tuple[Path, Pat
     executable_dir = app_dir / "usr/bin"
     executable_dir.parent.mkdir(parents=True)
     shutil.copytree(build_dir, executable_dir)
-    shutil.copyfile(icon, app_dir / "com.pioneer.textmoney.png")
-    desktop_file = app_dir / "com.pioneer.textmoney.desktop"
+    app_icon = app_dir / f"{app_id}.png"
+    shutil.copyfile(icon, app_icon)
+    # The file name is the application ID: GNOME finds the entry by it when an
+    # integration tool keeps it. Gear Lever renames the entry it installs, so
+    # windows are matched through StartupWMClass instead; it must name the
+    # class the runner's windows really carry.
+    desktop_file = app_dir / f"{app_id}.desktop"
     desktop_file.write_text(
         "[Desktop Entry]\n"
         "Name=TextMoney\n"
         "Comment=Offline-first personal finance journal\n"
-        "Exec=textmoney\n"
-        "Icon=com.pioneer.textmoney\n"
+        f"Exec={RUNNER_NAME}\n"
+        f"Icon={app_id}\n"
         "Terminal=false\n"
         "Type=Application\n"
         "Categories=Office;Utility;\n"
-        "StartupWMClass=com.pioneer.textmoney\n",
+        f"StartupWMClass={x11_window_class(app_id)}\n",
         encoding="utf-8",
     )
-    return executable_dir / "textmoney", desktop_file
+    return executable_dir / RUNNER_NAME, desktop_file, app_icon
 
 
 def build_appimage(
@@ -238,8 +323,7 @@ def build_appimage(
     runtime_path = tool_dir / "runtime-x86_64"
     dist_dir.mkdir(parents=True, exist_ok=True)
     linuxdeploy, appimagetool, gtk_plugin = ensure_toolchain(tool_dir)
-    icon = build_dir / "share/icons/hicolor/512x512/apps/com.pioneer.textmoney.png"
-    executable, desktop_file = _write_appdir(build_dir, app_dir, icon)
+    executable, desktop_file, icon = _write_appdir(build_dir, app_dir)
 
     validation = run_command("desktop-file-validate", str(desktop_file), capture=True)
     if validation.returncode:
@@ -259,7 +343,7 @@ def build_appimage(
         "--desktop-file",
         str(desktop_file),
         "--icon-file",
-        str(app_dir / "com.pioneer.textmoney.png"),
+        str(icon),
         "--plugin",
         "gtk",
         env=tool_env,
@@ -269,6 +353,7 @@ def build_appimage(
     if not (app_dir / "AppRun").is_file():
         raise RuntimeError("linuxdeploy did not create an AppRun launcher.")
     _patch_gtk_hook(app_dir)
+    _validate_window_class(app_dir, application_id(executable.parent))
 
     _runtime_from_tool(appimagetool, runtime_path)
     artifact = dist_dir / f"TextMoney-{version}-x86_64.AppImage"
@@ -339,11 +424,12 @@ def validate_appimage(artifact: Path, *, version: str, project_root: Path) -> Pa
         raise RuntimeError(f"unsquashfs failed with exit code {unpack.returncode}.")
 
     app_dir = extracted
+    app_id = application_id(app_dir / "usr/bin")
     required = (
         app_dir / "AppRun",
-        app_dir / "com.pioneer.textmoney.desktop",
-        app_dir / "com.pioneer.textmoney.png",
-        app_dir / "usr/bin/textmoney",
+        app_dir / f"{app_id}.desktop",
+        app_dir / f"{app_id}.png",
+        app_dir / "usr/bin" / RUNNER_NAME,
         app_dir / "usr/bin/lib/libflutter_linux_gtk.so",
         app_dir / "usr/bin/lib/libpython3.14.so.1.0",
         app_dir / "usr/bin/app/app/.release.json",
@@ -353,8 +439,9 @@ def validate_appimage(artifact: Path, *, version: str, project_root: Path) -> Pa
     if missing:
         raise RuntimeError(f"Extracted AppImage is missing required files: {', '.join(missing)}")
     _validate_gtk_hook(app_dir)
+    _validate_window_class(app_dir, app_id)
     desktop_check = run_command(
-        "desktop-file-validate", str(app_dir / "com.pioneer.textmoney.desktop"), capture=True
+        "desktop-file-validate", str(app_dir / f"{app_id}.desktop"), capture=True
     )
     if desktop_check.returncode:
         raise RuntimeError("Extracted AppImage desktop entry failed desktop-file-validate.")
@@ -362,25 +449,110 @@ def validate_appimage(artifact: Path, *, version: str, project_root: Path) -> Pa
     return app_dir
 
 
-def smoke_test_appimage(artifact: Path, *, timeout_seconds: int = 20) -> None:
-    xvfb_run = shutil.which("xvfb-run")
-    timeout = shutil.which("timeout")
-    if xvfb_run is None or timeout is None:
-        raise RuntimeError("AppImage startup smoke test requires xvfb-run and timeout.")
-    result = run_command(
-        xvfb_run,
-        "-a",
-        timeout,
-        "--signal=TERM",
-        "--kill-after=5s",
-        f"{timeout_seconds}s",
-        str(artifact),
-        env={"APPIMAGE_EXTRACT_AND_RUN": "1"},
-        capture=False,
-    )
-    if result.returncode not in {124, 137}:
+def smoke_test_appimage(artifact: Path, app_dir: Path, *, timeout_seconds: int = 20) -> None:
+    """Run the AppImage on a private X server and compare its window to its desktop entry.
+
+    `app_dir` is the artifact's validated extraction. The app must stay up for
+    the whole timeout, and its window must carry the application ID as its
+    WM_CLASS instance and the entry's StartupWMClass as its class, which is how
+    desktops tie the running window to the installed launcher and its icon.
+    """
+    xvfb = shutil.which("Xvfb")
+    xprop = shutil.which("xprop")
+    if xvfb is None or xprop is None:
+        raise RuntimeError("AppImage startup smoke test requires Xvfb and xprop (x11-utils).")
+    app_id = application_id(app_dir / "usr/bin")
+    entry = desktop_entry(app_dir / f"{app_id}.desktop")
+    deadline = time.monotonic() + timeout_seconds
+    with _virtual_display(xvfb) as display:
+        env = os.environ | {"APPIMAGE_EXTRACT_AND_RUN": "1", "DISPLAY": display}
+        env.pop("WAYLAND_DISPLAY", None)
+        app = subprocess.Popen([str(artifact)], env=env, start_new_session=True)
+        try:
+            window_class = _wait_for_window_class(xprop, display, entry["Name"], app, deadline)
+            try:
+                exit_code: int | None = app.wait(timeout=max(0.0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                exit_code = None
+        finally:
+            _stop_process_group(app)
+    if exit_code is not None:
         raise RuntimeError(
             f"AppImage did not remain running during the {timeout_seconds}s GUI smoke test "
-            f"(exit code {result.returncode})."
+            f"(exit code {exit_code})."
         )
-    print(f"AppImage stayed running for the {timeout_seconds}s Xvfb startup smoke test.")
+    expected = (app_id, entry.get("StartupWMClass"))
+    if window_class != expected:
+        raise RuntimeError(
+            f"AppImage window has WM_CLASS {window_class}, but its desktop entry expects "
+            f"{expected}; desktops would not match the window to its launcher."
+        )
+    print(
+        f"AppImage stayed running for the {timeout_seconds}s Xvfb startup smoke test; "
+        f"its window class {window_class[1]} matches StartupWMClass."
+    )
+
+
+@contextlib.contextmanager
+def _virtual_display(xvfb: str) -> Iterator[str]:
+    read_end, write_end = os.pipe()
+    with os.fdopen(read_end, "rb") as ready_pipe:
+        try:
+            server = subprocess.Popen(
+                [
+                    xvfb,
+                    "-displayfd",
+                    str(write_end),
+                    "-nolisten",
+                    "tcp",
+                    "-screen",
+                    "0",
+                    "1280x800x24",
+                ],
+                pass_fds=(write_end,),
+            )
+        finally:
+            os.close(write_end)
+        try:
+            ready, _, _ = select.select([ready_pipe], [], [], 15)
+            number = ready_pipe.readline().strip() if ready else b""
+            if not number.isdigit():
+                raise RuntimeError("Xvfb did not start a display for the AppImage smoke test.")
+            yield f":{number.decode('ascii')}"
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
+
+
+def _wait_for_window_class(
+    xprop: str, display: str, title: str, app: subprocess.Popen[bytes], deadline: float
+) -> tuple[str, str]:
+    while time.monotonic() < deadline:
+        if app.poll() is not None:
+            raise RuntimeError(
+                f"AppImage exited with code {app.returncode} before showing its window."
+            )
+        result = run_command(xprop, "-display", display, "-name", title, "WM_CLASS", capture=True)
+        if result.returncode == 0 and (match := _WM_CLASS.search(result.stdout)):
+            return match.group(1), match.group(2)
+        time.sleep(0.5)
+    raise RuntimeError(f"AppImage showed no window titled {title!r} during the smoke test.")
+
+
+def _stop_process_group(process: subprocess.Popen[bytes]) -> None:
+    # The AppImage runtime runs the app as a child; stop the whole session.
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(process.pid, sig)
+        except ProcessLookupError:
+            break
+        try:
+            process.wait(timeout=5)
+            break
+        except subprocess.TimeoutExpired:
+            continue
+    process.wait()

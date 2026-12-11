@@ -22,6 +22,7 @@ from app.infrastructure.notification_import import (
     recent_outcome_changes,
     recover_old_notification,
     refresh_stale_suggestions,
+    resort_waiting_notifications,
 )
 from app.infrastructure.notification_store import (
     Dismissal,
@@ -337,23 +338,27 @@ class NotificationInbox:
             self.tab = "unprocessed"
 
     def _refresh_suggestions(self) -> None:
-        """Show suggestions made under older rules the way the current rules read them.
+        """Show what waits the way the current rules read it.
 
-        On failure the suggestions keep their stale-rules notice.
+        Suggestions made under older rules are refreshed, and after the folder brought
+        other rules everything waiting is sorted again. On failure the suggestions
+        keep their stale-rules notice.
         """
         try:
             journal = self.journal()
             if journal is None or not journal.ready:
                 return
-            refresh_stale_suggestions(
-                self.store,
-                journal.ledger,
-                today=journal.today(),
-                journal_id=journal_identity(journal),
-                # A suggestion waiting behind Undo must stay as the pending write expects,
-                # and a review with typed values must still match its suggestion.
-                skip_ids=self.snackbar.held_ids | self.reviewing(),
-            )
+            # A suggestion waiting behind Undo must stay as the pending write expects,
+            # and a review with typed values must still match its suggestion.
+            skip_ids = self.snackbar.held_ids | self.reviewing()
+            for refresh in (resort_waiting_notifications, refresh_stale_suggestions):
+                refresh(
+                    self.store,
+                    journal.ledger,
+                    today=journal.today(),
+                    journal_id=journal_identity(journal),
+                    skip_ids=skip_ids,
+                )
         except (NotificationStoreError, ValueError):
             logger.warning("Refreshing suggestions for changed rules was refused")
         except sqlite3.Error:
@@ -613,7 +618,6 @@ class NotificationInbox:
         recent = self._recent_banner()
         if recent is not None:
             banners.append(recent)
-        banners.extend(self._set_aside_banners())
         expired = self.store.expired_count()
         if self.tab == "unprocessed" and expired:
             banners.append(
@@ -633,23 +637,6 @@ class NotificationInbox:
                 )
             )
         return banners
-
-    def _set_aside_banners(self) -> list[ft.Control]:
-        """Say that another folder's notifications are waiting, not gone."""
-        if self.tab != "unprocessed":
-            return []
-        return [
-            banner(
-                "notification_inbox_set_aside",
-                self.tr("notification_inbox_set_aside_unknown", count=count)
-                if name is None
-                else self.tr("notification_inbox_set_aside", name=name, count=count),
-                ft.Icons.FOLDER_OUTLINED,
-                "info",
-                [],
-            )
-            for name, count in self.store.set_aside_counts()
-        ]
 
     def _sharing_banners(self) -> list[ft.Control]:
         if self.sharing is None or not self.sharing.status.attached:

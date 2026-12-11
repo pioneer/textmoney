@@ -4819,11 +4819,3 @@ msgid "ui.setup_count_transactions"
 msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] "{count} transaction"
 msgstr[1] "{count} transactions"
-
-#. Stable TextMoney key: ui.notification_inbox_set_aside; do not translate this identifier.
-msgid "ui.notification_inbox_set_aside"
-msgstr "Waiting for folder “{name}”: {count}. Its rules sorted them, and they show again when you open it."
-
-#. Stable TextMoney key: ui.notification_inbox_set_aside_unknown; do not translate this identifier.
-msgid "ui.notification_inbox_set_aside_unknown"
-msgstr "Waiting for another folder: {count}. Its rules sorted them, and they show again when you open it."

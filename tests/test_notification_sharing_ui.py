@@ -13,6 +13,7 @@ import flet as ft
 import pytest
 from form_controls import click, click_async
 
+from app.domain.ledger import Ledger
 from app.domain.notification_rules import Pattern, Rule
 from app.domain.notification_sharing import CONFLICT_PREFIX
 from app.infrastructure.desktop_storage import DesktopFolder
@@ -22,6 +23,7 @@ from app.infrastructure.notification_store import IncomingNotification, Notifica
 from app.infrastructure.notifications_android import AndroidNotifications
 from app.journal import FILENAME
 from app.notification_sharing import NotificationSharing
+from app.ui import notification_inbox
 from app.ui.notification_inbox import NotificationInbox
 from app.ui.notification_settings import NotificationSettingsPanel
 
@@ -305,24 +307,33 @@ def test_inbox_warns_about_unreadable_shared_files(tmp_path: Path) -> None:
         asyncio.run(scenario())
 
 
-def test_inbox_says_how_many_wait_for_another_folder(tmp_path: Path) -> None:
+def test_inbox_sorts_what_waits_by_the_open_folders_rules(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     with closing(_store(tmp_path, "a")) as store:
 
         async def scenario() -> None:
             sharing = _sharing(store, tmp_path)
             store.save_rule("one", _rule("Paid"))
             await sharing.sync()
-            store.remember_journal(SCOPE, "Records", now=NOW)
             _record(store)
+            assert [item.status for item in store.items(("ignored", "unmatched", "pending"))] == [
+                "ignored"
+            ]
             empty = tmp_path / "empty"
             empty.mkdir()
             sharing.attach("b" * 64, DesktopSharingFiles(DesktopFolder(str(empty), FILENAME)))
             await sharing.sync()
-
+            monkeypatch.setattr(notification_inbox, "journal_identity", lambda _: "b" * 64)
+            journal = MagicMock(ready=True, ledger=Ledger())
+            journal.today.return_value = TODAY
             inbox = _inbox(store, sharing, MagicMock())
-            inbox.render()
+            inbox.journal = lambda: journal
 
-            assert "notification_inbox_set_aside:Records" in _texts(inbox.content)
-            assert inbox.pending_count() == 0
+            inbox.focus_available()
+
+            assert [item.status for item in store.items(("ignored", "unmatched", "pending"))] == [
+                "unmatched"
+            ]
 
         asyncio.run(scenario())

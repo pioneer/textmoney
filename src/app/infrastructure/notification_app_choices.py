@@ -98,17 +98,16 @@ class AppChoices:
         if held is None or held.selected != selected:
             self._choose(scope, app_id, selected, held)
 
-    def adopt(self, scope: str) -> bool:
+    def adopt(self, scope: str) -> None:
         """Take this folder's list.
 
         A folder without a list takes the ticks as they are. The first folder joined
         gets both lists combined, so nothing is unticked. Later ones replace the list
-        without erasing captured text. Reports whether another folder's list replaced
-        a different one.
+        without erasing captured text.
         """
         previous = self.scope
         if previous == scope:
-            return False
+            return
         shared = self.state(scope)
         local = self._selected()
         wanted = {app_id for app_id, choice in shared.items() if choice.selected}
@@ -125,7 +124,6 @@ class AppChoices:
             "ON CONFLICT(id) DO UPDATE SET scope = excluded.scope",
             (scope,),
         )
-        return previous is not None and self._selected() != local
 
     def merge(self, scope: str, copies: Iterable[Mapping[str, AppChoice]]) -> None:
         """Merge other installs' lists, and tick or untick what they changed."""

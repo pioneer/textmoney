@@ -347,9 +347,8 @@ select the same disposable folder and the same synthetic source app in both:
    **Undo** is refused and saving an import asks for the acknowledgement. Remove
    the file and use **Check again**.
 8. Select another folder, then the first again: each shows its own rules. With
-   a suggestion and an ignored card waiting, select an empty folder: neither is
-   listed or counted, and one line says how many wait for the first folder.
-   Select the first folder again: both return unchanged.
+   a suggestion and an ignored card waiting, select an empty folder: both stay
+   listed, unsorted. Select the first folder again: they are sorted as before.
 9. Swipe a processed notification away and check in one app: only that app drops
    the entry. After the other checks too, both show the same **Processed** list.
 10. Tick an app in one, then open the other: it is ticked there. Untick it and

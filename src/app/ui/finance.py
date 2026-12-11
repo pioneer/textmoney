@@ -89,6 +89,7 @@ from app.infrastructure.notification_import import (
     journal_identity,
     matching_rule_id,
     read_review_draft,
+    resort_waiting_notifications,
     save_reviewed_notification,
 )
 from app.infrastructure.notification_share_files import AndroidSharingFiles
@@ -4298,7 +4299,7 @@ class FinanceView(ft.Row):
             # Callers include the journal poll, which must not fail because of this.
             logger.exception("Notification sharing failed")
             return
-        if status.changed:
+        if self._resort_waiting_notifications() or status.changed:
             self._notification_changed()
             panel = self.notification_settings
             if panel is not None:
@@ -4315,6 +4316,31 @@ class FinanceView(ft.Row):
             if self.notification_settings is not None:
                 self.notification_settings.render()
             self.page.update()
+
+    def _resort_waiting_notifications(self) -> int:
+        """Sort what waits again once the open folder's rules are in."""
+        sharing, journal = self.notification_sharing, self.journal
+        if sharing is None or journal is None or not journal.ready:
+            return 0
+        inbox = self.notification_inbox
+        held = inbox.snackbar.held_ids if inbox is not None else frozenset[int]()
+        try:
+            # The journal may have been switched while the folder was being read.
+            scope = sharing.scope
+            if scope is None or scope != journal_identity(journal):
+                return 0
+            return resort_waiting_notifications(
+                sharing.store,
+                journal.ledger,
+                today=journal.today(),
+                journal_id=scope,
+                skip_ids=held | frozenset(self.notification_reviews),
+            )
+        except (NotificationStoreError, ValueError):
+            logger.warning("Sorting notifications for the folder's rules was refused")
+        except sqlite3.Error:
+            logger.exception("Sorting notifications for the folder's rules failed in storage")
+        return 0
 
     async def _retry_notification_setup(self, event: ft.Event) -> None:
         await self._initialize_notifications()

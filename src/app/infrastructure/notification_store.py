@@ -64,15 +64,14 @@ _DECISION_COLUMNS = (
     # Whether the last successful check of the record's app saw none of its occurrences
     # in Android. Local to this install: not shared and not part of a snapshot.
     ("absent", "INTEGER NOT NULL DEFAULT 0 CHECK (absent IN (0, 1))"),
-    # The folder whose rules sorted a waiting notification, while a folder with other
-    # rules is open. Local to this install, like `absent`.
-    ("set_aside", "TEXT"),
+    # Whether the data folder brought other rules, so that a waiting notification is
+    # to be sorted again. Local to this install, like `absent`.
+    ("resort", "INTEGER NOT NULL DEFAULT 0 CHECK (resort IN (0, 1))"),
 )
 # A record of `notification_items AS item` that is listed. A processed one leaves the
-# list while it is absent, unless an unfinished undo still needs it, and a waiting one
-# while it is set aside for another folder.
+# list while it is absent, unless an unfinished undo still needs it.
 _LISTED = (
-    "item.hidden = 0 AND item.set_aside IS NULL AND (item.absent = 0 "
+    "item.hidden = 0 AND (item.absent = 0 "
     f"OR item.status NOT IN ({', '.join(repr(status) for status in _PROCESSED)}) "
     "OR EXISTS (SELECT 1 FROM notification_undo WHERE item_id = item.id))"
 )
@@ -321,6 +320,12 @@ class NotificationStore:
                     self._db.execute(
                         f"ALTER TABLE notification_items ADD COLUMN {name} {definition}"
                     )
+            if "set_aside" in item_columns:
+                # An earlier build hid these until another folder was opened.
+                self._db.execute(
+                    "UPDATE notification_items SET resort = 1, set_aside = NULL "
+                    "WHERE set_aside IS NOT NULL"
+                )
             # Without it every deleted record scans the table for references to it.
             self._db.execute(
                 "CREATE INDEX IF NOT EXISTS notification_previous "
@@ -757,7 +762,6 @@ class NotificationStore:
             DELETE FROM notification_journals
             WHERE seen <= ? AND journal_id NOT IN (
                 SELECT journal_id FROM notification_items WHERE journal_id IS NOT NULL
-                UNION SELECT set_aside FROM notification_items WHERE set_aside IS NOT NULL
             )
             """,
             (now - PENDING_AGE,),
@@ -943,7 +947,7 @@ class NotificationStore:
             UPDATE notification_items
             SET version = ?, status = ?, rule_name = ?, title = ?, body = ?, draft = ?,
                 journal_id = COALESCE(journal_id, ?), rule_revision = ?, changed = 0,
-                set_aside = NULL
+                resort = 0
             WHERE id = ?
             """,
             (
@@ -1069,7 +1073,6 @@ class NotificationStore:
         return self.queue_full()
 
     def queue_full(self) -> bool:
-        """Capacity counts every waiting notification, including those set aside."""
         return (
             self._db.execute(
                 "SELECT COUNT(*) FROM notification_items "
@@ -1077,19 +1080,6 @@ class NotificationStore:
             ).fetchone()[0]
             >= MAX_PENDING
         )
-
-    def set_aside_counts(self) -> tuple[tuple[str | None, int], ...]:
-        """Notifications waiting for another folder, by that folder's name when known."""
-        rows = self._db.execute(
-            """
-            SELECT journal.label AS label, COUNT(*) AS total
-            FROM notification_items AS item
-            LEFT JOIN notification_journals AS journal ON journal.journal_id = item.set_aside
-            WHERE item.set_aside IS NOT NULL AND item.hidden = 0
-            GROUP BY item.set_aside ORDER BY journal.label, item.set_aside
-            """
-        )
-        return tuple((row["label"], row["total"]) for row in rows)
 
     def _linked_repost(self, app_id: str, key: str, posted_millis: int) -> sqlite3.Row | None:
         """The record this occurrence is attached to as an identical re-post."""
@@ -1311,7 +1301,7 @@ class NotificationStore:
 
     def needs_setup(self) -> bool:
         """Whether no app is selected and no notification was ever recorded."""
-        if self.selected_apps() or self.set_aside_counts():
+        if self.selected_apps():
             return False
         return not self.count(tuple(sorted(_STATUSES)))
 
@@ -1495,7 +1485,7 @@ class NotificationStore:
                 SELECT item.id, item.app_id, item.title, item.body, item.rule_revision
                 FROM notification_items AS item
                 JOIN notification_apps AS app ON app.app_id = item.app_id
-                WHERE item.status = 'pending' AND app.selected = 1 AND item.set_aside IS NULL
+                WHERE item.status = 'pending' AND app.selected = 1
                   AND (item.title IS NOT NULL OR item.body IS NOT NULL)
                   AND (item.journal_id IS NULL OR item.journal_id = ?)
                 """,
@@ -1529,6 +1519,50 @@ class NotificationStore:
                 )
                 refreshed += 1
         return refreshed
+
+    def resort_waiting(
+        self,
+        evaluate: Callable[[str, str | None, str | None], Evaluation],
+        *,
+        skip_ids: frozenset[int] = frozenset(),
+    ) -> int:
+        """Sort the marked waiting notifications again; return how many were sorted.
+
+        A notification in ``skip_ids``, or one that would become a suggestion while
+        the queue is full, stays marked for a later pass.
+        """
+        sorted_again = 0
+        with self._transaction():
+            rows = self._db.execute(
+                "SELECT id, app_id, status, title, body FROM notification_items "
+                "WHERE resort = 1 AND status IN ('pending', 'unmatched', 'ignored') "
+                "AND (title IS NOT NULL OR body IS NOT NULL)"
+            ).fetchall()
+            for row in rows:
+                if row["id"] in skip_ids:
+                    continue
+                result = evaluate(row["app_id"], row["title"], row["body"])
+                pending = result.outcome == "pending"
+                if pending and row["status"] != "pending" and self._pending_full():
+                    continue
+                self._db.execute(
+                    """
+                    UPDATE notification_items
+                    SET status = ?, rule_name = ?, draft = ?, journal_id = ?, rule_revision = ?,
+                        editing = 0, changed = 0, resort = 0
+                    WHERE id = ?
+                    """,
+                    (
+                        result.outcome,
+                        result.rule_name,
+                        self._encode(result),
+                        result.journal_id,
+                        self.rule_revision(row["app_id"]) if pending else None,
+                        row["id"],
+                    ),
+                )
+                sorted_again += 1
+        return sorted_again
 
     def apply_recent_evaluations(
         self, evaluations: tuple[tuple[int, str, Evaluation], ...], *, now: int
@@ -1957,7 +1991,7 @@ class NotificationStore:
                 title = ?, body = ?, draft = ?, journal_id = ?, editing = 0, changed = 0,
                 decision = NULL, processed_at = NULL, rule_id = NULL, txn_fp = NULL,
                 txn_date = NULL, decided_by = NULL, import_count = 0, shared_version = 0,
-                set_aside = NULL
+                resort = 0
             WHERE id = ?
             """,
             (

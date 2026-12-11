@@ -4844,11 +4844,3 @@ msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] "{count} операция"
 msgstr[1] "{count} операции"
 msgstr[2] "{count} операций"
-
-#. Stable TextMoney key: ui.notification_inbox_set_aside; do not translate this identifier.
-msgid "ui.notification_inbox_set_aside"
-msgstr "Ожидают папку «{name}»: {count}. Они распределены по её правилам и появятся, когда вы её откроете."
-
-#. Stable TextMoney key: ui.notification_inbox_set_aside_unknown; do not translate this identifier.
-msgid "ui.notification_inbox_set_aside_unknown"
-msgstr "Ожидают другую папку: {count}. Они распределены по её правилам и появятся, когда вы её откроете."

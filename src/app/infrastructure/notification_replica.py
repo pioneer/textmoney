@@ -632,8 +632,12 @@ class Replica:
         if changed:
             self._touch(scope)
 
-    def _rebuild_rules(self, scope: str) -> bool:
-        """Replace the rule table with the folder's rules; report whether it changed."""
+    def _rebuild_rules(self, scope: str) -> None:
+        """Replace the rule table with the folder's rules.
+
+        When that changes it, the waiting notifications are marked to be sorted again,
+        so that a folder shows them the same way in every install.
+        """
         desired = [
             (entry.id, app_id, position, entry.rule)
             for app_id, entries in effective_rules(self.state(scope)).items()
@@ -647,7 +651,7 @@ class Replica:
             )
         ]
         if desired == current:
-            return False
+            return
         if len(desired) > _MAX_LOCAL_RULES:
             raise SharedStateError("Shared rule capacity is exhausted.")
         self._db.execute("DELETE FROM notification_rules")
@@ -657,7 +661,10 @@ class Replica:
                 "INSERT INTO notification_rules (id, app_id, position, rule) VALUES (?, ?, ?, ?)",
                 (rule_id, app_id, position, rule),
             )
-        return True
+        self._db.execute(
+            "UPDATE notification_items SET resort = 1 "
+            "WHERE status IN ('pending', 'unmatched', 'ignored')"
+        )
 
     def adopt(self, scope: str) -> bool:
         """Join a folder by itself unless it already has different rules.
@@ -673,8 +680,7 @@ class Replica:
         if not join_rules and self.apps.scope == scope:
             return False
         with transaction(self._db):
-            previous = self.rules_scope or self.apps.scope
-            changed = self.apps.adopt(scope)
+            self.apps.adopt(scope)
             if join_rules:
                 if self.needs_combine():
                     # The folder either has these very rules already, or none at all.
@@ -689,30 +695,13 @@ class Replica:
                     )
                     self._combine(scope, added)
                 else:
-                    changed = self._join(scope) or changed
-            # What the previous folder's rules and apps sorted waits for that folder, so
-            # it is not shown or sorted again under others that never applied to it.
-            # Unfinished saves stay listed, and a folder with the very same rules and
-            # apps changes nothing.
-            if changed and previous is not None and previous != scope:
-                self._db.execute(
-                    "UPDATE notification_items SET set_aside = ? WHERE set_aside IS NULL "
-                    "AND status IN ('pending', 'unmatched', 'ignored')",
-                    (previous,),
-                )
-            self._release(scope)
+                    self._join(scope)
         return True
 
-    def _join(self, scope: str) -> bool:
-        """Take the folder's rules; report whether they differ from those held."""
+    def _join(self, scope: str) -> None:
+        """Take the folder's rules."""
         self._db.execute("UPDATE notification_sharing SET rules_scope = ? WHERE id = 1", (scope,))
-        return self._rebuild_rules(scope)
-
-    def _release(self, scope: str) -> None:
-        """List again what waited for this folder."""
-        self._db.execute(
-            "UPDATE notification_items SET set_aside = NULL WHERE set_aside = ?", (scope,)
-        )
+        self._rebuild_rules(scope)
 
     @staticmethod
     def _validate_rule(entry: RuleEntry) -> None:
@@ -987,5 +976,4 @@ class Replica:
                 scope, OrderEntry(app_id, tuple(orders[app_id]), next_stamp(stamps, install, at))
             )
         self._join(scope)
-        self._release(scope)
         self._touch(scope)

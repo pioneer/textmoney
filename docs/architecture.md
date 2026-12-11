@@ -835,11 +835,12 @@ written: an updated install publishes what it already holds.
   the current ticks and records them as its own.
 - Rules are kept per data folder. An install without rules joins a folder by
   itself, and one that shares takes the rules of whichever folder is open; the
-  rules of the previous folder are kept. When that changes the rules, the
-  waiting notifications the previous folder's rules sorted are set aside
-  (`set_aside` in the private store): not listed, counted or sorted again until
-  that folder is open. Unfinished saves stay listed, and a notification whose
-  text changes is sorted by the open folder's rules. An install with rules of its own also
+  rules of the previous folder are kept. When the folder's rules differ from
+  those held, or another install changes them, every waiting notification is
+  marked in the private store and sorted again by them once the journal is
+  loaded, so that a folder sorts them the same way in every install. None is
+  hidden. An unfinished save and a review that is open are left as they are.
+  An install with rules of its own also
   publishes them by itself when the folder has no shared rules or the same rules
   in the same order. When the folder's rules differ, it publishes nothing until
   the user confirms the merge on **Import notifications** or in Settings: shared

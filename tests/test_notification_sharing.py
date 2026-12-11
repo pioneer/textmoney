@@ -4,7 +4,9 @@ import asyncio
 import itertools
 import json
 import shutil
+import sqlite3
 from collections.abc import Iterator
+from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
@@ -33,6 +35,7 @@ from app.infrastructure.notification_import import (
     NotificationProcessedElsewhere,
     SharedHistoryIncomplete,
     dismiss_notification,
+    resort_waiting_notifications,
     rules_evaluator,
     save_reviewed_notification,
 )
@@ -96,6 +99,11 @@ class Install:
 
     def sync(self):
         return asyncio.run(self.sharing.sync())
+
+    def resort(self, scope: str = SCOPE, *, skip_ids: frozenset[int] = frozenset()) -> int:
+        return resort_waiting_notifications(
+            self.store, None, today=TODAY, journal_id=scope, skip_ids=skip_ids
+        )
 
     def attach(self, folder: Path, scope: str = SCOPE) -> None:
         folder.mkdir(exist_ok=True)
@@ -1133,32 +1141,73 @@ def _waiting(install: Install) -> list[tuple[str, str | None]]:
     return [(item.status, item.rule_name) for item in install.items()]
 
 
-def test_another_folders_notifications_wait_for_it(installs: tuple[Install, Install]) -> None:
+def test_what_waits_is_sorted_by_the_open_folders_rules(
+    installs: tuple[Install, Install],
+) -> None:
     a, _ = installs
     a.store.save_rule("first", _rule("Ignore paid"))
     a.sync()
     a.check(_reading("known"), _reading("other", "Declined"))
-    home, sorted_there = a.folder, a.items()
-    assert sorted(_waiting(a)) == [("ignored", "Ignore paid"), ("unmatched", None)]
+    home, sorted_there = a.folder, sorted(_waiting(a))
+    assert sorted_there == [("ignored", "Ignore paid"), ("unmatched", None)]
+    assert a.resort() == 0
 
     a.attach(home.with_name("empty"), scope="empty-folder")
     a.sync()
+    assert a.resort("empty-folder") == 2
     assert a.names() == []
-    assert a.items() == () and a.store.count(("ignored", "unmatched")) == 0
-    assert [count for _, count in a.store.set_aside_counts()] == [2]
-    # Still known, so a later check does not offer them again.
-    assert a.check(_reading("known"), scope="empty-folder") == ["duplicate"]
-    a.check(_reading("new"), scope="empty-folder")
+    assert _waiting(a) == [("unmatched", None), ("unmatched", None)]
+
+    a.attach(home)
+    a.sync()
+    assert a.resort() == 2
+    assert sorted(_waiting(a)) == sorted_there
+
+
+def test_a_suggestion_follows_the_open_folders_rules(
+    installs: tuple[Install, Install],
+) -> None:
+    a, _ = installs
+    a.store.save_rule("first", _suggesting())
+    a.sync()
+    a.check(_reading())
+    home = a.folder
+
+    a.attach(home.with_name("empty"), scope="empty-folder")
+    a.sync()
+    (item,) = a.items()
+    # A review that is still open keeps what it was opened with.
+    assert a.resort("empty-folder", skip_ids=frozenset((item.id,))) == 0
+    assert a.items() == (item,)
+    assert a.resort("empty-folder") == 1
     assert _waiting(a) == [("unmatched", None)]
 
     a.attach(home)
     a.sync()
-    assert a.items() == sorted_there
-    # What arrived under the other folder's rules waits for that folder in turn.
-    assert [count for _, count in a.store.set_aside_counts()] == [1]
+    a.resort()
+    (item,) = a.items("pending")
+    assert (item.rule_name, item.journal_id) == ("Purchases", SCOPE)
 
 
-def test_a_folder_with_the_same_rules_hides_nothing(installs: tuple[Install, Install]) -> None:
+def test_rules_from_the_other_install_sort_what_waits(
+    installs: tuple[Install, Install],
+) -> None:
+    a, b = installs
+    _share(a, b)
+    b.check(_reading())
+    assert b.resort() == 0
+    a.store.save_rule("one", _rule("Cards"))
+    a.sync()
+
+    b.sync()
+    b.resort()
+
+    assert _waiting(b) == [("ignored", "Cards")]
+
+
+def test_a_folder_with_the_same_rules_sorts_nothing_again(
+    installs: tuple[Install, Install],
+) -> None:
     a, _ = installs
     a.store.save_rule("first", _rule("Ignore paid"))
     a.sync()
@@ -1169,29 +1218,28 @@ def test_a_folder_with_the_same_rules_hides_nothing(installs: tuple[Install, Ins
     a.attach(moved, scope="moved-folder")
     a.sync()
 
+    assert a.resort("moved-folder") == 0
     assert _waiting(a) == [("ignored", "Ignore paid")]
-    assert a.store.set_aside_counts() == ()
 
 
-def test_changed_text_brings_a_set_aside_notification_back(
-    installs: tuple[Install, Install],
+def test_notifications_an_earlier_build_hid_are_listed_and_sorted_again(
+    installs: tuple[Install, Install], tmp_path: Path
 ) -> None:
     a, _ = installs
-    a.store.save_rule("first", _rule("Ignore paid"))
-    a.sync()
-    a.check(_reading(body="Paid 5 EUR"))
-    a.attach(a.folder.with_name("empty"), scope="empty-folder")
-    a.sync()
-    assert a.items() == ()
-    a.store.set_app_selected(APP, True)
+    a.check(_reading())
+    # What that build left behind.
+    with closing(sqlite3.connect(tmp_path / "a.sqlite")) as db, db:
+        db.execute("ALTER TABLE notification_items ADD COLUMN set_aside TEXT")
+        db.execute("UPDATE notification_items SET set_aside = 'empty-folder'")
+    a.store.save_rule("one", _rule("Cards"))
 
-    assert a.check(_reading(body="Paid 6 EUR"), scope="empty-folder") == ["updated"]
+    a.store = NotificationStore(tmp_path / "a.sqlite")
 
-    assert _waiting(a) == [("unmatched", None)]
-    assert a.store.set_aside_counts() == ()
+    assert a.resort() == 1
+    assert _waiting(a) == [("ignored", "Cards")]
 
 
-def test_an_unfinished_save_is_never_set_aside(installs: tuple[Install, Install]) -> None:
+def test_an_unfinished_save_is_never_sorted_again(installs: tuple[Install, Install]) -> None:
     a, _ = installs
     a.store.save_rule("first", _suggesting())
     a.sync()
@@ -1202,8 +1250,8 @@ def test_an_unfinished_save_is_never_set_aside(installs: tuple[Install, Install]
     a.attach(a.folder.with_name("empty"), scope="empty-folder")
     a.sync()
 
+    assert a.resort("empty-folder") == 0
     assert [entry.status for entry in a.items("saving")] == ["saving"]
-    assert a.store.set_aside_counts() == ()
 
 
 OTHER = "wallet.app"
@@ -1344,7 +1392,8 @@ def test_the_app_list_follows_the_folder_without_erasing_text(
 
     a.attach(tmp_path / "other", scope="other-folder")
     a.sync()
-    assert a.store.selected_apps() == () and a.items() == ()
+    # The app is not ticked there, and what was captured from it stays listed.
+    assert a.store.selected_apps() == () and a.items() == captured
 
     a.attach(home)
     a.sync()

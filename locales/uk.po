@@ -4843,11 +4843,3 @@ msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] "{count} операція"
 msgstr[1] "{count} операції"
 msgstr[2] "{count} операцій"
-
-#. Stable TextMoney key: ui.notification_inbox_set_aside; do not translate this identifier.
-msgid "ui.notification_inbox_set_aside"
-msgstr "Чекають на папку «{name}»: {count}. Їх розподілено за її правилами, і вони з’являться, коли ви її відкриєте."
-
-#. Stable TextMoney key: ui.notification_inbox_set_aside_unknown; do not translate this identifier.
-msgid "ui.notification_inbox_set_aside_unknown"
-msgstr "Чекають на іншу папку: {count}. Їх розподілено за її правилами, і вони з’являться, коли ви її відкриєте."

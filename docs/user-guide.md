@@ -711,10 +711,9 @@ reinstalling it, so that its rules carry over.
 - **A folder with other rules or apps is open.** The apps to monitor and the
   rules are the open folder's. A new folder has no rules until you add them, and
   keeps the apps you had ticked until you change them there.
-  Waiting notifications sorted by the previous folder's rules are set aside, and
-  **Import notifications** says how many wait for that folder. They return
-  unchanged when you open it again. Notifications that arrive meanwhile are sorted
-  by the open folder's rules.
+  Waiting notifications stay listed and are sorted again by the open folder's
+  rules, so a suggestion can become unsorted in a folder without that rule. The
+  same happens when another TextMoney app on the phone changes the rules.
 - **The journal changed.** Review uses the journal as it is now: fields that no
   longer fit, such as a closed account, are marked as still to complete, and the
   similar-entries check reads the current entries. Saving needs a journal that

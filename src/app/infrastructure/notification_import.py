@@ -611,6 +611,27 @@ def refresh_stale_suggestions(
     return store.refresh_stale_suggestions(evaluate, journal_id=journal_id, skip_ids=skip_ids)
 
 
+def resort_waiting_notifications(
+    store: NotificationStore,
+    ledger: Ledger | None,
+    *,
+    today: date,
+    journal_id: str,
+    skip_ids: frozenset[int] = frozenset(),
+) -> int:
+    """Sort what waits by the open folder's rules, after the folder brought other ones."""
+    rules: dict[str, tuple[Rule, ...]] = {}
+
+    def evaluate(app_id: str, title: str | None, body: str | None) -> Evaluation:
+        if app_id not in rules:
+            rules[app_id] = tuple(entry.rule for entry in store.rules(app_id))
+        return _evaluate(
+            rules[app_id], app_id, title, body, ledger, today=today, journal_id=journal_id
+        )[0]
+
+    return store.resort_waiting(evaluate, skip_ids=skip_ids)
+
+
 def recover_old_notification(
     store: NotificationStore,
     item: IncomingNotification,

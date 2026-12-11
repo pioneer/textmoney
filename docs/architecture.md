@@ -831,7 +831,8 @@ written: an updated install publishes what it already holds.
   folder an install joins gets both lists combined, so nothing is unticked; after
   that the later choice wins. An untick received from another install erases that
   app's unsorted and ignored text, as unticking it here would. Opening another
-  folder takes its list and erases nothing.
+  folder takes its list and erases nothing. A folder that has no list yet keeps
+  the current ticks and records them as its own.
 - Rules are kept per data folder. An install without rules joins a folder by
   itself, and one that shares takes the rules of whichever folder is open; the
   rules of the previous folder are kept. When that changes the rules, the

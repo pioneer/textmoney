@@ -101,9 +101,10 @@ class AppChoices:
     def adopt(self, scope: str) -> bool:
         """Take this folder's list.
 
-        The first folder gets both lists combined, so nothing is unticked. Later ones
-        replace the list without erasing captured text. Reports whether another
-        folder's list replaced a different one.
+        A folder without a list takes the ticks as they are. The first folder joined
+        gets both lists combined, so nothing is unticked. Later ones replace the list
+        without erasing captured text. Reports whether another folder's list replaced
+        a different one.
         """
         previous = self.scope
         if previous == scope:
@@ -111,7 +112,7 @@ class AppChoices:
         shared = self.state(scope)
         local = self._selected()
         wanted = {app_id for app_id, choice in shared.items() if choice.selected}
-        if previous is None:
+        if previous is None or not shared:
             for app_id in sorted(local - wanted):
                 self._choose(scope, app_id, True, shared.get(app_id))
         else:

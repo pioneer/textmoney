@@ -870,8 +870,7 @@ def test_rules_belong_to_their_data_folder(
     _joined(installs)
     a.attach(tmp_path / "other", "b" * 64)
     a.sync()
-    assert a.names() == [] and a.store.selected_apps() == ()
-    a.store.set_app_selected(APP, True)
+    assert a.names() == [] and a.store.selected_apps() == (APP,)
     a.store.save_rule("elsewhere", _rule("Elsewhere"))
     a.sync()
     a.attach(tmp_path / "data")
@@ -1147,8 +1146,6 @@ def test_another_folders_notifications_wait_for_it(installs: tuple[Install, Inst
     assert a.names() == []
     assert a.items() == () and a.store.count(("ignored", "unmatched")) == 0
     assert [count for _, count in a.store.set_aside_counts()] == [2]
-    assert a.store.selected_apps() == ()
-    a.store.set_app_selected(APP, True)
     # Still known, so a later check does not offer them again.
     assert a.check(_reading("known"), scope="empty-folder") == ["duplicate"]
     a.check(_reading("new"), scope="empty-folder")
@@ -1310,7 +1307,7 @@ def test_of_two_choices_made_apart_the_later_one_wins(
     assert a.store.selected_apps() == b.store.selected_apps() == (APP,)
 
 
-def test_the_app_list_follows_the_folder_without_erasing_text(
+def test_a_folder_without_an_app_list_keeps_the_ticks(
     installs: tuple[Install, Install], tmp_path: Path
 ) -> None:
     a, _ = installs
@@ -1319,6 +1316,33 @@ def test_the_app_list_follows_the_folder_without_erasing_text(
     home, captured = a.folder, a.items()
 
     a.attach(tmp_path / "empty", scope="empty-folder")
+    a.sync()
+    assert a.store.selected_apps() == (APP,) and a.items() == captured
+    a.store.set_app_selected(OTHER, True)
+    a.attach(home)
+    a.sync()
+    assert a.store.selected_apps() == (APP,)
+
+    a.attach(tmp_path / "empty", scope="empty-folder")
+    a.sync()
+    assert a.store.selected_apps() == (APP, OTHER)
+
+
+def test_the_app_list_follows_the_folder_without_erasing_text(
+    installs: tuple[Install, Install], tmp_path: Path
+) -> None:
+    a, _ = installs
+    a.sync()
+    home = a.folder
+    a.attach(tmp_path / "other", scope="other-folder")
+    a.sync()
+    a.store.set_app_selected(APP, False)
+    a.attach(home)
+    a.sync()
+    a.check(_reading())
+    captured = a.items()
+
+    a.attach(tmp_path / "other", scope="other-folder")
     a.sync()
     assert a.store.selected_apps() == () and a.items() == ()
 

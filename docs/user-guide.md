@@ -709,7 +709,8 @@ reinstalling it, so that its rules carry over.
 - **A different journal is open.** Suggestions stay tied to the journal they
   were made for; see [Which journal](#which-journal).
 - **A folder with other rules or apps is open.** The apps to monitor and the
-  rules are the open folder's, so a new folder has none until you choose them.
+  rules are the open folder's. A new folder has no rules until you add them, and
+  keeps the apps you had ticked until you change them there.
   Waiting notifications sorted by the previous folder's rules are set aside, and
   **Import notifications** says how many wait for that folder. They return
   unchanged when you open it again. Notifications that arrive meanwhile are sorted

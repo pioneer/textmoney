@@ -257,6 +257,8 @@ copy notification content into logs or notes:
     **Check now**: it leaves **Processed**, the tab count drops by one, the
     imported one stays and the journal is unchanged. Entries whose notification
     is still there stay through several checks.
+    An ignored card swiped away leaves **Not processed** at the next check, while
+    a swiped suggestion stays.
 29. Process a child of a bundled group: it stays while the group is there. Swipe
     the whole group away and check: the entry leaves.
 30. Reboot, reopen and check: every processed entry leaves and the empty state

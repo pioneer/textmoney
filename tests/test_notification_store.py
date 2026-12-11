@@ -1625,6 +1625,30 @@ def test_processed_records_are_listed_only_while_android_shows_them(
     assert processed_keys(store) == ["gone", "kept"]
 
 
+def test_only_ignored_waiting_notifications_leave_with_their_notification(
+    store: NotificationStore,
+) -> None:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    for key, evaluation in (
+        ("ignored", Evaluation("ignored")),
+        ("unmatched", Evaluation("unmatched")),
+        ("due", Evaluation("pending", draft={"amount": "5"})),
+    ):
+        store.intake(
+            incoming(key), now=NOW, source="manual", evaluate=lambda _, value=evaluation: value
+        )
+    waiting = ("ignored", "unmatched", "pending")
+
+    check_shade(store)
+
+    # What may still have to be recorded stays after it is swiped away.
+    assert sorted(item.key for item in store.items(waiting)) == ["due", "unmatched"]
+    assert store.count(waiting) == 2
+    check_shade(store, incoming("ignored"))
+    assert "ignored" in {item.key for item in store.items(waiting)}
+
+
 @pytest.mark.parametrize(
     "shown",
     [("bank.app", "key", NOW * 1000), ("other.app", "key", (NOW - 1) * 1000)],
@@ -1721,7 +1745,7 @@ def test_a_failure_while_marking_rolls_the_check_back(
     assert store.last_checked() is None and absent_flags(store) == {"key": 0}
 
 
-@pytest.mark.parametrize("outcome", ["pending", "unmatched", "ignored"])
+@pytest.mark.parametrize("outcome", ["pending", "unmatched"])
 def test_not_processed_is_unaffected_until_the_record_is_decided(
     store: NotificationStore, outcome: notification_store.Outcome
 ) -> None:

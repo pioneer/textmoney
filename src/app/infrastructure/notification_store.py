@@ -68,11 +68,13 @@ _DECISION_COLUMNS = (
     # to be sorted again. Local to this install, like `absent`.
     ("resort", "INTEGER NOT NULL DEFAULT 0 CHECK (resort IN (0, 1))"),
 )
-# A record of `notification_items AS item` that is listed. A processed one leaves the
-# list while it is absent, unless an unfinished undo still needs it.
+# Nothing is left to record for these, so they need not outlast their notification.
+_SETTLED = (*_PROCESSED, "ignored")
+# A record of `notification_items AS item` that is listed. A processed or ignored one
+# leaves the list while it is absent, unless an unfinished undo still needs it.
 _LISTED = (
     "item.hidden = 0 AND (item.absent = 0 "
-    f"OR item.status NOT IN ({', '.join(repr(status) for status in _PROCESSED)}) "
+    f"OR item.status NOT IN ({', '.join(repr(status) for status in _SETTLED)}) "
     "OR EXISTS (SELECT 1 FROM notification_undo WHERE item_id = item.id))"
 )
 

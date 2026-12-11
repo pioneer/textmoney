@@ -466,7 +466,9 @@ notification you already dismissed in Android cannot be read.
   notification. Fix any marked field and choose **Save**. **Skip** asks for
   confirmation and offers the review instead.
 - **Ignored by rules**: an ignore rule matched. **Accept** (or **Accept all**,
-  for two or more) confirms that nothing is to be imported.
+  for two or more) confirms that nothing is to be imported. Its card also leaves
+  once you dismiss the notification in Android; suggestions and unmatched
+  notifications stay.
 - **No matching rule**: no rule decided. Choose **Create rule** or **Skip**.
   A **Possible duplicate** card (see below) offers **Apply rules** and **Skip**.
 

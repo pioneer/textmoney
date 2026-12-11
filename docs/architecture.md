@@ -558,14 +558,15 @@ left without text, including by deselecting its app or deleting captured data,
 moves to Processed. A notification that arrives with neither a title nor a body,
 such as the summary Android adds over bundled notifications, is not recorded.
 
-A processed entry is listed only while its notification is still in Android,
-matched by app, key and post time or a linked re-post. TextMoney gets no removal
+A processed or ignored entry is listed only while its notification is still in
+Android, matched by app, key and post time or a linked re-post. Suggestions and
+unmatched notifications stay, since they may still have to be recorded. TextMoney gets no removal
 event: a successful check marks the records of the selected apps that Android no
 longer shows, and one that reappears is listed again. A failed or incomplete
 check, an app that is not selected and a notification left out as too large
 change nothing. The record is only hidden: it stays under the usual retention,
-and its notification is not offered again. **Not processed** ignores the mark,
-and an unfinished import undo stays listed. A note on the tab, its empty state
+and its notification is not offered again. An unfinished import undo stays
+listed. A note on the tab, its empty state
 and **About notification access** say so.
 
 Each decision records how and when it was made and the deciding rule. A reviewed

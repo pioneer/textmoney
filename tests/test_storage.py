@@ -15,7 +15,7 @@ import flet as ft
 import pytest
 
 from app.domain.storage import ConflictError, digest
-from app.infrastructure.android_storage import AndroidFolder, unwrap
+from app.infrastructure.android_storage import AndroidFolder, folder_path, unwrap
 from app.infrastructure.desktop_storage import TARGET, DesktopFolder
 from app.storage import SAMPLE, StorageError, StorageSession, WriteError
 from app.ui.home import StorageView
@@ -754,6 +754,33 @@ def test_android_folder_name_is_asked_for_and_validated(
     folder = AndroidFolder(bridge, "content://synthetic/tree/test")
     assert asyncio.run(folder.display_name()) == expected
     bridge.call.assert_awaited_once_with("name", uri=folder.uri, filename=folder.filename)
+
+
+_TREE = "content://com.android.externalstorage.documents/tree/"
+
+
+@pytest.mark.parametrize(
+    ("uri", "expected"),
+    [
+        (_TREE + "primary%3ADocuments%2FTextMoney", "/storage/emulated/0/Documents/TextMoney"),
+        (_TREE + "primary%3A", "/storage/emulated/0"),
+        (_TREE + "home%3ATextMoney", "/storage/emulated/0/Documents/TextMoney"),
+        (_TREE + "1A2B-3C4D%3A%D0%93%D1%80%D0%BE%D1%88%D1%96", "/storage/1A2B-3C4D/Гроші"),
+        (
+            "content://com.android.providers.downloads.documents/tree/"
+            "raw%3A%2Fstorage%2Femulated%2F0%2FDownload%2FTextMoney",
+            "/storage/emulated/0/Download/TextMoney",
+        ),
+        ("content://com.android.providers.downloads.documents/tree/msd%3A42", None),
+        ("content://com.example.cloud/tree/acc%3D1%3Bdoc%3Dencoded", None),
+        (_TREE + "primary%3Atwo%0Alines", None),
+        ("content://synthetic/tree/test", None),
+    ],
+)
+def test_android_folder_path_is_read_from_device_storage_uris(
+    uri: str, expected: str | None
+) -> None:
+    assert folder_path(uri) == expected
 
 
 def test_android_transport_roundtrip_and_permission_status() -> None:

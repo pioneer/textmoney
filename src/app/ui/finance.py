@@ -79,7 +79,7 @@ from app.domain.setup import (
 from app.domain.storage import ConflictError
 from app.icons import DISPLAY_SIZE, IconAsset, IconError, IconStore
 from app.infrastructure.ai import AIError, AIService, AISettings, Capability
-from app.infrastructure.android_storage import AndroidFolder, unwrap
+from app.infrastructure.android_storage import AndroidFolder, folder_path, unwrap
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.icon_cache import IconCacheError, IconFileCache, default_cache_root
 from app.infrastructure.icon_files import AndroidIconFiles, DesktopIconFiles
@@ -4450,15 +4450,19 @@ class FinanceView(ft.Row):
             return None
 
     def _folder_text(self) -> str:
-        """The open data folder for Settings: its path on desktop, its name on Android."""
+        """The open data folder for Settings: its path, or on Android else its name."""
         if self.journal is None:
             return self.tr("no_folder")
         folder = self.journal.storage.folder
         if isinstance(folder, DesktopFolder):
             return folder.root.as_posix()
-        if self.journal_label is None:
+        # A cloud provider's folder has no readable path, only a name.
+        shown = (
+            folder_path(folder.uri) if isinstance(folder, AndroidFolder) else None
+        ) or self.journal_label
+        if shown is None:
             return self.tr("folder_selected")
-        return self.tr("storage_folder_name", name=self.journal_label)
+        return self.tr("storage_folder_name", name=shown)
 
     def _remember_journal(self) -> None:
         """Keep the open journal's name for notifications that target it."""

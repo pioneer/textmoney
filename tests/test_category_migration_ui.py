@@ -305,15 +305,24 @@ def test_migration_cannot_be_submitted_twice_while_pending(
 
 
 @pytest.mark.parametrize(
-    ("name", "shown"), [("Records", "Folder: Records"), (None, "Folder selected")]
+    ("uri", "name", "shown"),
+    [
+        (
+            "content://com.android.externalstorage.documents/tree/primary%3ATest%2FRecords",
+            "Records",
+            "Folder: /storage/emulated/0/Test/Records",
+        ),
+        ("content://synthetic", "Records", "Folder: Records"),
+        ("content://synthetic", None, "Folder selected"),
+    ],
 )
-def test_settings_names_the_open_android_folder(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str | None, shown: str
+def test_settings_shows_where_the_open_android_folder_is(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, uri: str, name: str | None, shown: str
 ) -> None:
     async def scenario() -> None:
         view, _, journal = await setup(tmp_path, monkeypatch)
         assert view.folder_label.value == tmp_path.as_posix()
-        journal.storage.folder = AndroidFolder(MagicMock(), "content://synthetic", FILENAME)
+        journal.storage.folder = AndroidFolder(MagicMock(), uri, FILENAME)
         view.journal_label = name
         view._refresh()
         assert view.folder_label.value == shown

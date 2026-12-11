@@ -1,5 +1,6 @@
 import base64
 from dataclasses import replace
+from urllib.parse import unquote, urlsplit
 
 from finance_saf import FinanceSaf
 
@@ -7,6 +8,32 @@ from app.domain.backups import BackupEntry, backup_name, backup_time
 from app.domain.recovery import RecoveryState, SaveRecord
 from app.domain.storage import ConflictError, digest, folder_label
 from app.storage import RecoveryRequired, StorageError, WriteError
+
+_SHARED_STORAGE = "/storage/emulated/0"
+
+
+def folder_path(uri: str) -> str | None:
+    """Where a folder picked on the device itself is; None when only its provider knows.
+
+    The picker returns a content URI. Android's own storage and download providers
+    spell out the location in it, while cloud providers use identifiers of their own.
+    """
+    parts = urlsplit(uri)
+    segments = parts.path.split("/")
+    if len(segments) < 3 or segments[1] != "tree":
+        return None
+    document = unquote(segments[2])
+    volume, separator, relative = document.partition(":")
+    if not separator or not document.isprintable():
+        return None
+    if parts.netloc == "com.android.providers.downloads.documents":
+        return relative if volume == "raw" and relative.startswith("/") else None
+    if parts.netloc != "com.android.externalstorage.documents":
+        return None
+    root = {"primary": _SHARED_STORAGE, "home": f"{_SHARED_STORAGE}/Documents"}.get(
+        volume, f"/storage/{volume}"
+    )
+    return f"{root}/{relative}" if relative else root
 
 
 class AndroidFolder:

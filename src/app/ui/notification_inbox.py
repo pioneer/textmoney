@@ -370,10 +370,19 @@ class NotificationInbox:
         return self.store.count(_TAB_STATUSES[tab])
 
     def _visible(self, statuses: tuple[str, ...]) -> tuple[QueueItem, ...]:
-        """Newest first, without notifications that are waiting behind Undo."""
+        """Newest first, without notifications that are waiting behind Undo.
+
+        By the time on the card, not by when this install first saw them, so that
+        two installs list the same notifications in the same order.
+        """
         held = self.snackbar.held_ids
+        shown = (item for item in self.store.items(statuses) if item.id not in held)
         return tuple(
-            item for item in self.store.items(statuses, newest_first=True) if item.id not in held
+            sorted(
+                shown,
+                key=lambda item: (item.posted, item.posted_millis, item.first_seen, item.id),
+                reverse=True,
+            )
         )
 
     def _recent_changes(self) -> frozenset[RecentOutcomeChange]:

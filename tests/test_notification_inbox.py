@@ -3725,3 +3725,23 @@ def test_processed_note_explains_the_list_without_being_tappable(tmp_path: Path)
         inbox.tab = "unprocessed"
         inbox.render()
         assert _processed_note(inbox) == []
+
+
+def test_waiting_cards_are_listed_by_notification_time_not_by_when_first_seen(
+    tmp_path: Path,
+) -> None:
+    with closing(NotificationStore(tmp_path / "state.sqlite")) as store:
+        store.set_mode("manual")
+        store.set_app_selected("bank.app", True)
+        # The older notification reaches this install second.
+        for first_seen, key, posted in ((101, "later", 90), (102, "earlier", 80)):
+            store.intake(
+                IncomingNotification("bank.app", key, posted, "v1", "Bank", "Paid"),
+                now=first_seen,
+                source="manual",
+                evaluate=lambda _: Evaluation("unmatched"),
+            )
+
+        inbox, _, _ = _inbox(store)
+
+        assert [cast(QueueItem, card.data).key for card in _cards(inbox)] == ["later", "earlier"]

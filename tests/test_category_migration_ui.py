@@ -302,3 +302,20 @@ def test_migration_cannot_be_submitted_twice_while_pending(
         assert len(list((tmp_path / "backups").glob("*-committed.beancount"))) == 1
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("name", "shown"), [("Records", "Folder: Records"), (None, "Folder selected")]
+)
+def test_settings_names_the_open_android_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str | None, shown: str
+) -> None:
+    async def scenario() -> None:
+        view, _, journal = await setup(tmp_path, monkeypatch)
+        assert view.folder_label.value == tmp_path.as_posix()
+        journal.storage.folder = AndroidFolder(MagicMock(), "content://synthetic", FILENAME)
+        view.journal_label = name
+        view._refresh()
+        assert view.folder_label.value == shown
+
+    asyncio.run(scenario())

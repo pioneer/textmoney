@@ -2176,6 +2176,10 @@ msgstr ""
 msgid "ui.storage_filename"
 msgstr "Файл журнала: textmoney.beancount"
 
+#. Stable TextMoney key: ui.storage_folder_name; do not translate this identifier.
+msgid "ui.storage_folder_name"
+msgstr "Папка: {name}"
+
 #. Stable TextMoney key: ui.about; do not translate this identifier.
 msgid "ui.about"
 msgstr "О TextMoney"

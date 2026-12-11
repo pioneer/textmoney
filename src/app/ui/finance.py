@@ -1567,13 +1567,7 @@ class FinanceView(ft.Row):
         self._refresh_category_parent_options()
         folder_ready = self.journal is not None and self.journal.ready
         self.access.value = self.tr("access_ok") if folder_ready else self.tr("access_unchecked")
-        self.folder_label.value = (
-            self.journal.storage.folder.root.as_posix()
-            if self.journal is not None and isinstance(self.journal.storage.folder, DesktopFolder)
-            else self.tr("no_folder")
-            if self.journal is None
-            else self.tr("folder_selected")
-        )
+        self.folder_label.value = self._folder_text()
         if self.current_screen != "settings":
             self.ai_panel.clear_draft()
         self.ai_panel.render()
@@ -4455,6 +4449,17 @@ class FinanceView(ft.Row):
             logger.warning("Journal folder name unavailable (%s)", type(exc).__name__)
             return None
 
+    def _folder_text(self) -> str:
+        """The open data folder for Settings: its path on desktop, its name on Android."""
+        if self.journal is None:
+            return self.tr("no_folder")
+        folder = self.journal.storage.folder
+        if isinstance(folder, DesktopFolder):
+            return folder.root.as_posix()
+        if self.journal_label is None:
+            return self.tr("folder_selected")
+        return self.tr("storage_folder_name", name=self.journal_label)
+
     def _remember_journal(self) -> None:
         """Keep the open journal's name for notifications that target it."""
         store, journal = self.notification_store, self.journal
@@ -4861,9 +4866,7 @@ class FinanceView(ft.Row):
         await self._scan_conflict_copies()
         self._attach_notification_sharing()
         await self._sync_notification_sharing()
-        self.folder_label.value = (
-            location if isinstance(folder, DesktopFolder) else self.tr("folder_selected")
-        )
+        self.folder_label.value = self._folder_text()
         self._set_message("journal_loaded" if self.journal.existed else "journal_new")
 
     async def _action(self, action: Callable[[], Awaitable[None]]) -> None:

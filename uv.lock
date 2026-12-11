@@ -2558,7 +2558,7 @@ wheels = [
 
 [[package]]
 name = "textmoney"
-version = "0.4.32a7"
+version = "0.4.32a8"
 source = { virtual = "." }
 dependencies = [
     { name = "autobean-refactor" },

@@ -549,11 +549,10 @@ def android_build_tool(name: str) -> str:
 def verify_android_release_apk(apk: Path, abi: str) -> None:
     version, build_number = release_identity()
     bundle_id, _, expected_fingerprint = android_release_configuration()
-    if abi not in release_tools.ANDROID_ABIS:
+    abis = release_tools.android_abis(version)
+    if abi not in abis:
         raise Exit(f"Unsupported release APK architecture: {abi}.", code=1)
-    expected_filename = release_tools.android_apk_names(version)[
-        release_tools.ANDROID_ABIS.index(abi)
-    ]
+    expected_filename = release_tools.android_apk_names(version)[abis.index(abi)]
     if apk.name != expected_filename:
         raise Exit(f"Release APK must be named {expected_filename}.", code=1)
     if not apk.is_file() or apk.stat().st_size == 0:
@@ -1551,7 +1550,7 @@ def build_android_abi(abi: str, env: dict[str, str]) -> None:
 
 @task
 def build_android_release(context: Context, tag: str = "") -> None:
-    """Build and verify three standalone production APKs, one per architecture."""
+    """Build and verify standalone production APKs, one per architecture of the release."""
     release_tag = tag or os.environ.get("GITHUB_REF_NAME", "")
     if not release_tag:
         raise Exit("Supply the release tag with --tag or set GITHUB_REF_NAME.", code=1)
@@ -1561,7 +1560,9 @@ def build_android_release(context: Context, tag: str = "") -> None:
     output = ROOT / "dist/android"
     output.mkdir(parents=True, exist_ok=True)
     for abi, name in zip(
-        release_tools.ANDROID_ABIS, release_tools.android_apk_names(version), strict=True
+        release_tools.android_abis(version),
+        release_tools.android_apk_names(version),
+        strict=True,
     ):
         # Single-ABI builds retain the project version code, unlike --split-per-abi.
         build_android_abi(abi, signing_env)

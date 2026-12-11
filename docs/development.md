@@ -201,7 +201,7 @@ This task leaves production/release and connected `debug-android` workflows
 unchanged. Builds share staging/output directories; do not run them concurrently.
 Flet may clear `build/apk` on the next APK build, so copy out artifacts you need.
 
-Production builds collect three standalone architecture APKs in `dist/android/`;
+Production builds collect standalone architecture APKs in `dist/android/`;
 generated packaged version metadata is staged alongside assets and removed by `clean`.
 Linux AppImage builds reuse Flet's bundled Linux output and produce
 `dist/linux/TextMoney-<project.version>-x86_64.AppImage`.
@@ -355,7 +355,7 @@ virtual environment, or local Flet user data.
 `[tool.flet].build_number` is the independent Android version code.
 Invoke stages these values for the packaged About display and names development APKs
 `textmoney-<version>.apk` and production APKs `textmoney-<version>-<abi>.apk`.
-All three production APKs use the same project version code.
+All production APKs of a version use the same project version code.
 The Android app ID is `com.pioneer.textmoney`.
 Every main screen also shows `v<version> (<build_number>)` beside its title,
 using the same source or packaged metadata as Settings → About. The header wraps
@@ -432,6 +432,13 @@ temporary release for only some platforms, name them with `--platforms`:
 uv run inv release --platforms android
 uv run inv release --version 0.5.0 --platforms android,windows
 uv run inv release --prerelease rc --platforms linux
+```
+
+The quickest way to try a change on a phone is an Android-only alpha, which
+builds one APK and skips the Windows tests:
+
+```sh
+uv run inv release --version 0.5.0 --prerelease alpha --platforms android
 ```
 
 `--platforms` accepts `android`, `linux`, `windows`, a comma-separated subset, or
@@ -529,11 +536,17 @@ The [release workflow](../.github/workflows/release.yml) runs:
    title records the version, the platform selection when it is not every
    platform, and the full source SHA. Every build checks out that
    SHA, even if `main` advances after dispatch. The candidate must belong to `main`.
-2. Format, lint, Pyright and tests on Linux Python 3.13/3.14 and Windows
-   Python 3.13, plus the existing Beancount compatibility checks.
-3. Parallel builds from that same commit, for the selected platforms only:
-   - Three production-signed standalone Android APKs on Ubuntu, one each for
-     `arm64-v8a`, `armeabi-v7a` and `x86_64`, using only the protected
+2. Format, lint, Pyright and tests on Linux Python 3.13/3.14, and on Windows
+   Python 3.13 when Windows is selected, plus the existing Beancount
+   compatibility checks. A release without Windows relies on the
+   [CI workflow](../.github/workflows/ci.yml), which tests Windows on every push.
+3. Parallel builds from that same commit, for the selected platforms only. The
+   Android build starts alongside step 2, so a failing check still leaves its
+   signed APKs among the run's artifacts, unpublished; the other builds follow
+   the checks.
+   - Production-signed standalone Android APKs on Ubuntu, one each for
+     `arm64-v8a`, `armeabi-v7a` and `x86_64` (an alpha builds `arm64-v8a`
+     only), using only the protected
      `android-production` environment's existing signing secrets. Gradle fetches
      Maven Central artifacts from Google's mirror there, because Maven Central
      rate-limits shared runners.
@@ -541,8 +554,8 @@ The [release workflow](../.github/workflows/release.yml) runs:
      startup checks.
    - Windows x64 per-user EXE installer on `windows-2022`, with install,
      same-version reinstall, responsive-window startup and uninstall checks.
-4. A publication job with release-write permission, only after every selected
-   platform job succeeds. It creates a draft, uploads the selected binaries and
+4. A publication job with release-write permission, only after the checks and
+   every selected platform job succeed. It creates a draft, uploads the selected binaries and
    `SHA256SUMS`, checks GitHub's uploaded SHA-256 digests, creates the final
    annotated tag at the candidate SHA, then publishes the complete release as
    latest. The draft's target is the full candidate SHA, never a moving branch.
@@ -557,6 +570,7 @@ Expected downloads are:
 - `textmoney-X.Y.Z-arm64-v8a.apk`
 - `textmoney-X.Y.Z-armeabi-v7a.apk`
 - `textmoney-X.Y.Z-x86_64.apk`
+  (alphas publish only the `arm64-v8a` APK of these three)
 - `TextMoney-X.Y.Z-x86_64.AppImage`
 - `TextMoney-X.Y.Z-windows-x64-setup.exe`
 - `SHA256SUMS`, covering every published binary of the selected platforms.
@@ -725,7 +739,8 @@ Android builds without a configured upload key use a debug key and cannot go to
 Google Play. `uv run inv build-android` deliberately ignores configured
 production-signing variables and continues to produce a development APK.
 `uv run inv build-android-release --tag vX.Y.Z` is the separate, fail-closed
-production task. It builds all three ABIs sequentially with Flet's supported
+production task. It builds all three ABIs, or only `arm64-v8a` for an alpha
+version, sequentially with Flet's supported
 `--arch <abi>` option and collects them as `dist/android/textmoney-X.Y.Z-<abi>.apk`.
 Flet clears `build/apk/` on each build, so completed release APKs live outside it.
 Separate single-ABI builds preserve the exact project version code; Flutter's
@@ -770,7 +785,7 @@ Requires JDK 17.
 The unified `release.yml` workflow is dispatched from `main` with an exact
 candidate SHA and version; pushing a tag does not trigger it. It checks the
 candidate, project and release version before accessing signing secrets, and
-verifies the three APKs before handing them to the final all-platform publication
+verifies the APKs before handing them to the final all-platform publication
 job. Configure the GitHub `android-production` environment with the intended
 required reviewers and allow the exact `main` branch under its deployment
 branch/tag rules. Do not remove protection or allow all branches; existing

@@ -66,13 +66,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-24.04
-            python: "3.13"
-          - os: ubuntu-24.04
-            python: "3.14"
-          - os: windows-2022
-            python: "3.13"
+        # The Windows tests are the slowest job and every push already runs them,
+        # so a release without Windows does not wait for them.
+        include: >-
+          ${{ fromJSON(contains(needs.prepare.outputs.platforms, 'windows')
+          && '[{"os":"ubuntu-24.04","python":"3.13"},{"os":"ubuntu-24.04","python":"3.14"},{"os":"windows-2022","python":"3.13"}]'
+          || '[{"os":"ubuntu-24.04","python":"3.13"},{"os":"ubuntu-24.04","python":"3.14"}]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -111,8 +110,9 @@ jobs:
       - run: cargo install rustledger --version 0.24.0 --locked --no-default-features
       - run: uv run inv check-compat
 
+  # Builds alongside the checks to save time; publication still waits for both.
   android:
-    needs: [prepare, check, compatibility]
+    needs: prepare
     if: ${{ contains(needs.prepare.outputs.platforms, 'android') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90

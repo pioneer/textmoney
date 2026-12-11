@@ -1170,6 +1170,31 @@ def test_production_task_builds_and_preserves_each_standalone_architecture(
     validate.assert_called_once_with("v0.3.13")
 
 
+def test_an_alpha_builds_only_the_arm64_apk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tasks, "ROOT", tmp_path)
+    monkeypatch.setattr(tasks, "release_identity", lambda: ("0.5.0-alpha2", 36))
+    monkeypatch.setattr(tasks, "validate_android_release_version", MagicMock())
+    monkeypatch.setattr(tasks, "validate_android_signing_environment", lambda: {})
+    built: list[str] = []
+
+    def build(abi: str, env: dict[str, str]) -> None:
+        built.append(abi)
+        (tmp_path / "build/apk").mkdir(parents=True)
+        (tmp_path / "build/apk/textmoney-0.5.0-alpha2.apk").write_bytes(abi.encode())
+
+    verify = MagicMock()
+    monkeypatch.setattr(tasks, "build_android_abi", build)
+    monkeypatch.setattr(tasks, "verify_android_release_apk", verify)
+
+    tasks.build_android_release(Context(), tag="v0.5.0-alpha2")
+
+    assert built == ["arm64-v8a"]
+    apk = tmp_path / "dist/android/textmoney-0.5.0-alpha2-arm64-v8a.apk"
+    verify.assert_called_once_with(apk, "arm64-v8a")
+
+
 def test_signing_environment_requires_all_values_and_existing_keystore(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

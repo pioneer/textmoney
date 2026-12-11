@@ -220,9 +220,16 @@ def staged_release_version(root: Path, stage: str, *, base: str = "", resume: bo
     return str(Version(*target, STAGES[stage], number))
 
 
+def android_abis(version: str) -> tuple[str, ...]:
+    """Return the architectures a release of this version publishes APKs for.
+
+    Alphas are for trying a change on a phone, so they build only the usual one.
+    """
+    return ("arm64-v8a",) if parse_version(version).stage == STAGES["alpha"] else ANDROID_ABIS
+
+
 def android_apk_names(version: str) -> tuple[str, ...]:
-    version_numbers(version)
-    return tuple(f"textmoney-{version}-{abi}.apk" for abi in ANDROID_ABIS)
+    return tuple(f"textmoney-{version}-{abi}.apk" for abi in android_abis(version))
 
 
 def platform_artifact_names(platform: str, version: str) -> tuple[str, ...]:

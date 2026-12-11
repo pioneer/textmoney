@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import tomllib
@@ -1576,6 +1577,8 @@ def test_single_release_workflow_gates_publication_on_all_platforms() -> None:
     assert '--platforms "$PLATFORMS"' in workflow
     assert 'publish-release --tag "$RELEASE_TAG" --sha "$CANDIDATE_SHA"' in workflow
     assert "needs: [prepare, check, compatibility, android, linux, windows]" in workflow
+    assert "needs.check.result == 'success'" in workflow
+    assert "needs.compatibility.result == 'success'" in workflow
     assert "runs-on: windows-2022" in workflow
     assert "build-windows-installer" in workflow and "smoke-windows-installer" in workflow
     assert "build-android-release" in workflow and "validate-linux-appimage" in workflow
@@ -1592,6 +1595,35 @@ def test_single_release_workflow_gates_publication_on_all_platforms() -> None:
     assert "publish-release" in workflow
     assert not (ROOT / ".github/workflows/android-release.yml").exists()
     assert not (ROOT / ".github/workflows/linux-appimage.yml").exists()
+
+
+@pytest.mark.parametrize(
+    "version,abis",
+    [
+        ("0.5.0-alpha2", ("arm64-v8a",)),
+        ("0.5.0-beta1", ("arm64-v8a", "armeabi-v7a", "x86_64")),
+        ("0.5.0-rc1", ("arm64-v8a", "armeabi-v7a", "x86_64")),
+        ("0.5.0", ("arm64-v8a", "armeabi-v7a", "x86_64")),
+    ],
+)
+def test_only_alphas_publish_a_single_android_architecture(
+    version: str, abis: tuple[str, ...]
+) -> None:
+    assert release.artifact_names(version, "android") == tuple(
+        f"textmoney-{version}-{abi}.apk" for abi in abis
+    )
+
+
+def test_release_workflow_skips_windows_tests_only_without_windows() -> None:
+    workflow = (ROOT / ".github/workflows/release.yml").read_text()
+    selected, other = (
+        [(entry["os"], entry["python"]) for entry in json.loads(matrix)]
+        for matrix in re.findall(r"'(\[\{.*\}\])'", workflow)
+    )
+    assert "contains(needs.prepare.outputs.platforms, 'windows')" in workflow
+    assert selected == [*other, ("windows-2022", "3.13")]
+    assert other == [("ubuntu-24.04", "3.13"), ("ubuntu-24.04", "3.14")]
+    assert "  android:\n    needs: prepare\n" in workflow
 
 
 def test_android_release_installs_the_maven_mirror_before_building() -> None:

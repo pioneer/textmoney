@@ -4638,16 +4638,6 @@ msgstr "escolhida antes"
 msgid "ui.notification_journal_not_open"
 msgstr "{name} · não é a pasta aberta"
 
-#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this
-#. identifier.
-msgid "ui.notification_review_saves_to"
-msgstr "Salva na pasta {name}"
-
-#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate
-#. this identifier.
-msgid "ui.notification_review_saves_to_open"
-msgstr "Salva no diário aberto"
-
 #. Stable TextMoney key: ui.notification_journal_mismatch_title; do not
 #. translate this identifier.
 msgid "ui.notification_journal_mismatch_title"

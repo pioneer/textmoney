@@ -166,7 +166,6 @@ from app.ui.notification_apply import NotificationRuleApplication
 from app.ui.notification_inbox import NotificationInbox
 from app.ui.notification_journal import (
     NotificationJournalDialog,
-    saves_to_line,
     targets_elsewhere,
 )
 from app.ui.notification_marks import ReviewMarks
@@ -7821,7 +7820,6 @@ class FinanceView(ft.Row):
         controls: list[ft.Control] = [
             *(
                 [
-                    saves_to_line(self.tr, self.journal_label),
                     shared_ack,
                     ft.ExpansionTile(
                         title=self.tr("notification_source"),

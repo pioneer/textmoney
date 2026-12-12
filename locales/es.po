@@ -4666,16 +4666,6 @@ msgstr "elegida antes"
 msgid "ui.notification_journal_not_open"
 msgstr "{name} · no es la carpeta abierta"
 
-#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this
-#. identifier.
-msgid "ui.notification_review_saves_to"
-msgstr "Se guarda en la carpeta {name}"
-
-#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate
-#. this identifier.
-msgid "ui.notification_review_saves_to_open"
-msgstr "Se guarda en el diario abierto"
-
 #. Stable TextMoney key: ui.notification_journal_mismatch_title; do not
 #. translate this identifier.
 msgid "ui.notification_journal_mismatch_title"

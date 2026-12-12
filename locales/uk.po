@@ -4080,14 +4080,6 @@ msgstr "раніше обрана"
 msgid "ui.notification_journal_not_open"
 msgstr "{name} · зараз не відкрита"
 
-#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this identifier.
-msgid "ui.notification_review_saves_to"
-msgstr "Буде збережено в папку {name}"
-
-#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate this identifier.
-msgid "ui.notification_review_saves_to_open"
-msgstr "Буде збережено у відкритий журнал"
-
 #. Stable TextMoney key: ui.notification_journal_mismatch_title; do not translate this identifier.
 msgid "ui.notification_journal_mismatch_title"
 msgstr "Пропозиція для іншого журналу"

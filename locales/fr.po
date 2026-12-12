@@ -4712,16 +4712,6 @@ msgstr "choisi précédemment"
 msgid "ui.notification_journal_not_open"
 msgstr "{name} · pas le dossier ouvert"
 
-#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this
-#. identifier.
-msgid "ui.notification_review_saves_to"
-msgstr "Enregistre dans le dossier {name}"
-
-#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate
-#. this identifier.
-msgid "ui.notification_review_saves_to_open"
-msgstr "Enregistre dans le journal ouvert"
-
 #. Stable TextMoney key: ui.notification_journal_mismatch_title; do not
 #. translate this identifier.
 msgid "ui.notification_journal_mismatch_title"

@@ -3980,16 +3980,6 @@ msgstr ""
 msgid "ui.notification_journal_not_open"
 msgstr ""
 
-#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this
-#. identifier.
-msgid "ui.notification_review_saves_to"
-msgstr ""
-
-#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate
-#. this identifier.
-msgid "ui.notification_review_saves_to_open"
-msgstr ""
-
 #. Stable TextMoney key: ui.notification_journal_mismatch_title; do not
 #. translate this identifier.
 msgid "ui.notification_journal_mismatch_title"

@@ -4061,14 +4061,6 @@ msgstr "chosen earlier"
 msgid "ui.notification_journal_not_open"
 msgstr "{name} · not the open folder"
 
-#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this identifier.
-msgid "ui.notification_review_saves_to"
-msgstr "Saves to folder {name}"
-
-#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate this identifier.
-msgid "ui.notification_review_saves_to_open"
-msgstr "Saves to the open journal"
-
 #. Stable TextMoney key: ui.notification_journal_mismatch_title; do not translate this identifier.
 msgid "ui.notification_journal_mismatch_title"
 msgstr "Suggestion for another journal"

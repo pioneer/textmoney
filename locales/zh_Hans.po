@@ -4008,16 +4008,6 @@ msgstr "之前选择的"
 msgid "ui.notification_journal_not_open"
 msgstr "{name} · 不是当前打开的文件夹"
 
-#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this
-#. identifier.
-msgid "ui.notification_review_saves_to"
-msgstr "保存到文件夹 {name}"
-
-#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate
-#. this identifier.
-msgid "ui.notification_review_saves_to_open"
-msgstr "保存到当前打开的账本"
-
 #. Stable TextMoney key: ui.notification_journal_mismatch_title; do not
 #. translate this identifier.
 msgid "ui.notification_journal_mismatch_title"

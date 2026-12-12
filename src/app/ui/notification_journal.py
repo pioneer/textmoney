@@ -69,23 +69,6 @@ def journal_line(
     )
 
 
-def saves_to_line(translate: Callable[..., str], label: str | None) -> ft.Control:
-    """Name the journal a review's Save writes to."""
-    return ft.MergeSemantics(
-        content=ft.Row(
-            [
-                ft.Icon(ft.Icons.FOLDER_OUTLINED, size=18, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Text(translate("notification_review_saves_to_open"), expand=True)
-                if label is None
-                else ft.Text(
-                    spans=_named(translate, "notification_review_saves_to", label), expand=True
-                ),
-            ],
-            spacing=8,
-        )
-    )
-
-
 class NotificationJournalDialog:
     """Say which journal a notification belongs to and offer the ways to resolve it."""
 

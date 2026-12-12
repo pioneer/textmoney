@@ -4054,16 +4054,6 @@ msgstr "以前に選択"
 msgid "ui.notification_journal_not_open"
 msgstr "{name} · 開いているフォルダではありません"
 
-#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this
-#. identifier.
-msgid "ui.notification_review_saves_to"
-msgstr "フォルダ {name} に保存"
-
-#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate
-#. this identifier.
-msgid "ui.notification_review_saves_to_open"
-msgstr "開いている帳簿に保存"
-
 #. Stable TextMoney key: ui.notification_journal_mismatch_title; do not
 #. translate this identifier.
 msgid "ui.notification_journal_mismatch_title"

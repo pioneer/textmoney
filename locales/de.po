@@ -4963,13 +4963,6 @@ msgstr "Import rückgängig machen?"
 #. this identifier.
 msgid "ui.notification_undo_import_body"
 msgstr ""
-"Entfernt diese Buchung aus „{name}“ und verschiebt die Benachrichtigung "
-"zurück zu „Nicht verarbeitet“."
-
-#. Stable TextMoney key: ui.notification_undo_import_body_unnamed; do not
-#. translate this identifier.
-msgid "ui.notification_undo_import_body_unnamed"
-msgstr ""
 "Entfernt diese Buchung aus dem Journal und verschiebt die "
 "Benachrichtigung zurück zu „Nicht verarbeitet“."
 

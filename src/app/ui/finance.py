@@ -4327,7 +4327,6 @@ class FinanceView(ft.Row):
                 apps=lambda: panel.apps,
                 apps_loaded=lambda: panel.apps_loaded,
                 today=self._today,
-                journal_label=lambda: self.journal_label,
                 journal_task=self._action,
                 sharing=sharing,
                 on_sync=self._sync_notification_sharing,

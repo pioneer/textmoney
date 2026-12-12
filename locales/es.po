@@ -4815,13 +4815,6 @@ msgstr "¿Deshacer la importación?"
 #. this identifier.
 msgid "ui.notification_undo_import_body"
 msgstr ""
-"Quita esta transacción de «{name}» y devuelve la notificación a «Sin "
-"procesar»."
-
-#. Stable TextMoney key: ui.notification_undo_import_body_unnamed; do not
-#. translate this identifier.
-msgid "ui.notification_undo_import_body_unnamed"
-msgstr ""
 "Quita esta transacción del diario y devuelve la notificación a «Sin "
 "procesar»."
 

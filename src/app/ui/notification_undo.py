@@ -128,7 +128,6 @@ class ProcessedActions:
         journal: Callable[[], Journal | None],
         # Journal reads and writes wait their turn with the rest of the app.
         journal_task: Callable[[Callable[[], Awaitable[None]]], Awaitable[None]],
-        journal_label: Callable[[], str | None],
         language: Callable[[], str],
         now: Callable[[], int],
         today: Callable,
@@ -150,7 +149,6 @@ class ProcessedActions:
         self.store = store
         self.journal = journal
         self.journal_task = journal_task
-        self.journal_label = journal_label
         self.language = language
         self.now = now
         self.today = today
@@ -276,7 +274,6 @@ class ProcessedActions:
         if not plans or journal is None:
             return
         plan = plans[0]
-        label = self.journal_label()
 
         async def confirm(event: ft.Event[ft.TextButton]) -> None:
             self.page.pop_dialog()
@@ -285,11 +282,7 @@ class ProcessedActions:
         self._confirmation(
             ft.Text(self.tr("notification_undo_import_title")),
             [
-                ft.Text(
-                    self.tr("notification_undo_import_body", name=label)
-                    if label
-                    else self.tr("notification_undo_import_body_unnamed")
-                ),
+                ft.Text(self.tr("notification_undo_import_body")),
                 _transaction_card(
                     self.tr, self.language(), plan.transaction, journal.ledger, self.entity_icon
                 ),

@@ -4146,11 +4146,6 @@ msgstr "撤销导入？"
 #. Stable TextMoney key: ui.notification_undo_import_body; do not translate
 #. this identifier.
 msgid "ui.notification_undo_import_body"
-msgstr "从“{name}”中移除这笔交易，并将通知退回“待处理”。"
-
-#. Stable TextMoney key: ui.notification_undo_import_body_unnamed; do not
-#. translate this identifier.
-msgid "ui.notification_undo_import_body_unnamed"
 msgstr "从账本中移除这笔交易，并将通知退回“待处理”。"
 
 #. Stable TextMoney key: ui.notification_undo_import_note; do not translate

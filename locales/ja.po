@@ -4192,11 +4192,6 @@ msgstr "インポートを元に戻しますか？"
 #. Stable TextMoney key: ui.notification_undo_import_body; do not translate
 #. this identifier.
 msgid "ui.notification_undo_import_body"
-msgstr "この取引を「{name}」から削除し、通知を「未処理」に戻します。"
-
-#. Stable TextMoney key: ui.notification_undo_import_body_unnamed; do not
-#. translate this identifier.
-msgid "ui.notification_undo_import_body_unnamed"
 msgstr "この取引を帳簿から削除し、通知を「未処理」に戻します。"
 
 #. Stable TextMoney key: ui.notification_undo_import_note; do not translate

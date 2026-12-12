@@ -4862,13 +4862,6 @@ msgstr "Annuler l’import ?"
 #. this identifier.
 msgid "ui.notification_undo_import_body"
 msgstr ""
-"Retire cette transaction de « {name} » et remet la notification dans « "
-"Non traitées »."
-
-#. Stable TextMoney key: ui.notification_undo_import_body_unnamed; do not
-#. translate this identifier.
-msgid "ui.notification_undo_import_body_unnamed"
-msgstr ""
 "Retire cette transaction du journal et remet la notification dans « Non "
 "traitées »."
 

@@ -4120,11 +4120,6 @@ msgstr ""
 msgid "ui.notification_undo_import_body"
 msgstr ""
 
-#. Stable TextMoney key: ui.notification_undo_import_body_unnamed; do not
-#. translate this identifier.
-msgid "ui.notification_undo_import_body_unnamed"
-msgstr ""
-
 #. Stable TextMoney key: ui.notification_undo_import_note; do not translate
 #. this identifier.
 msgid "ui.notification_undo_import_note"

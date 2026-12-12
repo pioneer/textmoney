@@ -4190,10 +4190,6 @@ msgstr "Повернути в «Необроблені»?"
 
 #. Stable TextMoney key: ui.notification_undo_import_body; do not translate this identifier.
 msgid "ui.notification_undo_import_body"
-msgstr "Видаляє цю операцію з «{name}» і повертає сповіщення в «Необроблені»."
-
-#. Stable TextMoney key: ui.notification_undo_import_body_unnamed; do not translate this identifier.
-msgid "ui.notification_undo_import_body_unnamed"
 msgstr "Видаляє цю операцію з журналу й повертає сповіщення в «Необроблені»."
 
 #. Stable TextMoney key: ui.notification_undo_import_note; do not translate this identifier.

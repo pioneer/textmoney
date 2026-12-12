@@ -133,7 +133,6 @@ def _inbox(
     store: NotificationStore,
     journal: Journal | None,
     *,
-    label: str | None = None,
     on_review: Callable[[QueueItem], None] | None = None,
 ) -> NotificationInbox:
     page = MagicMock()
@@ -144,7 +143,6 @@ def _inbox(
         store,
         page=page,
         journal=lambda: journal,
-        journal_label=lambda: label,
         on_review=on_review or MagicMock(),
         on_rules=MagicMock(),
         on_recovery=MagicMock(),
@@ -212,7 +210,7 @@ def test_cards_name_the_journal_only_when_it_is_not_the_open_one(tmp_path: Path)
         _record(store, "theirs", THERE)
         _record(store, "free")
         store.remember_journal(THERE, "Savings", now=NOW)
-        inbox = _inbox(store, journal, label="Household")
+        inbox = _inbox(store, journal)
 
         assert _journal_row(_card(inbox, "mine")) is None
         assert _journal_row(_card(inbox, "free")) is None
@@ -358,7 +356,7 @@ def _run(
         view._refresh()
         with _store(tmp_path) as store:
             _record(store, "key", journal_id)
-            inbox = _inbox(store, journal, label="Household", on_review=view._notification_review)
+            inbox = _inbox(store, journal, on_review=view._notification_review)
             view.notification_store = store
             view.notification_inbox = inbox
             await scenario(Harness(view, page, journal, store, inbox))

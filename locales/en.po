@@ -4171,10 +4171,6 @@ msgstr "Undo import?"
 
 #. Stable TextMoney key: ui.notification_undo_import_body; do not translate this identifier.
 msgid "ui.notification_undo_import_body"
-msgstr "Removes this transaction from \"{name}\" and returns the notification to Not processed."
-
-#. Stable TextMoney key: ui.notification_undo_import_body_unnamed; do not translate this identifier.
-msgid "ui.notification_undo_import_body_unnamed"
 msgstr "Removes this transaction from the journal and returns the notification to Not processed."
 
 #. Stable TextMoney key: ui.notification_undo_import_note; do not translate this identifier.

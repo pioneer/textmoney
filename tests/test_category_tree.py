@@ -363,6 +363,7 @@ def test_transaction_categories_are_indented_and_menu_height_is_bounded(
 def test_income_expense_sections_have_equal_layout_and_nested_actions(language: str) -> None:
     view = FinanceView()
     view.language = language
+    assert view.category_list.spacing == 0
     assert view.categories_panel.theme is not None
     assert view.categories_panel.theme.list_tile_theme == ft.ListTileTheme(
         horizontal_spacing=12, min_leading_width=DISPLAY_SIZE, min_vertical_padding=0

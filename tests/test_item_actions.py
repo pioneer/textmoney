@@ -161,6 +161,7 @@ def test_mobile_category_expansion_has_a_separate_action_target(
     )
     assert host.category_expansion["Expenses:Food"]
     target = next(child for child in walk(parent.title.content) if isinstance(child, ft.Container))
+    assert target.min_height == parent.min_tile_height == 40
     assert target.on_click is not parent.on_change
     assert not any(isinstance(child, ft.IconButton) for child in walk(host.category_list))
 

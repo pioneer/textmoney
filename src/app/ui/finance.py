@@ -620,7 +620,7 @@ class FinanceView(ft.Row):
         self.account_list = ft.Column(
             spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
         )
-        self.category_list = ft.Column(spacing=4)
+        self.category_list = ft.Column(spacing=0)
         self.category_expansion: dict[str, bool] = {}
         self.operations = OperationsView(self)
         self.history = self.operations.history
@@ -2675,7 +2675,8 @@ class FinanceView(ft.Row):
                 spacing=0,
             )
             if item and self._mobile_item_actions:
-                row = self._item_menu(row, title, actions)
+                # The menu wrapper must not make an expandable header taller than a leaf.
+                row = self._item_menu(row, title, actions, min_height=TREE_ROW_HEIGHT)
             descendants = sorted(children.get(identifier, ()))
             control: ft.Control
             if descendants or root:
@@ -2700,7 +2701,7 @@ class FinanceView(ft.Row):
                 return CategoryConnectorRow(
                     ft.Container(control, padding=ft.Padding.only(left=16)),
                     (continued,),
-                    header_height=48 if item and self._mobile_item_actions else TREE_ROW_HEIGHT,
+                    header_height=TREE_ROW_HEIGHT,
                 )
             return control
 
@@ -2784,6 +2785,7 @@ class FinanceView(ft.Row):
         actions: list[ft.Control],
         *,
         bgcolor: ft.ColorValue | None = None,
+        min_height: int = 48,
     ) -> ft.ContextMenu:
         mark_open, cancel, claim = self._item_menu_guard()
         tap: ft.TapEvent[ft.Container] | None = None
@@ -2826,7 +2828,7 @@ class FinanceView(ft.Row):
                     on_tap=opening,
                     content=ft.Container(
                         content,
-                        min_height=48,
+                        min_height=min_height,
                         bgcolor=bgcolor,
                         ink=True,
                         clip_behavior=ft.ClipBehavior.HARD_EDGE,

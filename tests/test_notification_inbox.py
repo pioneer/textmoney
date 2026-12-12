@@ -3105,6 +3105,84 @@ def test_a_check_that_leaves_older_notifications_out_offers_to_review_them(
         assert len(opened) == 1 and len(opened[0].candidates) == 1
 
 
+def test_check_now_from_another_screen_offers_review_of_new_items(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        inbox, _bridge, _review = _inbox(store)
+        inbox.language = lambda: "en"
+        opened = MagicMock()
+
+        asyncio.run(inbox.check_now(open_inbox=opened))
+
+        (bar,) = _snackbars(inbox)
+        assert "1 new notification imported" in _message(bar)
+        assert bar.action == "notification_inbox_review_short" and bar.on_action is not None
+        cast(Callable[[], None], bar.on_action)()
+        opened.assert_called_once_with()
+
+
+def test_check_now_from_another_screen_prefers_reviewing_older_notifications(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        store.reset_history(100)
+        inbox, bridge, _review = _inbox(store)
+        opened: list[NotificationOldHistory] = []
+        monkeypatch.setattr(NotificationOldHistory, "open", lambda view: opened.append(view))
+        cast(MagicMock, inbox.page).run_task.side_effect = lambda task: asyncio.run(task())
+        bridge.active.return_value = (
+            IncomingNotification("bank.app", "old", 90, "v1", "Bank", "Paid 5 EUR"),
+        )
+
+        asyncio.run(inbox.check_now(open_inbox=MagicMock()))
+
+        (bar,) = _snackbars(inbox)
+        assert bar.action == "notification_recent_review" and bar.on_action is not None
+        cast(Callable[[], None], bar.on_action)()
+        assert len(opened) == 1
+
+
+def test_check_now_with_nothing_new_has_no_action(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        inbox, bridge, _review = _inbox(store)
+        bridge.active.return_value = ()
+
+        asyncio.run(inbox.check_now(open_inbox=MagicMock()))
+
+        (bar,) = _snackbars(inbox)
+        assert bar.action is None
+
+
+def test_check_now_from_another_screen_announces_a_failure_with_settings(
+    tmp_path: Path,
+) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        inbox, bridge, _review = _inbox(store)
+        settings = MagicMock()
+        inbox.on_settings = settings
+        bridge.active.side_effect = NotificationBridgeError("access_required")
+
+        asyncio.run(inbox.check_now(open_inbox=MagicMock()))
+
+        (bar,) = _snackbars(inbox)
+        assert _message(bar) == "notification_inbox_access_error"
+        assert bar.action == "nav_settings" and bar.on_action is not None
+        cast(Callable[[], None], bar.on_action)()
+        settings.assert_called_once_with()
+        assert _banners(inbox) == ["notification_inbox_access_error"]
+
+
+def test_check_status_matches_the_app_bar_subtitle(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        inbox, bridge, _review = _inbox(store)
+        assert inbox.configured()
+        assert inbox.check_status() == inbox.subtitle.value == "notification_inbox_never_checked"
+        bridge.active.return_value = ()
+
+        asyncio.run(inbox._check(MagicMock()))
+
+        assert inbox.check_status() == inbox.subtitle.value == "notification_inbox_checked_today"
+
+
 def test_old_history_names_apps_rather_than_package_ids(tmp_path: Path) -> None:
     candidates = (IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid"),)
     view = NotificationOldHistory(

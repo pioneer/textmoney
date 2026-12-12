@@ -653,6 +653,8 @@ def test_management_actions_fill_narrow_content_and_align_right_on_wider_screens
         view._navigate("transactions")
         assert view.header_actions.visible
         assert view.header_actions.controls == [
+            view.notification_check_button,
+            view.notification_check_spinner,
             view.notification_import_button,
             view.operations_filter_toggle,
         ]

@@ -439,9 +439,11 @@ settings**, **Apps to monitor**, then **Import notifications**.
 
 **Import notifications** opens the inbox without checking anything, and Back
 returns to the same place in Settings. It is disabled, with a reason, while no
-app is chosen and nothing was ever captured. You can also open the inbox from
-**Import notifications** at the top of **Transactions**, where a badge counts
-suggestions waiting for you.
+app is chosen and nothing was ever captured. You can also open the inbox from the
+inbox icon at the top of **Transactions**, where a badge counts suggestions
+waiting for you, or from the banner that appears there when something is waiting.
+**Check now** (⟳) next to it checks without leaving **Transactions** and reports
+the result at the bottom of the screen.
 **About notification access** repeats the explanation at any time.
 
 Android's permission covers the notifications of every app. Choosing apps limits

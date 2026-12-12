@@ -405,6 +405,19 @@ class FinanceView(ft.Row):
             on_click=self._open_notification_inbox,
             visible=False,
         )
+        self.notification_checking = False
+        self.notification_check_button = ft.IconButton(
+            icon=ft.Icons.REFRESH, on_click=self._check_notifications, visible=False
+        )
+        self.notification_check_ring = ft.ProgressRing(width=24, height=24, stroke_width=3)
+        # Takes the button's place, so the header never shifts while a check runs.
+        self.notification_check_spinner = ft.Container(
+            self.notification_check_ring,
+            width=48,
+            height=48,
+            alignment=ft.Alignment.CENTER,
+            visible=False,
+        )
         banner_color = ft.Colors.ON_TERTIARY_CONTAINER
         self.notification_banner_text = ft.Text(
             color=banner_color, weight=ft.FontWeight.W_600, expand=True
@@ -875,9 +888,17 @@ class FinanceView(ft.Row):
         )
         self.screen_host = ft.Container(expand=True, content=self.home_screen)
 
-        self.page_title = ft.Text(size=25, weight=ft.FontWeight.W_600)
+        self.page_title = ft.Text(
+            size=25, weight=ft.FontWeight.W_600, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS
+        )
         version, build = release_identity()
-        self.release_label = ft.Text(f"v{version} ({build})", size=12, color=ft.Colors.OUTLINE)
+        release = f"v{version} ({build})"
+        self.release_label = ft.Text(release, size=12, color=ft.Colors.OUTLINE)
+        # An invisible copy of the version above the title balances the one below it, so the
+        # title sits on the action buttons' centre line and grows with the system text size.
+        self.release_balance = ft.Semantics(
+            exclude_semantics=True, content=ft.Text(release, size=12, opacity=0)
+        )
         self.navigation_back = ft.IconButton(
             icon=ft.Icons.ARROW_BACK,
             on_click=self._back_clicked,
@@ -893,14 +914,20 @@ class FinanceView(ft.Row):
             menu_position=ft.PopupMenuPosition.OVER,
         )
         self.more_semantics = ft.Semantics(content=self.overflow_menu)
-        self.header_titles = ft.Row(
-            [self.page_title, self.release_label],
+        self.header_titles = ft.Column(
+            [self.release_balance, self.page_title, self.release_label],
+            spacing=0,
+            tight=True,
             expand=True,
-            wrap=True,
-            run_spacing=4,
+            horizontal_alignment=ft.CrossAxisAlignment.START,
         )
         self.header_actions = ft.Row(
-            [self.notification_import_button, self.operations_filter_toggle],
+            [
+                self.notification_check_button,
+                self.notification_check_spinner,
+                self.notification_import_button,
+                self.operations_filter_toggle,
+            ],
             spacing=0,
             tight=True,
             visible=False,
@@ -937,7 +964,7 @@ class FinanceView(ft.Row):
             elevation=0,
         )
         self.screen_header = ft.Container(
-            padding=ft.Padding.symmetric(horizontal=20, vertical=16),
+            padding=ft.Padding.only(left=20, right=20, top=1, bottom=1),
             content=ft.Row(
                 [
                     self.navigation_back,
@@ -1261,6 +1288,15 @@ class FinanceView(ft.Row):
         self.header_actions.visible = operations
         self.notification_import_button.visible = available
         self.notification_import_button.tooltip = self.tr("notification_inbox_title")
+        inbox = self.notification_inbox
+        checking = self.notification_checking or bool(inbox and (inbox.busy or inbox.working))
+        self.notification_check_button.visible = available and not checking
+        self.notification_check_spinner.visible = available and checking
+        self.notification_check_ring.semantics_label = self.tr("notification_inbox_checking")
+        if available and inbox is not None:
+            self.notification_check_button.tooltip = (
+                f"{self.tr('notification_inbox_check')} · {inbox.check_status()}"
+            )
         self.notification_banner.visible = available and pending > 0
         if pending:
             self.notification_banner_text.value = translate_plural(
@@ -1270,11 +1306,9 @@ class FinanceView(ft.Row):
                 pending,
             )
         self.notification_banner_action.value = self.tr("notification_inbox_review_short")
-        # 48 dp icon buttons with 8 dp padding keep the header as tall as the text-only one.
-        self.screen_header.padding = (
-            ft.Padding.only(left=20, right=8, top=8, bottom=8)
-            if operations
-            else ft.Padding.symmetric(horizontal=20, vertical=16)
+        # The title column sets the height; the actions need less room at the right edge.
+        self.screen_header.padding = ft.Padding.only(
+            left=20, right=8 if operations else 20, top=1, bottom=1
         )
 
     def _build_navigation(self) -> None:
@@ -4472,6 +4506,23 @@ class FinanceView(ft.Row):
 
     def _open_notification_inbox(self, event: ft.Event) -> None:
         self._show_notification_inbox()
+
+    async def _check_notifications(self, event: ft.Event[ft.IconButton]) -> None:
+        inbox = self.notification_inbox
+        if not self.notification_available or inbox is None or self.notification_checking:
+            return
+        if not inbox.configured():
+            self._show_notification_inbox()
+            return
+        self.notification_checking = True
+        self._build_navigation()
+        self.page.update()
+        try:
+            await inbox.check_now(open_inbox=self._show_notification_inbox)
+        finally:
+            self.notification_checking = False
+            self._build_navigation()
+            self.page.update()
 
     def _show_notification_inbox(self) -> None:
         if not self.notification_available:

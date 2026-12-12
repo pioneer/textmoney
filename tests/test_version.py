@@ -56,8 +56,20 @@ def test_version_visible_in_every_screen_header(
             view.header_titles,
             view.header_actions,
         ]
-        assert view.header_titles.controls == [view.page_title, view.release_label]
-        assert view.header_titles.wrap
+        assert isinstance(view.header_titles, ft.Column)
+        assert view.header_titles.controls == [
+            view.release_balance,
+            view.page_title,
+            view.release_label,
+        ]
+        assert view.page_title.max_lines == 1
+        assert view.release_balance.exclude_semantics
+        balance = view.release_balance.content
+        assert isinstance(balance, ft.Text) and balance.opacity == 0
+        assert balance.value == view.release_label.value
+        assert header.padding == ft.Padding.only(
+            left=20, right=8 if screen == "transactions" else 20, top=1, bottom=1
+        )
         assert view.page_title.value == view.tr(
             "budget_title"
             if screen == "budgets"

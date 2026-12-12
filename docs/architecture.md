@@ -537,7 +537,9 @@ Transactions, states when notifications were last checked, runs **Check now** an
 holds settings, old-notification recovery (**Add older notifications**) and
 re-evaluation in its menu. When a check leaves out notifications that Android still
 shows because they are older than the app's replay cutoff, its message says how
-many and offers **Review**, which opens the same recovery. A notice
+many and offers **Review**, which opens the same recovery. Transactions offers the
+same explicit check through `NotificationInbox.check_now`, which also announces a
+failure in a snackbar there, since the inbox's banner is not on screen. A notice
 on the **Not processed** tab also offers the re-evaluation preview when the current
 rules would sort recent samples differently.
 

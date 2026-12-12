@@ -332,6 +332,13 @@ class NotificationInbox:
     def pending_count(self) -> int:
         return self.store.count(("pending", "saving"))
 
+    def configured(self) -> bool:
+        return self._configured()
+
+    def check_status(self) -> str:
+        """The app bar's status line: last check time, checking, failed or never checked."""
+        return self._subtitle(self._configured())
+
     def focus_available(self) -> None:
         self._refresh_suggestions()
         if self._tab_count("unprocessed"):
@@ -820,6 +827,13 @@ class NotificationInbox:
         )
 
     async def _check(self, event: ft.Event) -> None:
+        await self.check_now()
+
+    async def check_now(self, *, open_inbox: Callable[[], None] | None = None) -> None:
+        """Check once. Pass `open_inbox` when the inbox is not on screen.
+
+        Then a failure is also announced in a snackbar, and new items offer Review.
+        """
         if self.busy or self.working:
             return
         self.busy = True
@@ -836,13 +850,17 @@ class NotificationInbox:
             self.render()
             self.on_changed()
         if result is not None:
-            self.snackbar.show(
-                check_summary(self.language(), result),
-                action=(self.tr("notification_recent_review"), self._review_older)
-                if result.older
-                else None,
-            )
+            action = None
+            if result.older:
+                action = (self.tr("notification_recent_review"), self._review_older)
+            elif open_inbox is not None and (result.recorded or result.updated or result.changed):
+                action = (self.tr("notification_inbox_review_short"), open_inbox)
+            self.snackbar.show(check_summary(self.language(), result), action=action)
             await self.processed.settle()
+        elif open_inbox is not None and self.failure in _CHECK_FAILURES:
+            self.snackbar.show(
+                self.tr(self.failure), action=(self.tr("nav_settings"), self.on_settings)
+            )
 
     async def _run_check(self) -> CheckResult | None:
         """Check once, turning each expected failure into its persistent notice."""

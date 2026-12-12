@@ -316,7 +316,7 @@ def test_android_notification_composition_navigation_and_badge(
     assert view.notification_banner.ink
     assert view.notification_banner.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
     assert view.header_actions.visible
-    assert view.screen_header.padding == ft.Padding.only(left=20, right=8, top=8, bottom=8)
+    assert view.screen_header.padding == ft.Padding.only(left=20, right=8, top=1, bottom=1)
     assert view.notification_banner.on_click is not None
     cast(Callable[[object], None], view.notification_banner.on_click)(MagicMock())
     assert view.notification_inbox_open
@@ -2244,11 +2244,152 @@ def test_transactions_header_keeps_its_height_and_import_icon_without_pending_it
     assert view.header_actions.visible
     assert view.notification_import_button.visible and not view.notification_banner.visible
     assert view.notification_import_button.tooltip == view.tr("notification_inbox_title")
-    assert view.screen_header.padding == ft.Padding.only(left=20, right=8, top=8, bottom=8)
+    assert view.screen_header.padding == ft.Padding.only(left=20, right=8, top=1, bottom=1)
     view.current_screen = "home"
     view._build_navigation()
     assert not view.header_actions.visible
-    assert view.screen_header.padding == ft.Padding.symmetric(horizontal=20, vertical=16)
+    assert view.screen_header.padding == ft.Padding.only(left=20, right=20, top=1, bottom=1)
+
+
+def _check_header_view(
+    monkeypatch: pytest.MonkeyPatch, *, configured: bool = True, pending: list[int] | None = None
+) -> tuple[FinanceView, MagicMock]:
+    page = MagicMock(spec=ft.Page)
+    monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+    counts = pending if pending is not None else [0]
+    view = FinanceView()
+    view.language = "en"
+    view.notification_supported = view.notification_opted_in = True
+    view.notification_inbox = MagicMock(
+        pending_count=lambda: counts[0],
+        busy=False,
+        working=False,
+        configured=lambda: configured,
+        check_status=lambda: "Checked today 18:42",
+        check_now=AsyncMock(),
+    )
+    view.current_screen = "transactions"
+    view._show_notification_inbox = MagicMock()  # type: ignore[method-assign]
+    view._build_navigation()
+    return view, page
+
+
+def test_transactions_header_offers_check_now_before_the_inbox_and_filter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    view, _page = _check_header_view(monkeypatch)
+    assert view.header_actions.visible
+    assert view.header_actions.controls == [
+        view.notification_check_button,
+        view.notification_check_spinner,
+        view.notification_import_button,
+        view.operations_filter_toggle,
+    ]
+    assert view.notification_check_button.visible and not view.notification_check_spinner.visible
+    assert view.notification_check_button.tooltip == (
+        f"{view.tr('notification_inbox_check')} · Checked today 18:42"
+    )
+    view.current_screen = "home"
+    view._build_navigation()
+    assert not view.header_actions.visible
+
+
+def test_check_now_is_hidden_when_import_is_unavailable_or_opted_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    view, _page = _check_header_view(monkeypatch)
+    view.notification_opted_in = False
+    view._build_navigation()
+    assert not view.notification_check_button.visible
+    assert not view.notification_check_spinner.visible
+    view.notification_opted_in = True
+    view.notification_supported = False
+    view._build_navigation()
+    assert not view.notification_check_button.visible
+    assert not view.notification_check_spinner.visible
+    assert view.operations_filter_toggle in view.header_actions.controls
+
+
+def test_a_running_check_replaces_the_icon_with_a_spinner_and_ignores_taps(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    view, _page = _check_header_view(monkeypatch)
+    inbox = cast(MagicMock, view.notification_inbox)
+    release = asyncio.Event()
+    seen: list[tuple[bool, bool]] = []
+
+    async def slow_check(*, open_inbox: Callable[[], None]) -> None:
+        assert open_inbox == view._show_notification_inbox
+        seen.append(
+            (view.notification_check_button.visible, view.notification_check_spinner.visible)
+        )
+        await release.wait()
+
+    inbox.check_now = AsyncMock(side_effect=slow_check)
+
+    async def scenario() -> None:
+        first = asyncio.create_task(view._check_notifications(MagicMock()))
+        await asyncio.sleep(0)
+        await view._check_notifications(MagicMock())
+        release.set()
+        await first
+
+    asyncio.run(scenario())
+
+    assert seen == [(False, True)]
+    inbox.check_now.assert_awaited_once()
+    assert not view.notification_checking
+    assert view.notification_check_button.visible and not view.notification_check_spinner.visible
+    inbox.busy = True
+    view._build_navigation()
+    assert view.notification_check_spinner.visible and not view.notification_check_button.visible
+
+
+def test_check_now_without_setup_opens_the_inbox_instead_of_checking(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    view, _page = _check_header_view(monkeypatch, configured=False)
+    inbox = cast(MagicMock, view.notification_inbox)
+
+    asyncio.run(view._check_notifications(MagicMock()))
+
+    cast(MagicMock, view._show_notification_inbox).assert_called_once_with()
+    inbox.check_now.assert_not_called()
+    assert not view.notification_checking
+
+
+def test_check_now_that_records_an_item_shows_the_banner_and_resets_the_spinner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pending = [0]
+    view, _page = _check_header_view(monkeypatch, pending=pending)
+    inbox = cast(MagicMock, view.notification_inbox)
+
+    async def record(*, open_inbox: Callable[[], None]) -> None:
+        pending[0] = 1
+
+    inbox.check_now = AsyncMock(side_effect=record)
+    assert not view.notification_banner.visible
+
+    asyncio.run(view._check_notifications(MagicMock()))
+
+    assert view.notification_banner.visible
+    assert view.notification_banner_text.value == "1 notification waiting"
+    assert not view.notification_checking and view.notification_check_button.visible
+
+
+def test_a_failing_check_does_not_leave_the_header_spinning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    view, _page = _check_header_view(monkeypatch)
+    inbox = cast(MagicMock, view.notification_inbox)
+    inbox.check_now = AsyncMock(side_effect=RuntimeError("boom"))
+
+    with pytest.raises(RuntimeError, match="boom"):
+        asyncio.run(view._check_notifications(MagicMock()))
+
+    assert not view.notification_checking
+    assert view.notification_check_button.visible and not view.notification_check_spinner.visible
 
 
 def test_transactions_header_shows_only_the_filter_icon_when_import_is_unavailable() -> None:

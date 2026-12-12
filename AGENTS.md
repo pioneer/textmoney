@@ -108,6 +108,10 @@ A ticket is read by a person first. Short is the default.
   follows [textmoney-ui](skills/textmoney-ui/SKILL.md).
 - For UX changes, show a short plan and wait for approval when there is a real
   choice. Put temporary plans and mockups in a git-ignored folder under `build/`.
+- Before starting a task, look in the git-ignored `build/` folder (for example
+  `build/notes/`, `build/perf/`) for notes, comments and implementation plans on it.
+  They may exist only on the maintainer's machine; if they do, read them first and
+  save new findings and plans there too.
 - Verify Flet behaviour through the Flet MCP or the installed package; keep the
   MCP requirement above for exact APIs.
 - Use synthetic data only; never copy data from attached screenshots into files.

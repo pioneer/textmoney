@@ -4356,12 +4356,13 @@ class FinanceView(ft.Row):
         if self.notification_store is not None:
             await self._sync_notification_sharing()
             await self._refresh_notification_ai()
-        if (
-            self.notification_available
-            and self.notification_settings is not None
-            and self.current_screen == "settings"
-        ):
-            await self.notification_settings.load()
+        if self.notification_available and self.notification_settings is not None:
+            # Read access and the source apps now, so the inbox shows their names and
+            # icons when first opened instead of filling them in late.
+            if self.current_screen == "settings":
+                await self.notification_settings.load()
+            else:
+                await self.notification_settings.load_status()
 
     def _attach_notification_sharing(self) -> None:
         """Share through the open data folder; only Android has the feature."""

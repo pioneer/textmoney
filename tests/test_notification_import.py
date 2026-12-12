@@ -262,7 +262,8 @@ def test_android_notification_composition_navigation_and_badge(
     asyncio.run(view._initialize_notifications())
     store = view.notification_store
     assert store is not None
-    native.call.assert_awaited_once_with("storage_dir")
+    # Setup also reads access and the source apps, so the inbox opens complete.
+    assert [call.args[0] for call in native.call.await_args_list] == ["storage_dir", "status"]
     assert view.notification_inbox is not None and view.notification_settings is not None
     view._navigate("transactions")
     view._open_notification_inbox(MagicMock())
@@ -370,8 +371,52 @@ def test_android_notification_composition_navigation_and_badge(
     assert view._back() and view.current_screen == "settings"
     assert not view.notification_settings_reveal
     page.run_task.assert_any_call(view._scroll_to_top)
-    native.call.assert_awaited_once_with("storage_dir")
+    assert [call.args[0] for call in native.call.await_args_list] == ["storage_dir", "status"]
     store.close()
+
+
+def test_setup_reads_source_apps_before_the_inbox_opens(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After a restart the apps are read at once, not when the inbox is first opened."""
+    page = MagicMock(spec=ft.Page)
+    page.platform, page.web, page.width = ft.PagePlatform.ANDROID, False, 390
+    page._dialogs = MagicMock(controls=[])
+    monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+    monkeypatch.setattr(finance_ui.time, "time", lambda: 101)
+    seen: list[str] = []
+
+    async def call(method: str, **arguments: object) -> object:
+        seen.append(method)
+        if method == "storage_dir":
+            return {"ok": True, "value": str(tmp_path)}
+        if method == "status":
+            return {"ok": True, "value": {"access": True, "connected": True}}
+        if method == "apps":
+            assert arguments == {"icons": ["bank.app"]}
+            return {"ok": True, "value": [{"id": "bank.app", "name": "Example Bank"}]}
+        raise AssertionError(f"Unexpected bridge call: {method}")
+
+    native = MagicMock()
+    native.call = AsyncMock(side_effect=call)
+    monkeypatch.setattr(finance_ui, "NotificationBridge", lambda: native)
+    NotificationStore(tmp_path / "notification-import.sqlite").set_app_selected("bank.app", True)
+
+    view = FinanceView()
+    view.notification_supported = True
+    view.notification_opted_in = True
+    view.startup_complete = True
+    assert view.current_screen != "settings"
+    asyncio.run(view._initialize_notifications())
+    panel = view.notification_settings
+    assert panel is not None
+    try:
+        assert seen == ["storage_dir", "status", "apps"]
+        assert panel.apps_loaded and [app.id for app in panel.apps] == ["bank.app"]
+        assert panel.access_loaded
+    finally:
+        assert view.notification_store is not None
+        view.notification_store.close()
 
 
 def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
@@ -447,8 +492,8 @@ def test_inbox_refreshes_access_and_app_names_without_checking_notifications(
             return name.value
 
         inbox.render()
-        assert notices() == []
-        assert source() == ""
+        assert notices() == ["notification_settings_access_required"]
+        assert source() == "Example Bank"
         asyncio.run(panel.load())
         assert notices() == ["notification_settings_access_required"]
         assert source() == "Example Bank"
@@ -553,7 +598,8 @@ def test_notification_retention_pruned_on_startup_and_resume_without_reading_not
     assert error.call_args.kwargs == {"notify": True}
     # A failed resume starts nothing more.
     assert page.run_task.call_args_list == resumed
-    native.call.assert_awaited_once_with("storage_dir")
+    # Setup also reads access and the source apps, so the inbox opens complete.
+    assert [call.args[0] for call in native.call.await_args_list] == ["storage_dir", "status"]
     store.close()
 
 

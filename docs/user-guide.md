@@ -284,7 +284,7 @@ These leading icons are not repeated beside their movement label.
 Expense amounts carry a minus sign and income amounts a plus sign; income is
 also tinted. Transfers have neither. An operation without a description is named
 by its payee. Suggested transactions in the
-[notification import inbox](#import-transactions-from-notifications-android-experimental) read the
+[notification import inbox](#import-transactions-from-notifications-android-beta) read the
 same way. A still-unset category is named in the error colour; other values that
 are still missing use `—`.
 
@@ -408,12 +408,12 @@ means a working Secret Service. Browser previews cannot manage keys. Saving a
 key does not verify it with the provider. See [icons and AI](entity-icons.md)
 for details.
 
-## Import transactions from notifications (Android, experimental)
+## Import transactions from notifications (Android, beta)
 
 Notification imports turn the notifications of your bank or payment apps into
-suggested transactions that you review. The feature is experimental and exists
+suggested transactions that you review. The feature is in beta and exists
 only in the Android app; other platforms do not have it. It stays hidden until
-you turn on **Settings → Notification imports (experimental)**.
+you turn on **Settings → Notification imports (beta)**.
 
 TextMoney reads notifications only when you tap **Check now**. It does not
 watch for notifications in the background, never dismisses or changes a
@@ -438,9 +438,10 @@ again. One button is highlighted at a time, the next step: **Enable checking**, 
 settings**, **Apps to monitor**, then **Import notifications**.
 
 **Import notifications** opens the inbox without checking anything, and Back
-returns to the same place in Settings. It is disabled, with a reason, until you
-choose an app. You can also open the inbox from **Import notifications** at the
-top of **Transactions**, where a badge counts suggestions waiting for you.
+returns to the same place in Settings. It is disabled, with a reason, while no
+app is chosen and nothing was ever captured. You can also open the inbox from
+**Import notifications** at the top of **Transactions**, where a badge counts
+suggestions waiting for you.
 **About notification access** repeats the explanation at any time.
 
 Android's permission covers the notifications of every app. Choosing apps limits
@@ -451,8 +452,10 @@ does not change Android's permission; manage that in Android's settings.
 
 **Check now** reads the notifications that Android is showing right now for the
 chosen apps. Afterwards a short message says how many are new, changed, left out
-because their text is too long, or not added because the queue is full. A
-notification you already dismissed in Android cannot be read.
+because their text is too long, not added because the queue is full, or left out
+as older notifications you may have handled already. In the last case it offers
+**Review**, which opens **Add older notifications**. A notification you already
+dismissed in Android cannot be read.
 
 **Not processed** lists cards in this order:
 
@@ -658,7 +661,7 @@ your journal.
   before the reset. Rules and app choices are kept, and decisions already shared
   with other installs stay in the data folder. It is refused while an interrupted
   save or an unfinished undo exists. To bring back one older notification that
-  Android still shows, use **Older notifications** in the inbox menu; confirm
+  Android still shows, use **Add older notifications** in the inbox menu; confirm
   that it could be a duplicate and compare it with your journal first.
 
 ### Processed and undo

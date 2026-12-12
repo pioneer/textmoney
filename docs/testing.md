@@ -216,7 +216,7 @@ copy notification content into logs or notes:
     23:58 is shown five minutes from a suggestion at 00:03 the next day.
 14. Import one, post its text again and check: a possible-duplicate card that says
     why, with **Apply rules** and **Skip**, and **Create rule** in its menu.
-15. Use **Reset import history** in settings, then **Recover old notifications** on one
+15. Use **Reset import history** in settings, then **Add older notifications** on one
     still visible: it is sorted by the current rules and marked recovered.
 16. At 360 dp in light and dark themes, in English, Ukrainian and Russian, the
     reason lines and the **Posted again** row wrap without overflow. The row and
@@ -306,8 +306,8 @@ copy notification content into logs or notes:
 40. Capture a synthetic suggestion and an unmatched sample, then **Delete captured
     data**: both move to **Processed** as **Captured content cleared**, and rules
     and app choices remain. Capture more and use **Reset import history**: every
-    entry goes, a check suggests nothing posted before the reset, and **Older
-    notifications** still lists those Android shows.
+    entry goes, a check suggests nothing posted before the reset, and **Add older
+    notifications** still lists the ones Android shows.
 41. On Android 15 or later, post a synthetic notification that Android treats as
     holding a one-time passcode, and use **Check now**. The user guide says Android
     may hide such content from TextMoney; note whether the text arrives intact and
@@ -364,7 +364,7 @@ versions and devices not listed here are untested.
 
 | Date | Device | Android | Passed | Failed or not run |
 | --- | --- | --- | --- | --- |
-| _none recorded_ | | | | |
+| 2026-12-07 | Motorola Signature | Android 17 | 1–41 | 42: not run; no low-RAM device or work profile available |
 
 Linux browser checks at 390 and 1,366 pixels verified stable transaction and
 budget scroll offsets over repeated polls and budget-limit changes. Browser

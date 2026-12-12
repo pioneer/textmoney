@@ -37,11 +37,11 @@ and limitations; the guides are the source of truth when details change.
   balances for supported periods, with category and account breakdowns.
   Amounts remain separate by currency; reports do not convert them.
   See [reporting](reporting.md).
-- **Notification imports (Android, experimental):** Check the notifications of
+- **Notification imports (Android, beta):** Check the notifications of
   apps you choose when you ask, sort them with your own rules, and review the
   suggested transactions before saving them. Nothing is read in the background
   or saved without your confirmation, and retention limits apply to what is
-  kept. See [the user guide](user-guide.md#import-transactions-from-notifications-android-experimental).
+  kept. See [the user guide](user-guide.md#import-transactions-from-notifications-android-beta).
 
 ## Optional AI features
 

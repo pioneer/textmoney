@@ -3029,7 +3029,7 @@ msgid "ui.notification_ai_failed"
 msgstr "Не удалось создать черновик правила. Проверьте настройки ИИ, повторите попытку или создайте правило вручную."
 
 msgid "ui.notification_settings_title"
-msgstr "Импорт из уведомлений (экспериментально)"
+msgstr "Импорт из уведомлений (бета)"
 
 msgid "ui.notification_experimental_enable"
 msgstr "Включить импорт из уведомлений"
@@ -4690,7 +4690,7 @@ msgid "ui.setup_notifications_title"
 msgstr "Импорт из уведомлений"
 
 msgid "ui.setup_notifications_experimental"
-msgstr "Экспериментально. По умолчанию выключено."
+msgstr "Бета. По умолчанию выключено."
 
 msgid "ui.setup_notifications_body"
 msgstr "Предлагает операции из уведомлений выбранных вами приложений. Приложения и доступ настраиваются позже в Настройках."

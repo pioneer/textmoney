@@ -468,7 +468,7 @@ SAF access does not imply support for cloud-only providers. TextMoney does not
 synchronize, access cloud APIs, merge changes or resolve conflicts.
 No analytics or authentication is included.
 
-Notification imports are experimental on native Android. A device-local switch
+Notification imports are in beta on native Android. A device-local switch
 in Settings is off by default and reveals the import settings and Transactions
 inbox when enabled. Turning it off preserves the configured sources, rules and
 queue. **Apps to monitor** opens a searchable, scrollable source picker. Choices
@@ -717,7 +717,7 @@ no other amount includes a fee. When both times are known the gap is measured
 across midnight, and within each day the closer time ranks first. Entries split
 across categories are not compared. Forgetting a record advances the app's
 replay cutoff past its newest linked re-post, so a still-visible one does not
-return as new. **Recover old notifications** sorts an item with an unseen key by
+return as new. **Add older notifications** sorts an item with an unseen key by
 the current rules at once and marks it recovered; one whose key already has a
 record stays a possible duplicate. Multi-line notifications are keyed by line
 position, so an app that adds a line can still make an old one look new.
@@ -758,9 +758,9 @@ returns to the originating flow. Its drafted name follows the interface language
 sent with the request, while title and body patterns keep the sample's own words;
 an existing or manually edited name is never rewritten. Its
 `saving` state blocks duplicate retries until a journal outcome is explicitly
-resolved. The flows described here are implemented, but device validation is not
-complete (see [testing](testing.md#android-notification-capture-on-a-device)), so
-the feature stays experimental.
+resolved. The flows described here are implemented and were run through the
+device checklist (see [testing](testing.md#android-notification-capture-on-a-device)),
+so the feature is in beta.
 
 A pending suggestion or unresolved save targets one journal, identified by a
 SHA-256 of its Android document URI and filename; the URI itself is not stored.

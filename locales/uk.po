@@ -3028,7 +3028,7 @@ msgid "ui.notification_ai_failed"
 msgstr "Не вдалося створити чернетку правила. Перевірте налаштування ШІ, повторіть спробу або створіть правило вручну."
 
 msgid "ui.notification_settings_title"
-msgstr "Імпорт зі сповіщень (експериментально)"
+msgstr "Імпорт зі сповіщень (бета)"
 
 msgid "ui.notification_experimental_enable"
 msgstr "Увімкнути імпорт зі сповіщень"
@@ -4689,7 +4689,7 @@ msgid "ui.setup_notifications_title"
 msgstr "Імпорт зі сповіщень"
 
 msgid "ui.setup_notifications_experimental"
-msgstr "Експериментально. Типово вимкнено."
+msgstr "Бета. Типово вимкнено."
 
 msgid "ui.setup_notifications_body"
 msgstr "Пропонує операції зі сповіщень вибраних вами застосунків. Застосунки й доступ налаштовуються пізніше в Налаштуваннях."

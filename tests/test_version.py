@@ -25,7 +25,7 @@ def test_source_version_matches_build_and_about() -> None:
 
 @pytest.mark.parametrize("width", [390, 800, 1366])
 @pytest.mark.parametrize("language", ["en", "uk", "ru"])
-def test_version_visible_in_every_screen_header(
+def test_version_is_shown_beside_the_title_in_settings_only(
     monkeypatch: pytest.MonkeyPatch, width: int, language: str
 ) -> None:
     page = MagicMock(spec=ft.Page)
@@ -56,19 +56,12 @@ def test_version_visible_in_every_screen_header(
             view.header_titles,
             view.header_actions,
         ]
-        assert isinstance(view.header_titles, ft.Column)
-        assert view.header_titles.controls == [
-            view.release_balance,
-            view.page_title,
-            view.release_label,
-        ]
-        assert view.page_title.max_lines == 1
-        assert view.release_balance.exclude_semantics
-        balance = view.release_balance.content
-        assert isinstance(balance, ft.Text) and balance.opacity == 0
-        assert balance.value == view.release_label.value
-        assert header.padding == ft.Padding.only(
-            left=20, right=8 if screen == "transactions" else 20, top=1, bottom=1
+        assert isinstance(view.header_titles, ft.Row)
+        assert view.header_titles.controls == [view.page_title, view.release_label]
+        assert header.padding == (
+            ft.Padding.only(left=20, right=8, top=8, bottom=8)
+            if screen == "transactions"
+            else ft.Padding.symmetric(horizontal=20, vertical=16)
         )
         assert view.page_title.value == view.tr(
             "budget_title"
@@ -78,7 +71,8 @@ def test_version_visible_in_every_screen_header(
             else f"nav_{screen}"
         )
         assert view.release_label.value == f"v{release} ({build})"
-        assert view.release_label.visible
+        # The version sits beside the title in Settings only.
+        assert view.release_label.visible == (screen == "settings")
 
 
 def test_packaged_version_does_not_need_project_or_distribution_metadata(

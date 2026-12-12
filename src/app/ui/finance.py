@@ -888,16 +888,11 @@ class FinanceView(ft.Row):
         )
         self.screen_host = ft.Container(expand=True, content=self.home_screen)
 
-        self.page_title = ft.Text(
-            size=25, weight=ft.FontWeight.W_600, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS
-        )
+        self.page_title = ft.Text(size=25, weight=ft.FontWeight.W_600)
         version, build = release_identity()
-        release = f"v{version} ({build})"
-        self.release_label = ft.Text(release, size=12, color=ft.Colors.OUTLINE)
-        # An invisible copy of the version above the title balances the one below it, so the
-        # title sits on the action buttons' centre line and grows with the system text size.
-        self.release_balance = ft.Semantics(
-            exclude_semantics=True, content=ft.Text(release, size=12, opacity=0)
+        # Shown beside the title in Settings only.
+        self.release_label = ft.Text(
+            f"v{version} ({build})", size=12, color=ft.Colors.OUTLINE, visible=False
         )
         self.navigation_back = ft.IconButton(
             icon=ft.Icons.ARROW_BACK,
@@ -914,12 +909,11 @@ class FinanceView(ft.Row):
             menu_position=ft.PopupMenuPosition.OVER,
         )
         self.more_semantics = ft.Semantics(content=self.overflow_menu)
-        self.header_titles = ft.Column(
-            [self.release_balance, self.page_title, self.release_label],
-            spacing=0,
-            tight=True,
+        self.header_titles = ft.Row(
+            [self.page_title, self.release_label],
             expand=True,
-            horizontal_alignment=ft.CrossAxisAlignment.START,
+            wrap=True,
+            run_spacing=4,
         )
         self.header_actions = ft.Row(
             [
@@ -964,7 +958,7 @@ class FinanceView(ft.Row):
             elevation=0,
         )
         self.screen_header = ft.Container(
-            padding=ft.Padding.only(left=20, right=20, top=1, bottom=1),
+            padding=ft.Padding.symmetric(horizontal=20, vertical=16),
             content=ft.Row(
                 [
                     self.navigation_back,
@@ -1306,9 +1300,12 @@ class FinanceView(ft.Row):
                 pending,
             )
         self.notification_banner_action.value = self.tr("notification_inbox_review_short")
-        # The title column sets the height; the actions need less room at the right edge.
-        self.screen_header.padding = ft.Padding.only(
-            left=20, right=8 if operations else 20, top=1, bottom=1
+        self.release_label.visible = self.current_screen == "settings"
+        # 48 dp icon buttons with 8 dp padding keep the header as tall as the text-only one.
+        self.screen_header.padding = (
+            ft.Padding.only(left=20, right=8, top=8, bottom=8)
+            if operations
+            else ft.Padding.symmetric(horizontal=20, vertical=16)
         )
 
     def _build_navigation(self) -> None:

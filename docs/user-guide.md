@@ -361,7 +361,7 @@ controls to copy an excerpt without the line numbers. Refresh reads a new
 snapshot. The screen never edits the journal, and normal background loading does
 not replace the displayed snapshot.
 
-The app version/build appear in screen headers and Settings.
+The app version/build appear in the Settings header and in **About**.
 Translation maintenance is documented in [localization](localization.md).
 
 ## Configure optional AI features

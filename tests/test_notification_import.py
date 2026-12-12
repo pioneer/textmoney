@@ -316,7 +316,7 @@ def test_android_notification_composition_navigation_and_badge(
     assert view.notification_banner.ink
     assert view.notification_banner.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
     assert view.header_actions.visible
-    assert view.screen_header.padding == ft.Padding.only(left=20, right=8, top=1, bottom=1)
+    assert view.screen_header.padding == ft.Padding.only(left=20, right=8, top=8, bottom=8)
     assert view.notification_banner.on_click is not None
     cast(Callable[[object], None], view.notification_banner.on_click)(MagicMock())
     assert view.notification_inbox_open
@@ -2244,11 +2244,11 @@ def test_transactions_header_keeps_its_height_and_import_icon_without_pending_it
     assert view.header_actions.visible
     assert view.notification_import_button.visible and not view.notification_banner.visible
     assert view.notification_import_button.tooltip == view.tr("notification_inbox_title")
-    assert view.screen_header.padding == ft.Padding.only(left=20, right=8, top=1, bottom=1)
+    assert view.screen_header.padding == ft.Padding.only(left=20, right=8, top=8, bottom=8)
     view.current_screen = "home"
     view._build_navigation()
     assert not view.header_actions.visible
-    assert view.screen_header.padding == ft.Padding.only(left=20, right=20, top=1, bottom=1)
+    assert view.screen_header.padding == ft.Padding.symmetric(horizontal=20, vertical=16)
 
 
 def _check_header_view(

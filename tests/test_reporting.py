@@ -22,7 +22,9 @@ from app.domain.ledger import (
 )
 from app.domain.operations import OperationScope, operation_page
 from app.domain.reporting import (
+    CategoryReport,
     account_balances,
+    categories_by_amount,
     category_transactions,
     period_bounds,
     period_report,
@@ -31,7 +33,7 @@ from app.domain.reporting import (
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.journal import FILENAME, Journal
 from app.localization import date_input
-from app.ui.finance import FinanceView
+from app.ui.finance import REPORT_TWO_COLUMN_MIN_WIDTH, FinanceView
 
 
 def transaction(
@@ -166,6 +168,82 @@ def report_ledger() -> Ledger:
 
 
 JANUARY = (date(2026, 1, 1), date(2026, 1, 31))
+
+
+def category_sections(card: ft.Control) -> tuple[ft.Column, ft.Column]:
+    """Expense and income sections of a currency card, however the card lays them out."""
+    assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
+    block = card.content.controls[-1]
+    if isinstance(block, ft.ResponsiveRow):
+        expenses, income = block.controls
+    else:
+        assert isinstance(block, ft.Column)
+        expenses, divider, income = block.controls
+        assert isinstance(divider, ft.Divider)
+    assert isinstance(expenses, ft.Column) and isinstance(income, ft.Column)
+    return expenses, income
+
+
+def category(
+    identifier: str,
+    amounts: dict[str, str],
+    children: tuple[CategoryReport, ...] = (),
+) -> CategoryReport:
+    return CategoryReport(
+        identifier,
+        identifier.rsplit(":", 1)[-1],
+        tuple((currency, Decimal(value)) for currency, value in sorted(amounts.items())),
+        children,
+    )
+
+
+def test_categories_by_amount_orders_every_level_for_the_requested_currency() -> None:
+    tree = (
+        category("Expenses:B", {"UAH": "10", "EUR": "90"}),
+        category(
+            "Expenses:A",
+            {"UAH": "50", "EUR": "5"},
+            (
+                category("Expenses:A:Small", {"UAH": "5", "EUR": "4"}),
+                category("Expenses:A:Large", {"UAH": "45", "EUR": "1"}),
+            ),
+        ),
+        category("Expenses:Refund", {"UAH": "-3", "EUR": "7"}),
+        category("Expenses:C", {"UAH": "10", "EUR": "0"}),
+    )
+    snapshot = repr(tree)
+
+    uah = categories_by_amount(tree, "UAH")
+    assert [item.identifier for item in uah] == [
+        "Expenses:A",
+        "Expenses:B",  # equal amounts follow the name
+        "Expenses:C",
+        "Expenses:Refund",  # a negative amount sorts last
+    ]
+    assert [item.identifier for item in uah[0].children] == [
+        "Expenses:A:Large",
+        "Expenses:A:Small",
+    ]
+    assert [item.identifier for item in categories_by_amount(tree, "EUR")] == [
+        "Expenses:B",
+        "Expenses:Refund",
+        "Expenses:A",
+        "Expenses:C",
+    ]
+    assert [item.identifier for item in categories_by_amount(tree, "EUR")[2].children] == [
+        "Expenses:A:Small",
+        "Expenses:A:Large",
+    ]
+    assert repr(tree) == snapshot
+    assert categories_by_amount((), "UAH") == ()
+
+
+def test_categories_by_amount_breaks_name_ties_by_identifier() -> None:
+    first = replace(category("Expenses:Z", {"UAH": "1"}), name="Same")
+    second = replace(category("Expenses:Y", {"UAH": "1"}), name="Same")
+    other = replace(category("Expenses:X", {"UAH": "1"}), name="Another")
+    ordered = categories_by_amount((first, second, other), "UAH")
+    assert [item.identifier for item in ordered] == ["Expenses:X", "Expenses:Y", "Expenses:Z"]
 
 
 def test_category_transactions_follow_report_postings_and_subtotals() -> None:
@@ -642,15 +720,15 @@ def test_report_category_tree_is_compact_borderless_and_has_no_root_indent(
         view = FinanceView()
         view.journal = journal
         view._render_reports()
-        card = view.report_categories.controls[1]
+        card = view.report_summary.controls[1]
         assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
         assert card.theme is not None
         assert card.theme.list_tile_theme == ft.ListTileTheme(
             horizontal_spacing=12, min_leading_width=16, min_vertical_padding=0
         )
         assert card.theme.icon_theme == ft.IconTheme(size=16)
-        expenses = card.content.controls[1]
-        assert isinstance(expenses, ft.Column) and expenses.spacing == 0
+        expenses, _ = category_sections(card)
+        assert expenses.spacing == 0
         heading, bank_fees, food = expenses.controls
         assert isinstance(heading, ft.Text)
         assert isinstance(bank_fees, ft.ListTile) and bank_fees.content_padding == 0
@@ -702,10 +780,8 @@ def test_report_category_buttons_open_scoped_operations_and_return(
         def category_button(
             currency_index: int, section_index: int, row_index: int
         ) -> ft.IconButton:
-            card = view.report_categories.controls[currency_index]
-            assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
-            section = card.content.controls[section_index]
-            assert isinstance(section, ft.Column)
+            card = view.report_summary.controls[currency_index]
+            section = category_sections(card)[section_index]
             row = section.controls[row_index]
             assert isinstance(row, (ft.ListTile, ft.ExpansionTile))
             assert isinstance(row.title, ft.Row)
@@ -713,7 +789,7 @@ def test_report_category_buttons_open_scoped_operations_and_return(
             assert isinstance(button, ft.IconButton) and button.on_click is not None
             return button
 
-        food = category_button(1, 1, 2)
+        food = category_button(1, 0, 2)
         assert food.tooltip == f"{view.tr('show_operations')}: Food"
         cast(Callable[[object], None], food.on_click)(MagicMock())
         assert view.current_screen == "transactions"
@@ -749,7 +825,7 @@ def test_report_category_buttons_open_scoped_operations_and_return(
         assert view.report_period.value == original_period
         assert view.report_month == original_month
 
-        uncategorized = category_button(0, 1, 2)
+        uncategorized = category_button(0, 0, 2)
         cast(Callable[[object], None], uncategorized.on_click)(MagicMock())
         assert view.current_screen == "transactions"
         assert view.operations.scope.unassigned
@@ -758,7 +834,7 @@ def test_report_category_buttons_open_scoped_operations_and_return(
             "uncategorized-legacy-expense"
         ]
         view._back()
-        salary = category_button(1, 3, 1)
+        salary = category_button(1, 1, 1)
         cast(Callable[[object], None], salary.on_click)(MagicMock())
         assert not view.operations.scope.unassigned
         assert [item.id for item in view.operations.page.transactions] == ["income-start"]
@@ -817,6 +893,238 @@ def test_reports_keep_scroll_clearance_for_floating_action(
             assert view.body.scroll == ft.ScrollMode.AUTO
             assert page.floating_action_button is view.fab
             assert view.fab.disabled == (state == "unavailable")
-            assert bool(view.report_categories.controls) == (state == "populated")
+            assert isinstance(view.report_summary.controls[0], ft.Container) == (
+                state == "populated"
+            )
+
+    asyncio.run(scenario())
+
+
+async def reports_view(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    width: int,
+    ledger: Ledger | None = None,
+) -> FinanceView:
+    # The reference books include undeclared legacy postings, as in the drill-down test.
+    monkeypatch.setattr(
+        Ledger,
+        "balances",
+        lambda self, **kwargs: dict.fromkeys((account.id for account in self.accounts), ZERO),
+    )
+    page = MagicMock(spec=ft.Page)
+    page.width = width
+    monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+    monkeypatch.setattr(FinanceView, "_today", lambda _: JANUARY[1])
+    journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
+    await journal.load()
+    journal.ledger = ledger or balance_ledger()
+    view = FinanceView()
+    view.language = "en"
+    view.startup_complete = True
+    view.journal = journal
+    view._apply_layout(width)
+    view._navigate("reports")
+    view._render_reports()
+    return view
+
+
+@pytest.mark.parametrize(
+    ("width", "two_columns"), [(390, False), (800, False), (1100, False), (1366, True)]
+)
+def test_report_cards_put_categories_side_by_side_only_when_wide(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, width: int, two_columns: bool
+) -> None:
+    async def scenario() -> None:
+        view = await reports_view(tmp_path, monkeypatch, width)
+        assert (view.body.width or 0) >= REPORT_TWO_COLUMN_MIN_WIDTH if two_columns else True
+        # One card per currency, holding the figures and both category lists.
+        assert [isinstance(card, ft.Container) for card in view.report_summary.controls] == [
+            True
+        ] * 3
+        for card in view.report_summary.controls:
+            assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
+            title, metrics, divider, block = card.content.controls
+            assert isinstance(title, ft.Text) and isinstance(metrics, ft.Row)
+            assert isinstance(divider, ft.Divider)
+            if two_columns:
+                assert isinstance(block, ft.ResponsiveRow)
+                assert [item.col for item in block.controls] == [6, 6]
+                assert block.vertical_alignment == ft.CrossAxisAlignment.START
+            else:
+                assert isinstance(block, ft.Column)
+                assert isinstance(block.controls[1], ft.Divider)
+        _, balances = view.report_balances.controls
+        assert isinstance(balances, ft.ResponsiveRow)
+        assert [card.col for card in balances.controls] == [6 if two_columns else 12] * len(
+            balances.controls
+        )
+
+    asyncio.run(scenario())
+
+
+def first_block(view: FinanceView) -> ft.Control:
+    card = view.report_summary.controls[0]
+    assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
+    return card.content.controls[-1]
+
+
+def test_report_layout_follows_resizing_without_needless_rebuilds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view = await reports_view(tmp_path, monkeypatch, 1366)
+        renders = 0
+        original = view._render_reports
+
+        def counted() -> None:
+            nonlocal renders
+            renders += 1
+            original()
+
+        monkeypatch.setattr(view, "_render_reports", counted)
+        block = first_block(view)
+        assert isinstance(block, ft.ResponsiveRow)
+
+        view._apply_layout(1300)
+        assert renders == 0 and first_block(view) is block
+
+        view._apply_layout(1100)
+        assert renders == 1
+        assert isinstance(first_block(view), ft.Column)
+        view._apply_layout(900)
+        assert renders == 1
+
+        view._apply_layout(1366)
+        assert renders == 2
+        assert isinstance(
+            first_block(view),
+            ft.ResponsiveRow,
+        )
+
+        # Other screens are not rebuilt by a resize; opening Reports renders it again.
+        view.current_screen = "home"
+        view._apply_layout(500)
+        assert renders == 2
+
+    asyncio.run(scenario())
+
+
+def test_report_categories_are_listed_largest_first_with_uncategorized_last(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        ledger = Ledger(
+            categories=(
+                Category("Expenses:Aaa", "Aaa", EPOCH),
+                Category("Expenses:Big", "Big", EPOCH),
+                Category("Expenses:Big:Low", "Low", EPOCH),
+                Category("Expenses:Big:High", "High", EPOCH),
+                Category("Expenses:Mid", "Mid", EPOCH),
+            ),
+            transactions=(
+                transaction(
+                    "a",
+                    JANUARY[0],
+                    posting("Expenses:Aaa", "5"),
+                    posting("Expenses:Mid", "50"),
+                    posting("Expenses:Big:Low", "10"),
+                    posting("Expenses:Big:High", "70"),
+                    posting("Expenses:Legacy", "900"),
+                    posting("Assets:Bank", "-1035"),
+                ),
+            ),
+        )
+        view = await reports_view(tmp_path, monkeypatch, 390, ledger)
+        expenses, _ = category_sections(view.report_summary.controls[0])
+
+        def names(section: ft.Column) -> list[str]:
+            rows = [
+                row for row in section.controls if isinstance(row, (ft.ListTile, ft.ExpansionTile))
+            ]
+            return [
+                next(
+                    text.value
+                    for text in walk_texts(row.title)
+                    if text.value and text.value[0].isalpha()
+                )
+                for row in rows
+            ]
+
+        assert names(expenses) == ["Big", "Mid", "Aaa", view.tr("report_uncategorized")]
+        big = expenses.controls[1]
+        assert isinstance(big, ft.ExpansionTile)
+        assert names(ft.Column(big.controls or [])) == ["High", "Low"]
+
+    asyncio.run(scenario())
+
+
+def walk_texts(control: object) -> list[ft.Text]:
+    found: list[ft.Text] = []
+    if isinstance(control, ft.Text):
+        found.append(control)
+    for attribute in ("controls", "content"):
+        child = getattr(control, attribute, None)
+        for item in child if isinstance(child, list) else [child]:
+            if isinstance(item, ft.Control):
+                found.extend(walk_texts(item))
+    return found
+
+
+def test_net_result_shows_its_sign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def scenario() -> None:
+        ledger = Ledger(
+            categories=(
+                Category("Expenses:Food", "Food", EPOCH),
+                Category("Income:Salary", "Salary", EPOCH),
+            ),
+            transactions=(
+                transaction(
+                    "profit",
+                    JANUARY[0],
+                    posting("Assets:Bank", "100"),
+                    posting("Income:Salary", "-100"),
+                    posting("Expenses:Food", "40"),
+                    posting("Assets:Bank", "-40"),
+                    kind="income",
+                ),
+                transaction(
+                    "loss",
+                    JANUARY[0],
+                    posting("Assets:Bank", "-30", "EUR"),
+                    posting("Expenses:Food", "30", "EUR"),
+                ),
+                transaction(
+                    "even",
+                    JANUARY[0],
+                    posting("Assets:Bank", "10", "USD"),
+                    posting("Income:Salary", "-10", "USD"),
+                    posting("Expenses:Food", "10", "USD"),
+                    posting("Assets:Bank", "-10", "USD"),
+                    kind="income",
+                ),
+            ),
+        )
+        view = await reports_view(tmp_path, monkeypatch, 390, ledger)
+
+        def net(card: ft.Control) -> str | None:
+            assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
+            metrics = card.content.controls[1]
+            assert isinstance(metrics, ft.Row)
+            income, expenses, result = metrics.controls
+            for metric in (income, expenses):
+                assert isinstance(metric, ft.Container) and isinstance(metric.content, ft.Column)
+                text = metric.content.controls[1]
+                assert isinstance(text, ft.Text) and text.value
+                assert text.value[0] not in "+"
+            assert isinstance(result, ft.Container) and isinstance(result.content, ft.Column)
+            text = result.content.controls[1]
+            assert isinstance(text, ft.Text)
+            return text.value
+
+        eur, uah, usd = view.report_summary.controls
+        assert net(uah) == "+60.00 UAH"
+        assert net(eur) == "−30.00 EUR"
+        assert net(usd) == "0.00 USD"
 
     asyncio.run(scenario())

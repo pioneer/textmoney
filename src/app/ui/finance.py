@@ -60,6 +60,7 @@ from app.domain.reporting import (
     CurrencyReport,
     PeriodReport,
     account_balances,
+    categories_by_amount,
     currency_totals,
     period_bounds,
     period_report,
@@ -116,6 +117,7 @@ from app.localization import (
     date_input,
     format_amount,
     format_date,
+    format_signed_amount,
     format_timestamp,
     localized_error,
     parse_date_input,
@@ -219,6 +221,8 @@ FEE_CATEGORIES_KEY = "textmoney.fee-categories.v1"
 COMPACT_MAX_WIDTH = 599
 MEDIUM_MAX_WIDTH = 1023
 MAX_CONTENT_WIDTH = 1180
+# Narrower content leaves too little room for a name, amount, share and button per column.
+REPORT_TWO_COLUMN_MIN_WIDTH = 1000
 RAIL_DESTINATIONS = (
     "home",
     "transactions",
@@ -700,7 +704,6 @@ class FinanceView(ft.Row):
         self.report_balances = ft.Column(
             spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
         )
-        self.report_categories = ft.Column(spacing=16)
         self.report_overview = ft.Column(
             spacing=16,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -710,7 +713,6 @@ class FinanceView(ft.Row):
                 self.report_range,
                 self.report_error,
                 self.report_summary,
-                self.report_categories,
                 ft.Container(content=self.report_balances, padding=ft.Padding.only(bottom=96)),
             ],
         )
@@ -718,6 +720,7 @@ class FinanceView(ft.Row):
         self._report_range: tuple[date, date] | None = None
         self._report_data: PeriodReport | None = None
         self._report_balances: tuple[AccountBalance, ...] = ()
+        self._report_two_columns_shown = False
         self.budgets = BudgetView(self)
         self.reports_screen = ft.Column([self.report_overview], spacing=16)
         self.budgets_screen = ft.Column([self.budgets], spacing=16)
@@ -1824,6 +1827,10 @@ class FinanceView(ft.Row):
             and not (secondary and self.screen_class == ScreenClass.COMPACT)
             else None
         )
+        if self.current_screen == "reports" and (
+            self._report_two_columns() != self._report_two_columns_shown
+        ):
+            self._render_reports()
         if self.page:
             self.fab_label.value = self.tr("add_transaction")
             self._set_fab_ready(bool(self.journal and self.journal.ready))
@@ -2231,13 +2238,11 @@ class FinanceView(ft.Row):
             self.report_error.visible = True
             self.report_summary.controls = []
             self.report_balances.controls = []
-            self.report_categories.controls = []
             return
 
         if self.journal is None or not self.journal.ready:
             self.report_summary.controls = [ft.Text(self.tr("report_unavailable"))]
             self.report_balances.controls = []
-            self.report_categories.controls = []
             return
 
         ledger = self.journal.ledger
@@ -2249,21 +2254,28 @@ class FinanceView(ft.Row):
         report = self._report_data
         if report is None:
             raise RuntimeError("Report cache was not initialized.")
+        two_columns = self._report_two_columns_shown = self._report_two_columns()
         self.report_balances.controls = self._report_balance_cards(
-            self._report_balances, ledger.operating_currencies
+            self._report_balances, ledger.operating_currencies, two_columns
         )
         if not report.currencies:
             self.report_summary.controls = [ft.Text(self.tr("report_empty_period"))]
-            self.report_categories.controls = []
             return
 
-        def metric(label_key: str, value: Decimal, currency: str) -> ft.Control:
+        def metric(
+            label_key: str, value: Decimal, currency: str, signed: bool = False
+        ) -> ft.Control:
             return ft.Container(
                 width=160,
                 content=ft.Column(
                     [
                         ft.Text(self.tr(label_key), size=13),
-                        ft.Text(format_amount(value, self.language, currency), size=18),
+                        ft.Text(
+                            format_signed_amount(value, self.language, currency)
+                            if signed
+                            else format_amount(value, self.language, currency),
+                            size=18,
+                        ),
                     ],
                     spacing=4,
                 ),
@@ -2294,8 +2306,33 @@ class FinanceView(ft.Row):
                 title, categories, unassigned, currency, total, on_transactions=open_transactions
             )
 
+        def category_block(item: CurrencyReport) -> ft.Control:
+            expenses = category_section(
+                "report_expense_categories",
+                report.expense_categories,
+                report.unassigned_expenses,
+                item.currency,
+                item.expenses,
+                "Expenses",
+            )
+            income = category_section(
+                "report_income_categories",
+                report.income_categories,
+                report.unassigned_income,
+                item.currency,
+                item.income,
+                "Income",
+            )
+            if not two_columns:
+                return ft.Column([expenses, ft.Divider(), income], spacing=12)
+            expenses.col = income.col = 6
+            return ft.ResponsiveRow(
+                [expenses, income], spacing=32, vertical_alignment=ft.CrossAxisAlignment.START
+            )
+
         self.report_summary.controls = [
             ft.Container(
+                theme=compact_tree_theme(),
                 padding=16,
                 border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
                 border_radius=12,
@@ -2306,51 +2343,27 @@ class FinanceView(ft.Row):
                             [
                                 metric("report_income", item.income, item.currency),
                                 metric("report_expenses", item.expenses, item.currency),
-                                metric("report_net", item.net, item.currency),
+                                metric("report_net", item.net, item.currency, signed=True),
                             ],
                             wrap=True,
                             spacing=12,
                             run_spacing=8,
                         ),
+                        ft.Divider(),
+                        category_block(item),
                     ],
                     spacing=12,
+                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                 ),
             )
             for item in report.currencies
         ]
 
-        self.report_categories.controls = [
-            ft.Container(
-                theme=compact_tree_theme(),
-                padding=16,
-                border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-                border_radius=12,
-                content=ft.Column(
-                    [
-                        ft.Text(self.tr("currency_group", currency=item.currency), size=18),
-                        category_section(
-                            "report_expense_categories",
-                            report.expense_categories,
-                            report.unassigned_expenses,
-                            item.currency,
-                            item.expenses,
-                            "Expenses",
-                        ),
-                        ft.Divider(),
-                        category_section(
-                            "report_income_categories",
-                            report.income_categories,
-                            report.unassigned_income,
-                            item.currency,
-                            item.income,
-                            "Income",
-                        ),
-                    ],
-                    spacing=12,
-                ),
-            )
-            for item in report.currencies
-        ]
+    def _report_two_columns(self) -> bool:
+        return (
+            self.screen_class == ScreenClass.EXPANDED
+            and (self.body.width or 0) >= REPORT_TWO_COLUMN_MIN_WIDTH
+        )
 
     def _render_operations_totals(self, ledger: Ledger, balances: dict[str, Decimal]) -> None:
         totals: dict[str, Decimal] = {}
@@ -2376,7 +2389,10 @@ class FinanceView(ft.Row):
         self.operations_totals.visible = bool(totals)
 
     def _report_balance_cards(
-        self, balances: tuple[AccountBalance, ...], operating: tuple[str, ...]
+        self,
+        balances: tuple[AccountBalance, ...],
+        operating: tuple[str, ...],
+        two_columns: bool,
     ) -> list[ft.Control]:
         if not balances:
             return []
@@ -2386,12 +2402,6 @@ class FinanceView(ft.Row):
         order = {currency: index for index, currency in enumerate(operating)}
 
         def row(item: AccountBalance) -> ft.Control:
-            change = format_amount(item.change, self.language, item.currency)
-            detail = self.tr(
-                "report_balance_detail",
-                start=self._account_balance_text(item.identifier, item.opening, item.currency),
-                change=f"+{change}" if item.change > 0 else change,
-            )
             label = self._entity_label(
                 item.identifier,
                 ft.Text(
@@ -2402,46 +2412,46 @@ class FinanceView(ft.Row):
             balance = ft.Text(
                 self._account_balance_text(item.identifier, item.closing, item.currency),
                 weight=ft.FontWeight.W_500,
+                text_align=ft.TextAlign.RIGHT,
             )
-            if item.identifier.startswith("Liabilities:"):
-                label.expand = None
-                balance.text_align = ft.TextAlign.RIGHT
+            line = ft.Row([label, balance], alignment=ft.MainAxisAlignment.SPACE_BETWEEN)
+            if item.change == 0:
+                return line
+            detail = self.tr(
+                "report_balance_detail",
+                start=self._account_balance_text(item.identifier, item.opening, item.currency),
+                change=format_signed_amount(item.change, self.language, item.currency),
+            )
             return ft.Column(
-                [
-                    ft.Column(
-                        [label, balance],
-                        spacing=2,
-                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-                    )
-                    if item.identifier.startswith("Liabilities:")
-                    else ft.Row(
-                        [label, balance],
-                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    ),
-                    ft.Text(detail, size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                ],
+                [line, ft.Text(detail, size=12, color=ft.Colors.ON_SURFACE_VARIANT)],
                 spacing=2,
             )
 
         return [
             ft.Text(self.tr("report_balances"), size=18, weight=ft.FontWeight.W_600),
-            *[
-                ft.Container(
-                    padding=16,
-                    border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-                    border_radius=12,
-                    content=ft.Column(
-                        [
-                            ft.Text(self.tr("currency_group", currency=currency), size=18),
-                            *[row(item) for item in items],
-                        ],
-                        spacing=10,
-                    ),
-                )
-                for currency, items in sorted(
-                    grouped.items(), key=lambda pair: (order.get(pair[0], len(order)), pair[0])
-                )
-            ],
+            ft.ResponsiveRow(
+                [
+                    ft.Container(
+                        col=6 if two_columns else 12,
+                        padding=16,
+                        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                        border_radius=12,
+                        content=ft.Column(
+                            [
+                                ft.Text(self.tr("currency_group", currency=currency), size=18),
+                                *[row(item) for item in items],
+                            ],
+                            spacing=10,
+                        ),
+                    )
+                    for currency, items in sorted(
+                        grouped.items(), key=lambda pair: (order.get(pair[0], len(order)), pair[0])
+                    )
+                ],
+                spacing=12,
+                run_spacing=12,
+                vertical_alignment=ft.CrossAxisAlignment.START,
+            ),
         ]
 
     def _report_category_section(
@@ -2519,7 +2529,11 @@ class FinanceView(ft.Row):
         controls: list[ft.Control] = [
             ft.Text(self.tr(title_key), size=17, weight=ft.FontWeight.W_600)
         ]
-        controls.extend(item for category in categories if (item := node(category)) is not None)
+        controls.extend(
+            item
+            for category in categories_by_amount(categories, currency)
+            if (item := node(category)) is not None
+        )
         unassigned_amount = dict(unassigned).get(currency, Decimal("0"))
         if unassigned_amount != 0:
             controls.append(

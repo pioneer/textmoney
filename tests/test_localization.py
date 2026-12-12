@@ -19,6 +19,7 @@ from app.localization import (
     catalog_keys,
     format_amount,
     format_date,
+    format_signed_amount,
     localized_error,
     system_language,
     translate,
@@ -344,6 +345,13 @@ def test_locale_sensitive_formatting_does_not_change_decimal_value() -> None:
     assert format_date(date(2026, 10, 18), "ru") == "18 окт. 2026"
     assert format_date(date(2026, 10, 18), "en") == "Oct 18, 2026"
     assert amount == Decimal("1234.50")
+
+
+def test_signed_amount_marks_only_positive_values() -> None:
+    assert format_signed_amount(Decimal("1200"), "uk", "UAH") == "+1\u202f200,00 UAH"
+    assert format_signed_amount(Decimal("1200"), "en", "UAH") == "+1,200.00 UAH"
+    assert format_signed_amount(Decimal("-1200"), "en", "UAH") == "−1,200.00 UAH"
+    assert format_signed_amount(Decimal("0"), "en", "UAH") == "0.00 UAH"
 
 
 @pytest.mark.parametrize(

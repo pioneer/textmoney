@@ -231,6 +231,12 @@ def format_amount(value: Decimal, language: str, currency: str = "") -> str:
     return f"{sign}{number} {currency}".rstrip()
 
 
+def format_signed_amount(value: Decimal, language: str, currency: str = "") -> str:
+    """Like :func:`format_amount`, with an explicit ``+`` for positive values."""
+    text = format_amount(value, language, currency)
+    return f"+{text}" if value > 0 else text
+
+
 def format_budget_number(value: Decimal, precision: int = 2, locale: str | None = None) -> str:
     """Fava frontend fixed-point values (d3-format / Intl, not transaction money)."""
     precision = max(0, min(precision, 20))

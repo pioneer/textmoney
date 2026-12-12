@@ -596,10 +596,8 @@ def test_mobile_report_menu_preserves_drilldown_scope(
     async def scenario() -> None:
         host, _ = view
         host._navigate("reports")
-        menu = next(
-            menu for menu in menus(host.report_categories) if menu.items[0].content == "Food"
-        )
-        assert not any(isinstance(child, ft.IconButton) for child in walk(host.report_categories))
+        menu = next(menu for menu in menus(host.report_summary) if menu.items[0].content == "Food")
+        assert not any(isinstance(child, ft.IconButton) for child in walk(host.report_summary))
         await choose(menu, f"{host.tr('show_operations')}: Food")
         assert host.current_screen == "transactions"
         assert host.operations_category.value == "Expenses:Food"

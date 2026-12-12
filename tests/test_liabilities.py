@@ -306,11 +306,25 @@ def test_liability_balance_labels_on_home_accounts_details_reports_and_forms(
         for control in (view.home_balances, view.account_list, view.report_balances):
             assert expected in [item.value for item in walk(control) if isinstance(item, ft.Text)]
         cards = view._report_balance_cards(
-            account_balances(journal.ledger, date(2026, 3, 1), date(2026, 3, 31)), ("UAH",)
+            account_balances(journal.ledger, date(2026, 3, 1), date(2026, 3, 31)),
+            ("UAH",),
+            False,
         )
         assert expected in [
             item.value for card in cards for item in walk(card) if isinstance(item, ft.Text)
         ]
+        # A credit account uses the same one-line row as the others; the debt text wraps.
+        lines = [
+            item
+            for card in cards
+            for item in walk(card)
+            if isinstance(item, ft.Row)
+            and any(isinstance(part, ft.Text) and part.value == expected for part in item.controls)
+        ]
+        assert len(lines) == 1
+        label, amount = lines[0].controls
+        assert label.expand and isinstance(amount, ft.Text)
+        assert amount.text_align == ft.TextAlign.RIGHT
         event = MagicMock()
         event.control.data = ("account", "Liabilities:Card")
         view._edit_entity(event)

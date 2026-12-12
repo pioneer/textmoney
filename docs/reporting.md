@@ -32,6 +32,12 @@ show their own postings plus descendants as a display subtotal in Overview.
 This does not add automatic parent rows to the Budgets report. Only direct
 category postings contribute to the overall metric, preventing hierarchy
 roll-ups from double-counting. Uncategorized postings are shown separately.
+Each currency has one card: Income, Expenses and Net result (with a `+` for a
+profit) above the expense and income category lists. Every level of each list is
+ordered by that currency's amount, largest first, then by name; Uncategorized
+stays last. In a window whose content is at least 1000 logical pixels wide the
+two lists sit side by side; otherwise they stack. The two lists switch layout
+when the window is resized, without reopening the screen.
 Category headers and leaves use the same compact 40-pixel row minimum in
 Overview and Accounting categories, without extra expandable-header padding.
 Inactive labels and larger text can grow the row to avoid clipping.
@@ -53,7 +59,8 @@ currency.
 Overview ends with every account that is open by the period end, grouped by
 account currency in operating-currency order. Each row shows the balance at the
 period end, with the balance before the first day and the signed change within
-the inclusive range underneath. The list stays visible for periods without
+the inclusive range underneath; an account whose balance did not change has no
+second line. Wide windows show the currency cards two per row. The list stays visible for periods without
 income or expenses. Inactive accounts appear only when they had a balance or a
 movement. As on Home and the normal accounts list, negative liability balances
 are labeled **Outstanding debt** with a positive amount. Zero is zero outstanding
@@ -118,7 +125,7 @@ bound the existing journal/ledger memory as a book grows.
 
 Click the block to open a scrollable, read-only category report for that date.
 Expense and income trees are separate, retain inactive categories and include
-descendant subtotals without double-counting. On narrow screens, category names
+descendant subtotals without double-counting, largest first as in Overview. On narrow screens, category names
 sit above their amounts and percentages. Close, Escape or Enter dismisses
 the popup without writing to the journal. The popup is a snapshot of the
 currently loaded ledger; reopen it after changes. List totals refresh after

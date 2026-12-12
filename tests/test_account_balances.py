@@ -315,24 +315,34 @@ def test_overview_balances_follow_period_and_survive_empty_periods(
         view.journal = journal
         view._render_reports()
         overview = view.report_overview.controls
-        assert overview.index(view.report_summary) < overview.index(view.report_categories)
+        assert view.report_summary in overview
         last = overview[-1]
         assert isinstance(last, ft.Container) and last.content is view.report_balances
-        title, uah, eur = view.report_balances.controls
-        assert isinstance(title, ft.Text) and title.value == view.tr("report_balances")
+
+        def cards() -> tuple[ft.Control, ft.Control]:
+            title, row = view.report_balances.controls
+            assert isinstance(title, ft.Text) and title.value == view.tr("report_balances")
+            assert isinstance(row, ft.ResponsiveRow)
+            first, second = row.controls
+            return first, second
 
         def rows(card: ft.Control) -> list[tuple[str | None, str | None, str | None]]:
             assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
             result = []
             for item in card.content.controls[1:]:
-                assert isinstance(item, ft.Column)
-                row, detail = item.controls
-                assert isinstance(row, (ft.Row, ft.Column)) and isinstance(detail, ft.Text)
+                if isinstance(item, ft.Row):
+                    row, detail = item, None
+                else:
+                    assert isinstance(item, ft.Column)
+                    row, detail_text = item.controls
+                    assert isinstance(row, ft.Row) and isinstance(detail_text, ft.Text)
+                    detail = detail_text
                 name, closing = row.controls
                 assert isinstance(name, ft.Text) and isinstance(closing, ft.Text)
-                result.append((name.value, detail.value, closing.value))
+                result.append((name.value, detail.value if detail else None, closing.value))
             return result
 
+        uah, eur = cards()
         march = rows(uah)
         assert march[0] == (
             "Bank",
@@ -340,33 +350,24 @@ def test_overview_balances_follow_period_and_survive_empty_periods(
             money("900"),
         )
         assert [item[0] for item in march] == ["Bank", "Card", "Cash"]
+        # An account that did not change has no start/change line, credit accounts included.
         assert march[1] == (
             "Card",
-            view.tr(
-                "report_balance_detail",
-                start=view.tr("account_debt_balance", amount=money("300")),
-                change=money("0"),
-            ),
+            None,
             view.tr("account_debt_balance", amount=money("300")),
         )
-        assert rows(eur)[0][1] == view.tr(
-            "report_balance_detail", start=money("20", "EUR"), change=money("0", "EUR")
-        )
+        assert rows(eur) == [("Euro", None, money("20", "EUR"))]
 
         view._report_previous_month(MagicMock())
         empty_state = view.report_summary.controls[0]
         assert isinstance(empty_state, ft.Text)
         assert empty_state.value == view.tr("report_empty_period")
-        _, february, _ = view.report_balances.controls
-        assert rows(february)[0] == (
-            "Bank",
-            view.tr("report_balance_detail", start=money("1000"), change=money("0")),
-            money("1000"),
-        )
+        february, _ = cards()
+        assert rows(february)[0] == ("Bank", None, money("1000"))
 
         await journal.add_incoming("Assets:Cash", "Income:Salary", "5", "", "2026-03-11", "income")
         view._report_next_month(MagicMock())
-        _, march_uah, _ = view.report_balances.controls
+        march_uah, _ = cards()
         assert rows(march_uah)[2][1] == view.tr(
             "report_balance_detail", start=money("50"), change="+" + money("5")
         )

@@ -3,7 +3,7 @@
 from calendar import monthrange
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
 
@@ -20,6 +20,19 @@ class CategoryReport:
 
     def amount(self, currency: str) -> Decimal:
         return dict(self.amounts).get(currency, ZERO)
+
+
+def categories_by_amount(
+    categories: tuple[CategoryReport, ...], currency: str
+) -> tuple[CategoryReport, ...]:
+    """Largest ``currency`` amount first at every level; equal amounts by name, then identifier."""
+    return tuple(
+        replace(item, children=categories_by_amount(item.children, currency))
+        for item in sorted(
+            categories,
+            key=lambda item: (-item.amount(currency), item.name.casefold(), item.identifier),
+        )
+    )
 
 
 @dataclass(frozen=True)

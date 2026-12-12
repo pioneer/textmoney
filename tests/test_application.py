@@ -33,10 +33,17 @@ def test_page_startup() -> None:
     assert page.theme.color_scheme.surface == "#ffffff"
     assert page.theme.floating_action_button_theme.bgcolor == ft.Colors.PRIMARY
     assert page.dark_theme == dark_theme()
-    assert [locale.language_code for locale in page.locale_configuration.supported_locales] == [
+    assert [locale.language_tag for locale in page.locale_configuration.supported_locales] == [
         "en",
-        "uk",
+        "de",
+        "es",
+        "fr",
+        "ja",
+        "pt",
         "ru",
+        "uk",
+        "zh",
+        "zh-Hans",
     ]
     page.add.assert_called_once()
     assert page.add.call_args.args[0].expand

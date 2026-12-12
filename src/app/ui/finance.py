@@ -160,6 +160,7 @@ from app.ui.layout import (
     settings_field,
     settings_section,
 )
+from app.ui.locales import flet_locale
 from app.ui.notification_ai import NotificationAIConsent
 from app.ui.notification_apply import NotificationRuleApplication
 from app.ui.notification_inbox import NotificationInbox
@@ -3808,7 +3809,7 @@ class FinanceView(ft.Row):
                 self.language = self.system_language_name
             configuration = self.page.locale_configuration
             if configuration is not None:
-                configuration.current_locale = ft.Locale(language_code=self.language)
+                configuration.current_locale = flet_locale(self.language)
             saved_theme = await self.preferences.get(THEME_KEY)
             if isinstance(saved_theme, str) and saved_theme in {"system", "light", "dark"}:
                 self.theme_name = saved_theme
@@ -3992,7 +3993,7 @@ class FinanceView(ft.Row):
         self.language = language if self.manual_language else self.system_language_name
         configuration = self.page.locale_configuration
         if configuration is not None:
-            configuration.current_locale = ft.Locale(language_code=self.language)
+            configuration.current_locale = flet_locale(self.language)
         self._refresh()
         if self.setup is not None:
             self.setup.relabel()
@@ -4114,7 +4115,7 @@ class FinanceView(ft.Row):
         self.language = self.system_language_name
         configuration = self.page.locale_configuration
         if configuration is not None:
-            configuration.current_locale = ft.Locale(language_code=self.language)
+            configuration.current_locale = flet_locale(self.language)
         self._refresh()
         if self.setup is not None:
             self.setup.relabel()

@@ -1,0 +1,5799 @@
+# TextMoney gettext catalog.
+# Stable msgids are translation keys; translate msgstr values only.
+msgid ""
+msgstr ""
+"Project-Id-Version: TextMoney 0.4.32\n"
+"Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
+"POT-Creation-Date: 2026-12-12 03:40+0200\n"
+"PO-Revision-Date: 2026-12-12 03:40+0200\n"
+"Last-Translator: TextMoney localization contributors\n"
+"Language: de\n"
+"Language-Team: TextMoney de translators\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "ui.ai_settings"
+msgstr "KI"
+
+msgid "ui.ai_settings_help"
+msgstr ""
+"Wählen Sie für jede Funktion einen Anbieter und ein Modell. Gespeicherte "
+"Schlüssel bleiben auf diesem Gerät und dienen dazu, die für diesen "
+"Schlüssel verfügbaren Modelle zu aktualisieren. Künftige KI-Aktionen "
+"senden ihre Eingaben an den gewählten Anbieter und können Kosten "
+"verursachen."
+
+msgid "ui.ai_provider"
+msgstr "Anbieter des API-Schlüssels"
+
+msgid "ui.ai_key"
+msgstr "Neuer API-Schlüssel"
+
+msgid "ui.ai_save_key"
+msgstr "API-Schlüssel speichern"
+
+msgid "ui.ai_remove_key"
+msgstr "API-Schlüssel entfernen"
+
+msgid "ui.ai_key_saved"
+msgstr "API-Schlüssel auf diesem Gerät gespeichert"
+
+msgid "ui.ai_key_missing"
+msgstr "Kein API-Schlüssel gespeichert"
+
+msgid "ui.ai_key_removed"
+msgstr "API-Schlüssel entfernt"
+
+msgid "ui.ai_invalid_key"
+msgstr "Geben Sie einen API-Schlüssel ohne Leerzeichen ein."
+
+msgid "ui.ai_understand"
+msgstr "Modell zur Bilderkennung"
+
+msgid "ui.ai_generate"
+msgstr "Modell zur Bilderzeugung"
+
+msgid "ui.ai_unconfigured"
+msgstr "Nicht eingerichtet"
+
+msgid "ui.ai_model_unavailable"
+msgstr "Das gespeicherte Modell ist nicht verfügbar"
+
+msgid "ui.ai_model_needs_key"
+msgstr "Dieses Modell benötigt einen API-Schlüssel seines Anbieters."
+
+msgid "ui.ai_model_saved"
+msgstr "Modellauswahl gespeichert"
+
+msgid "ui.ai_adapt_icons"
+msgstr "Erzeugte Symbole an das Design anpassen"
+
+msgid "ui.ai_adapt_icons_help"
+msgstr ""
+"Passt bei neuen KI-Symbolen neutrale Bereiche an helle und dunkle Designs"
+" an und behält farbige Akzente bei. Neutrale Schattierungen können "
+"vereinfacht werden. Deaktivieren Sie die Option, um die Originalfarben "
+"beizubehalten; vorhandene Symbole und Importe bleiben unverändert."
+
+msgid "ui.ai_adapt_icons_saved"
+msgstr "Einstellung zur Symbolanpassung gespeichert"
+
+msgid "ui.icon_ai_adaptation_error"
+msgstr ""
+"Das erzeugte Bild benötigt für die Designanpassung einen transparenten "
+"Hintergrund und sichtbare Grafik. Das vorherige Symbol bleibt "
+"unverändert. Erzeugen Sie es erneut oder deaktivieren Sie die "
+"Symbolanpassung unter Einstellungen → KI, um die Originalfarben "
+"beizubehalten."
+
+msgid "ui.ai_loading"
+msgstr "Lokale KI-Einstellungen werden verarbeitet …"
+
+msgid "ui.ai_settings_error"
+msgstr ""
+"Auf die lokalen KI-Einstellungen oder den sicheren Speicher konnte nicht "
+"zugegriffen werden."
+
+msgid "ui.ai_retry_settings"
+msgstr "Erneut versuchen"
+
+msgid "ui.ai_refresh_models"
+msgstr "Verfügbare Modelle aktualisieren"
+
+msgid "ui.ai_models_refreshed"
+msgstr "Verfügbare Modelle aktualisiert."
+
+msgid "ui.ai_models_refresh_failed"
+msgstr ""
+"Einige Modelllisten der Anbieter konnten nicht aktualisiert werden. Die "
+"statischen Ersatzmodelle bleiben verfügbar."
+
+msgid "ui.ai_key_saved_models_failed"
+msgstr ""
+"Der API-Schlüssel wurde gespeichert, aber seine Modellliste konnte nicht "
+"aktualisiert werden."
+
+msgid "ui.ai_native_only"
+msgstr "Die KI-Einstellungen erfordern die native App."
+
+msgid "ui.icon_choose"
+msgstr "Symbol wählen"
+
+msgid "ui.icon_target_draft"
+msgstr "Neuer Eintrag (noch nicht gespeichert)"
+
+msgid "ui.icon_target_empty"
+msgstr "Nicht angegeben"
+
+msgid "ui.home_view_budgets"
+msgstr "Budgets anzeigen"
+
+msgid "ui.home_view_transactions"
+msgstr "Buchungen anzeigen"
+
+msgid "ui.home_view_accounts"
+msgstr "Konten anzeigen"
+
+msgid "ui.show_codes_setting"
+msgstr "Konto- und Kategoriecodes anzeigen"
+
+msgid "ui.show_codes_section"
+msgstr "Codes von Konten und Kategorien"
+
+msgid "ui.show_codes_help"
+msgstr ""
+"Zeigt die internen Codes neben den Namen in Listen, Auswahlfeldern und "
+"Regelauswahlen an. Beim Anlegen und Bearbeiten eines Kontos oder einer "
+"Kategorie wird der Code immer angezeigt. Diese Einstellung gehört zum "
+"Journal-Ordner und folgt ihm auf andere Geräte."
+
+msgid "ui.root_assets"
+msgstr "Vermögen"
+
+msgid "ui.root_liabilities"
+msgstr "Verbindlichkeiten"
+
+msgid "ui.root_equity"
+msgstr "Eigenkapital"
+
+msgid "ui.root_income"
+msgstr "Einnahmen"
+
+msgid "ui.root_expenses"
+msgstr "Ausgaben"
+
+msgid "ui.home_budgets_show"
+msgstr "Budgets auf der Startseite anzeigen"
+
+msgid "ui.home_budgets_count"
+msgstr "Überschritten: {count} von {total} Budgets in diesem Monat"
+
+msgid "ui.home_budgets_more"
+msgid_plural "ui.home_budgets_more.plural"
+msgstr[0] "{count} weiteres Budget"
+msgstr[1] "{count} weitere Budgets"
+
+msgid "ui.home_budgets_ok"
+msgstr "In diesem Monat ist kein Budget überschritten."
+
+msgid "ui.home_budgets_failed"
+msgstr ""
+"Die Budgetübersicht konnte nicht berechnet werden. Laden Sie das Journal "
+"neu, um es erneut zu versuchen."
+
+msgid "ui.home_budgets_setting_failed"
+msgstr ""
+"Die Budgeteinstellung für die Startseite konnte nicht gespeichert werden."
+" Prüfen Sie den Speicher der Einstellungen und versuchen Sie es erneut."
+
+msgid "ui.home_budgets_invalid_setting"
+msgstr ""
+"Die Budgeteinstellung für die Startseite ist ungültig. Prüfen Sie den "
+"Speicher der Einstellungen."
+
+msgid "ui.icon_search"
+msgstr "Symbole suchen"
+
+msgid "ui.icon_results_limit"
+msgstr ""
+"Es werden bis zu 100 Treffer angezeigt. Ergänzen Sie Suchbegriffe, um die"
+" Ergebnisse einzugrenzen."
+
+msgid "ui.icon_import"
+msgstr "Bild importieren"
+
+msgid "ui.icon_ai_title"
+msgstr "Mit KI erstellen"
+
+msgid "ui.icon_ai_prompt"
+msgstr "Symbol beschreiben"
+
+msgid "ui.icon_ai_generate"
+msgstr "Symbol erzeugen"
+
+msgid "ui.icon_ai_generate_again"
+msgstr "Erneut erzeugen"
+
+msgid "ui.icon_ai_generating"
+msgstr "Symbol wird erzeugt"
+
+msgid "ui.icon_ai_ready"
+msgstr ""
+"Erzeugt. Prüfen Sie das gewählte Symbol und tippen Sie dann auf „Symbol "
+"speichern“."
+
+msgid "ui.icon_ai_cancel"
+msgstr "Erzeugung abbrechen"
+
+msgid "ui.icon_ai_key_hint"
+msgstr ""
+"Hinterlegen Sie in den KI-Einstellungen einen API-Schlüssel für die "
+"Bilderzeugung, um Symbole zu erzeugen."
+
+msgid "ui.icon_ai_model_hint"
+msgstr ""
+"Wählen Sie in den KI-Einstellungen ein verfügbares Modell zur "
+"Bilderzeugung."
+
+msgid "ui.icon_ai_notice"
+msgstr ""
+"Es wird nichts gesendet, bevor Sie eine KI-Schaltfläche antippen. "
+"Gesendet werden Ihre Beschreibung, App-Anweisungen und das gewählte Bild "
+"an Ihren KI-Anbieter; dabei können Kosten entstehen."
+
+msgid "ui.icon_ai_reference"
+msgstr "Referenzsymbol (optional)"
+
+msgid "ui.icon_ai_reference_picture"
+msgstr "Mein Bild …"
+
+msgid "ui.icon_sample_title"
+msgstr "Beispielsymbol"
+
+msgid "ui.icon_sample_search"
+msgstr "Nach Name suchen"
+
+msgid "ui.icon_sample_clear"
+msgstr "Suche löschen"
+
+msgid "ui.icon_sample_accounts"
+msgstr "Konten"
+
+msgid "ui.icon_sample_categories_count"
+msgstr "Kategorien ({count})"
+
+msgid "ui.icon_sample_accounts_count"
+msgstr "Konten ({count})"
+
+msgid "ui.icon_sample_no_category_icons"
+msgstr "Noch keine Kategorie hat ein Symbol, das verwendet werden könnte."
+
+msgid "ui.icon_sample_no_account_icons"
+msgstr "Noch kein Konto hat ein Symbol, das verwendet werden könnte."
+
+msgid "ui.icon_picture_whole"
+msgstr "Ganzes Bild"
+
+msgid "ui.icon_picture_trimmed"
+msgstr "Ränder beschnitten"
+
+msgid "ui.icon_picture_emblem"
+msgstr "Nur Emblem"
+
+msgid "ui.icon_picture_cut"
+msgstr "Emblem ausschneiden (KI)"
+
+msgid "ui.icon_picture_cut_hint"
+msgstr "Die Beschreibung ist ein optionaler Hinweis zum Ausschneiden des Emblems."
+
+msgid "ui.icon_picture_cut_ready"
+msgstr ""
+"Emblem ausgeschnitten. Prüfen Sie das gewählte Symbol und tippen Sie dann"
+" auf „Symbol speichern“."
+
+msgid "ui.icon_picture_cut_cancel"
+msgstr "Ausschneiden abbrechen"
+
+msgid "ui.icon_picture_cut_cancelled"
+msgstr "Ausschneiden abgebrochen. Ihre Auswahl bleibt unverändert."
+
+msgid "ui.icon_picture_working"
+msgstr "Bild wird verarbeitet"
+
+msgid "ui.icon_picture_box"
+msgstr ""
+"Die KI hat kein brauchbares Emblem gefunden. Ihre Auswahl bleibt "
+"unverändert. Versuchen Sie es erneut oder ergänzen Sie einen Hinweis."
+
+msgid "ui.icon_picture_response_error"
+msgstr ""
+"Der Anbieter hat eine ungültige Antwort geliefert. Versuchen Sie es "
+"erneut."
+
+msgid "ui.icon_picture_size"
+msgstr "Das Bild ist zu groß. Wählen Sie eine Datei bis 10 MiB."
+
+msgid "ui.icon_picture_dimensions"
+msgstr ""
+"Wählen Sie ein Bild mit Seitenlängen von 48 bis 8192 Pixeln, bis zu 40 "
+"Megapixeln und einem Seitenverhältnis von höchstens 10:1."
+
+msgid "ui.icon_picture_format"
+msgstr ""
+"Dieses Bild kann nicht gelesen werden. Wählen Sie ein gültiges, nicht "
+"animiertes PNG, JPEG oder WebP."
+
+msgid "ui.icon_picture_blank"
+msgstr "Dieses Bild ist vollständig transparent."
+
+msgid "ui.icon_ai_generate_unavailable"
+msgstr ""
+"Wählen Sie zum Erzeugen in den KI-Einstellungen ein Modell zur "
+"Bilderzeugung mit gespeichertem API-Schlüssel."
+
+msgid "ui.icon_ai_understand_unavailable"
+msgstr ""
+"Wählen Sie zum Ausschneiden eines Emblems in den KI-Einstellungen ein "
+"Modell zur Bilderkennung mit gespeichertem API-Schlüssel."
+
+msgid "ui.icon_ai_reference_none"
+msgstr "Keine Referenz"
+
+msgid "ui.icon_ai_reference_opening"
+msgstr "Symbol beim Öffnen dieses Dialogs"
+
+msgid "ui.icon_ai_reference_source"
+msgstr "Quelle und Lizenz des Referenzsymbols"
+
+msgid "ui.icon_ai_reference_error"
+msgstr ""
+"Das vorhandene Symbol konnte nicht für die KI-Erzeugung vorbereitet "
+"werden, oder seine Quellenangabe ist zu groß, um erhalten zu bleiben."
+
+msgid "ui.icon_ai_prompt_required"
+msgstr "Beschreiben Sie das Symbol, bevor Sie es erzeugen."
+
+msgid "ui.icon_ai_generated"
+msgstr "KI-erzeugtes Bild"
+
+msgid "ui.icon_ai_rights"
+msgstr "KI-erzeugt; Rechte nicht geprüft"
+
+msgid "ui.icon_ai_rights_notice"
+msgstr ""
+"Prüfen Sie die Bedingungen des Anbieters und Ihre Rechte, bevor Sie "
+"dieses Bild verwenden."
+
+msgid "ui.icon_ai_cancelled"
+msgstr "Erzeugung abgebrochen. Ihre Auswahl bleibt unverändert."
+
+msgid "ui.icon_ai_credentials_error"
+msgstr ""
+"Der Anbieter hat den Zugriff abgelehnt. Prüfen Sie Ihren API-Schlüssel "
+"und die Berechtigungen beim Anbieter in den KI-Einstellungen."
+
+msgid "ui.icon_ai_rate_error"
+msgstr ""
+"Das Anfragelimit des Anbieters wurde erreicht. Versuchen Sie es später "
+"erneut."
+
+msgid "ui.icon_ai_refusal"
+msgstr ""
+"Der Anbieter hat diese Anfrage abgelehnt. Versuchen Sie es mit einer "
+"anderen Beschreibung."
+
+msgid "ui.icon_ai_network_error"
+msgstr ""
+"Der Anbieter war nicht erreichbar oder die Anfrage ist abgelaufen. Prüfen"
+" Sie Ihre Verbindung und versuchen Sie es erneut."
+
+msgid "ui.icon_ai_response_error"
+msgstr ""
+"Der Anbieter hat eine ungültige Bildantwort geliefert. Versuchen Sie es "
+"erneut."
+
+msgid "ui.icon_ai_request_error"
+msgstr ""
+"Der Anbieter konnte die Anfrage nicht abschließen. Prüfen Sie Ihre KI-"
+"Konfiguration und versuchen Sie es erneut."
+
+msgid "ui.icon_remove"
+msgstr "Symbol entfernen"
+
+msgid "ui.icon_save"
+msgstr "Symbol speichern"
+
+msgid "ui.icon_remove_confirm"
+msgstr "Dieses Symbol entfernen?"
+
+msgid "ui.icon_none"
+msgstr "Kein Symbol gewählt"
+
+msgid "ui.icon_selected"
+msgstr "Gewähltes Symbol – wird gespeichert"
+
+msgid "ui.icon_attribution"
+msgstr "Quelle und Lizenz"
+
+msgid "ui.icon_privacy"
+msgstr ""
+"Der mitgelieferte Katalog wird auf diesem Gerät durchsucht. Es erfolgt "
+"keine Netzwerkanfrage; zugewiesene Symbole werden neben Ihrem Journal "
+"gespeichert."
+
+msgid "ui.icon_import_notice"
+msgstr ""
+"Importieren Sie nur Bilder, deren Nutzung Ihnen erlaubt ist. Das "
+"Verkleinern ändert nichts an Urheber- oder Markenrechten."
+
+msgid "ui.icon_imported"
+msgstr "Importiertes Bild"
+
+msgid "ui.icon_user_license"
+msgstr "Vom Nutzer bereitgestellt; Rechte nicht geprüft"
+
+msgid "ui.icon_no_results"
+msgstr ""
+"Keine passenden Symbole. Versuchen Sie einen anderen Begriff oder "
+"importieren Sie ein Bild."
+
+msgid "ui.icon_dimensions"
+msgstr ""
+"Wählen Sie ein Bild mit einem Seitenverhältnis zwischen 1:2 und 2:1. "
+"Rasterbilder benötigen mindestens 48 und höchstens 4096 Pixel pro Seite."
+
+msgid "ui.icon_size"
+msgstr ""
+"Das Bild ist zu groß. Importieren Sie eine Datei bis 2 MiB; normalisierte"
+" Datensätze müssen in 384 KiB passen."
+
+msgid "ui.icon_svg"
+msgstr ""
+"Diese SVG-Datei wird nicht unterstützt. Verwenden Sie eine einfache SVG "
+"mit viewBox sowie Pfaden/Formen, ohne eingebettete Bilder, Skripte, "
+"Verweise oder Effekte."
+
+msgid "ui.icon_format"
+msgstr ""
+"Dieses Bild kann nicht gelesen werden. Wählen Sie ein gültiges, nicht "
+"animiertes PNG, JPEG, WebP oder eine einfache SVG."
+
+msgid "ui.icon_import_failed"
+msgstr ""
+"Die Auswahl hat keine Bilddaten geliefert. Wählen Sie die Datei erneut "
+"aus."
+
+msgid "ui.icon_records_invalid"
+msgstr ""
+"Die Symbol-Zusatzdateien sind ungültig oder überschreiten die "
+"unterstützten Grenzen. Prüfen Sie textmoney-icons auf beschädigte Kopien "
+"oder Kopien mit Synchronisierungskonflikt. Das Journal wurde nicht "
+"geändert."
+
+msgid "ui.icon_sync_incomplete"
+msgstr ""
+"Einige Symbolversionen wurden noch nicht synchronisiert. Schließen Sie "
+"die Synchronisierung von textmoney-icons ab und laden Sie dann neu."
+
+msgid "ui.icon_storage"
+msgstr ""
+"Auf die Symbol-Zusatzdateien kann nicht zugegriffen werden. Prüfen Sie "
+"Ordnerberechtigungen, Speicherplatz und Synchronisierungsstatus und laden"
+" Sie dann neu."
+
+msgid "ui.icon_stale"
+msgstr ""
+"Die Symbolzuordnungen haben sich geändert, während diese Auswahl geöffnet"
+" war. Brechen Sie ab und öffnen Sie sie erneut, bevor Sie speichern. Ihr "
+"Journal ist unverändert."
+
+msgid "ui.icon_conflicts"
+msgstr ""
+"Es wurden widersprüchliche Symbolzuordnungen synchronisiert. Wählen Sie "
+"für das betroffene Konto bzw. die betroffene Kategorie erneut ein Symbol,"
+" um sie aufzulösen."
+
+msgid "ui.icon_migration_failed"
+msgstr ""
+"Die Journal-Migration war erfolgreich, aber die Symbolzuordnungen konnten"
+" nicht verschoben werden. Prüfen Sie den Symbolspeicher und weisen Sie "
+"den neuen Kategorien die Symbole erneut zu."
+
+msgid "ui.icon_failed"
+msgstr ""
+"Der Symbolvorgang ist fehlgeschlagen. Ihre Auswahl bleibt erhalten; "
+"prüfen Sie die Diagnose und versuchen Sie es erneut."
+
+msgid "ui.icon_delete_failed"
+msgstr ""
+"Das Konto bzw. die Kategorie wurde gelöscht, aber die alte "
+"Symbolzuordnung konnte nicht entfernt werden. Prüfen Sie den "
+"Symbolspeicher, bevor Sie denselben Konto- oder Kategoriecode erneut "
+"verwenden."
+
+msgid "ui.icon_create_failed"
+msgstr ""
+"Das Konto bzw. die Kategorie wurde angelegt, aber das Symbol konnte nicht"
+" gespeichert werden. Prüfen Sie den Symbolspeicher und verwenden Sie dann"
+" „Symbol wählen“ beim vorhandenen Konto bzw. der vorhandenen Kategorie. "
+"Legen Sie sie nicht erneut an."
+
+msgid "ui.error_migration_incomplete"
+msgstr ""
+"Die Datenmigration wurde nicht abgeschlossen. Bearbeiten Sie diesen "
+"Ordner nicht. Behalten Sie das Original und wiederholen Sie die Migration"
+" in einen neuen Ordner."
+
+msgid "ui.budget_title"
+msgstr "Budgets"
+
+msgid "ui.budget_simple_filters"
+msgstr "Filter"
+
+msgid "ui.operations_all_categories"
+msgstr "Alle Kategorien"
+
+msgid "ui.operations_filters"
+msgstr "Filter"
+
+msgid "ui.operations_no_matches"
+msgstr "Keine Buchungen entsprechen diesen Filtern."
+
+msgid "ui.operations_newer"
+msgstr "Neuere"
+
+msgid "ui.operations_older"
+msgstr "Ältere"
+
+msgid "ui.operations_latest"
+msgstr "Neueste"
+
+msgid "ui.operations_end"
+msgstr "Ende des Verlaufs"
+
+msgid "ui.operations_retry"
+msgstr "Erneut versuchen"
+
+msgid "ui.operations_load_failed"
+msgstr ""
+"Diese Seite konnte nicht geladen werden. Die vorherige Seite bleibt "
+"erhalten."
+
+msgid "ui.show_operations"
+msgstr "In Buchungen öffnen"
+
+msgid "ui.operations_categorized"
+msgstr "Kategorisierte Buchungszeilen"
+
+msgid "ui.operations_summary_help"
+msgstr ""
+"Tagessummen umfassen ganze passende Buchungen, nicht nur die gewählte "
+"Kategorie oder Währung. Sie können von Budget- und Berichtswerten "
+"abweichen."
+
+msgid "ui.operations_preview_truncated"
+msgstr ""
+"Es werden die neuesten {limit} Treffer angezeigt. Öffnen Sie Buchungen, "
+"um alle passenden Buchungen zu durchsuchen."
+
+msgid "ui.budget_account"
+msgstr "Konto"
+
+msgid "ui.budget_all_accounts"
+msgstr "Alle Konten"
+
+msgid "ui.budget_all_currencies"
+msgstr "Alle Währungen"
+
+msgid "ui.budget_account_warning"
+msgstr ""
+"Die Ausgaben sind nach Konto gefiltert; das Budget bleibt unverändert. "
+"Ausgaben anderer Konten sind ausgeschlossen."
+
+msgid "ui.budget_only_overspent"
+msgstr "Nur überschrittene"
+
+msgid "ui.budget_reset_filters"
+msgstr "Alle Filter zurücksetzen"
+
+msgid "ui.budget_clear_filter"
+msgstr "Filter entfernen"
+
+msgid "ui.budget_search_tree"
+msgstr "Nach Name suchen"
+
+msgid "ui.budget_search_transactions"
+msgstr "Nach Empfänger oder Beschreibung suchen"
+
+msgid "ui.budget_no_matches"
+msgstr "Keine Treffer."
+
+msgid "ui.budget_choose_month"
+msgstr "Monat wählen"
+
+msgid "ui.budget_month"
+msgstr "Monat"
+
+msgid "ui.budget_year"
+msgstr "Jahr"
+
+msgid "ui.budget_show_month"
+msgstr "Anzeigen"
+
+msgid "ui.budget_month_error"
+msgstr "Wählen Sie einen Monat und geben Sie ein Jahr von 1 bis 9998 ein."
+
+msgid "ui.report_overview"
+msgstr "Übersicht"
+
+msgid "ui.budget_report_empty"
+msgstr "Für diesen Zeitraum und diese Auswahl ist kein Budget aktiv."
+
+msgid "ui.budget_add"
+msgstr "Neue Budgetdefinition"
+
+msgid "ui.budget_apply"
+msgstr "Filter anwenden"
+
+msgid "ui.budget_previous"
+msgstr "Vorheriger Monat"
+
+msgid "ui.budget_next"
+msgstr "Nächster Monat"
+
+msgid "ui.budget_period"
+msgstr "Zeitraum"
+
+msgid "ui.budget_period_hint"
+msgstr "2026-01, 2026-Q1, FY2026 oder 2026-01-15 to 2026-02-10"
+
+msgid "ui.budget_interval"
+msgstr "Intervall"
+
+msgid "ui.budget_daily"
+msgstr "Täglich"
+
+msgid "ui.budget_weekly"
+msgstr "Wöchentlich"
+
+msgid "ui.budget_monthly"
+msgstr "Monatlich"
+
+msgid "ui.budget_quarterly"
+msgstr "Vierteljährlich"
+
+msgid "ui.budget_yearly"
+msgstr "Jährlich"
+
+msgid "ui.budget_report"
+msgstr "Bericht"
+
+msgid "ui.budget_overview"
+msgstr "Monatsübersicht"
+
+msgid "ui.budget_management"
+msgstr "Verwaltung"
+
+msgid "ui.budget_limit_effective"
+msgstr "Limit: {amount} {currency} · {interval} · ab {date}"
+
+msgid "ui.nav_more"
+msgstr "Mehr"
+
+msgid "ui.budget_changes"
+msgstr "Kategorieänderungen"
+
+msgid "ui.budget_balances"
+msgstr "Kumulierte Kategoriesalden"
+
+msgid "ui.budget_charts"
+msgstr "Intervallsummen (letzte 100)"
+
+msgid "ui.budget_income_statement"
+msgstr "GuV-Verlauf"
+
+msgid "ui.budget_net_profit"
+msgstr "Nettogewinn (ohne Fava-Budget)"
+
+msgid "ui.budget_account_filter"
+msgstr "Kontofilter"
+
+msgid "ui.budget_category"
+msgstr "Kategorie"
+
+msgid "ui.budget_text_filter"
+msgstr "Empfänger oder Beschreibung enthält"
+
+msgid "ui.budget_tag_filter"
+msgstr "Tag (ohne #)"
+
+msgid "ui.budget_all"
+msgstr "Alle Kategorien"
+
+msgid "ui.budget_conversion"
+msgstr "Bewertung der Ist-Werte"
+
+msgid "ui.budget_units"
+msgstr "Ursprüngliche Währungen"
+
+msgid "ui.budget_at_cost"
+msgstr "Zu Anschaffungskosten"
+
+msgid "ui.budget_at_value"
+msgstr "Zum Marktwert"
+
+msgid "ui.budget_filters"
+msgstr "Berichte, Filter und Bewertung"
+
+msgid "ui.budget_semantics"
+msgstr ""
+"Regeln von Fava 1.30.16: tägliche Zuteilung; Budgets behalten ihre "
+"Währungen. Kategorieberichte nutzen Kontobäume; Intervallsummen nutzen "
+"wörtliche Kontopräfixe. Klappen Sie eine Kategorie auf, um direkte Werte "
+"und Buchungen zu sehen. Der Fortschritt ist ein von TextMoney berechnetes"
+" Anzeigeverhältnis. Fahren Sie mit dem Mauszeiger über Beträge, um die "
+"exakten Dezimalwerte zu sehen."
+
+msgid "ui.budget_limit_history"
+msgstr "Budgetverlauf"
+
+msgid "ui.budget_order"
+msgstr "Budgetreihenfolge"
+
+msgid "ui.budget_order_help"
+msgstr ""
+"Ziehen Sie die Griffe oder verwenden Sie die Pfeile. Untergeordnete "
+"Einträge bleiben bei ihrer übergeordneten Kategorie. Diese Liste enthält "
+"alle Budgetkategorien, unabhängig von Monat oder Filtern."
+
+msgid "ui.budget_order_up"
+msgstr "Nach oben"
+
+msgid "ui.budget_order_down"
+msgstr "Nach unten"
+
+msgid "ui.budget_order_drag"
+msgstr "Zum Umsortieren ziehen"
+
+msgid "ui.budget_order_reset"
+msgstr "Standardreihenfolge wiederherstellen"
+
+msgid "ui.budget_order_stale"
+msgstr ""
+"Budgets oder ihre gemeinsame Reihenfolge haben sich geändert, während "
+"dieser Dialog geöffnet war. Ihr Entwurf bleibt erhalten. Schließen Sie "
+"„Budgetreihenfolge“ und öffnen Sie sie erneut, um die neueste Version zu "
+"prüfen, bevor Sie speichern."
+
+msgid "ui.budget_order_siblings"
+msgstr ""
+"Verschieben Sie ein Budget innerhalb seiner Gruppe. Verschieben Sie das "
+"übergeordnete Budget, um die ganze Gruppe zu verschieben."
+
+msgid "ui.budget_order_unavailable"
+msgstr ""
+"Die Budgetreihenfolge konnte nicht geladen werden. Es wird die vorherige "
+"oder die Standardreihenfolge angezeigt. Schließen Sie die "
+"Synchronisierung ab und öffnen Sie „Budgetreihenfolge“ erneut, bevor Sie "
+"speichern. Der Journalzugriff bleibt verfügbar."
+
+msgid "ui.budget_order_conflict"
+msgstr ""
+"Die Budgetreihenfolgen widersprechen sich. Es wird die vorherige oder die"
+" Standardreihenfolge angezeigt. Öffnen Sie „Budgetreihenfolge“, prüfen "
+"Sie die widersprüchlichen Reihenfolgen, ordnen Sie die Liste und "
+"speichern Sie, um den Konflikt zu lösen."
+
+msgid "ui.budget_order_save_failed"
+msgstr ""
+"Es konnte nicht bestätigt werden, dass die Budgetreihenfolge gespeichert "
+"wurde. Ihr Entwurf bleibt erhalten. Schließen Sie „Budgetreihenfolge“ und"
+" öffnen Sie sie erneut, um den gemeinsamen Verlauf neu zu laden, bevor "
+"Sie es erneut versuchen. Prüfen Sie den Zugriff und synchronisieren Sie "
+"das gesamte Verzeichnis textmoney-budget-order/."
+
+msgid "ui.budget_history_help"
+msgstr ""
+"Um ein künftiges Budget zu ändern, ohne vergangene Monate zu verändern, "
+"verwenden Sie „Ab einem Datum ändern“. Nicht genutzte Beträge werden "
+"nicht auf den nächsten Monat übertragen."
+
+msgid "ui.budget_new_help"
+msgstr ""
+"Wählen Sie einen Betrag und das Datum, ab dem er gilt. Budgets in anderen"
+" Währungen bleiben unverändert."
+
+msgid "ui.budget_stop_help"
+msgstr ""
+"Dieses Budget endet in dieser Währung ab dem gewählten Datum. Budgets für"
+" frühere Daten und in anderen Währungen bleiben unverändert."
+
+msgid "ui.budget_empty"
+msgstr ""
+"Noch keine Budgetdefinitionen. Fügen Sie eine für eine vorhandene "
+"Kategorie hinzu."
+
+msgid "ui.budget_planned"
+msgstr "Budget"
+
+msgid "ui.budget_actual"
+msgstr "Ausgegeben"
+
+msgid "ui.budget_remaining"
+msgstr "Verbleibend"
+
+msgid "ui.budget_consumed"
+msgstr "Verbraucht"
+
+msgid "ui.budget_zero_progress"
+msgstr "Nullbudget: Der Prozentsatz ist nicht definiert."
+
+msgid "ui.budget_overspent"
+msgstr "Überschritten"
+
+msgid "ui.budget_missing"
+msgstr "Kein Budget"
+
+msgid "ui.budget_direct"
+msgstr "Ohne Unterkategorien"
+
+msgid "ui.budget_subtree"
+msgstr "Mit Unterkategorien"
+
+msgid "ui.budget_transactions"
+msgstr "Beitragende Buchungen"
+
+msgid "ui.daily_summary"
+msgstr "Tagessummen · Nach Kategorie"
+
+msgid "ui.daily_no_cashflow"
+msgstr "Keine Ausgaben oder Einnahmen"
+
+msgid "ui.daily_report"
+msgstr "Tagesbericht · {day}"
+
+msgid "ui.daily_report_help"
+msgstr ""
+"Ausgaben enthalten Gebühren und werden um Erstattungen gemindert. "
+"Einnahmen werden getrennt ausgewiesen. Währungen werden nicht "
+"umgerechnet; übergeordnete Kategorien schließen ihre Unterkategorien ein."
+" Dies ist eine schreibgeschützte Momentaufnahme; öffnen Sie sie nach "
+"Änderungen erneut."
+
+msgid "ui.daily_report_close"
+msgstr "Schließen"
+
+msgid "ui.default_account"
+msgstr "Standardkonto"
+
+msgid "ui.default_account_none"
+msgstr "Kein Standardkonto"
+
+msgid "ui.default_account_help"
+msgstr ""
+"Optional, wird mit Geräten geteilt, die diesen Journal-Ordner "
+"synchronisieren, und nicht im Journal gespeichert. Wählt das Konto für "
+"neue Ausgaben und Belege bzw. das Quellkonto für Umbuchungen vor. "
+"Geöffnete Formulare und gespeicherte Buchungen bleiben unverändert."
+
+msgid "ui.default_account_unavailable_choice"
+msgstr "{identifier} (n. v.)"
+
+msgid "ui.default_account_unavailable"
+msgstr ""
+"Das gespeicherte Standardkonto fehlt in diesem Journal oder ist inaktiv. "
+"Neue Buchungen haben kein vorgewähltes Konto. Wählen Sie ein aktives "
+"Konto oder „Kein Standardkonto“ und speichern Sie dann."
+
+msgid "ui.default_account_invalid"
+msgstr ""
+"Die gespeicherte Einstellung für das Standardkonto ist ungültig. Prüfen "
+"Sie die Einstellungen dieses Geräts."
+
+msgid "ui.default_account_save_failed"
+msgstr ""
+"Das Standardkonto konnte nicht gespeichert werden. Die vorherige "
+"Einstellung bleibt unverändert; Ihre Auswahl bleibt erhalten. Prüfen Sie "
+"den Gerätespeicher und versuchen Sie es erneut."
+
+msgid "ui.default_account_saved"
+msgstr ""
+"Standardkonto für Buchungen gespeichert und mit diesem Journal-Ordner "
+"geteilt."
+
+msgid "ui.category_migration_advanced"
+msgstr "Erweitert: Kategoriecode oder Hierarchie ändern"
+
+msgid "ui.category_migration_start"
+msgstr "Kategoriecode ändern oder verschieben …"
+
+msgid "ui.category_migration_intro"
+msgstr ""
+"Dieser eigenständige Vorgang ändert den technischen Code und/oder die "
+"übergeordnete Kategorie der gewählten Kategorie. Alle Unterkategorien "
+"werden mitverschoben: Ihre Pfade werden aktualisiert, ihre eigenen "
+"Codebestandteile bleiben jedoch unverändert. Historische Datensätze und "
+"Budgets werden auf die neuen Pfade umgestellt. Anzeigenamen und "
+"Aktivstatus bleiben unverändert; ungespeicherte Änderungen oberhalb "
+"werden nicht übernommen. Zusammenführen sowie der Wechsel zwischen "
+"Ausgaben und Einnahmen sind nicht zulässig."
+
+msgid "ui.category_migration_code"
+msgstr "Geben Sie einen Codebestandteil ohne Doppelpunkte ein."
+
+msgid "ui.category_migration_code_title"
+msgstr "Neuer Code"
+
+msgid "ui.category_migration_review"
+msgstr "Kategoriemigration prüfen"
+
+msgid "ui.category_migration_counts"
+msgstr ""
+"Kategorien: {categories} · Buchungen: {transactions} · Budgets: {budgets}"
+" · Verweise: {references}"
+
+msgid "ui.category_migration_warning"
+msgstr ""
+"WARNUNG: Dabei wird das gesamte Journal neu geschrieben, was einige Zeit "
+"dauern kann. Schließen Sie andere Editoren, beenden Sie Schreibzugriffe "
+"aller anderen Apps und Geräte und pausieren Sie die Synchronisierung, "
+"bevor Sie fortfahren. WÄHREND DIESES VORGANGS DARF NIEMAND IN DIE DATEI "
+"SCHREIBEN. Lassen Sie TextMoney bis zum Abschluss geöffnet. Vor dem "
+"atomaren Ersetzen der Datei wird eine verifizierte Sicherung erstellt; "
+"schlägt der Vorgang vor dem Ersetzen fehl, bleibt das Original erhalten. "
+"Das atomare Ersetzen verhindert unvollständige Dateien, sperrt aber "
+"andere Schreibzugriffe nicht aus und garantiert nicht, dass ein "
+"Stromausfall überstanden wird. Die lokalen Kategorieeinstellungen anderer"
+" Geräte müssen separat geprüft werden."
+
+msgid "ui.category_migration_ack"
+msgstr ""
+"Ich habe die Warnung gelesen, andere Schreibzugriffe beendet und die "
+"Synchronisierung pausiert."
+
+msgid "ui.category_migration_confirm"
+msgstr "Gesamten Zweig migrieren"
+
+msgid "ui.category_migration_ack_required"
+msgstr "Lesen und bestätigen Sie die Migrationswarnung, bevor Sie fortfahren."
+
+msgid "ui.category_migration_target_invalid"
+msgstr ""
+"Wählen Sie eine vorhandene aktive übergeordnete Kategorie desselben "
+"Kategorietyps und einen gültigen neuen Code. Ein Zweig kann nicht in sich"
+" selbst verschoben oder unverändert gelassen werden."
+
+msgid "ui.category_migration_collision"
+msgstr ""
+"Die Zielkategorie oder der Zielunterbaum wird bereits verwendet. "
+"Zusammenführen wird nicht unterstützt; wählen Sie einen unbenutzten Code."
+
+msgid "ui.category_migration_atomic_required"
+msgstr ""
+"Die Migration erfordert atomares Ersetzen von Dateien und ist nur mit dem"
+" Dateisystemspeicher des Desktops verfügbar. Android SAF kann atomares "
+"Ersetzen nicht garantieren; die Migration ist gesperrt."
+
+msgid "ui.category_migration_preferences_failed"
+msgstr ""
+"Die Journal-Migration ist bereits gespeichert, aber die lokalen "
+"Gebühreneinstellungen konnten nicht gespeichert werden. Wiederholen Sie "
+"die Migration nicht. Prüfen Sie die Gebührenkategorien und ihren Standard"
+" unter Einstellungen und speichern Sie sie, bevor Sie neu starten."
+
+msgid "ui.budget_view_report"
+msgstr "In Berichten anzeigen"
+
+msgid "ui.budget_change"
+msgstr "Ab einem Datum ändern"
+
+msgid "ui.budget_stop"
+msgstr "Ab einem Datum beenden"
+
+msgid "ui.budget_edit_help"
+msgstr ""
+"Durch Bearbeiten dieser Definition werden ihre historischen Zeiträume neu"
+" berechnet. Um vergangene Budgets zu erhalten, brechen Sie ab und "
+"verwenden Sie stattdessen „Ab einem Datum ändern“."
+
+msgid "ui.budget_effective"
+msgstr "Gültig ab (auch künftige Daten möglich)"
+
+msgid "ui.budget_delete_help"
+msgstr ""
+"Beim Entfernen einer Definition wird der Verlauf neu berechnet, und eine "
+"frühere Definition kann wieder aktiv werden. Um stattdessen die künftige "
+"Zuteilung zu beenden, brechen Sie ab und verwenden Sie „Ab einem Datum "
+"beenden“."
+
+msgid "ui.budget_interval_error"
+msgstr "Wählen Sie täglich, wöchentlich, monatlich, vierteljährlich oder jährlich."
+
+msgid "ui.budget_amount_error"
+msgstr ""
+"Geben Sie einen endlichen Dezimalbetrag für das Budget ein, ohne "
+"Tausendertrennzeichen."
+
+msgid "ui.budget_currency_error"
+msgstr ""
+"Geben Sie einen gültigen Beancount-Commodity-Code ein, z. B. UAH, USD "
+"oder EUR."
+
+msgid "ui.budget_category_error"
+msgstr "Wählen Sie eine vorhandene Kategorie."
+
+msgid "ui.budget_directive_error"
+msgstr ""
+"Budget-Direktiven benötigen ein Konto, eine Intervallangabe und einen "
+"Betrag mit Währung."
+
+msgid "ui.budget_range_error"
+msgstr ""
+"Geben Sie einen gültigen Fava-Zeitraum ein, zum Beispiel 2026-01, "
+"2026-Q1, FY2026 oder 2026-01-15 to 2026-02-10."
+
+msgid "ui.budget_fiscal_quarter_error"
+msgstr ""
+"Geschäftsquartale erfordern ein Geschäftsjahr, das am ersten Tag eines "
+"Monats beginnt."
+
+msgid "ui.budget_settings_error"
+msgstr ""
+"Prüfen Sie die Fava-Locale und die Einstellungen zum Geschäftsjahresende "
+"des Journals."
+
+#. Stable TextMoney key: ui.sync_required; do not translate this identifier.
+msgid "ui.sync_required"
+msgstr ""
+"Es wurden widersprüchliche Journalversionen gefunden und aufbewahrt. Das "
+"Speichern ist gesperrt. Öffnen Sie Einstellungen → "
+"Synchronisierungskonflikte prüfen."
+
+#. Stable TextMoney key: ui.sync_review; do not translate this identifier.
+msgid "ui.sync_review"
+msgstr "Synchronisierungskonflikte prüfen"
+
+#. Stable TextMoney key: ui.sync_details; do not translate this identifier.
+msgid "ui.sync_details"
+msgstr "Quelle und Metadaten (schreibgeschützt)"
+
+#. Stable TextMoney key: ui.sync_version; do not translate this identifier.
+msgid "ui.sync_version"
+msgstr "Andere Journalversion"
+
+#. Stable TextMoney key: ui.sync_local; do not translate this identifier.
+msgid "ui.sync_local"
+msgstr "Aktuelles Journal"
+
+#. Stable TextMoney key: ui.sync_remote; do not translate this identifier.
+msgid "ui.sync_remote"
+msgstr "Andere Version"
+
+#. Stable TextMoney key: ui.sync_whole; do not translate this identifier.
+msgid "ui.sync_whole"
+msgstr "Ausdrücklich eine vollständige Version wählen"
+
+#. Stable TextMoney key: ui.sync_choose; do not translate this identifier.
+msgid "ui.sync_choose"
+msgstr "Wählen Sie, welche Version dieser Buchung behalten werden soll"
+
+#. Stable TextMoney key: ui.sync_confirm; do not translate this identifier.
+msgid "ui.sync_confirm"
+msgstr "Geprüftes Ergebnis bestätigen"
+
+#. Stable TextMoney key: ui.sync_absent; do not translate this identifier.
+msgid "ui.sync_absent"
+msgstr ""
+"Nicht vorhanden (bei dieser Wahl wird die Buchung entfernt bzw. "
+"weggelassen)"
+
+#. Stable TextMoney key: ui.sync_added; do not translate this identifier.
+msgid "ui.sync_added"
+msgstr "Hinzugefügt"
+
+#. Stable TextMoney key: ui.sync_deleted; do not translate this identifier.
+msgid "ui.sync_deleted"
+msgstr "Fehlt oder gelöscht"
+
+#. Stable TextMoney key: ui.sync_modified; do not translate this identifier.
+msgid "ui.sync_modified"
+msgstr "Geändert"
+
+#. Stable TextMoney key: ui.sync_base_known; do not translate this identifier.
+msgid "ui.sync_base_known"
+msgstr ""
+"Ein gemeinsamer Vorfahre wurde anhand der aufgezeichneten Eltern-Hashes "
+"und exakten Snapshots verifiziert."
+
+#. Stable TextMoney key: ui.sync_no_base; do not translate this identifier.
+msgid "ui.sync_no_base"
+msgstr ""
+"Kein verifizierter gemeinsamer Vorfahre. Jeder Unterschied erfordert Ihre"
+" Entscheidung; Abwesenheit ist kein Beweis für eine Löschung."
+
+#. Stable TextMoney key: ui.sync_auto; do not translate this identifier.
+msgid "ui.sync_auto"
+msgstr ""
+"Unabhängige Änderungen wurden anhand des verifizierten Vorfahren "
+"ausgewählt. Prüfen Sie sie vor der Bestätigung."
+
+#. Stable TextMoney key: ui.sync_manual; do not translate this identifier.
+msgid "ui.sync_manual"
+msgstr ""
+"Automatisches Zusammenführen ist nicht sicher: Deklarationen, Optionen, "
+"Kommentare oder nicht unterstützte Inhalte unterscheiden sich. "
+"Vergleichen Sie beide aufbewahrten Dateien extern oder wählen Sie "
+"ausdrücklich eine vollständige gültige Version. Bei der Wahl einer ganzen"
+" Version können Änderungen der anderen verloren gehen."
+
+#. Stable TextMoney key: ui.sync_help; do not translate this identifier.
+msgid "ui.sync_help"
+msgstr ""
+"Pausieren Sie Dropbox/Dropsync auf allen Geräten. Beide Versionen werden "
+"in .textmoney-sync aufbewahrt. Brechen Sie ab, um die Entscheidung zu "
+"verschieben, ohne das Journal zu ändern. Die ursprüngliche Konfliktdatei "
+"wird nie gelöscht. Lokale Prüfungen können nicht beweisen, dass die "
+"Synchronisierung abgeschlossen ist. Beheben Sie zuerst die "
+"Wiederherstellung nach einem unterbrochenen Speichern unter Android, "
+"falls sie verlangt wird."
+
+#. Stable TextMoney key: ui.sync_changed; do not translate this identifier.
+msgid "ui.sync_changed"
+msgstr ""
+"Eine Quellversion hat sich während der Klärung geändert. Es wird nichts "
+"automatisch wiederholt. Laden Sie neu und prüfen Sie erneut."
+
+#. Stable TextMoney key: ui.sync_metadata; do not translate this identifier.
+msgid "ui.sync_metadata"
+msgstr ""
+"Die Synchronisierungsnachweise fehlen, sind beschädigt oder nicht "
+"eindeutig. Das Speichern ist gesperrt. Bewahren Sie den Ordner auf und "
+"prüfen Sie .textmoney-sync; löschen Sie keine Nachweise, um die Prüfung "
+"zu umgehen."
+
+#. Stable TextMoney key: ui.sync_remaining; do not translate this identifier.
+msgid "ui.sync_remaining"
+msgstr ""
+"Das geprüfte Ergebnis wurde gespeichert. Weitere widersprüchliche "
+"Versionen müssen noch unter Einstellungen geprüft werden."
+
+#. Stable TextMoney key: ui.recovery_required; do not translate this
+#. identifier.
+msgid "ui.recovery_required"
+msgstr ""
+"Ein unvollständiger oder unsicherer Speichervorgang unter Android muss "
+"geprüft werden. Das Speichern ist gesperrt. Öffnen Sie Einstellungen → "
+"Unterbrochenes Speichern prüfen. Senden Sie die Buchung nicht erneut ab."
+
+#. Stable TextMoney key: ui.recovery_review; do not translate this identifier.
+msgid "ui.recovery_review"
+msgstr "Unterbrochenes Speichern prüfen"
+
+#. Stable TextMoney key: ui.recovery_keep; do not translate this identifier.
+msgid "ui.recovery_keep"
+msgstr "Ich habe diese Version geprüft – behalten"
+
+#. Stable TextMoney key: ui.recovery_restore_external; do not translate this
+#. identifier.
+msgid "ui.recovery_restore_external"
+msgstr ""
+"Stellen Sie das Journal außerhalb von TextMoney aus einer verifizierten "
+"Sicherung wieder her, laden Sie dann neu und prüfen Sie es. Es wurde "
+"keine automatische Wiederherstellung versucht."
+
+#. Stable TextMoney key: ui.recovery_help; do not translate this identifier.
+msgid "ui.recovery_help"
+msgstr ""
+"Brechen Sie ab, um alles zu erhalten. Pausieren Sie Dropbox/Dropsync und "
+"prüfen Sie Journal und Sicherungen, bevor Sie entscheiden. Um eine "
+"Sicherung wiederherzustellen, bewahren Sie zuerst das aktuelle Journal "
+"extern auf, stellen Sie die verifizierte Kopie wieder her, laden Sie dann"
+" neu und prüfen Sie erneut. Wenn Sie diese Version behalten, wird die "
+"Buchung nicht erneut ausgeführt: Es wird ein neuer Snapshot samt altem "
+"Wiederherstellungsdatensatz gesichert, und die Bearbeitung ist wieder "
+"möglich. Ein gültiges Journal kann dennoch Buchungen vermissen. Eine "
+"nicht verifizierte Sicherung darf nicht als sicher angenommen werden."
+
+#. Stable TextMoney key: ui.recovery_summary; do not translate this identifier.
+msgid "ui.recovery_summary"
+msgstr ""
+"Erkannter Zustand: {state}\n"
+"Aktuelles Journal: {valid}; Buchungen: {count}\n"
+"Vorherige Sicherung: {backup}\n"
+"Sicherungsstatus: {verified}"
+
+#. Stable TextMoney key: ui.recovery_candidate; do not translate this
+#. identifier.
+msgid "ui.recovery_candidate"
+msgstr ""
+"entspricht der beabsichtigten neuen Version; sie ist möglicherweise "
+"bereits gespeichert"
+
+#. Stable TextMoney key: ui.recovery_unchanged; do not translate this
+#. identifier.
+msgid "ui.recovery_unchanged"
+msgstr "entspricht der vorherigen Version"
+
+#. Stable TextMoney key: ui.recovery_unexpected; do not translate this
+#. identifier.
+msgid "ui.recovery_unexpected"
+msgstr "unerwartete Version – mögliche Kürzung oder externe Änderungen"
+
+#. Stable TextMoney key: ui.recovery_metadata; do not translate this
+#. identifier.
+msgid "ui.recovery_metadata"
+msgstr "Speicher-Metadaten fehlen oder sind beschädigt"
+
+#. Stable TextMoney key: ui.recovery_valid; do not translate this identifier.
+msgid "ui.recovery_valid"
+msgstr "besteht die Prüfung"
+
+#. Stable TextMoney key: ui.recovery_invalid; do not translate this identifier.
+msgid "ui.recovery_invalid"
+msgstr "fehlt oder ist ungültig"
+
+#. Stable TextMoney key: ui.recovery_verified; do not translate this
+#. identifier.
+msgid "ui.recovery_verified"
+msgstr "Hash und Journalprüfung bestanden"
+
+#. Stable TextMoney key: ui.recovery_unverified; do not translate this
+#. identifier.
+msgid "ui.recovery_unverified"
+msgstr "fehlt, ist beschädigt oder nicht überprüfbar"
+
+#. Stable TextMoney key: ui.primary_account; do not translate this identifier.
+msgid "ui.primary_account"
+msgstr "Konto"
+
+#. Stable TextMoney key: ui.amount_debit_hint; do not translate this
+#. identifier.
+msgid "ui.amount_debit_hint"
+msgstr "−: Geld verlässt das Konto"
+
+#. Stable TextMoney key: ui.amount_credit_hint; do not translate this
+#. identifier.
+msgid "ui.amount_credit_hint"
+msgstr "+: Geld geht auf dem Konto ein"
+
+#. Stable TextMoney key: ui.amount_transfer_hint; do not translate this
+#. identifier.
+msgid "ui.amount_transfer_hint"
+msgstr "↔: Umbuchung zwischen Konten"
+
+#. Stable TextMoney key: ui.source_account; do not translate this identifier.
+msgid "ui.source_account"
+msgstr "Quellkonto"
+
+#. Stable TextMoney key: ui.destination_account; do not translate this
+#. identifier.
+msgid "ui.destination_account"
+msgstr "Zielkonto"
+
+#. Stable TextMoney key: ui.source_account_optional; do not translate this
+#. identifier.
+msgid "ui.source_account_optional"
+msgstr "Quellkonto (optional)"
+
+#. Stable TextMoney key: ui.destination_account_optional; do not translate this
+#. identifier.
+msgid "ui.destination_account_optional"
+msgstr "Zielkonto (optional)"
+
+#. Stable TextMoney key: ui.transaction_advanced; do not translate this
+#. identifier.
+msgid "ui.transaction_advanced"
+msgstr "Erweitert"
+
+#. Stable TextMoney key: ui.transaction_code; do not translate this identifier.
+msgid "ui.transaction_code"
+msgstr "Buchungscode: {identifier}"
+
+#. Stable TextMoney key: ui.second_account; do not translate this identifier.
+msgid "ui.second_account"
+msgstr "Zweites Konto (optional)"
+
+#. Stable TextMoney key: ui.no_second_account; do not translate this
+#. identifier.
+msgid "ui.no_second_account"
+msgstr "Kein zweites Konto"
+
+#. Stable TextMoney key: ui.special_receipt; do not translate this identifier.
+msgid "ui.special_receipt"
+msgstr "Erhaltenes Geld"
+
+#. Stable TextMoney key: ui.transfer_preview; do not translate this identifier.
+msgid "ui.transfer_preview"
+msgstr ""
+"Belastet: {debited}\n"
+"Gutgeschrieben: {credited}"
+
+#. Stable TextMoney key: ui.kind_transfer; do not translate this identifier.
+msgid "ui.kind_transfer"
+msgstr "Umbuchung"
+
+#. Stable TextMoney key: ui.account_debt_balance; do not translate this
+#. identifier.
+msgid "ui.account_debt_balance"
+msgstr "Offene Schulden: {amount}"
+
+#. Stable TextMoney key: ui.account_credit_balance; do not translate this
+#. identifier.
+msgid "ui.account_credit_balance"
+msgstr "Guthaben: {amount}"
+
+#. Stable TextMoney key: ui.form_liability_balance; do not translate this
+#. identifier.
+msgid "ui.form_liability_balance"
+msgstr ""
+"{now}\n"
+"→ {after}"
+
+#. Stable TextMoney key: ui.transaction_help_transfer; do not translate this
+#. identifier.
+msgid "ui.transaction_help_transfer"
+msgstr ""
+"Geld zwischen Ihren Konten verschieben. Bei unterschiedlichen Währungen "
+"geben Sie den insgesamt belasteten und den tatsächlich gutgeschriebenen "
+"Betrag an, einschließlich der Auswirkung der Gebühr. Nur die Gebühr zählt"
+" als Ausgabe. Eine Rückzahlung auf ein Darlehenskonto verringert den "
+"geschuldeten Betrag. Negative Salden lösen eine Warnung aus, verhindern "
+"das Speichern aber nicht."
+
+#. Stable TextMoney key: ui.exchange_debited; do not translate this identifier.
+msgid "ui.exchange_debited"
+msgstr "Insgesamt belastet"
+
+#. Stable TextMoney key: ui.exchange_credited; do not translate this
+#. identifier.
+msgid "ui.exchange_credited"
+msgstr "Tatsächlich gutgeschrieben"
+
+#. Stable TextMoney key: ui.exchange_fee_currency; do not translate this
+#. identifier.
+msgid "ui.exchange_fee_currency"
+msgstr "Gebührenwährung"
+
+#. Stable TextMoney key: ui.exchange_preview; do not translate this identifier.
+msgid "ui.exchange_preview"
+msgstr ""
+"Belastet: {debited}\n"
+"Gutgeschrieben: {credited}\n"
+"Getauscht: {principal} → {gross}\n"
+"Kurs ohne Gebühren: {rate}"
+
+#. Stable TextMoney key: ui.exchange_invalid; do not translate this identifier.
+msgid "ui.exchange_invalid"
+msgstr ""
+"Nicht unterstützter oder nicht ausgeglichener Währungstausch. Verwenden "
+"Sie einen insgesamt bepreisten Quellbetrag, ein Ziel und optional eine "
+"Gebühr in der Quell- oder Zielwährung."
+
+#. Stable TextMoney key: ui.exchange_fee_invalid; do not translate this
+#. identifier.
+msgid "ui.exchange_fee_invalid"
+msgstr "Die Gebühr muss in der Quell- oder Zielwährung angegeben werden."
+
+#. Stable TextMoney key: ui.transfer_counterparty; do not translate this
+#. identifier.
+msgid "ui.transfer_counterparty"
+msgstr "Gegenpartei (optional)"
+
+#. Stable TextMoney key: ui.transfer_account_type; do not translate this
+#. identifier.
+msgid "ui.transfer_account_type"
+msgstr "Kontotyp"
+
+#. Stable TextMoney key: ui.transfer_asset; do not translate this identifier.
+msgid "ui.transfer_asset"
+msgstr "Eigenes Geld / Bargeld"
+
+#. Stable TextMoney key: ui.transfer_liability; do not translate this
+#. identifier.
+msgid "ui.transfer_liability"
+msgstr "Darlehen / Kredit"
+
+#. Stable TextMoney key: ui.transfer_owed; do not translate this identifier.
+msgid "ui.transfer_owed"
+msgstr "Anfänglich geschuldeter Betrag"
+
+#. Stable TextMoney key: ui.transfer_destination; do not translate this
+#. identifier.
+msgid "ui.transfer_destination"
+msgstr "Umbuchen auf"
+
+#. Stable TextMoney key: ui.transfer_fee_enabled; do not translate this
+#. identifier.
+msgid "ui.transfer_fee_enabled"
+msgstr "Gebühr berücksichtigen"
+
+#. Stable TextMoney key: ui.transfer_fee; do not translate this identifier.
+msgid "ui.transfer_fee"
+msgstr "Gebühr"
+
+#. Stable TextMoney key: ui.transfer_mode; do not translate this identifier.
+msgid "ui.transfer_mode"
+msgstr "Art des Gebührenabzugs"
+
+#. Stable TextMoney key: ui.transfer_added; do not translate this identifier.
+msgid "ui.transfer_added"
+msgstr "Zusätzlich zum Betrag berechnet"
+
+#. Stable TextMoney key: ui.transfer_deducted; do not translate this
+#. identifier.
+msgid "ui.transfer_deducted"
+msgstr "Vom Betrag abgezogen"
+
+#. Stable TextMoney key: ui.transfer_fee_category; do not translate this
+#. identifier.
+msgid "ui.transfer_fee_category"
+msgstr "Gebührenkategorie"
+
+#. Stable TextMoney key: ui.transfer_default_fee; do not translate this
+#. identifier.
+msgid "ui.transfer_default_fee"
+msgstr "Standard-Gebührenkategorie"
+
+#. Stable TextMoney key: ui.fee_categories; do not translate this identifier.
+msgid "ui.fee_categories"
+msgstr "Gebührenkategorien"
+
+#. Stable TextMoney key: ui.fee_categories_help; do not translate this
+#. identifier.
+msgid "ui.fee_categories_help"
+msgstr ""
+"Wählen Sie Zweige für die Gebührenauswahl; ihre Unterkategorien sind "
+"automatisch enthalten. Deaktivieren Sie „Alle Ausgabenkategorien“, um die"
+" Liste einzugrenzen. Wählen Sie unten einen Standard und speichern Sie. "
+"Zweige und Standard werden zusammen mit diesem Journal-Ordner "
+"synchronisiert; geöffnete Formulare und gespeicherte Buchungen bleiben "
+"unverändert."
+
+msgid "ui.device_settings"
+msgstr "Geräteeinstellungen"
+
+msgid "ui.home_section"
+msgstr "Startseite"
+
+msgid "ui.journal_defaults"
+msgstr "Standardwerte"
+
+msgid "ui.shared_settings_now"
+msgstr "Aktuell geteilt"
+
+msgid "ui.shared_settings_conflict_choices"
+msgstr "Widersprüchliche Auswahl"
+
+msgid "ui.shared_settings_fee_offered"
+msgstr "In Gebührenlisten angeboten"
+
+msgid "ui.shared_settings_unpublished"
+msgstr ""
+"Noch nicht geteilt. Wählen Sie einen Wert und tippen Sie auf „Speichern“,"
+" um ihn zu veröffentlichen."
+
+msgid "ui.shared_settings_legacy_invalid"
+msgstr ""
+"Die alten Standardwerte des Geräts sind ungültig und wurden nicht "
+"importiert. Wählen Sie die geteilten Standardwerte hier aus und speichern"
+" Sie sie; das Journal wurde nicht geändert."
+
+msgid "ui.shared_settings_conflicts"
+msgstr ""
+"Die geteilten Standardwerte enthalten widersprüchliche Auswahlen. Kein "
+"widersprüchlicher Standard ist vorausgewählt. Prüfen Sie die Auswahl "
+"unter Einstellungen, wählen Sie das gewünschte Konto bzw. die gewünschten"
+" Gebührenzweige und den Standard und speichern Sie, um diese Gruppe zu "
+"klären."
+
+msgid "ui.shared_settings_stale"
+msgstr ""
+"Die geteilten Standardwerte haben sich geändert, nachdem dieser Entwurf "
+"geöffnet wurde. Der Entwurf bleibt erhalten. Prüfen Sie die neuesten "
+"Einstellungen vor dem Speichern."
+
+msgid "ui.shared_settings_review"
+msgstr "Standardwerte prüfen"
+
+msgid "ui.shared_settings_review_help"
+msgstr ""
+"Dies sind die neuesten Standardauswahlen. Wenn Sie fortfahren, bleibt Ihr"
+" Entwurf in den Einstellungen erhalten und diese Versionen werden für Ihr"
+" nächstes Speichern bestätigt. Es wird nichts veröffentlicht und keine "
+"geöffnete Buchung geändert. Prüfen Sie vor dem Speichern, ob Konten und "
+"Kategorien verfügbar sind."
+
+msgid "ui.shared_settings_keep_draft"
+msgstr "Entwurf für nächstes Speichern behalten"
+
+msgid "ui.shared_settings_invalid"
+msgstr ""
+"Die Datensätze der geteilten Einstellungen sind beschädigt, umbenannt "
+"oder ungültig. Der Journalzugriff bleibt verfügbar. Schließen Sie die "
+"Synchronisierung ab und laden Sie neu; besteht das Problem weiter, prüfen"
+" Sie textmoney-settings/ und stellen Sie eine verifizierte vollständige "
+"Kopie wieder her. Löschen Sie keine einzelnen Verlaufsdatensätze."
+
+msgid "ui.shared_settings_incomplete"
+msgstr ""
+"Der Verlauf der geteilten Einstellungen ist unvollständig. Lassen Sie die"
+" Synchronisierung abschließen und laden Sie neu, bevor Sie Standardwerte "
+"speichern."
+
+msgid "ui.shared_settings_limit"
+msgstr ""
+"Die geteilten Einstellungen überschreiten ihr Speicherlimit. Bewahren Sie"
+" eine verifizierte Kopie auf und bauen Sie den vollständigen Verlauf nur "
+"bei geschlossenen Geräten neu auf; bereinigen Sie keine einzelnen "
+"Datensätze."
+
+msgid "ui.shared_settings_storage"
+msgstr ""
+"Auf die geteilten Einstellungen kann nicht zugegriffen werden. Prüfen Sie"
+" die Berechtigungen und die Offlineverfügbarkeit des gewählten Ordners "
+"und laden Sie dann neu. Der Journalzugriff ist davon unabhängig."
+
+msgid "ui.shared_settings_not_ready"
+msgstr ""
+"Die geteilten Einstellungen sind nicht geladen. Wählen Sie den Journal-"
+"Ordner oder laden Sie neu, bevor Sie Standardwerte speichern."
+
+msgid "ui.shared_settings_write_uncertain"
+msgstr ""
+"Das Speichern der geteilten Einstellungen konnte nicht verifiziert "
+"werden. Der Entwurf bleibt erhalten; das Journal wurde nicht geändert. "
+"Versuchen Sie es nicht blind erneut. Schließen Sie die Synchronisierung "
+"ab, laden Sie neu und prüfen Sie zuerst die gespeicherten Auswahlen."
+
+msgid "ui.shared_settings_migration_failed"
+msgstr ""
+"Das Journal wurde migriert, aber die geteilten Gebühreneinstellungen "
+"konnten nicht aktualisiert werden. Wiederholen Sie die Kategoriemigration"
+" nicht. Prüfen Sie die Einstellungen und speichern Sie sie, bevor Sie ein"
+" anderes Gerät verwenden."
+
+#. Stable TextMoney key: ui.fee_categories_all; do not translate this
+#. identifier.
+msgid "ui.fee_categories_all"
+msgstr "Alle Ausgabenkategorien"
+
+msgid "ui.fee_category_branch_required"
+msgstr ""
+"Neue Gebührenkategorien erfordern einen aktiven Ausgabenzweig, der in den"
+" Einstellungen für Gebühren zugelassen ist."
+
+#. Stable TextMoney key: ui.fee_categories_invalid; do not translate this
+#. identifier.
+msgid "ui.fee_categories_invalid"
+msgstr ""
+"Wählen Sie mindestens einen Ausgabenkategorie-Zweig und einen Standard "
+"innerhalb dieser Zweige. Sind die gespeicherten Einstellungen ungültig, "
+"prüfen Sie die Gebühreneinstellungen dieses Geräts."
+
+#. Stable TextMoney key: ui.transfer_bank_fees; do not translate this
+#. identifier.
+msgid "ui.transfer_bank_fees"
+msgstr "Bankgebühren"
+
+#. Stable TextMoney key: ui.transfer_accounts; do not translate this
+#. identifier.
+msgid "ui.transfer_accounts"
+msgstr "Wählen Sie zwei verschiedene, ausdrücklich angelegte Konten."
+
+#. Stable TextMoney key: ui.transfer_currency; do not translate this
+#. identifier.
+msgid "ui.transfer_currency"
+msgstr ""
+"Bei unterschiedlichen Kontowährungen geben Sie belasteten und "
+"gutgeschriebenen Betrag an; bei gleicher Währung genügt ein "
+"Umbuchungsbetrag."
+
+#. Stable TextMoney key: ui.transfer_amount; do not translate this identifier.
+msgid "ui.transfer_amount"
+msgstr ""
+"Geben Sie einen positiven Umbuchungsbetrag und eine nicht negative Gebühr"
+" ein. Eine abgezogene Gebühr muss kleiner als der Betrag sein."
+
+#. Stable TextMoney key: ui.transfer_category; do not translate this
+#. identifier.
+msgid "ui.transfer_category"
+msgstr "Wählen Sie eine Ausgabenkategorie als Standard-Gebührenkategorie."
+
+#. Stable TextMoney key: ui.commission_amount; do not translate this
+#. identifier.
+msgid "ui.commission_amount"
+msgstr ""
+"Geben Sie einen positiven Betrag und eine nicht negative Gebühr ein. Eine"
+" abgezogene Gebühr muss kleiner als der Betrag sein."
+
+#. Stable TextMoney key: ui.commission_purchase; do not translate this
+#. identifier.
+msgid "ui.commission_purchase"
+msgstr "Kauf vor Gebühr"
+
+#. Stable TextMoney key: ui.commission_gross; do not translate this identifier.
+msgid "ui.commission_gross"
+msgstr "Einnahme vor Gebühr"
+
+#. Stable TextMoney key: ui.commission_expense_preview; do not translate this
+#. identifier.
+msgid "ui.commission_expense_preview"
+msgstr "Kauf: {principal}; insgesamt belastet: {total}"
+
+#. Stable TextMoney key: ui.commission_income_preview; do not translate this
+#. identifier.
+msgid "ui.commission_income_preview"
+msgstr "Bruttoeinnahme: {principal}; netto gutgeschrieben: {total}"
+
+#. Stable TextMoney key: ui.transfer_negative; do not translate this
+#. identifier.
+msgid "ui.transfer_negative"
+msgstr ""
+"Warnung: Diese Konten hatten im Lauf ihrer Geschichte zeitweise einen "
+"negativen Saldo. Das Speichern ist erlaubt:"
+
+#. Stable TextMoney key: ui.add_transaction; do not translate this identifier.
+msgid "ui.add_transaction"
+msgstr "Buchung hinzufügen"
+
+#. Stable TextMoney key: ui.income_category; do not translate this identifier.
+msgid "ui.income_category"
+msgstr "Einnahmenkategorie"
+
+#. Stable TextMoney key: ui.transaction_help_expense; do not translate this
+#. identifier.
+msgid "ui.transaction_help_expense"
+msgstr ""
+"Geld, das von einem Konto ausgegeben wurde. Es wird die Kontowährung "
+"verwendet."
+
+#. Stable TextMoney key: ui.transaction_help_income; do not translate this
+#. identifier.
+msgid "ui.transaction_help_income"
+msgstr ""
+"Geld, das als Einnahme eingegangen ist. Legen Sie Einnahmenkategorien "
+"unter Konten an."
+
+#. Stable TextMoney key: ui.transaction_help_reimbursement; do not translate
+#. this identifier.
+msgid "ui.transaction_help_reimbursement"
+msgstr ""
+"Mindert die Ausgaben am Erhaltsdatum, nicht die Einnahmen. Wählen Sie "
+"eine ursprüngliche Ausgabe, um Kategorie und Betrag zu übernehmen, oder "
+"lassen Sie sie unverknüpft. Teilerstattungen sind möglich; es gibt keine "
+"Schuldenverfolgung und kein Erstattungslimit."
+
+#. Stable TextMoney key: ui.transaction_help_adjustment; do not translate this
+#. identifier.
+msgid "ui.transaction_help_adjustment"
+msgstr ""
+"Erhöht den Saldo, ohne Einnahmen oder Ausgaben zu ändern, z. B. Geld, das"
+" für einen Kauf vor Beginn der Erfassung zurückgezahlt wurde. Ändert den "
+"Eröffnungssaldo nicht."
+
+#. Stable TextMoney key: ui.incoming_type; do not translate this identifier.
+msgid "ui.incoming_type"
+msgstr "Typ"
+
+#. Stable TextMoney key: ui.kind_income; do not translate this identifier.
+msgid "ui.kind_income"
+msgstr "Einnahme"
+
+#. Stable TextMoney key: ui.kind_reimbursement; do not translate this
+#. identifier.
+msgid "ui.kind_reimbursement"
+msgstr "Ausgabenerstattung"
+
+#. Stable TextMoney key: ui.kind_adjustment; do not translate this identifier.
+msgid "ui.kind_adjustment"
+msgstr "Saldokorrektur"
+
+#. Stable TextMoney key: ui.incoming_account; do not translate this identifier.
+msgid "ui.incoming_account"
+msgstr "Eingang auf Konto"
+
+#. Stable TextMoney key: ui.incoming_choose_account; do not translate this
+#. identifier.
+msgid "ui.incoming_choose_account"
+msgstr "Wählen Sie ein vorhandenes Empfangskonto."
+
+#. Stable TextMoney key: ui.incoming_sender; do not translate this identifier.
+msgid "ui.incoming_sender"
+msgstr "Absender (optional)"
+
+#. Stable TextMoney key: ui.incoming_reference_label; do not translate this
+#. identifier.
+msgid "ui.incoming_reference_label"
+msgstr "Ursprüngliche Ausgabe (optional)"
+
+#. Stable TextMoney key: ui.incoming_no_reference; do not translate this
+#. identifier.
+msgid "ui.incoming_no_reference"
+msgstr "Keine verknüpfte Ausgabe"
+
+#. Stable TextMoney key: ui.incoming_linked; do not translate this identifier.
+msgid "ui.incoming_linked"
+msgstr "Ausgabe: {details}"
+
+#. Stable TextMoney key: ui.incoming_category; do not translate this
+#. identifier.
+msgid "ui.incoming_category"
+msgstr "Wählen Sie eine aktive Kategorie, die zu diesem Buchungstyp passt."
+
+#. Stable TextMoney key: ui.incoming_amount; do not translate this identifier.
+msgid "ui.incoming_amount"
+msgstr "Der Betrag muss größer als null sein."
+
+#. Stable TextMoney key: ui.incoming_date; do not translate this identifier.
+msgid "ui.incoming_date"
+msgstr "Wählen Sie ein Datum zwischen dem 1. Januar 1970 und heute."
+
+#. Stable TextMoney key: ui.incoming_reference; do not translate this
+#. identifier.
+msgid "ui.incoming_reference"
+msgstr ""
+"Wählen Sie eine vorhandene Ausgabe mit derselben Kategorie und Währung, "
+"die nicht nach diesem Eingang liegt."
+
+#. Stable TextMoney key: ui.incoming_period; do not translate this identifier.
+msgid "ui.incoming_period"
+msgstr "Das Enddatum darf nicht vor dem Startdatum liegen."
+
+#. Stable TextMoney key: ui.app_name; do not translate this identifier.
+msgid "ui.app_name"
+msgstr "TextMoney"
+
+#. Stable TextMoney key: ui.timezone; do not translate this identifier.
+msgid "ui.timezone"
+msgstr "Zeitzone"
+
+#. Stable TextMoney key: ui.advanced; do not translate this identifier.
+msgid "ui.advanced"
+msgstr "Erweitert"
+
+msgid "ui.journal_viewer_setting"
+msgstr "Journal-Ansicht anzeigen"
+
+msgid "ui.journal_viewer_open"
+msgstr "Journaldatei ansehen"
+
+msgid "ui.journal_viewer_title"
+msgstr "Journaldatei"
+
+msgid "ui.journal_viewer_read_only"
+msgstr "Schreibgeschützt"
+
+msgid "ui.journal_viewer_back"
+msgstr "Zurück zu den Einstellungen"
+
+msgid "ui.journal_viewer_refresh"
+msgstr "Aktualisieren"
+
+msgid "ui.journal_viewer_selection_help"
+msgstr ""
+"Wählen Sie Quelltext aus, um einen Auszug zu kopieren. Zeilennummern sind"
+" nicht enthalten."
+
+msgid "ui.journal_viewer_lines"
+msgstr "{shown} von {total} Zeilen angezeigt"
+
+msgid "ui.journal_viewer_more"
+msgstr "Weitere Zeilen anzeigen"
+
+msgid "ui.journal_viewer_loading"
+msgstr "Journal-Snapshot wird gelesen …"
+
+msgid "ui.journal_viewer_ready"
+msgstr ""
+"Snapshot gelesen. Er ändert sich nicht, bis Sie aktualisieren oder diesen"
+" Bildschirm erneut öffnen."
+
+msgid "ui.journal_viewer_unloadable"
+msgstr ""
+"Die Datei ist lesbar, aber TextMoney konnte sie nicht für die Buchhaltung"
+" laden. Ihr Quelltext wird unten angezeigt und wurde nicht verändert."
+
+msgid "ui.journal_viewer_missing"
+msgstr ""
+"Die Journaldatei fehlt. Stellen Sie sie in diesem Ordner wieder her oder "
+"wählen Sie den Ordner erneut und tippen Sie dann auf „Aktualisieren“."
+
+msgid "ui.journal_viewer_empty"
+msgstr ""
+"Die Journaldatei ist leer. Stellen Sie ein UTF-8-Journal im gewählten "
+"Ordner wieder her und tippen Sie dann auf „Aktualisieren“."
+
+msgid "ui.journal_viewer_access_lost"
+msgstr ""
+"Der Zugriff auf den gewählten Ordner ging verloren. Kehren Sie zu den "
+"Einstellungen zurück, wählen Sie den Ordner erneut und tippen Sie dann "
+"auf „Aktualisieren“."
+
+msgid "ui.journal_viewer_invalid_utf8"
+msgstr ""
+"Die Datei ist kein gültiges UTF-8. TextMoney hat sie nicht verändert. "
+"Stellen Sie sie mit einem externen Editor wieder her oder konvertieren "
+"Sie sie und tippen Sie dann auf „Aktualisieren“."
+
+msgid "ui.journal_viewer_recovery"
+msgstr ""
+"Ein Speichervorgang unter Android muss wiederhergestellt werden, bevor "
+"dieser Snapshot gelesen werden kann. Prüfen Sie unten das unterbrochene "
+"Speichern."
+
+msgid "ui.journal_viewer_setting_invalid"
+msgstr "Die gespeicherte Einstellung für die Journal-Ansicht ist ungültig."
+
+msgid "ui.journal_viewer_setting_failed"
+msgstr "Die Einstellung für die Journal-Ansicht konnte nicht gespeichert werden."
+
+msgid "ui.journal_viewer_refresh_failed"
+msgstr ""
+"Der Snapshot konnte nicht aktualisiert werden. Beachten Sie die Meldung "
+"der App und versuchen Sie es erneut."
+
+#. Stable TextMoney key: ui.payee_help; do not translate this identifier.
+msgid "ui.payee_help"
+msgstr ""
+"Optional: der Laden oder die Person, die das Geld erhält, nicht die "
+"Ausgabenkategorie. Lassen Sie das Feld leer, wenn Sie es nicht benötigen."
+
+#. Stable TextMoney key: ui.display_currency_codes; do not translate this
+#. identifier.
+msgid "ui.display_currency_codes"
+msgstr ""
+"Durch Leerzeichen getrennte Codes, z. B. UAH USD EUR. Neue Kontowährungen"
+" werden automatisch hinzugefügt; vorhandene Auswahlen bleiben erhalten."
+
+#. Stable TextMoney key: ui.timezone_help; do not translate this identifier.
+msgid "ui.timezone_help"
+msgstr ""
+"Wird nur für die voreingestellte aktuelle Uhrzeit und die Datumsauswahl "
+"verwendet. „System“ folgt diesem Gerät; alternativ geben Sie einen IANA-"
+"Namen wie Europe/Kyiv ein. Gespeicherte Buchungsdaten und lokale "
+"Uhrzeiten werden bei einer Änderung dieser Einstellung nie umgerechnet; "
+"es wird weder eine Zeitzone noch ein UTC-Offset gespeichert."
+
+#. Stable TextMoney key: ui.timezone_system; do not translate this identifier.
+msgid "ui.timezone_system"
+msgstr "System"
+
+#. Stable TextMoney key: ui.timezone_saved; do not translate this identifier.
+msgid "ui.timezone_saved"
+msgstr "Zeitzone gespeichert."
+
+#. Stable TextMoney key: ui.timezone_current; do not translate this identifier.
+msgid "ui.timezone_current"
+msgstr "Zeitzone der Standarduhrzeit: {zone} · Die Buchungszeit ist lokale Uhrzeit"
+
+#. Stable TextMoney key: ui.time; do not translate this identifier.
+msgid "ui.time"
+msgstr "Uhrzeit (24 Stunden)"
+
+#. Long date shown in lists and headings. Placeholders: {day}, {month} (the
+#. abbreviated month name from the ui.date_month_NN entries) and {year}.
+#. Reorder or add punctuation as the language writes dates.
+msgid "ui.date_format"
+msgstr "{day}. {month} {year}"
+
+#. Numeric date typed into date fields and shown in compact lists. Python
+#. strftime/strptime codes: %d day, %m month, %Y year; the order and separator
+#. must match the hint in ui.date_hint.
+msgid "ui.date_input_format"
+msgstr "%d.%m.%Y"
+
+#. Decimal mark of amounts, for example "." in 1,234.50 or "," in 1.234,50.
+msgid "ui.number_decimal_mark"
+msgstr ","
+
+#. Thousands separator of amounts; a no-break space or narrow no-break space
+#. keeps digits together.
+msgid "ui.number_group_mark"
+msgstr "."
+
+#. Stable TextMoney key: ui.date_hint; do not translate this identifier.
+msgid "ui.date_hint"
+msgstr "TT.MM.JJJJ"
+
+#. Stable TextMoney key: ui.time_hint; do not translate this identifier.
+msgid "ui.time_hint"
+msgstr "HH:MM oder HH:MM:SS"
+
+#. Stable TextMoney key: ui.pick_date; do not translate this identifier.
+msgid "ui.pick_date"
+msgstr "Datum wählen"
+
+#. Stable TextMoney key: ui.pick_time; do not translate this identifier.
+msgid "ui.pick_time"
+msgstr "Uhrzeit wählen"
+
+#. Stable TextMoney key: ui.item_actions; do not translate this identifier.
+msgid "ui.item_actions"
+msgstr "Aktionen für {name}"
+
+#. Stable TextMoney key: ui.details; do not translate this identifier.
+msgid "ui.details"
+msgstr "Details"
+
+#. Stable TextMoney key: ui.crud_timezone_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_timezone_invalid"
+msgstr ""
+"Unbekannte Zeitzone. Verwenden Sie „System“ oder einen IANA-Namen wie "
+"Europe/Kyiv."
+
+#. Stable TextMoney key: ui.crud_timezone_unavailable; do not translate this
+#. identifier.
+msgid "ui.crud_timezone_unavailable"
+msgstr ""
+"Die Zeitzone des Geräts konnte nicht gelesen werden. Versuchen Sie es "
+"erneut oder legen Sie in den Einstellungen eine feste Zeitzone fest."
+
+#. Stable TextMoney key: ui.crud_timezone_save; do not translate this
+#. identifier.
+msgid "ui.crud_timezone_save"
+msgstr ""
+"Die Zeitzoneneinstellung konnte nicht gespeichert werden. Bitte versuchen"
+" Sie es erneut."
+
+#. Stable TextMoney key: ui.crud_date_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_date_invalid"
+msgstr "Geben Sie ein gültiges Datum im unter dem Feld angezeigten Format ein."
+
+#. Stable TextMoney key: ui.crud_time_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_time_invalid"
+msgstr "Geben Sie eine gültige 24-Stunden-Zeit ein: HH:MM oder HH:MM:SS."
+
+#. Stable TextMoney key: ui.crud_time_missing; do not translate this
+#. identifier.
+msgid "ui.crud_time_missing"
+msgstr ""
+"Diese lokale Uhrzeit existiert nicht, weil die Uhren vorgestellt werden. "
+"Wählen Sie eine andere Uhrzeit."
+
+#. Stable TextMoney key: ui.crud_time_ambiguous; do not translate this
+#. identifier.
+msgid "ui.crud_time_ambiguous"
+msgstr ""
+"Diese lokale Uhrzeit tritt zweimal auf, weil die Uhren zurückgestellt "
+"werden. Wählen Sie eine eindeutige Uhrzeit. Unveränderte vorhandene "
+"Zeitstempel können weiterhin gespeichert werden."
+
+#. Stable TextMoney key: ui.multiple_postings; do not translate this
+#. identifier.
+msgid "ui.multiple_postings"
+msgstr "Mehrere Buchungszeilen"
+
+#. Stable TextMoney key: ui.version; do not translate this identifier.
+msgid "ui.version"
+msgstr "Version 0.1"
+
+#. Stable TextMoney key: ui.nav_home; do not translate this identifier.
+msgid "ui.nav_home"
+msgstr "Start"
+
+#. Stable TextMoney key: ui.nav_transactions; do not translate this identifier.
+msgid "ui.nav_transactions"
+msgstr "Buchungen"
+
+#. Stable TextMoney key: ui.nav_accounts; do not translate this identifier.
+msgid "ui.nav_accounts"
+msgstr "Buchhaltung"
+
+#. Stable TextMoney key: ui.nav_settings; do not translate this identifier.
+msgid "ui.nav_settings"
+msgstr "Einstellungen"
+
+#. Stable TextMoney key: ui.nav_back; do not translate this identifier.
+msgid "ui.nav_back"
+msgstr "Zurück"
+
+#. Stable TextMoney key: ui.nav_forward; do not translate this identifier.
+msgid "ui.nav_forward"
+msgstr "Vor"
+
+#. Stable TextMoney key: ui.nav_reports; do not translate this identifier.
+msgid "ui.nav_reports"
+msgstr "Berichte"
+
+#. Stable TextMoney key: ui.report_period; do not translate this identifier.
+msgid "ui.report_period"
+msgstr "Zeitraum"
+
+#. Stable TextMoney key: ui.report_current_month; do not translate this
+#. identifier.
+msgid "ui.report_current_month"
+msgstr "Aktueller Monat"
+
+#. Stable TextMoney key: ui.report_previous_month; do not translate this
+#. identifier.
+msgid "ui.report_previous_month"
+msgstr "Vorheriger Monat"
+
+#. Stable TextMoney key: ui.report_current_year; do not translate this
+#. identifier.
+msgid "ui.report_current_year"
+msgstr "Aktuelles Jahr"
+
+#. Stable TextMoney key: ui.report_custom_range; do not translate this
+#. identifier.
+msgid "ui.report_custom_range"
+msgstr "Eigener Zeitraum"
+
+#. Stable TextMoney key: ui.report_start_date; do not translate this
+#. identifier.
+msgid "ui.report_start_date"
+msgstr "Startdatum"
+
+#. Stable TextMoney key: ui.report_end_date; do not translate this identifier.
+msgid "ui.report_end_date"
+msgstr "Enddatum"
+
+#. Stable TextMoney key: ui.report_income; do not translate this identifier.
+msgid "ui.report_income"
+msgstr "Einnahmen"
+
+#. Stable TextMoney key: ui.report_expenses; do not translate this identifier.
+msgid "ui.report_expenses"
+msgstr "Ausgaben"
+
+#. Stable TextMoney key: ui.report_net; do not translate this identifier.
+msgid "ui.report_net"
+msgstr "Nettoergebnis"
+
+#. Stable TextMoney key: ui.report_balances; do not translate this identifier.
+msgid "ui.report_balances"
+msgstr "Kontostände am Ende des Zeitraums"
+
+#. Stable TextMoney key: ui.report_balance_detail; do not translate this
+#. identifier.
+msgid "ui.report_balance_detail"
+msgstr "Anfang {start} · Änderung {change}"
+
+#. Stable TextMoney key: ui.form_balance; do not translate this identifier.
+msgid "ui.form_balance"
+msgstr "Saldo: {now} → {after}"
+
+#. Stable TextMoney key: ui.form_balance_now; do not translate this identifier.
+msgid "ui.form_balance_now"
+msgstr "Saldo: {now}"
+
+#. Stable TextMoney key: ui.operations_totals; do not translate this
+#. identifier.
+msgid "ui.operations_totals"
+msgstr "Saldo"
+
+#. Stable TextMoney key: ui.report_expense_categories; do not translate this
+#. identifier.
+msgid "ui.report_expense_categories"
+msgstr "Ausgaben nach Kategorie"
+
+#. Stable TextMoney key: ui.report_income_categories; do not translate this
+#. identifier.
+msgid "ui.report_income_categories"
+msgstr "Einnahmen nach Kategorie"
+
+#. Stable TextMoney key: ui.report_uncategorized; do not translate this
+#. identifier.
+msgid "ui.report_uncategorized"
+msgstr "Ohne Kategorie"
+
+#. Stable TextMoney key: ui.report_percentage_unavailable; do not translate
+#. this identifier.
+msgid "ui.report_percentage_unavailable"
+msgstr "—"
+
+#. Stable TextMoney key: ui.report_categories_empty; do not translate this
+#. identifier.
+msgid "ui.report_categories_empty"
+msgstr "Keine Kategorieaktivität."
+
+#. Stable TextMoney key: ui.report_empty_period; do not translate this
+#. identifier.
+msgid "ui.report_empty_period"
+msgstr "In diesem Zeitraum wurden keine Einnahmen oder Ausgaben erfasst."
+
+#. Stable TextMoney key: ui.report_unavailable; do not translate this
+#. identifier.
+msgid "ui.report_unavailable"
+msgstr "Wählen Sie ein Journal aus und laden Sie es, um Berichte anzuzeigen."
+
+#. Stable TextMoney key: ui.report_date_range; do not translate this
+#. identifier.
+msgid "ui.report_date_range"
+msgstr "Das Enddatum darf nicht vor dem Startdatum liegen."
+
+#. Stable TextMoney key: ui.welcome_title; do not translate this identifier.
+msgid "ui.welcome_title"
+msgstr "Willkommen bei TextMoney"
+
+#. Stable TextMoney key: ui.welcome_body; do not translate this identifier.
+msgid "ui.welcome_body"
+msgstr ""
+"Führen Sie Ihre Konten und Ausgaben in einer lokalen Beancount-Textdatei."
+" Ihre Daten bleiben im Ordner, den Sie wählen. Die Cloud-Synchronisierung"
+" ist optional und wird von Ihrer eigenen Synchronisierungs-App "
+"übernommen."
+
+#. Stable TextMoney key: ui.welcome_step; do not translate this identifier.
+msgid "ui.welcome_step"
+msgstr ""
+"Wählen Sie zum Start einen Ordner. Danach können Sie Ihr erstes Konto "
+"anlegen."
+
+#. Stable TextMoney key: ui.select_folder; do not translate this identifier.
+msgid "ui.select_folder"
+msgstr "Datenordner wählen"
+
+#. Stable TextMoney key: ui.change_folder; do not translate this identifier.
+msgid "ui.change_folder"
+msgstr "Ordner ändern"
+
+#. Stable TextMoney key: ui.reload; do not translate this identifier.
+msgid "ui.reload"
+msgstr "Daten neu laden"
+
+#. Stable TextMoney key: ui.no_folder; do not translate this identifier.
+msgid "ui.no_folder"
+msgstr "Wählen Sie einen Ordner, um loszulegen."
+
+#. Stable TextMoney key: ui.folder; do not translate this identifier.
+msgid "ui.folder"
+msgstr "Datenordner"
+
+#. Stable TextMoney key: ui.folder_selected; do not translate this identifier.
+msgid "ui.folder_selected"
+msgstr "Ordner gewählt"
+
+#. Stable TextMoney key: ui.access; do not translate this identifier.
+msgid "ui.access"
+msgstr "Ordnerzugriff"
+
+#. Stable TextMoney key: ui.access_unchecked; do not translate this identifier.
+msgid "ui.access_unchecked"
+msgstr "Der Zugriff wurde noch nicht geprüft."
+
+#. Stable TextMoney key: ui.access_ok; do not translate this identifier.
+msgid "ui.access_ok"
+msgstr "Der Ordnerzugriff ist verfügbar."
+
+#. Stable TextMoney key: ui.access_failed; do not translate this identifier.
+msgid "ui.access_failed"
+msgstr ""
+"Der Ordnerzugriff konnte nicht bestätigt werden. Wählen Sie den Ordner "
+"erneut."
+
+#. Stable TextMoney key: ui.journal_loaded; do not translate this identifier.
+msgid "ui.journal_loaded"
+msgstr "Ihre Daten sind auf dem neuesten Stand."
+
+#. Stable TextMoney key: ui.journal_new; do not translate this identifier.
+msgid "ui.journal_new"
+msgstr "Ordner bereit. Legen Sie Ihr erstes Konto an, wenn Sie so weit sind."
+
+#. Stable TextMoney key: ui.external_reloaded; do not translate this
+#. identifier.
+msgid "ui.external_reloaded"
+msgstr "Externe Änderungen wurden geladen. Ihre Formulareingaben sind unverändert."
+
+#. Stable TextMoney key: ui.reloaded; do not translate this identifier.
+msgid "ui.reloaded"
+msgstr "Daten neu geladen. Ihre Formulareingaben sind unverändert."
+
+#. Stable TextMoney key: ui.reload_hint; do not translate this identifier.
+msgid "ui.reload_hint"
+msgstr ""
+"Prüfen Sie den aktualisierten Saldo und den Verlauf, bevor Sie es erneut "
+"versuchen."
+
+#. Stable TextMoney key: ui.saved; do not translate this identifier.
+msgid "ui.saved"
+msgstr "Gespeichert und verifiziert."
+
+#. Stable TextMoney key: ui.saved_backup; do not translate this identifier.
+msgid "ui.saved_backup"
+msgstr "Gespeichert und verifiziert. Eine Sicherung wurde erstellt."
+
+#. Stable TextMoney key: ui.backups_title; do not translate this identifier.
+msgid "ui.backups_title"
+msgstr "Sicherungen"
+
+#. Stable TextMoney key: ui.backups_automatic; do not translate this
+#. identifier.
+msgid "ui.backups_automatic"
+msgstr "Sicherungen automatisch bereinigen"
+
+#. Stable TextMoney key: ui.backups_policy; do not translate this identifier.
+msgid "ui.backups_policy"
+msgstr ""
+"Behalten werden die letzten 20 Kopien sowie je eine pro Tag für 30 "
+"Kalendertage und je eine pro Monat für 12 Kalendermonate (einschließlich "
+"heute und dieses Monats)."
+
+#. Stable TextMoney key: ui.backups_protected; do not translate this
+#. identifier.
+msgid "ui.backups_protected"
+msgstr ""
+"Wiederherstellungskopien aus unvollständigen Schreibvorgängen, manuelle "
+"Sicherungen und ältere undatierte Sicherungen werden nie automatisch "
+"gelöscht. Prüfen Sie diese separat. Löschungen werden über die "
+"Synchronisierung übertragen."
+
+#. Stable TextMoney key: ui.backups_clean; do not translate this identifier.
+msgid "ui.backups_clean"
+msgstr "Alte Sicherungen bereinigen"
+
+#. Stable TextMoney key: ui.backups_cleaned; do not translate this identifier.
+msgid "ui.backups_cleaned"
+msgstr ""
+"Die Bereinigung der Sicherungen wurde abgeschlossen. Geschützte Kopien "
+"blieben erhalten."
+
+#. Stable TextMoney key: ui.backups_saved_warning; do not translate this
+#. identifier.
+msgid "ui.backups_saved_warning"
+msgstr ""
+"Änderungen gespeichert und verifiziert, aber die Wartung der Sicherungen "
+"ist fehlgeschlagen. Wiederherstellungskopien blieben erhalten; prüfen Sie"
+" den Ordnerzugriff und wiederholen Sie die Bereinigung in den "
+"Einstellungen."
+
+#. Stable TextMoney key: ui.backups_setting_saved; do not translate this
+#. identifier.
+msgid "ui.backups_setting_saved"
+msgstr "Einstellung zur Bereinigung der Sicherungen auf diesem Gerät gespeichert."
+
+#. Stable TextMoney key: ui.backups_setting_failed; do not translate this
+#. identifier.
+msgid "ui.backups_setting_failed"
+msgstr ""
+"Die Einstellung zur Bereinigung der Sicherungen konnte nicht gespeichert "
+"werden. Versuchen Sie es erneut."
+
+#. Stable TextMoney key: ui.backups_invalid_setting; do not translate this
+#. identifier.
+msgid "ui.backups_invalid_setting"
+msgstr ""
+"Ungültige Einstellung zur Bereinigung der Sicherungen. Prüfen Sie die "
+"lokale Einstellungsdatei."
+
+#. Stable TextMoney key: ui.saved_new; do not translate this identifier.
+msgid "ui.saved_new"
+msgstr "Gespeichert und verifiziert. Dies war eine neue Datei."
+
+#. Stable TextMoney key: ui.cancelled; do not translate this identifier.
+msgid "ui.cancelled"
+msgstr "Ordnerauswahl abgebrochen. Es wurde nichts geändert."
+
+#. Stable TextMoney key: ui.action_failed; do not translate this identifier.
+msgid "ui.action_failed"
+msgstr "Diese Aktion konnte nicht abgeschlossen werden."
+
+#. Stable TextMoney key: ui.conflict_title; do not translate this identifier.
+msgid "ui.conflict_title"
+msgstr "Speichern angehalten"
+
+#. Stable TextMoney key: ui.conflict_body; do not translate this identifier.
+msgid "ui.conflict_body"
+msgstr ""
+"Das Journal wurde außerhalb von TextMoney geändert. Es wurde nichts "
+"überschrieben, und Ihre Formulareingaben sind noch vorhanden. Prüfen Sie "
+"die externen Änderungen oder laden Sie neu. Dieses veraltete Formular "
+"kann nicht gegen ein neueres Journal gespeichert werden: Behalten Sie "
+"Ihren Entwurf, öffnen Sie dann ein neues Formular und geben Sie die Daten"
+" erneut ein."
+
+msgid "ui.external_notice"
+msgstr ""
+"Das Journal wurde außerhalb von TextMoney geändert. Geöffnete Entwürfe "
+"bleiben erhalten und werden nie neu aufgesetzt. Prüfen Sie die Änderungen"
+" und öffnen Sie dann ein neues Formular, bevor Sie einen veralteten "
+"Entwurf speichern."
+
+msgid "ui.external_details"
+msgstr "Externe Änderungen prüfen"
+
+msgid "ui.external_observed"
+msgstr ""
+"Lokal beobachtet: {observed}. Dies ist nicht der Zeitpunkt, zu dem die "
+"Datei bearbeitet wurde."
+
+msgid "ui.external_summary"
+msgstr "{kind}: {added} hinzugefügt, {removed} entfernt, {changed} geändert."
+
+msgid "ui.external_summary_unavailable"
+msgstr ""
+"Eine sichere Zusammenfassung ist nicht verfügbar. Prüfen Sie unten die "
+"Quelltextunterschiede."
+
+msgid "ui.external_diff"
+msgstr "Quelltextunterschiede (schreibgeschützt)"
+
+msgid "ui.conflict_copies"
+msgstr ""
+"Mögliche Konfliktkopien (nur Namen). Das aktuelle Journal bleibt aktiv, "
+"und das Speichern ist nicht gesperrt. Prüfen Sie diese Dateien extern; "
+"TextMoney liest, führt zusammen, löscht oder aktiviert sie nicht:"
+
+msgid "ui.conflict_copy_scan_failed"
+msgstr ""
+"Die Nachbardateinamen konnten nicht auf mögliche Konfliktkopien geprüft "
+"werden. Das aktuelle Journal ist weiterhin nutzbar."
+
+msgid "ui.default_fee_saved"
+msgstr ""
+"Gebührenkategorien und Standard gespeichert und mit diesem Journal-Ordner"
+" geteilt."
+
+msgid "ui.default_fee_save_failed"
+msgstr ""
+"Die lokalen Gebühreneinstellungen konnten nicht gespeichert werden. Die "
+"vorherigen Einstellungen bleiben unverändert."
+
+msgid "ui.default_fee_unavailable"
+msgstr ""
+"Die Standard-Gebührenkategorie ist in diesem Journal nicht verfügbar oder"
+" inaktiv. Neue Buchungen haben keine vorgewählte Gebührenkategorie. "
+"Wählen Sie eine aktive Ausgabenkategorie und speichern Sie."
+
+msgid "ui.default_fee_invalid"
+msgstr ""
+"Die lokale Einstellung für die Standard-Gebührenkategorie ist ungültig. "
+"Prüfen Sie die Einstellungen dieses Geräts."
+
+#. Stable TextMoney key: ui.keep_editing; do not translate this identifier.
+msgid "ui.keep_editing"
+msgstr "Weiter bearbeiten"
+
+#. Stable TextMoney key: ui.home_balances; do not translate this identifier.
+msgid "ui.home_balances"
+msgstr "Ihre Kontostände"
+
+#. Stable TextMoney key: ui.home_recent; do not translate this identifier.
+msgid "ui.home_recent"
+msgstr "Letzte Aktivität"
+
+#. Stable TextMoney key: ui.home_no_accounts; do not translate this identifier.
+msgid "ui.home_no_accounts"
+msgstr "Noch keine Konten. Legen Sie eines an, wenn Sie so weit sind."
+
+#. Stable TextMoney key: ui.home_no_transactions; do not translate this
+#. identifier.
+msgid "ui.home_no_transactions"
+msgstr "Ihre letzte Aktivität erscheint hier."
+
+#. Stable TextMoney key: ui.currency_group; do not translate this identifier.
+msgid "ui.currency_group"
+msgstr "In {currency}"
+
+#. Stable TextMoney key: ui.transactions_empty; do not translate this
+#. identifier.
+msgid "ui.transactions_empty"
+msgstr "Noch keine Buchungen."
+
+#. Stable TextMoney key: ui.accounts_title; do not translate this identifier.
+msgid "ui.accounts_title"
+msgstr "Konten"
+
+#. Stable TextMoney key: ui.accounts_empty; do not translate this identifier.
+msgid "ui.accounts_empty"
+msgstr "Noch keine Konten."
+
+#. Stable TextMoney key: ui.categories_title; do not translate this identifier.
+msgid "ui.categories_title"
+msgstr "Kategorien"
+
+#. Stable TextMoney key: ui.categories_expenses; do not translate this
+#. identifier.
+msgid "ui.categories_expenses"
+msgstr "Ausgaben"
+
+#. Stable TextMoney key: ui.categories_income; do not translate this
+#. identifier.
+msgid "ui.categories_income"
+msgstr "Einnahmen"
+
+#. Stable TextMoney key: ui.categories_empty; do not translate this identifier.
+msgid "ui.categories_empty"
+msgstr "Noch keine Kategorien."
+
+#. Stable TextMoney key: ui.create_account; do not translate this identifier.
+#. Stable TextMoney key: ui.code_suggestion_status; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_status"
+msgstr "Vorgeschlagener Code. Sie können ihn jederzeit ändern."
+
+#. Stable TextMoney key: ui.code_suggestion_manual; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_manual"
+msgstr "Eigener Code. Er wird vor dem Speichern geprüft."
+
+#. Stable TextMoney key: ui.code_suggestion_collision; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_collision"
+msgstr "Dieser Code wird bereits verwendet: {code}"
+
+#. Stable TextMoney key: ui.code_suggestion_invalid; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_invalid"
+msgstr ""
+"Dieser Code ist für den gewählten Typ oder die übergeordnete Kategorie "
+"ungültig."
+
+#. Stable TextMoney key: ui.code_suggestion_regenerate; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_regenerate"
+msgstr "Vorgeschlagenen Code wiederherstellen"
+
+#. Stable TextMoney key: ui.code_suggestion_alternatives; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_alternatives"
+msgstr "Weitere Vorschläge"
+
+#. Stable TextMoney key: ui.code_suggestion_parent; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_parent"
+msgstr "Übergeordnete Kategorie (optional)"
+
+#. Stable TextMoney key: ui.category_parent_none; do not translate this
+#. identifier.
+msgid "ui.category_parent_none"
+msgstr "Keine übergeordnete Kategorie"
+
+#. Stable TextMoney key: ui.crud_code_collision; do not translate this
+#. identifier.
+msgid "ui.crud_code_collision"
+msgstr "Dieser Konto- oder Kategoriecode existiert bereits."
+
+#. Stable TextMoney key: ui.crud_code_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_code_invalid"
+msgstr ""
+"Geben Sie einen gültigen Code für den gewählten Typ und die übergeordnete"
+" Kategorie ein."
+
+msgid "ui.create_account"
+msgstr "Konto anlegen"
+
+msgid "ui.create_budget"
+msgstr "Budget anlegen"
+
+#. Stable TextMoney key: ui.account_name; do not translate this identifier.
+msgid "ui.account_name"
+msgstr "Kontoname"
+
+#. Stable TextMoney key: ui.account_code; do not translate this identifier.
+msgid "ui.account_code"
+msgstr "Kontocode"
+
+#. Stable TextMoney key: ui.account_code_hint; do not translate this
+#. identifier.
+msgid "ui.account_code_hint"
+msgstr "Zum Beispiel Cash oder Bank:Daily"
+
+#. Stable TextMoney key: ui.currency; do not translate this identifier.
+msgid "ui.currency"
+msgstr "Währung"
+
+#. Stable TextMoney key: ui.opening_balance; do not translate this identifier.
+msgid "ui.opening_balance"
+msgstr "Eröffnungssaldo (optional)"
+
+#. Stable TextMoney key: ui.create_category; do not translate this identifier.
+msgid "ui.create_category"
+msgstr "Kategorie anlegen"
+
+#. Stable TextMoney key: ui.category_path; do not translate this identifier.
+msgid "ui.category_path"
+msgstr "Kategoriecode"
+
+#. Stable TextMoney key: ui.category_path_hint; do not translate this
+#. identifier.
+msgid "ui.category_path_hint"
+msgstr "Zum Beispiel Food:Groceries"
+
+#. Stable TextMoney key: ui.category_none_available; do not translate this
+#. identifier.
+msgid "ui.category_none_available"
+msgstr "Noch keine Kategorien – fügen Sie eine hinzu"
+
+#. Stable TextMoney key: ui.category_name; do not translate this identifier.
+msgid "ui.category_name"
+msgstr "Kategoriename"
+
+#. Stable TextMoney key: ui.pay_from; do not translate this identifier.
+msgid "ui.pay_from"
+msgstr "Bezahlen von"
+
+#. Stable TextMoney key: ui.choose_account; do not translate this identifier.
+msgid "ui.choose_account"
+msgstr "Konto wählen"
+
+#. Stable TextMoney key: ui.expense_category; do not translate this identifier.
+msgid "ui.expense_category"
+msgstr "Kategorie"
+
+#. Stable TextMoney key: ui.choose_category; do not translate this identifier.
+msgid "ui.choose_category"
+msgstr "Kategorie wählen"
+
+#. Stable TextMoney key: ui.amount; do not translate this identifier.
+msgid "ui.amount"
+msgstr "Betrag"
+
+#. Stable TextMoney key: ui.payee; do not translate this identifier.
+msgid "ui.payee"
+msgstr "Geschäft / Empfänger (optional)"
+
+#. Stable TextMoney key: ui.date; do not translate this identifier.
+msgid "ui.date"
+msgstr "Datum"
+
+#. Stable TextMoney key: ui.initial_date; do not translate this identifier.
+msgid "ui.initial_date"
+msgstr "Anfänglich"
+
+#. Stable TextMoney key: ui.kind_opening; do not translate this identifier.
+msgid "ui.kind_opening"
+msgstr "Eröffnungssaldo"
+
+#. Stable TextMoney key: ui.kind_expense; do not translate this identifier.
+msgid "ui.kind_expense"
+msgstr "Ausgabe"
+
+#. Stable TextMoney key: ui.kind_external; do not translate this identifier.
+msgid "ui.kind_external"
+msgstr "Buchung"
+
+#. Stable TextMoney key: ui.settings_title; do not translate this identifier.
+msgid "ui.settings_title"
+msgstr "Einstellungen"
+
+#. Stable TextMoney key: ui.language; do not translate this identifier.
+msgid "ui.language"
+msgstr "Sprache"
+
+#. Stable TextMoney key: ui.language_system; do not translate this identifier.
+msgid "ui.language_system"
+msgstr "System"
+
+#. Stable TextMoney key: ui.error_system_language; do not translate this
+#. identifier.
+msgid "ui.error_system_language"
+msgstr ""
+"Die Gerätesprache konnte nicht gelesen werden. Starten Sie die App neu "
+"oder wählen Sie eine Sprache ausdrücklich aus."
+
+#. Stable TextMoney key: ui.language_name; do not translate this identifier.
+msgid "ui.language_name"
+msgstr "Deutsch"
+
+#. Stable TextMoney key: ui.appearance; do not translate this identifier.
+msgid "ui.appearance"
+msgstr "Erscheinungsbild"
+
+#. Stable TextMoney key: ui.motion; do not translate this identifier.
+msgid "ui.motion"
+msgstr "Animationen"
+
+#. Stable TextMoney key: ui.motion_system; do not translate this identifier.
+msgid "ui.motion_system"
+msgstr "Systemstandard"
+
+#. Stable TextMoney key: ui.motion_reduced; do not translate this identifier.
+msgid "ui.motion_reduced"
+msgstr "Reduzierte Animationen"
+
+#. Stable TextMoney key: ui.motion_full; do not translate this identifier.
+msgid "ui.motion_full"
+msgstr "Volle Animationen"
+
+#. Stable TextMoney key: ui.error_motion_save; do not translate this
+#. identifier.
+msgid "ui.error_motion_save"
+msgstr "Die Animationseinstellung konnte nicht gespeichert werden."
+
+#. Stable TextMoney key: ui.theme_system; do not translate this identifier.
+msgid "ui.theme_system"
+msgstr "Geräteeinstellung verwenden"
+
+#. Stable TextMoney key: ui.theme_light; do not translate this identifier.
+msgid "ui.theme_light"
+msgstr "Hell"
+
+#. Stable TextMoney key: ui.theme_dark; do not translate this identifier.
+msgid "ui.theme_dark"
+msgstr "Dunkel"
+
+#. Stable TextMoney key: ui.storage_section; do not translate this identifier.
+msgid "ui.storage_section"
+msgstr "Ihre Daten"
+
+#. Stable TextMoney key: ui.storage_explanation; do not translate this
+#. identifier.
+msgid "ui.storage_explanation"
+msgstr ""
+"Ihr Journal ist eine Klartextdatei im Beancount-Format in diesem Ordner. "
+"TextMoney lädt sie nicht hoch. Zur Synchronisierung zwischen Geräten "
+"verwenden Sie eine Synchronisierungs-App Ihres Vertrauens (z. B. Dropbox,"
+" Google Drive oder Syncthing)."
+
+#. Stable TextMoney key: ui.storage_filename; do not translate this identifier.
+msgid "ui.storage_filename"
+msgstr "Journaldatei: textmoney.beancount"
+
+#. Stable TextMoney key: ui.storage_folder_name; do not translate this
+#. identifier.
+msgid "ui.storage_folder_name"
+msgstr "Ordner: {name}"
+
+#. Stable TextMoney key: ui.about; do not translate this identifier.
+msgid "ui.about"
+msgstr "Über TextMoney"
+
+#. Stable TextMoney key: ui.about_body; do not translate this identifier.
+msgid "ui.about_body"
+msgstr ""
+"Offline-first-Ausgabenverwaltung. Ihre Dateien bleiben unter Ihrer "
+"Kontrolle."
+
+#. Stable TextMoney key: ui.diagnostics; do not translate this identifier.
+msgid "ui.diagnostics"
+msgstr "Technische Diagnose"
+
+#. Stable TextMoney key: ui.diagnostics_show; do not translate this identifier.
+msgid "ui.diagnostics_show"
+msgstr "Diagnose anzeigen"
+
+#. Stable TextMoney key: ui.diagnostics_hide; do not translate this identifier.
+msgid "ui.diagnostics_hide"
+msgstr "Diagnose ausblenden"
+
+#. Stable TextMoney key: ui.app_version; do not translate this identifier.
+msgid "ui.app_version"
+msgstr "App-Version"
+
+#. Stable TextMoney key: ui.account_created; do not translate this identifier.
+msgid "ui.account_created"
+msgstr "Konto angelegt."
+
+#. Stable TextMoney key: ui.category_created; do not translate this identifier.
+msgid "ui.category_created"
+msgstr "Kategorie angelegt."
+
+#. Stable TextMoney key: ui.form_error; do not translate this identifier.
+msgid "ui.form_error"
+msgstr "Bitte prüfen Sie die Angaben und versuchen Sie es erneut."
+
+#. Stable TextMoney key: ui.error_reload; do not translate this identifier.
+msgid "ui.error_reload"
+msgstr ""
+"Laden Sie zuerst ein gültiges Journal neu. Ihre Formulareingaben bleiben "
+"erhalten."
+
+#. Stable TextMoney key: ui.error_folder_starting; do not translate this
+#. identifier.
+msgid "ui.error_folder_starting"
+msgstr "Der Ordnerzugriff wird gestartet. Bitte versuchen Sie es erneut."
+
+#. Stable TextMoney key: ui.error_select_folder_first; do not translate this
+#. identifier.
+msgid "ui.error_select_folder_first"
+msgstr "Wählen Sie zuerst einen Datenordner."
+
+#. Stable TextMoney key: ui.error_duplicate_account; do not translate this
+#. identifier.
+msgid "ui.error_duplicate_account"
+msgstr "Dieser Kontocode wird bereits verwendet."
+
+#. Stable TextMoney key: ui.error_duplicate_category; do not translate this
+#. identifier.
+msgid "ui.error_duplicate_category"
+msgstr "Diese Kategorie existiert bereits."
+
+#. Stable TextMoney key: ui.error_date_format; do not translate this
+#. identifier.
+msgid "ui.error_date_format"
+msgstr "Geben Sie das Datum als JJJJ-MM-TT ein."
+
+#. Stable TextMoney key: ui.error_amount_format; do not translate this
+#. identifier.
+msgid "ui.error_amount_format"
+msgstr ""
+"Geben Sie einen nicht negativen Betrag mit höchstens zwei "
+"Nachkommastellen ein."
+
+#. Stable TextMoney key: ui.error_amount_invalid; do not translate this
+#. identifier.
+msgid "ui.error_amount_invalid"
+msgstr "Dieser Betrag ist ungültig."
+
+#. Stable TextMoney key: ui.error_amount_range; do not translate this
+#. identifier.
+msgid "ui.error_amount_range"
+msgstr ""
+"Beträge dürfen bis zu 12 Stellen vor und 2 Stellen nach dem "
+"Dezimaltrennzeichen haben."
+
+#. Stable TextMoney key: ui.error_identifier; do not translate this identifier.
+msgid "ui.error_identifier"
+msgstr ""
+"Verwenden Sie durch Doppelpunkte getrennte Codesegmente, die mit einem "
+"Großbuchstaben beginnen."
+
+#. Stable TextMoney key: ui.error_name; do not translate this identifier.
+msgid "ui.error_name"
+msgstr "Geben Sie einen Namen mit 1 bis 120 Zeichen ohne Steuerzeichen ein."
+
+#. Stable TextMoney key: ui.error_currency; do not translate this identifier.
+msgid "ui.error_currency"
+msgstr ""
+"Geben Sie einen dreibuchstabigen Währungscode ein, z. B. UAH, USD oder "
+"EUR."
+
+#. Stable TextMoney key: ui.error_negative; do not translate this identifier.
+msgid "ui.error_negative"
+msgstr "Auf diesem Konto ist für diese Ausgabe nicht genug Geld vorhanden."
+
+#. Stable TextMoney key: ui.error_expense_positive; do not translate this
+#. identifier.
+msgid "ui.error_expense_positive"
+msgstr "Der Ausgabenbetrag muss größer als null sein."
+
+#. Stable TextMoney key: ui.error_expense_date; do not translate this
+#. identifier.
+msgid "ui.error_expense_date"
+msgstr "Wählen Sie ein Datum vom 1970-01-01 bis heute."
+
+#. Stable TextMoney key: ui.error_future_transaction; do not translate this
+#. identifier.
+msgid "ui.error_future_transaction"
+msgstr "Buchungen mit Datum in der Zukunft werden nicht unterstützt."
+
+#. Stable TextMoney key: ui.error_choose_account_category; do not translate
+#. this
+#. identifier.
+msgid "ui.error_choose_account_category"
+msgstr ""
+"Wählen Sie ein in dieser App angelegtes Konto und eine ebensolche "
+"Kategorie."
+
+#. Stable TextMoney key: ui.error_conflict; do not translate this identifier.
+msgid "ui.error_conflict"
+msgstr ""
+"Das Journal wurde außerhalb von TextMoney geändert. Es wurde nichts "
+"überschrieben. Laden Sie vor dem Speichern neu."
+
+#. Stable TextMoney key: ui.error_invalid_journal; do not translate this
+#. identifier.
+msgid "ui.error_invalid_journal"
+msgstr ""
+"Das Journal enthält ungültige oder nicht unterstützte Buchhaltungsdaten. "
+"Es wurde nicht geändert."
+
+#. Stable TextMoney key: ui.error_unsupported; do not translate this
+#. identifier.
+msgid "ui.error_unsupported"
+msgstr ""
+"Dieses Journal verwendet eine Buchhaltungsfunktion, die hier nicht "
+"unterstützt wird. Es wurde nicht geändert."
+
+#. Stable TextMoney key: ui.error_unbalanced; do not translate this identifier.
+msgid "ui.error_unbalanced"
+msgstr ""
+"Die Buchung ist nicht ausgeglichen oder verwendet mehrere Währungen. Sie "
+"wurde nicht geändert."
+
+#. Stable TextMoney key: ui.error_undeclared; do not translate this identifier.
+msgid "ui.error_undeclared"
+msgstr "Eine Buchung verweist auf ein Konto, das nicht angelegt wurde."
+
+#. Stable TextMoney key: ui.error_currency_mismatch; do not translate this
+#. identifier.
+msgid "ui.error_currency_mismatch"
+msgstr "Die Währung der Buchung stimmt nicht mit der Kontowährung überein."
+
+#. Stable TextMoney key: ui.error_duplicate_id; do not translate this
+#. identifier.
+msgid "ui.error_duplicate_id"
+msgstr ""
+"Eine Buchungs-ID ist doppelt vorhanden. Beheben Sie das in der "
+"Journaldatei, bevor Sie speichern."
+
+#. Stable TextMoney key: ui.error_transaction_shape; do not translate this
+#. identifier.
+msgid "ui.error_transaction_shape"
+msgstr "Jede Buchung benötigt mindestens zwei ausdrückliche Buchungszeilen."
+
+#. Stable TextMoney key: ui.error_date_order; do not translate this identifier.
+msgid "ui.error_date_order"
+msgstr "Eine Buchung liegt vor dem Datum ihres Kontos oder ihrer Kategorie."
+
+#. Stable TextMoney key: ui.error_utf8; do not translate this identifier.
+msgid "ui.error_utf8"
+msgstr "Das Journal ist kein gültiges UTF-8. Die Datei wurde nicht geändert."
+
+#. Stable TextMoney key: ui.error_not_ready; do not translate this identifier.
+msgid "ui.error_not_ready"
+msgstr "Lesen Sie das Journal, bevor Sie speichern."
+
+#. Stable TextMoney key: ui.error_no_backup_source; do not translate this
+#. identifier.
+msgid "ui.error_no_backup_source"
+msgstr "Es gibt keine vorhandene Datei, die gesichert werden könnte."
+
+#. Stable TextMoney key: ui.error_backup; do not translate this identifier.
+msgid "ui.error_backup"
+msgstr ""
+"Eine Sicherung konnte nicht verifiziert werden. Das Journal wurde nicht "
+"geändert."
+
+#. Stable TextMoney key: ui.error_write_uncertain; do not translate this
+#. identifier.
+msgid "ui.error_write_uncertain"
+msgstr ""
+"Das Speichern wurde möglicherweise nicht abgeschlossen. Laden Sie neu und"
+" prüfen Sie Verlauf und Sicherungen, bevor Sie es erneut versuchen."
+
+#. Stable TextMoney key: ui.error_read; do not translate this identifier.
+msgid "ui.error_read"
+msgstr "Das Journal konnte nicht gelesen werden. Prüfen Sie den Ordnerzugriff."
+
+#. Stable TextMoney key: ui.error_folder_missing; do not translate this
+#. identifier.
+msgid "ui.error_folder_missing"
+msgstr "Der Ordner ist nicht verfügbar. Wählen Sie ihn erneut."
+
+#. Stable TextMoney key: ui.error_file_disappeared; do not translate this
+#. identifier.
+msgid "ui.error_file_disappeared"
+msgstr ""
+"Das Journal ist verschwunden. Stellen Sie es wieder her, bevor Sie neu "
+"laden."
+
+#. Stable TextMoney key: ui.error_grant; do not translate this identifier.
+msgid "ui.error_grant"
+msgstr "Der Lese-/Schreibzugriff fehlt. Wählen Sie den Ordner erneut."
+
+#. Stable TextMoney key: ui.error_symlink; do not translate this identifier.
+msgid "ui.error_symlink"
+msgstr ""
+"Der gewählte Journalspeicherort ist unsicher. Wählen Sie einen normalen "
+"lokalen Ordner."
+
+#. Stable TextMoney key: ui.error_invalid_response; do not translate this
+#. identifier.
+msgid "ui.error_invalid_response"
+msgstr "Der Speicheranbieter hat eine ungültige Antwort geliefert."
+
+#. Stable TextMoney key: ui.error_storage_generic; do not translate this
+#. identifier.
+msgid "ui.error_storage_generic"
+msgstr ""
+"Ein Speichervorgang ist fehlgeschlagen. Prüfen Sie den Ordnerzugriff und "
+"den freien Speicherplatz."
+
+#. Stable TextMoney key: ui.error_timeout; do not translate this identifier.
+msgid "ui.error_timeout"
+msgstr ""
+"Zeitüberschreitung beim Speichern. Das Ergebnis des Speicherns ist "
+"möglicherweise ungewiss; laden Sie neu und prüfen Sie Journal und "
+"Sicherung, bevor Sie es erneut versuchen."
+
+#. Stable TextMoney key: ui.error_unexpected; do not translate this identifier.
+msgid "ui.error_unexpected"
+msgstr ""
+"Es ist ein unerwarteter Fehler aufgetreten. Das Speichern ist angehalten;"
+" prüfen Sie die Diagnose."
+
+#. Stable TextMoney key: ui.error_language_save; do not translate this
+#. identifier.
+msgid "ui.error_language_save"
+msgstr ""
+"Die Sprache konnte nicht gespeichert werden. Ihre aktuelle Auswahl bleibt"
+" aktiv."
+
+#. Stable TextMoney key: ui.error_theme_save; do not translate this identifier.
+msgid "ui.error_theme_save"
+msgstr "Die Einstellung zum Erscheinungsbild konnte nicht gespeichert werden."
+
+#. Stable TextMoney key: ui.account_list_title; do not translate this
+#. identifier.
+msgid "ui.account_list_title"
+msgstr "Ihre Konten"
+
+#. Stable TextMoney key: ui.category_form_title; do not translate this
+#. identifier.
+msgid "ui.category_form_title"
+msgstr "Kategorie hinzufügen"
+
+#. Stable TextMoney key: ui.account_form_title; do not translate this
+#. identifier.
+msgid "ui.account_form_title"
+msgstr "Konto hinzufügen"
+
+#. Stable TextMoney key: ui.sync_status; do not translate this identifier.
+msgid "ui.sync_status"
+msgstr "Externe Änderungen werden automatisch geprüft."
+
+#. Stable TextMoney key: ui.operation_category; do not translate this
+#. identifier.
+msgid "ui.operation_category"
+msgstr "Kategorie"
+
+#. Stable TextMoney key: ui.operation_account; do not translate this
+#. identifier.
+msgid "ui.operation_account"
+msgstr "Konto"
+
+#. Stable TextMoney key: ui.operation_amount; do not translate this identifier.
+msgid "ui.operation_amount"
+msgstr "Betrag"
+
+#. Stable TextMoney key: ui.technical_id; do not translate this identifier.
+msgid "ui.technical_id"
+msgstr "Technische ID"
+
+#. Stable TextMoney key: ui.status_new_file; do not translate this identifier.
+msgid "ui.status_new_file"
+msgstr "Ein Journal wird angelegt, sobald Sie Ihr erstes Konto speichern."
+
+#. Stable TextMoney key: ui.no_activity; do not translate this identifier.
+msgid "ui.no_activity"
+msgstr "Noch nichts anzuzeigen."
+
+#. Stable TextMoney key: ui.crud_edit; do not translate this identifier.
+msgid "ui.crud_edit"
+msgstr "Bearbeiten"
+
+#. Stable TextMoney key: ui.crud_delete; do not translate this identifier.
+msgid "ui.crud_delete"
+msgstr "Löschen"
+
+#. Stable TextMoney key: ui.crud_save; do not translate this identifier.
+msgid "ui.crud_save"
+msgstr "Änderungen speichern"
+
+#. Stable TextMoney key: ui.crud_cancel; do not translate this identifier.
+msgid "ui.crud_cancel"
+msgstr "Abbrechen"
+
+msgid "ui.batch_add"
+msgstr "Mehrere hinzufügen …"
+
+msgid "ui.batch_unavailable"
+msgstr ""
+"Die Mehrfacherfassung unterstützt gewöhnliche Ausgaben und Einnahmen ohne"
+" Gebühren oder andere Moduseinträge."
+
+msgid "ui.batch_title"
+msgstr "Mehrere Buchungen hinzufügen"
+
+msgid "ui.batch_shared"
+msgstr "Gemeinsame Angaben"
+
+msgid "ui.batch_row"
+msgstr "Buchung {number}"
+
+msgid "ui.batch_add_row"
+msgstr "Zeile hinzufügen"
+
+msgid "ui.batch_row_details"
+msgstr "Zeilendetails"
+
+msgid "ui.batch_overridden"
+msgstr "Abweichungen"
+
+msgid "ui.batch_use_shared"
+msgstr "Gemeinsamen Wert verwenden"
+
+msgid "ui.batch_override_payee"
+msgstr "Für diese Zeile einen anderen Empfänger verwenden"
+
+msgid "ui.batch_remove_row"
+msgstr "Buchung entfernen"
+
+msgid "ui.batch_save"
+msgstr "{count} Buchungen speichern"
+
+msgid "ui.batch_totals"
+msgstr "{count} Buchungen · {totals}"
+
+msgid "ui.batch_added"
+msgstr "{count} Buchungen hinzugefügt"
+
+msgid "ui.batch_view"
+msgstr "In Buchungen anzeigen"
+
+msgid "ui.batch_discard_title"
+msgstr "Stapel verwerfen?"
+
+msgid "ui.batch_discard_body"
+msgstr "Ihre nicht gespeicherten Buchungen gehen verloren."
+
+msgid "ui.batch_discard"
+msgstr "Verwerfen"
+
+msgid "ui.batch_reload"
+msgstr "Neu laden und prüfen"
+
+msgid "ui.batch_reload_required"
+msgstr ""
+"Das Speichern wurde gestoppt. Laden Sie das Journal neu und prüfen Sie "
+"es, bevor Sie es erneut versuchen."
+
+msgid "ui.batch_reload_unchanged"
+msgstr "Das Journal ist unverändert. Sie können das Speichern erneut versuchen."
+
+msgid "ui.batch_reload_changed"
+msgstr ""
+"Das Journal hat sich geändert. Prüfen Sie die Buchungen, bevor Sie einen "
+"weiteren Stapel beginnen."
+
+#. Stable TextMoney key: ui.crud_active; do not translate this identifier.
+msgid "ui.crud_active"
+msgstr "Aktiv (für neue Ausgaben verfügbar)"
+
+#. Stable TextMoney key: ui.crud_inactive_label; do not translate this
+#. identifier.
+msgid "ui.crud_inactive_label"
+msgstr "Inaktiv"
+
+#. Stable TextMoney key: ui.crud_description_label; do not translate this
+#. identifier.
+msgid "ui.crud_description_label"
+msgstr "Beschreibung"
+
+#. Stable TextMoney key: ui.crud_timestamp; do not translate this identifier.
+msgid "ui.crud_timestamp"
+msgstr "Datum/Uhrzeit (ISO, mit Zeitzone)"
+
+#. Stable TextMoney key: ui.crud_timestamp_hint; do not translate this
+#. identifier.
+msgid "ui.crud_timestamp_hint"
+msgstr "Leer lassen für die aktuelle Zeit oder 2026-01-01T12:00:00+02:00 eingeben"
+
+#. Stable TextMoney key: ui.crud_operating; do not translate this identifier.
+msgid "ui.crud_operating"
+msgstr "Anzeigewährungen des Journals"
+
+#. Stable TextMoney key: ui.crud_operating_help; do not translate this
+#. identifier.
+msgid "ui.crud_operating_help"
+msgstr ""
+"Währungen, mit denen Beträge geordnet werden, wenn dieses Journal in "
+"kompatiblen Anwendungen angezeigt wird. Konten behalten ihre eigenen "
+"Währungen; diese Einstellung rechnet kein Geld um und fasst keine Salden "
+"zusammen."
+
+#. Stable TextMoney key: ui.crud_confirm; do not translate this identifier.
+msgid "ui.crud_confirm"
+msgstr "Endgültig löschen?"
+
+#. Stable TextMoney key: ui.crud_delete_blocked; do not translate this
+#. identifier.
+msgid "ui.crud_delete_blocked"
+msgstr "Löschen nicht möglich"
+
+#. Stable TextMoney key: ui.crud_confirm_body; do not translate this
+#. identifier.
+msgid "ui.crud_confirm_body"
+msgstr ""
+"Dadurch wird der Eintrag aus dem Journal entfernt; es wird keine "
+"Gegenbuchung erstellt. Vor dem Speichern wird eine verifizierte Sicherung"
+" angelegt. Fortfahren?"
+
+#. Stable TextMoney key: ui.crud_account_help; do not translate this
+#. identifier.
+msgid "ui.crud_account_help"
+msgstr ""
+"Technische ID und Währung können nicht geändert werden. Konten mit "
+"Verlauf (einschließlich einer Eröffnungsbuchung) können nur deaktiviert "
+"werden. Niedrigere Eröffnungssalden müssen weiterhin alle Ausgaben "
+"decken."
+
+#. Stable TextMoney key: ui.crud_category_help; do not translate this
+#. identifier.
+msgid "ui.crud_category_help"
+msgstr ""
+"Verwenden Sie „Erweitert“, um den technischen Code oder die Hierarchie zu"
+" migrieren. Kategorien mit Verlauf oder Unterkategorien können nicht "
+"gelöscht werden. Wird eine übergeordnete Kategorie deaktiviert, werden "
+"auch ihre Unterkategorien für neue Ausgaben ausgeblendet."
+
+#. Stable TextMoney key: ui.crud_transaction_readonly; do not translate this
+#. identifier.
+msgid "ui.crud_transaction_readonly"
+msgstr ""
+"Nur TextMoney-Ausgaben mit zwei Buchungszeilen und dauerhaften IDs können"
+" hier bearbeitet oder gelöscht werden. Ändern Sie Eröffnungssalden unter "
+"Konten. Aufgeteilte und externe Buchungen bleiben schreibgeschützt."
+
+#. Stable TextMoney key: ui.crud_inactive; do not translate this identifier.
+msgid "ui.crud_inactive"
+msgstr ""
+"Reaktivieren Sie das Konto bzw. die Kategorie (und deren übergeordnete "
+"Einträge), bevor Sie es für eine Ausgabe verwenden."
+
+#. Stable TextMoney key: ui.crud_active_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_active_invalid"
+msgstr ""
+"Ungültige Metadaten zum Aktivstatus. Erwartet wurde TRUE oder FALSE; das "
+"Journal ist unverändert."
+
+#. Stable TextMoney key: ui.crud_lossless; do not translate this identifier.
+msgid "ui.crud_lossless"
+msgstr ""
+"Eine verlustfreie Bearbeitung konnte nicht garantiert werden. Das Journal"
+" wurde nicht geändert."
+
+#. Stable TextMoney key: ui.crud_stale; do not translate this identifier.
+msgid "ui.crud_stale"
+msgstr ""
+"Die Daten haben sich geändert, nachdem dieses Formular geöffnet wurde. Es"
+" wird nichts überschrieben. Brechen Sie ab und öffnen Sie das Formular "
+"erneut, nachdem Sie die aktuellen Daten geprüft haben."
+
+#. Stable TextMoney key: ui.crud_missing; do not translate this identifier.
+msgid "ui.crud_missing"
+msgstr ""
+"Das gewählte Konto bzw. die gewählte Kategorie existiert nicht mehr. "
+"Laden Sie das Journal neu."
+
+#. Stable TextMoney key: ui.crud_datetime; do not translate this identifier.
+msgid "ui.crud_datetime"
+msgstr ""
+"Geben Sie ein gültiges Datum und ein ISO-Datum mit Uhrzeit einschließlich"
+" Zeitzone ein."
+
+#. Stable TextMoney key: ui.crud_description; do not translate this identifier.
+msgid "ui.crud_description"
+msgstr ""
+"Die Beschreibung darf höchstens 500 Zeichen lang sein. Zeilenumbrüche "
+"sind erlaubt, andere Steuerzeichen nicht."
+
+#. Stable TextMoney key: ui.crud_currencies; do not translate this identifier.
+msgid "ui.crud_currencies"
+msgstr ""
+"Geben Sie mindestens eine dreibuchstabige Anzeigewährung an, z. B. UAH "
+"USD."
+
+#. Stable TextMoney key: ui.crud_opening_complex; do not translate this
+#. identifier.
+msgid "ui.crud_opening_complex"
+msgstr ""
+"Diese Eröffnungsbuchung hat mehrere oder komplexe Zeilen. Sie kann hier "
+"nicht sicher geändert werden; verwenden Sie einen externen Beancount-"
+"Editor."
+
+#. Stable TextMoney key: ui.crud_opening_help; do not translate this
+#. identifier.
+msgid "ui.crud_opening_help"
+msgstr ""
+"Ändern Sie den Betrag hier oder unter „Konto bearbeiten“. Die "
+"ursprünglichen Daten und Metadaten bleiben erhalten."
+
+#. Stable TextMoney key: ui.crud_children; do not translate this identifier.
+msgid "ui.crud_children"
+msgstr ""
+"Diese Kategorie hat Unterkategorien. Löschen Sie zuerst ungenutzte "
+"Unterkategorien oder deaktivieren Sie die übergeordnete Kategorie."
+
+#. Stable TextMoney key: ui.crud_has_history; do not translate this identifier.
+msgid "ui.crud_has_history"
+msgstr ""
+"Dieses Konto bzw. diese Kategorie hat einen Buchungsverlauf und kann "
+"nicht gelöscht werden. Verwenden Sie das Kontrollkästchen „Aktiv“, um es "
+"zu deaktivieren oder zu reaktivieren."
+
+#. Stable TextMoney key: ui.crud_referenced; do not translate this identifier.
+msgid "ui.crud_referenced"
+msgstr ""
+"Andere Journal-Direktiven verweisen auf dieses Konto bzw. diese "
+"Kategorie. Das Löschen ist gesperrt; deaktivieren Sie es stattdessen."
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_01"
+msgstr "Jan."
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_02"
+msgstr "Feb."
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_03"
+msgstr "März"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_04"
+msgstr "Apr."
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_05"
+msgstr "Mai"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_06"
+msgstr "Juni"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_07"
+msgstr "Juli"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_08"
+msgstr "Aug."
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_09"
+msgstr "Sept."
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_10"
+msgstr "Okt."
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_11"
+msgstr "Nov."
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_12"
+msgstr "Dez."
+
+#. Plural message; keep the named {count} and {size} placeholders.
+msgid "ui.backups_preview"
+msgid_plural "ui.backups_preview.plural"
+msgstr[0] ""
+"Zum Löschen vorgesehen: {count} Datei, {size} Bytes. Aktuelle, tägliche "
+"und monatliche Kopien bleiben erhalten. Die Liste wird vor der "
+"Bereinigung erneut geprüft."
+msgstr[1] ""
+"Zum Löschen vorgesehen: {count} Dateien, {size} Bytes. Aktuelle, tägliche"
+" und monatliche Kopien bleiben erhalten. Die Liste wird vor der "
+"Bereinigung erneut geprüft."
+
+#. Stable TextMoney key; date on which a new account is declared.
+msgid "ui.account_opened_date"
+msgstr "Eröffnungsdatum des Kontos"
+
+#. Stable TextMoney key; date on which a new category becomes available.
+msgid "ui.category_available_date"
+msgstr "Verfügbarkeitsdatum der Kategorie"
+
+#. Stable TextMoney key; accounting date for an opening-balance transaction.
+msgid "ui.opening_balance_date"
+msgstr "Gültigkeitsdatum des Eröffnungssaldos"
+
+#. Stable TextMoney key; validation error for a newly entered declaration date.
+msgid "ui.crud_record_date"
+msgstr "Wählen Sie ein Datum zwischen 1970-01-01 und heute."
+
+#. Stable TextMoney key; an opening balance cannot predate its account.
+msgid "ui.crud_opening_before_account"
+msgstr ""
+"Das Datum des Eröffnungssaldos darf nicht vor dem Eröffnungsdatum des "
+"Kontos liegen."
+
+#. Stable TextMoney key; a child category cannot predate its parent.
+msgid "ui.crud_category_before_parent"
+msgstr ""
+"Das Verfügbarkeitsdatum der Kategorie darf nicht vor dem ihrer "
+"übergeordneten Kategorie liegen."
+
+#. Stable TextMoney key; a parent category cannot become available after a
+#. child.
+msgid "ui.crud_category_after_child"
+msgstr ""
+"Das Verfügbarkeitsdatum der Kategorie darf nicht nach dem einer "
+"Unterkategorie liegen."
+
+msgid "ui.notification_source"
+msgstr "Ursprüngliche Benachrichtigung"
+
+msgid "ui.notification_no_rule"
+msgstr "Keine passende Regel"
+
+msgid "ui.notification_unavailable"
+msgstr "Nicht verfügbar"
+
+msgid "ui.notification_kind_required"
+msgstr "Wählen Sie einen Buchungstyp."
+
+msgid "ui.notification_currency_mismatch"
+msgstr "Geben Sie die Währung des gewählten Kontos ein."
+
+msgid "ui.notification_gap_summary"
+msgstr "Noch auszufüllen: {fields}"
+
+msgid "ui.notification_gap_title"
+msgstr "Füllen Sie zuerst diese Felder aus"
+
+msgid "ui.notification_gap_type_label"
+msgstr "Buchungstyp"
+
+msgid "ui.notification_gap_type"
+msgstr "Buchungstyp wählen"
+
+msgid "ui.notification_gap_currency"
+msgstr "Währungscode eingeben"
+
+msgid "ui.notification_gap_amount"
+msgstr "Betrag größer als null eingeben"
+
+msgid "ui.notification_gap_account"
+msgstr "Konto wählen"
+
+msgid "ui.notification_gap_account_currency"
+msgstr "Das Konto lautet auf {account}, nicht auf {currency}"
+
+msgid "ui.notification_gap_category"
+msgstr "Kategorie wählen"
+
+msgid "ui.notification_gap_date"
+msgstr "Datum eingeben"
+
+msgid "ui.notification_gap_date_format"
+msgstr "Geben Sie das Datum als {format} ein"
+
+msgid "ui.notification_gap_time"
+msgstr "Uhrzeit eingeben"
+
+msgid "ui.notification_time_from_arrival"
+msgstr "Aus der Eingangszeit der Benachrichtigung"
+
+msgid "ui.notification_fee_unread"
+msgstr ""
+"Die Gebühr in dieser Benachrichtigung konnte nicht gelesen werden. Prüfen"
+" Sie sie vor dem Speichern."
+
+msgid "ui.notification_state_error"
+msgstr ""
+"Der Zustand der Benachrichtigung hat sich geändert oder ist nicht "
+"verfügbar. Öffnen Sie den Eintrag erneut und prüfen Sie ungelöste "
+"Speichervorgänge, bevor Sie es erneut versuchen."
+
+msgid "ui.notification_rule_editor"
+msgstr "Benachrichtigungsregel"
+
+msgid "ui.notification_rule_details"
+msgstr "Regel"
+
+msgid "ui.notification_rule_name"
+msgstr "Regelname"
+
+msgid "ui.notification_rule_source"
+msgstr "Quell-App"
+
+msgid "ui.notification_rule_action"
+msgstr "Bei Übereinstimmung"
+
+msgid "ui.notification_rule_suggest"
+msgstr "Buchung vorschlagen"
+
+msgid "ui.notification_rule_ignore"
+msgstr "Benachrichtigung ignorieren"
+
+msgid "ui.notification_rule_title_pattern"
+msgstr "Titelmuster"
+
+msgid "ui.notification_rule_pattern_help"
+msgstr ""
+"Passen Sie die vollständige Benachrichtigung mit wörtlichem Text und "
+"{{capture_name}}-Werten an. Ein angehängter Betrag mit Währung kann "
+"{{amount}}{{currency}} verwenden. Mit .* überspringen Sie einen Abschnitt"
+" und den darauffolgenden Text; doppelte geschweifte Klammern stehen für "
+"wörtliche geschweifte Klammern."
+
+msgid "ui.notification_rule_body_pattern"
+msgstr "Textmuster"
+
+msgid "ui.notification_rule_enabled"
+msgstr "Diese Regel aktivieren"
+
+msgid "ui.notification_rule_priority"
+msgstr "Priorität (1 ist die höchste)"
+
+msgid "ui.notification_rule_mapping"
+msgstr "Buchungsfelder"
+
+msgid "ui.notification_rule_kind"
+msgstr "Buchungstyp"
+
+msgid "ui.notification_rule_amount"
+msgstr "Betrag"
+
+msgid "ui.notification_rule_currency"
+msgstr "Währung"
+
+msgid "ui.notification_rule_account"
+msgstr "Konto"
+
+msgid "ui.notification_rule_destination"
+msgstr "Zielkonto"
+
+msgid "ui.notification_rule_destination_amount"
+msgstr "Zielbetrag"
+
+msgid "ui.notification_rule_fee_mode"
+msgstr "Gebührenmodus"
+
+msgid "ui.notification_rule_category"
+msgstr "Kategorie"
+
+msgid "ui.notification_rule_payee"
+msgstr "Empfänger"
+
+msgid "ui.notification_rule_description"
+msgstr "Beschreibung"
+
+msgid "ui.notification_rule_date"
+msgstr "Datum"
+
+msgid "ui.notification_rule_time"
+msgstr "Uhrzeit"
+
+msgid "ui.notification_rule_unmapped"
+msgstr "Nicht festgelegt"
+
+msgid "ui.notification_rule_fixed"
+msgstr "Fest"
+
+msgid "ui.notification_rule_capture"
+msgstr "Aus dem Text"
+
+msgid "ui.notification_rule_mapping_value"
+msgstr "Wert"
+
+msgid "ui.notification_rule_decimal_separator"
+msgstr "Dezimaltrennzeichen"
+
+msgid "ui.notification_rule_grouping_separator"
+msgstr "Tausendertrennzeichen"
+
+msgid "ui.notification_rule_group_none"
+msgstr "Keines"
+
+msgid "ui.notification_rule_group_."
+msgstr "Punkt"
+
+msgid "ui.notification_rule_group_,"
+msgstr "Komma"
+
+msgid "ui.notification_rule_group_space"
+msgstr "Leerzeichen"
+
+msgid "ui.notification_rule_group_nbsp"
+msgstr "Geschütztes Leerzeichen"
+
+msgid "ui.notification_rule_group_narrow"
+msgstr "Schmales geschütztes Leerzeichen"
+
+msgid "ui.notification_rule_date_format"
+msgstr "Datumsformat"
+
+msgid "ui.notification_rule_date_0"
+msgstr "Jahr-Monat-Tag"
+
+msgid "ui.notification_rule_date_1"
+msgstr "Tag.Monat.Jahr"
+
+msgid "ui.notification_rule_date_2"
+msgstr "Tag/Monat/Jahr"
+
+msgid "ui.notification_rule_date_3"
+msgstr "Monat/Tag/Jahr"
+
+msgid "ui.notification_rule_currency_symbols"
+msgstr "Währungssymbole, ein Symbol=CODE pro Zeile"
+
+msgid "ui.notification_rule_sample"
+msgstr "Beispielbenachrichtigung"
+
+msgid "ui.notification_rule_sample_choice"
+msgstr "Quelle"
+
+msgid "ui.notification_rule_sample_manual"
+msgstr "Eigener Text"
+
+msgid "ui.notification_ai_title"
+msgstr "Regel mit KI entwerfen"
+
+msgid "ui.ai_notification_rule"
+msgstr "Modell für Benachrichtigungsregeln"
+
+msgid "ui.notification_ai_consent"
+msgstr ""
+"Prüfen und schwärzen Sie diese eine Benachrichtigung, bevor Sie sie an "
+"{model} senden. Der Anbieter kann für diese Anfrage Kosten berechnen. Es "
+"wird nichts automatisch importiert oder aktiviert."
+
+msgid "ui.notification_ai_send"
+msgstr "Dieses Beispiel senden"
+
+msgid "ui.notification_ai_model_changed"
+msgstr ""
+"Das gewählte Modell hat sich geändert. Öffnen Sie diesen Dialog erneut "
+"und prüfen Sie den Empfänger, bevor Sie senden."
+
+msgid "ui.notification_ai_sample_required"
+msgstr ""
+"Geben Sie einen Titel oder Text der Benachrichtigung ein, bevor Sie "
+"senden."
+
+msgid "ui.notification_ai_samples_failed"
+msgstr ""
+"Die aktuellen Android-Benachrichtigungen konnten nicht geladen werden. "
+"Wählen Sie ein gespeichertes Beispiel oder geben Sie eines manuell ein."
+
+msgid "ui.notification_ai_refused"
+msgstr ""
+"Der Anbieter hat dieses Beispiel abgelehnt. Bearbeiten Sie das Beispiel, "
+"wählen Sie ein anderes Modell oder legen Sie die Regel manuell an."
+
+msgid "ui.notification_ai_invalid"
+msgstr ""
+"Der Anbieter hat eine ungültige Regel geliefert. Sie können es erneut "
+"versuchen oder die Regel manuell anlegen."
+
+msgid "ui.notification_ai_invalid_json"
+msgstr ""
+"Der Anbieter hat kein gültiges JSON geliefert. Versuchen Sie es mit "
+"diesem Modell erneut oder wählen Sie ein anderes."
+
+msgid "ui.notification_ai_invalid_structure"
+msgstr ""
+"Der Anbieter hat eine nicht unterstützte Regelstruktur geliefert. "
+"Versuchen Sie es mit diesem Modell erneut oder wählen Sie ein anderes."
+
+msgid "ui.notification_ai_invalid_rule"
+msgstr ""
+"Der Anbieter hat ein ungültiges Muster oder einen ungültigen Regelwert "
+"geliefert. Versuchen Sie es erneut oder legen Sie die Regel manuell an."
+
+msgid "ui.notification_ai_invalid_mapping"
+msgstr ""
+"Der Anbieter hat ein Feld referenziert, das im Benachrichtigungsmuster "
+"nicht vorkommt. Versuchen Sie es erneut oder legen Sie die Regel manuell "
+"an."
+
+msgid "ui.notification_ai_sample_mismatch"
+msgstr ""
+"Das erzeugte Muster passt nicht zu dieser Benachrichtigung. Versuchen Sie"
+" es mit demselben Beispiel erneut oder legen Sie die Regel manuell an."
+
+msgid "ui.notification_ai_error_code"
+msgstr "Diagnosecode: {code}"
+
+msgid "ui.notification_ai_failed"
+msgstr ""
+"Es konnte keine Regel entworfen werden. Prüfen Sie die KI-Einstellungen, "
+"versuchen Sie es erneut oder legen Sie die Regel manuell an."
+
+msgid "ui.notification_settings_title"
+msgstr "Benachrichtigungsimporte (Beta)"
+
+msgid "ui.notification_experimental_enable"
+msgstr "Benachrichtigungsimporte aktivieren"
+
+msgid "ui.notification_experimental_error"
+msgstr ""
+"Auf die Einstellung für Benachrichtigungsimporte konnte nicht zugegriffen"
+" werden. Versuchen Sie es erneut."
+
+msgid "ui.notification_settings_last_check"
+msgstr "Letzte erfolgreiche Prüfung: {time}"
+
+msgid "ui.notification_settings_never_checked"
+msgstr "Benachrichtigungen wurden noch nicht geprüft."
+
+msgid "ui.notification_settings_help"
+msgstr ""
+"Tippen Sie unter „{inbox}“ auf „{check}“ und prüfen Sie dann die "
+"vorgeschlagenen Buchungen. Die Prüfung liest die aktuellen Android-"
+"Benachrichtigungen, ohne sie zu schließen."
+
+msgid "ui.notification_settings_import_needs_app"
+msgstr "Wählen Sie zuerst eine zu überwachende App."
+
+msgid "ui.notification_settings_mode_off"
+msgstr "Die Prüfung ist aus."
+
+msgid "ui.notification_settings_mode_manual"
+msgstr "Die Prüfung ist an."
+
+msgid "ui.notification_settings_mode_background"
+msgstr "Die Erkennung im Hintergrund ist ausgewählt."
+
+msgid "ui.notification_settings_access_unknown"
+msgstr ""
+"Der Status des Benachrichtigungszugriffs ist unbekannt. Aktualisieren "
+"Sie, um ihn zu prüfen."
+
+msgid "ui.notification_settings_access_required"
+msgstr ""
+"Der Benachrichtigungszugriff ist erforderlich. Öffnen Sie die Android-"
+"Einstellungen, um ihn zu erteilen."
+
+msgid "ui.notification_settings_disconnected"
+msgstr ""
+"Der Benachrichtigungszugriff ist erteilt, aber der Listener ist nicht "
+"verbunden. Aktualisieren Sie oder prüfen Sie die Android-Einstellungen."
+
+msgid "ui.notification_settings_connected"
+msgstr "Der Benachrichtigungszugriff ist verbunden."
+
+msgid "ui.notification_settings_enable"
+msgstr "Prüfung aktivieren"
+
+msgid "ui.notification_settings_disable"
+msgstr "Ausschalten"
+
+msgid "ui.notification_settings_access_button"
+msgstr "Android-Einstellungen öffnen"
+
+msgid "ui.notification_settings_refresh"
+msgstr "Status aktualisieren"
+
+msgid "ui.notification_settings_apps"
+msgstr "Zu überwachende Apps"
+
+msgid "ui.notification_settings_apps_close"
+msgstr "Fertig"
+
+msgid "ui.notification_settings_search"
+msgstr "Installierte Apps durchsuchen"
+
+msgid "ui.notification_settings_search_more"
+msgstr "Weitere Apps passen. Verfeinern Sie die Suche, um sie zu sehen."
+
+msgid "ui.notification_settings_apps_empty"
+msgstr "Keine Apps entsprechen dieser Suche."
+
+msgid "ui.notification_settings_rules"
+msgstr "Regeln"
+
+msgid "ui.notification_settings_rule_move_up"
+msgstr "{name} nach oben verschieben"
+
+msgid "ui.notification_settings_rule_move_down"
+msgstr "{name} nach unten verschieben"
+
+msgid "ui.notification_settings_rule_drag"
+msgstr "{name} zum Umsortieren ziehen"
+
+msgid "ui.notification_settings_edit"
+msgstr "Bearbeiten"
+
+msgid "ui.notification_settings_duplicate"
+msgstr "Duplizieren"
+
+msgid "ui.notification_settings_delete"
+msgstr "Löschen"
+
+msgid "ui.notification_settings_rule_edit"
+msgstr "{name} bearbeiten"
+
+msgid "ui.notification_settings_rule_duplicate"
+msgstr "{name} duplizieren"
+
+msgid "ui.notification_settings_rule_delete"
+msgstr "{name} löschen"
+
+msgid "ui.notification_settings_move_up"
+msgstr "Nach oben"
+
+msgid "ui.notification_settings_move_down"
+msgstr "Nach unten"
+
+msgid "ui.notification_settings_add_rule"
+msgstr "Regel hinzufügen"
+
+msgid "ui.notification_settings_choose_apps"
+msgstr "Wählen Sie eine App, um Regeln anzulegen."
+
+msgid "ui.notification_settings_bridge_error"
+msgstr ""
+"Auf die Benachrichtigungseinstellungen von Android konnte nicht "
+"zugegriffen werden. Prüfen Sie den Zugriff und aktualisieren Sie."
+
+msgid "ui.notification_settings_store_error"
+msgstr ""
+"Die Benachrichtigungseinstellungen oder Regeln konnten nicht geändert "
+"werden. Aktualisieren Sie und versuchen Sie es erneut."
+
+msgid "ui.notification_settings_delete_title"
+msgstr "„{name}“ löschen?"
+
+msgid "ui.notification_settings_delete_help"
+msgstr ""
+"Dadurch wird nur die Regel gelöscht. Vorhandene Buchungsentwürfe und "
+"Benachrichtigungen anderer Quell-Apps bleiben unverändert."
+
+msgid "ui.notification_settings_clear"
+msgstr "Erfasste Daten löschen"
+
+msgid "ui.notification_settings_clear_title"
+msgstr "Erfasste Daten löschen?"
+
+msgid "ui.notification_settings_clear_help"
+msgstr ""
+"Löscht den gesamten erfassten Benachrichtigungstext und alle "
+"vorgeschlagenen Buchungen aus TextMoney. Dies kann nicht rückgängig "
+"gemacht werden. Regeln, App-Auswahl und der Verlauf zur "
+"Duplikatvermeidung bleiben erhalten. Android-Benachrichtigungen und Ihr "
+"Journal werden nicht verändert."
+
+msgid "ui.notification_settings_reset"
+msgstr "Importverlauf zurücksetzen"
+
+msgid "ui.notification_settings_reset_title"
+msgstr "Importverlauf zurücksetzen?"
+
+msgid "ui.notification_settings_reset_help"
+msgstr ""
+"Löscht erfasste Entwürfe, Beispiele und den Verlauf zur "
+"Duplikatunterdrückung dieses Geräts. Bereits geteilte Entscheidungen "
+"bleiben im Datenordner. Normale Prüfungen schlagen alte "
+"Benachrichtigungen nicht erneut vor, aber das gezielte Wiederherstellen "
+"älterer Benachrichtigungen kann Duplikate erzeugen. Die "
+"Quellbenachrichtigungen bleiben unverändert."
+
+msgid "ui.notification_settings_data_title"
+msgstr "Daten auf diesem Gerät"
+
+msgid "ui.notification_settings_busy"
+msgstr "Wird aktualisiert …"
+
+msgid "ui.notification_settings_history_failed"
+msgstr ""
+"Der Verlauf konnte nicht geändert werden. Klären Sie ungewisse "
+"Speichervorgänge, aktualisieren Sie dann und versuchen Sie es erneut."
+
+msgid "ui.notification_old_title"
+msgstr "Ältere Benachrichtigung hinzufügen"
+
+msgid "ui.notification_old_select"
+msgstr "Benachrichtigung wählen"
+
+msgid "ui.notification_old_help"
+msgstr ""
+"Android zeigt diese Benachrichtigungen noch an, aber eine Prüfung fügt "
+"sie nicht hinzu: Möglicherweise haben Sie sie bereits bearbeitet. Fügen "
+"Sie eine nur dann zu „Nicht verarbeitet“ hinzu, wenn sie in Ihrem Journal"
+" fehlt. Die Benachrichtigung in Android bleibt bestehen."
+
+msgid "ui.notification_old_ack"
+msgstr "Mir ist bewusst, dass dies ein Duplikat sein könnte."
+
+msgid "ui.notification_old_confirm"
+msgstr "Zu „Nicht verarbeitet“ hinzufügen"
+
+msgid "ui.notification_old_failed"
+msgstr ""
+"Diese Benachrichtigung konnte nicht wiederhergestellt werden. Prüfen Sie "
+"die Quelleinstellungen und versuchen Sie es erneut."
+
+msgid "ui.notification_old_empty"
+msgstr ""
+"Nichts hinzuzufügen: Jede von Android angezeigte Benachrichtigung ist "
+"bereits erfasst."
+
+msgid "ui.notification_old_recovered"
+msgstr ""
+"Die Benachrichtigung befindet sich unter „Nicht verarbeitet“. Prüfen Sie "
+"Ihr Journal, bevor Sie sie importieren."
+
+msgid "ui.notification_inbox_title"
+msgstr "Benachrichtigungen importieren"
+
+msgid "ui.notification_pending_count"
+msgstr "{count} ausstehende Benachrichtigungsimporte"
+
+msgid "ui.notification_inbox_check"
+msgstr "Jetzt prüfen"
+
+msgid "ui.notification_inbox_settings"
+msgstr "Importeinstellungen"
+
+msgid "ui.notification_inbox_tab_unprocessed"
+msgstr "Nicht verarbeitet"
+
+msgid "ui.notification_inbox_tab_processed"
+msgstr "Verarbeitet"
+
+msgid "ui.notification_inbox_previous"
+msgstr "Zurück"
+
+msgid "ui.notification_inbox_next"
+msgstr "Weiter"
+
+msgid "ui.notification_inbox_page"
+msgstr "Seite {page} von {pages}"
+
+msgid "ui.notification_inbox_setup"
+msgstr ""
+"Richten Sie Benachrichtigungsimporte ein und wählen Sie die zu prüfenden "
+"Apps."
+
+msgid "ui.notification_inbox_empty_unprocessed"
+msgstr "Prüfen Sie Benachrichtigungen, um Buchungen zu finden."
+
+msgid "ui.notification_inbox_waiting"
+msgstr "Warten auf passende Benachrichtigungen."
+
+msgid "ui.notification_inbox_empty_processed"
+msgstr ""
+"Importierte und übersprungene Benachrichtigungen erscheinen hier, solange"
+" sie noch in Android vorhanden sind. Nach einem Neustart oder wenn Sie "
+"sie dort löschen, wird diese Liste bei der nächsten Prüfung geleert."
+
+msgid "ui.notification_processed_shade_note"
+msgstr ""
+"Einträge bleiben hier, solange ihre Benachrichtigung noch in Android "
+"vorhanden ist. Entfernen Sie eine Benachrichtigung dort, verschwindet ihr"
+" Eintrag bei der nächsten Prüfung aus dieser Liste."
+
+msgid "ui.notification_inbox_expired"
+msgstr ""
+"{count} ungeprüfte Vorschläge sind abgelaufen und ihre Inhalte wurden "
+"entfernt."
+
+msgid "ui.notification_inbox_acknowledge_expired"
+msgstr "Bestätigen"
+
+msgid "ui.notification_inbox_expired_changed"
+msgstr ""
+"Die Anzahl der abgelaufenen Vorschläge hat sich geändert. Prüfen Sie sie,"
+" bevor Sie bestätigen."
+
+msgid "ui.notification_inbox_expiring"
+msgstr "Dieser Vorschlag läuft innerhalb von sieben Tagen ab."
+
+msgid "ui.notification_inbox_changed_source"
+msgstr "Die Quellbenachrichtigung hat sich geändert. Prüfen Sie sie sorgfältig."
+
+msgid "ui.notification_inbox_stale_rule"
+msgstr ""
+"Die Regeln haben sich seit der Erstellung dieses Vorschlags "
+"möglicherweise geändert. Prüfen Sie ihn vor dem Speichern."
+
+msgid "ui.notification_duplicate_possible"
+msgstr "Möglicherweise bereits erfasst"
+
+msgid "ui.notification_duplicate_title"
+msgstr "Ähnliche Journaleinträge"
+
+msgid "ui.notification_duplicate_count"
+msgstr "{count} mögliche Übereinstimmung(en)"
+
+msgid "ui.notification_duplicate_entry"
+msgstr "Journaleintrag"
+
+msgid "ui.notification_duplicate_date_amount"
+msgstr "Datum, Betrag und Währung stimmen überein"
+
+msgid "ui.notification_duplicate_amount"
+msgstr "Betrag und Währung stimmen überein"
+
+msgid "ui.notification_duplicate_day_earlier"
+msgstr "Einen Tag früher datiert"
+
+msgid "ui.notification_duplicate_day_later"
+msgstr "Einen Tag später datiert"
+
+msgid "ui.notification_duplicate_account_match"
+msgstr "Konto stimmt überein"
+
+msgid "ui.notification_duplicate_time_match"
+msgstr "Uhrzeit stimmt überein"
+
+msgid "ui.notification_duplicate_time_difference"
+msgstr "Uhrzeit weicht ab um"
+
+msgid "ui.notification_duplicate_minutes"
+msgstr "Min."
+
+msgid "ui.notification_duplicate_no_time"
+msgstr "Der Journaleintrag hat keine Uhrzeit"
+
+msgid "ui.notification_duplicate_mark_entered"
+msgstr "Als bereits erfasst markieren"
+
+msgid "ui.notification_duplicate_import_separate"
+msgstr "Als separate Buchung importieren"
+
+msgid "ui.notification_inbox_posted"
+msgstr "Zeit der Benachrichtigung: {time}"
+
+msgid "ui.notification_inbox_title_unavailable"
+msgstr "Titel der Benachrichtigung nicht verfügbar."
+
+msgid "ui.notification_inbox_body_unavailable"
+msgstr "Text der Benachrichtigung nicht verfügbar."
+
+msgid "ui.notification_recent_title"
+msgstr "Regeln auf aktuelle Benachrichtigungen anwenden"
+
+msgid "ui.notification_recent_help"
+msgstr ""
+"Es ändert sich nichts, bis Sie „Änderungen anwenden“ wählen. Aufgeführt "
+"werden nur aktuelle nicht zugeordnete oder ignorierte Benachrichtigungen;"
+" Vorschläge, die auf Prüfung warten, und mögliche Duplikate bleiben "
+"unberührt. Im Journal wird nichts gespeichert."
+
+msgid "ui.notification_recent_previous_rule"
+msgstr "Vorherige Regel: {name}"
+
+msgid "ui.notification_recent_confirm"
+msgstr "Änderungen anwenden"
+
+msgid "ui.notification_recent_empty"
+msgstr "Keine aktuelle Benachrichtigung würde sich ändern."
+
+msgid "ui.notification_recent_failed"
+msgstr ""
+"Es wurden keine Änderungen angewendet. Prüfen Sie Journal, Regeln und "
+"aktuelle Beispiele und lassen Sie die Vorschau erneut erstellen."
+
+msgid "ui.notification_recent_applied"
+msgstr ""
+"Aktuelle Benachrichtigungen wurden neu bewertet. Prüfen Sie neue "
+"Vorschläge, bevor Sie speichern."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_recent_available"
+msgid_plural "ui.notification_recent_available.plural"
+msgstr[0] ""
+"{count} aktuelle Benachrichtigung würde mit Ihren aktuellen Regeln anders"
+" einsortiert."
+msgstr[1] ""
+"{count} aktuelle Benachrichtigungen würden mit Ihren aktuellen Regeln "
+"anders einsortiert."
+
+msgid "ui.notification_recent_review"
+msgstr "Prüfen"
+
+msgid "ui.notification_recent_not_now"
+msgstr "Nicht jetzt"
+
+msgid "ui.notification_recent_change_new"
+msgstr "Neuer Vorschlag"
+
+msgid "ui.notification_recent_change_instead"
+msgstr "Vorgeschlagen statt ignoriert"
+
+msgid "ui.notification_recent_change_ignored"
+msgstr "Wird ignoriert"
+
+msgid "ui.notification_recent_change_unmatched"
+msgstr "Wird nicht mehr ignoriert, keine Regel passt"
+
+msgid "ui.notification_recent_before"
+msgstr "Vorher: {outcome} · {name}"
+
+msgid "ui.notification_recent_before_plain"
+msgstr "Vorher: {outcome}"
+
+msgid "ui.notification_recent_rule_only_title"
+msgstr "Nur die Regel ändert sich"
+
+msgid "ui.notification_recent_rule_only_help"
+msgstr ""
+"Diese bleiben ignoriert. Beim Anwenden wird die neue Regel für sie "
+"festgehalten."
+
+msgid "ui.notification_recent_outcomes"
+msgid_plural "ui.notification_recent_outcomes.plural"
+msgstr[0] "{count} Benachrichtigung erhält ein neues Ergebnis"
+msgstr[1] "{count} Benachrichtigungen erhalten ein neues Ergebnis"
+
+msgid "ui.notification_recent_rule_only"
+msgid_plural "ui.notification_recent_rule_only.plural"
+msgstr[0] ""
+"{count} Benachrichtigung behält ihr Ergebnis und erhält nur eine neue "
+"Regel"
+msgstr[1] ""
+"{count} Benachrichtigungen behalten ihr Ergebnis und erhalten nur eine "
+"neue Regel"
+
+msgid "ui.notification_inbox_status_pending"
+msgstr "Bereit zur Prüfung"
+
+msgid "ui.notification_inbox_rule_label"
+msgstr "Regel:"
+
+msgid "ui.notification_inbox_status_saving"
+msgstr "Speicherergebnis muss geprüft werden"
+
+msgid "ui.notification_inbox_status_unmatched"
+msgstr "Keine passende Regel"
+
+msgid "ui.notification_inbox_status_ignored"
+msgstr "Von einer Regel ignoriert"
+
+msgid "ui.notification_inbox_status_uncertain"
+msgstr "Mögliches Duplikat"
+
+msgid "ui.notification_inbox_status_imported"
+msgstr "Importiert"
+
+msgid "ui.notification_inbox_status_skipped"
+msgstr "Übersprungen"
+
+msgid "ui.notification_inbox_status_expired"
+msgstr "Abgelaufen"
+
+msgid "ui.notification_inbox_status_cleared"
+msgstr "Erfasster Inhalt gelöscht"
+
+msgid "ui.notification_inbox_review"
+msgstr "Buchung prüfen"
+
+msgid "ui.notification_inbox_marked_processed"
+msgstr "Die Benachrichtigung wurde als verarbeitet markiert."
+
+msgid "ui.notification_inbox_complete"
+msgstr "Buchung vervollständigen"
+
+msgid "ui.notification_discard_title"
+msgstr "Diese Buchung nicht speichern?"
+
+msgid "ui.notification_discard_incomplete"
+msgstr "Noch auszufüllen:"
+
+msgid "ui.notification_discard_ready"
+msgstr "Die Buchung ist bereit, wurde aber nicht gespeichert."
+
+msgid "ui.notification_discard_amount"
+msgstr "{amount} wird nicht zum Journal hinzugefügt."
+
+msgid "ui.notification_discard_no_amount"
+msgstr "Dem Journal wird nichts hinzugefügt."
+
+msgid "ui.notification_discard_erase"
+msgstr ""
+"TextMoney löscht seine Kopie des Benachrichtigungstexts und den Entwurf. "
+"Die Benachrichtigung in Android bleibt unverändert. Dies kann nicht "
+"rückgängig gemacht werden."
+
+msgid "ui.notification_discard_confirm"
+msgstr "Ohne Speichern markieren"
+
+msgid "ui.notification_inbox_rule"
+msgstr "Regel anlegen"
+
+msgid "ui.notification_edit_matching_rule"
+msgstr "Passende Regel bearbeiten"
+
+msgid "ui.notification_inbox_capacity"
+msgstr ""
+"Zu viele Vorschläge warten auf Prüfung. Prüfen oder überspringen Sie "
+"einige, bevor Sie erneut prüfen."
+
+msgid "ui.notification_inbox_access_error"
+msgstr ""
+"Benachrichtigungen konnten nicht gelesen werden. Prüfen Sie in den "
+"Importeinstellungen den Android-Zugriff und den Listener-Status."
+
+msgid "ui.notification_inbox_check_error"
+msgstr ""
+"Die Prüfung der Benachrichtigungen konnte nicht abgeschlossen werden. "
+"Prüfen Sie die Importeinstellungen und versuchen Sie es erneut."
+
+msgid "ui.notification_inbox_changed"
+msgstr ""
+"Diese Benachrichtigung hat sich geändert. Prüfen Sie sie erneut, bevor "
+"Sie sie überspringen."
+
+msgid "ui.notification_inbox_storage_error"
+msgstr ""
+"Der Benachrichtigungsspeicher ist nicht verfügbar. Der Vorschlag wurde "
+"nicht übersprungen."
+
+msgid "ui.notification_recovery_title"
+msgstr "Unterbrochenes Speichern prüfen"
+
+msgid "ui.notification_recovery_help"
+msgstr ""
+"Das Ergebnis des Speicherns ist ungewiss. Beheben Sie zuerst eine "
+"eventuelle Journalwiederherstellung und prüfen Sie das ursprüngliche "
+"Journal auf diese Buchung. Eine falsche Wahl kann ein Duplikat "
+"verursachen oder eine nicht gespeicherte Buchung verbergen. Hier wird "
+"keine Buchung geschrieben."
+
+msgid "ui.notification_recovery_outcome"
+msgstr "Was haben Sie im Journal gefunden?"
+
+msgid "ui.notification_recovery_saved"
+msgstr "Die Buchung ist bereits gespeichert"
+
+msgid "ui.notification_recovery_not_saved"
+msgstr "Die Buchung ist nicht gespeichert"
+
+msgid "ui.notification_recovery_acknowledge"
+msgstr "Ich habe das ursprüngliche Journal geprüft und kenne das Duplikatrisiko."
+
+msgid "ui.notification_recovery_confirm"
+msgstr "Ergebnis bestätigen"
+
+msgid "ui.notification_recovery_failed"
+msgstr ""
+"Dieser Speichervorgang konnte nicht geklärt werden. Laden Sie das "
+"ursprüngliche Journal neu und prüfen Sie es erneut."
+
+msgid "ui.notification_apply_title"
+msgstr "Regel auf diese Benachrichtigung anwenden?"
+
+msgid "ui.notification_apply_help"
+msgstr ""
+"Es ändert sich nichts, bis Sie bestätigen. Nur diese Benachrichtigung "
+"wird neu bewertet, und im Journal wird nichts gespeichert."
+
+msgid "ui.notification_apply_rule_section"
+msgstr "Passende Regel"
+
+msgid "ui.notification_apply_fields_section"
+msgstr "Erkannte Buchung"
+
+msgid "ui.notification_apply_actions_required"
+msgstr "Vor dem Import erforderlich"
+
+msgid "ui.notification_apply_outcome"
+msgstr "Neues Ergebnis: {outcome}"
+
+msgid "ui.notification_apply_empty"
+msgstr "(leer)"
+
+msgid "ui.notification_apply_change"
+msgstr "{field}: {before} → {after}"
+
+msgid "ui.notification_apply_changes_section"
+msgstr "Änderungen am geöffneten Entwurf"
+
+msgid "ui.notification_apply_outcome_change"
+msgstr "Ergebnis: {before} → {after}"
+
+msgid "ui.notification_apply_replaces_edit"
+msgstr "Ersetzt Ihre Änderung"
+
+msgid "ui.notification_apply_edits_replaced"
+msgstr "Ihre Änderungen an diesen Feldern werden ersetzt: {fields}."
+
+msgid "ui.notification_apply_edits_discarded"
+msgstr "Ihre Änderungen an diesen Feldern werden verworfen: {fields}."
+
+msgid "ui.notification_apply_removes_suggestion"
+msgstr ""
+"Dadurch wird der Vorschlag entfernt. Der geöffnete Entwurf wird ohne "
+"Speichern geschlossen."
+
+msgid "ui.notification_apply_no_changes"
+msgstr "Am geöffneten Entwurf ändert sich nichts."
+
+msgid "ui.notification_apply_yes"
+msgstr "Ja"
+
+msgid "ui.notification_apply_no"
+msgstr "Nein"
+
+msgid "ui.notification_apply_duplicate_ack"
+msgstr ""
+"Mir ist bewusst, dass diese Benachrichtigung möglicherweise bereits "
+"importiert wurde."
+
+msgid "ui.notification_apply_confirm"
+msgstr "Auf diesen Eintrag anwenden"
+
+msgid "ui.notification_apply_failed"
+msgstr ""
+"Die Benachrichtigung oder die Regeln haben sich geändert. Lassen Sie die "
+"Vorschau der Änderungen erneut erstellen."
+
+msgid "ui.notification_rule_sample_title"
+msgstr "Titel"
+
+msgid "ui.notification_rule_sample_body"
+msgstr "Text"
+
+msgid "ui.notification_rule_test"
+msgstr "Regel testen"
+
+msgid "ui.notification_rule_test_other"
+msgstr "eine andere Regel"
+
+msgid "ui.notification_rule_outcome_suggest"
+msgstr "Buchung zur Prüfung vorschlagen"
+
+msgid "ui.notification_rule_outcome_ignore"
+msgstr "Benachrichtigung ignorieren"
+
+msgid "ui.notification_rule_outcome_unmatched"
+msgstr "Keine passende Regel"
+
+msgid "ui.notification_rule_test_failed"
+msgstr ""
+"Diese Regel konnte nicht getestet werden. Prüfen Sie ihre Felder und ihre"
+" Priorität."
+
+msgid "ui.notification_rule_error_other"
+msgstr "Ein zugeordneter Wert muss geprüft werden."
+
+msgid "ui.notification_rule_error_required"
+msgstr "Wählen Sie vor dem Import einen Wert."
+
+msgid "ui.notification_rule_error_missing"
+msgstr "Der zugeordnete Wert fehlt."
+
+msgid "ui.notification_rule_error_kind"
+msgstr "Wählen Sie Ausgabe, Einnahme oder Umbuchung."
+
+msgid "ui.notification_rule_error_positive"
+msgstr "Der Betrag muss positiv sein."
+
+msgid "ui.notification_rule_error_currency"
+msgstr "Ordnen Sie die Währung einem dreibuchstabigen Code zu."
+
+msgid "ui.notification_rule_error_fee"
+msgstr "Die Gebühr darf nicht negativ sein."
+
+msgid "ui.notification_rule_error_fee_mode"
+msgstr "Wählen Sie, ob die Gebühr zum Betrag addiert oder davon abgezogen wird."
+
+msgid "ui.notification_rule_error_date_range"
+msgstr "Das Datum muss zwischen 1970-01-01 und heute liegen."
+
+msgid "ui.notification_rule_error_date_format"
+msgstr "Das Datum entspricht nicht dem festgelegten Format."
+
+msgid "ui.notification_rule_error_time"
+msgstr "Die Uhrzeit muss ein lokaler Wert im Format HH:MM oder HH:MM:SS sein."
+
+msgid "ui.notification_rule_error_account"
+msgstr "Das Konto fehlt im gewählten Journal oder ist inaktiv."
+
+msgid "ui.notification_rule_error_account_currency"
+msgstr "Die Kontowährung stimmt nicht mit der ermittelten Währung überein."
+
+msgid "ui.notification_rule_error_account_date"
+msgstr "Das Konto ist an diesem Datum nicht eröffnet."
+
+msgid "ui.notification_rule_error_transfer"
+msgstr "Die Konten einer Umbuchung müssen verschieden sein."
+
+msgid "ui.notification_rule_error_transfer_amount"
+msgstr "Umbuchungen in derselben Währung müssen übereinstimmende Beträge haben."
+
+msgid "ui.notification_rule_error_category"
+msgstr "Die Kategorie ist für diesen Buchungstyp nicht verfügbar."
+
+msgid "ui.notification_rule_error_category_date"
+msgstr "Die Kategorie ist an diesem Datum nicht verfügbar."
+
+msgid "ui.notification_rule_error_payee"
+msgstr "Der Empfänger ist ungültig."
+
+msgid "ui.notification_rule_error_description"
+msgstr "Die Beschreibung ist ungültig."
+
+msgid "ui.notification_rule_invalid"
+msgstr "Prüfen Sie Regelname, Muster, Zuordnungen und Priorität."
+
+msgid "ui.notification_rule_error_pattern"
+msgstr ""
+"Prüfen Sie die Muster: Verwenden Sie eindeutige {{capture}}-Namen, die "
+"durch wörtlichen Text getrennt sind, und maskieren Sie wörtliche "
+"geschweifte Klammern."
+
+msgid "ui.notification_rule_error_name_pattern"
+msgstr "Geben Sie einen Regelnamen und mindestens ein Titel- oder Textmuster ein."
+
+msgid "ui.notification_rule_error_mapping_config"
+msgstr ""
+"Geben Sie für jede Zuordnung einen Wert ein und definieren Sie jede "
+"referenzierte Erfassung in einem Muster."
+
+msgid "ui.notification_rule_error_priority"
+msgstr ""
+"Geben Sie eine ganzzahlige Priorität innerhalb der verfügbaren "
+"Regelreihenfolge ein."
+
+msgid "ui.notification_rule_error_number_format"
+msgstr "Wählen Sie unterschiedliche Dezimal- und Tausendertrennzeichen."
+
+msgid "ui.notification_rule_error_currency_config"
+msgstr ""
+"Geben Sie eindeutige Zuordnungen der Form Symbol=CODE mit "
+"dreibuchstabigen Währungscodes ein."
+
+msgid "ui.notification_rule_conflict"
+msgstr ""
+"Die Regeln haben sich geändert. Testen Sie erneut, bevor Sie diesen "
+"Entwurf speichern."
+
+msgid "ui.notification_rule_save_failed"
+msgstr ""
+"Diese Regel konnte nicht gespeichert werden. Ihre Änderungen sind noch "
+"vorhanden."
+
+msgid "ui.notification_inbox_menu_older"
+msgstr "Ältere Benachrichtigungen hinzufügen"
+
+msgid "ui.notification_inbox_menu_reapply"
+msgstr "Regeln erneut anwenden"
+
+msgid "ui.notification_rule_source_origin"
+msgstr "Die Benachrichtigung, von der Sie ausgegangen sind"
+
+msgid "ui.notification_rule_source_saved"
+msgstr "Gespeicherte Benachrichtigung dieser App"
+
+msgid "ui.notification_rule_source_own"
+msgstr "Benachrichtigung eingeben oder einfügen"
+
+msgid "ui.notification_rule_ai_title"
+msgstr "Diese Regel von der KI ausfüllen lassen"
+
+msgid "ui.notification_rule_ai_text"
+msgstr ""
+"Die KI liest diese Benachrichtigung und schlägt Muster und Felder vor. "
+"Sie prüfen den Text vor dem Senden und die Regel vor dem Speichern."
+
+msgid "ui.notification_rule_ai_button"
+msgstr "Mit KI ausfüllen"
+
+msgid "ui.notification_rule_ai_again"
+msgstr "Erneut mit KI ausfüllen"
+
+msgid "ui.notification_rule_ai_drafted"
+msgstr ""
+"Von der KI entworfen. Sehen Sie Muster und Felder durch und testen Sie "
+"dann die Regel."
+
+msgid "ui.notification_rule_ai_setup_title"
+msgstr "KI-Regelentwurf einrichten"
+
+msgid "ui.notification_rule_ai_setup_text"
+msgstr ""
+"Wählen Sie ein Modell für Benachrichtigungsregeln und speichern Sie "
+"seinen API-Schlüssel in den KI-Einstellungen. Der Benachrichtigungstext "
+"wird erst nach Ihrer Bestätigung gesendet."
+
+msgid "ui.notification_rule_ai_setup_button"
+msgstr "KI-Einstellungen"
+
+msgid "ui.notification_rule_test_title"
+msgstr "Regel testen"
+
+msgid "ui.notification_rule_test_help"
+msgstr ""
+"Zeigt, was diese Regel mit dem Beispiel tun würde. Es wird nichts "
+"importiert."
+
+msgid "ui.notification_rule_verdict_suggest"
+msgstr "Diese Regel schlägt eine Buchung vor"
+
+msgid "ui.notification_rule_verdict_suggest_ok"
+msgstr "Sie passt und hat die höchste Priorität."
+
+msgid "ui.notification_rule_verdict_suggest_gaps"
+msgstr "Sie passt, aber einige Felder brauchen Aufmerksamkeit."
+
+msgid "ui.notification_rule_verdict_ignore"
+msgstr "Diese Regel ignoriert diese Benachrichtigung"
+
+msgid "ui.notification_rule_verdict_ignore_help"
+msgstr "Sie wartet unter „Von Regeln ignoriert“ und kann übernommen werden."
+
+msgid "ui.notification_rule_verdict_other"
+msgstr "„{name}“ verarbeitet diese Benachrichtigung"
+
+msgid "ui.notification_rule_verdict_other_also"
+msgstr "Diese Regel passt ebenfalls, aber „{name}“ hat Vorrang."
+
+msgid "ui.notification_rule_verdict_other_not"
+msgstr "Diese Regel passt nicht darauf."
+
+msgid "ui.notification_rule_move_priority"
+msgstr "Auf Priorität {n} verschieben"
+
+msgid "ui.notification_rule_verdict_none"
+msgstr "Diese Regel passt nicht zum Beispiel"
+
+msgid "ui.notification_rule_verdict_none_hint"
+msgstr ""
+"Text außerhalb von {{…}} muss genau übereinstimmen, einschließlich "
+"Leerzeichen und Satzzeichen."
+
+msgid "ui.notification_rule_title_matches"
+msgstr "Das Titelmuster passt"
+
+msgid "ui.notification_rule_title_differs"
+msgstr "Das Titelmuster passt nicht"
+
+msgid "ui.notification_rule_text_matches"
+msgstr "Das Textmuster passt"
+
+msgid "ui.notification_rule_text_differs"
+msgstr "Das Textmuster passt nicht"
+
+msgid "ui.notification_rule_verdict_fix"
+msgstr "Korrigieren Sie die markierten Felder, um die Regel zu testen"
+
+msgid "ui.notification_rule_test_now"
+msgstr "Jetzt: {outcome}"
+
+msgid "ui.notification_rule_test_preview"
+msgstr "Vorgeschlagene Buchung"
+
+msgid "ui.notification_rule_test_values"
+msgstr "Im Text gefundene Werte ({count})"
+
+msgid "ui.notification_rule_test_unused"
+msgstr "nicht verwendet"
+
+msgid "ui.notification_rule_test_required"
+msgstr "wählen Sie ihn bei der Prüfung"
+
+msgid "ui.notification_inbox_short_title"
+msgstr "Benachrichtigungen"
+
+msgid "ui.notification_inbox_checking"
+msgstr "Benachrichtigungen werden geprüft …"
+
+msgid "ui.notification_inbox_checked_today"
+msgstr "Heute {time} geprüft"
+
+msgid "ui.notification_inbox_checked_yesterday"
+msgstr "Gestern {time} geprüft"
+
+msgid "ui.notification_inbox_checked_on"
+msgstr "Am {date} {time} geprüft"
+
+msgid "ui.notification_inbox_never_checked"
+msgstr "Noch nicht geprüft"
+
+msgid "ui.notification_inbox_check_failed"
+msgstr "Letzte Prüfung fehlgeschlagen"
+
+msgid "ui.notification_inbox_not_set_up"
+msgstr "Nicht eingerichtet"
+
+msgid "ui.notification_inbox_background_on"
+msgstr "Prüfung im Hintergrund an"
+
+msgid "ui.notification_inbox_section_attention"
+msgstr "Erfordert Aufmerksamkeit"
+
+msgid "ui.notification_inbox_section_suggested"
+msgstr "Vorgeschlagene Buchungen"
+
+msgid "ui.notification_inbox_section_ignored"
+msgstr "Von Regeln ignoriert"
+
+msgid "ui.notification_inbox_accept"
+msgstr "Übernehmen"
+
+msgid "ui.notification_inbox_accept_all"
+msgstr "Alle übernehmen ({count})"
+
+msgid "ui.notification_inbox_skip"
+msgstr "Überspringen"
+
+msgid "ui.notification_inbox_review_short"
+msgstr "Prüfen"
+
+msgid "ui.notification_inbox_complete_short"
+msgstr "Vervollständigen"
+
+msgid "ui.notification_inbox_recover_short"
+msgstr "Speichern prüfen"
+
+msgid "ui.notification_inbox_ai_short"
+msgstr "Regel mit KI entwerfen"
+
+msgid "ui.notification_inbox_accepted"
+msgstr ""
+"Übernommen · nach „Verarbeitet“ verschoben. Die Android-Benachrichtigung "
+"bleibt unverändert."
+
+msgid "ui.notification_inbox_skipped"
+msgstr ""
+"Übersprungen · nach „Verarbeitet“ verschoben. Die Android-"
+"Benachrichtigung bleibt unverändert."
+
+msgid "ui.notification_inbox_entered"
+msgstr ""
+"Bereits erfasst · nach „Verarbeitet“ verschoben. Die Android-"
+"Benachrichtigung bleibt unverändert."
+
+msgid "ui.notification_inbox_undo"
+msgstr "Rückgängig"
+
+msgid "ui.notification_inbox_retry"
+msgstr "Erneut versuchen"
+
+msgid "ui.notification_inbox_caught_up"
+msgstr "Alles erledigt"
+
+msgid "ui.notification_inbox_setup_title"
+msgstr "Der Import ist nicht eingerichtet"
+
+msgid "ui.notification_inbox_processed_title"
+msgstr "Keine verarbeiteten Benachrichtigungen vorhanden"
+
+msgid "ui.notification_inbox_not_selected"
+msgstr "Die Quell-App ist für den Import nicht ausgewählt"
+
+msgid "ui.notification_inbox_uncertain"
+msgstr "Mögliche doppelte Benachrichtigung"
+
+msgid "ui.notification_inbox_booked"
+msgstr "Gebucht am {date}"
+
+msgid "ui.notification_inbox_today"
+msgstr "Heute"
+
+msgid "ui.notification_inbox_yesterday"
+msgstr "Gestern"
+
+msgid "ui.notification_inbox_yesterday_at"
+msgstr "Gestern {time}"
+
+msgid "ui.notification_inbox_no_new"
+msgstr "Keine neuen Benachrichtigungen."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_accepted_count"
+msgid_plural "ui.notification_inbox_accepted_count.plural"
+msgstr[0] ""
+"{count} Benachrichtigung übernommen. Die Android-Benachrichtigung bleibt "
+"unverändert."
+msgstr[1] ""
+"{count} Benachrichtigungen übernommen. Die Android-Benachrichtigungen "
+"bleiben unverändert."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_new_count"
+msgid_plural "ui.notification_inbox_new_count.plural"
+msgstr[0] "{count} neue Benachrichtigung importiert."
+msgstr[1] "{count} neue Benachrichtigungen importiert."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_changed_count"
+msgid_plural "ui.notification_inbox_changed_count.plural"
+msgstr[0] "{count} Benachrichtigung geändert."
+msgstr[1] "{count} Benachrichtigungen geändert."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_capacity_count"
+msgid_plural "ui.notification_inbox_capacity_count.plural"
+msgstr[0] ""
+"{count} Benachrichtigung nicht hinzugefügt: Die Prüfwarteschlange ist "
+"voll."
+msgstr[1] ""
+"{count} Benachrichtigungen nicht hinzugefügt: Die Prüfwarteschlange ist "
+"voll."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_skipped_count"
+msgid_plural "ui.notification_inbox_skipped_count.plural"
+msgstr[0] "{count} Benachrichtigung übersprungen: Ihr Text ist zu groß."
+msgstr[1] "{count} Benachrichtigungen übersprungen: Ihr Text ist zu groß."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_older_count"
+msgid_plural "ui.notification_inbox_older_count.plural"
+msgstr[0] ""
+"{count} ältere Benachrichtigung in Android wurde nicht hinzugefügt; "
+"möglicherweise haben Sie sie bereits bearbeitet."
+msgstr[1] ""
+"{count} ältere Benachrichtigungen in Android wurden nicht hinzugefügt; "
+"möglicherweise haben Sie sie bereits bearbeitet."
+
+msgid "ui.notification_inbox_apply_rules"
+msgstr "Regeln anwenden"
+
+msgid "ui.notification_inbox_posted_again"
+msgstr "Erneut gesendet um {time}"
+
+msgid "ui.notification_inbox_posted_again_earlier"
+msgstr "Erneut gesendet: {time}"
+
+msgid "ui.notification_inbox_reposted_imported"
+msgstr ""
+"Mit demselben Text erneut gesendet wie eine Benachrichtigung, die Sie "
+"importiert haben ({time})."
+
+msgid "ui.notification_inbox_reposted_skipped"
+msgstr ""
+"Mit demselben Text erneut gesendet wie eine Benachrichtigung, die Sie "
+"übersprungen oder übernommen haben ({time})."
+
+msgid "ui.notification_inbox_reposted_expired"
+msgstr ""
+"Mit demselben Text erneut gesendet wie ein abgelaufener Vorschlag "
+"({time})."
+
+msgid "ui.notification_inbox_reposted_cleared"
+msgstr ""
+"Mit demselben Text erneut gesendet wie eine Benachrichtigung, deren Text "
+"gelöscht wurde ({time})."
+
+msgid "ui.notification_inbox_reposted_saving"
+msgstr ""
+"Mit demselben Text erneut gesendet wie eine Benachrichtigung mit "
+"ungeklärtem Speichervorgang ({time})."
+
+msgid "ui.notification_inbox_reposted_unknown"
+msgstr ""
+"Von der App erneut gesendet. Möglicherweise ist sie bereits in Ihrem "
+"Journal."
+
+msgid "ui.notification_inbox_recovered_seen"
+msgstr ""
+"Alte Benachrichtigung wiederhergestellt. Eine Benachrichtigung mit "
+"derselben Kennung wurde bereits gesehen ({time})."
+
+msgid "ui.notification_inbox_recovered_note"
+msgstr ""
+"Alte Benachrichtigung wiederhergestellt. Prüfen Sie Ihr Journal, bevor "
+"Sie importieren."
+
+msgid "ui.notification_inbox_replaced"
+msgstr "Hat eine frühere Benachrichtigung dieser App ersetzt ({time})."
+
+msgid "ui.notification_inbox_same_text"
+msgstr "Gleicher Text wie bei einer früheren Benachrichtigung ({time})."
+
+msgid "ui.notification_split_title"
+msgstr "Als separaten Kauf hinzufügen?"
+
+msgid "ui.notification_split_help"
+msgstr ""
+"Die App hat diese Benachrichtigung mit demselben Text erneut gesendet. "
+"Meist ist es dieselbe Benachrichtigung. Fügen Sie sie nur dann als "
+"eigenen Eintrag hinzu, wenn es ein separater Kauf ist. Im Journal wird "
+"nichts gespeichert."
+
+msgid "ui.notification_split_confirm"
+msgstr "Separat hinzufügen"
+
+msgid "ui.notification_apply_duplicate_section"
+msgstr "Mögliches Duplikat"
+
+msgid "ui.notification_apply_journal_no_matches"
+msgstr ""
+"Keine Buchung in Ihrem Journal hat diesen Betrag innerhalb eines Tages um"
+" dieses Datum."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_posted_again_count"
+msgid_plural "ui.notification_inbox_posted_again_count.plural"
+msgstr[0] "{count} Mal erneut gesendet, zuletzt um {time}"
+msgstr[1] "{count} Mal erneut gesendet, zuletzt um {time}"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_posted_again_count_earlier"
+msgid_plural "ui.notification_inbox_posted_again_count_earlier.plural"
+msgstr[0] "{count} Mal erneut gesendet, zuletzt: {time}"
+msgstr[1] "{count} Mal erneut gesendet, zuletzt: {time}"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_apply_journal_matches"
+msgid_plural "ui.notification_apply_journal_matches.plural"
+msgstr[0] ""
+"In Ihrem Journal gibt es {count} Buchung mit diesem Betrag innerhalb "
+"eines Tages um dieses Datum."
+msgstr[1] ""
+"In Ihrem Journal gibt es {count} Buchungen mit diesem Betrag innerhalb "
+"eines Tages um dieses Datum."
+
+msgid "ui.notification_close"
+msgstr "Schließen"
+
+msgid "ui.notification_access_about"
+msgstr "Über den Benachrichtigungszugriff"
+
+msgid "ui.notification_access_continue"
+msgstr "Weiter"
+
+msgid "ui.notification_access_scope"
+msgstr ""
+"Mit dem Android-Benachrichtigungszugriff kann TextMoney die "
+"Benachrichtigungen aller Apps sehen. Die Auswahl der Apps in TextMoney "
+"beschränkt nur, was TextMoney verarbeitet und speichert, nicht, was "
+"Android erlaubt."
+
+msgid "ui.notification_access_kept"
+msgstr ""
+"Von den gewählten Apps speichert TextMoney Benachrichtigungstext und "
+"vorgeschlagene Buchungen für begrenzte Zeit auf diesem Gerät."
+
+msgid "ui.notification_access_history"
+msgstr ""
+"Zuvor von Ihnen verworfene Benachrichtigungen können nicht "
+"wiederhergestellt werden."
+
+msgid "ui.notification_access_processed"
+msgstr ""
+"Verarbeitete Benachrichtigungen werden nur aufgeführt, solange sie noch "
+"in Android vorhanden sind. Entfernen Sie eine dort oder startet das "
+"Telefon neu, verschwindet ihr Eintrag bei der nächsten Prüfung aus "
+"„Verarbeitet“. Ihr Journal ändert sich nicht, und die Benachrichtigung "
+"wird nicht erneut angeboten."
+
+msgid "ui.notification_access_untouched"
+msgstr "TextMoney verwirft oder ändert nie die Benachrichtigungen anderer Apps."
+
+msgid "ui.notification_captured_drafts"
+msgstr "Vorgeschlagene Buchungen: {count}"
+
+msgid "ui.notification_captured_samples"
+msgstr "Weitere Benachrichtigungsbeispiele: {count}"
+
+msgid "ui.notification_captured_saving"
+msgstr "Unvollständige Speichervorgänge: {count}"
+
+msgid "ui.notification_captured_keep"
+msgstr "Behalten"
+
+msgid "ui.notification_captured_untouched"
+msgstr "Android-Benachrichtigungen und Ihr Journal werden nicht verändert."
+
+msgid "ui.notification_captured_delete_app_help"
+msgstr ""
+"Löscht den von {name} erfassten Benachrichtigungstext und die "
+"vorgeschlagenen Buchungen. Dies kann nicht rückgängig gemacht werden. "
+"Regeln und der Verlauf zur Duplikatvermeidung bleiben erhalten. Android-"
+"Benachrichtigungen und Ihr Journal werden nicht verändert."
+
+msgid "ui.notification_captured_delete_failed"
+msgstr ""
+"Die erfassten Daten konnten nicht gelöscht werden. Versuchen Sie es "
+"erneut."
+
+msgid "ui.notification_stopped_monitoring_title"
+msgstr "Die Prüfung ist aus"
+
+msgid "ui.notification_stopped_monitoring_kept"
+msgstr ""
+"Wenn Sie dies nicht jetzt löschen, behalten vorgeschlagene Buchungen und "
+"unvollständige Speichervorgänge ihren Text bis zu 30 Tage, andere "
+"Beispiele bis zu 7 Tage."
+
+msgid "ui.notification_stopped_imports_title"
+msgstr "Benachrichtigungsimporte sind aus"
+
+msgid "ui.notification_stopped_imports_kept"
+msgstr ""
+"Wenn Sie dies nicht jetzt löschen, bleibt es auf diesem Gerät: Solange "
+"Importe aus sind, wird nichts entfernt. Die üblichen Fristen gelten "
+"wieder, sobald Sie sie einschalten."
+
+msgid "ui.notification_stopped_app_title"
+msgstr "{name} wird nicht mehr überwacht"
+
+msgid "ui.notification_stopped_app_kept"
+msgstr ""
+"Wenn Sie dies nicht jetzt löschen, behalten vorgeschlagene Buchungen und "
+"unvollständige Speichervorgänge dieser App ihren Text bis zu 30 Tage."
+
+msgid "ui.notification_stopped_app_removed"
+msgstr "Weitere Benachrichtigungsbeispiele dieser App wurden entfernt."
+
+msgid "ui.notification_duplicate_source_stays"
+msgstr "Die Benachrichtigung in Android bleibt unverändert."
+
+#. Stable TextMoney key: ui.notification_journal_label; do not translate this
+#. identifier.
+msgid "ui.notification_journal_label"
+msgstr "Ordner"
+
+#. Stable TextMoney key: ui.notification_journal_unknown; do not translate this
+#. identifier.
+msgid "ui.notification_journal_unknown"
+msgstr "früher gewählt"
+
+#. Stable TextMoney key: ui.notification_journal_not_open; do not translate
+#. this identifier.
+msgid "ui.notification_journal_not_open"
+msgstr "{name} · nicht der geöffnete Ordner"
+
+#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this
+#. identifier.
+msgid "ui.notification_review_saves_to"
+msgstr "Wird im Ordner {name} gespeichert"
+
+#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate
+#. this identifier.
+msgid "ui.notification_review_saves_to_open"
+msgstr "Wird im geöffneten Journal gespeichert"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_title; do not
+#. translate this identifier.
+msgid "ui.notification_journal_mismatch_title"
+msgstr "Vorschlag für ein anderes Journal"
+
+#. Stable TextMoney key: ui.notification_journal_folder_named; do not translate
+#. this identifier.
+msgid "ui.notification_journal_folder_named"
+msgstr "der Datenordner „{name}“"
+
+#. Stable TextMoney key: ui.notification_journal_folder_unknown; do not
+#. translate this identifier.
+msgid "ui.notification_journal_folder_unknown"
+msgstr "ein früher verwendeter Ordner"
+
+#. Stable TextMoney key: ui.notification_journal_current_unknown; do not
+#. translate this identifier.
+msgid "ui.notification_journal_current_unknown"
+msgstr "der in den Einstellungen gewählte Ordner"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_body; do not
+#. translate this identifier.
+msgid "ui.notification_journal_mismatch_body"
+msgstr ""
+"Dieser Vorschlag wurde für das Journal in {target} vorbereitet. Das "
+"geöffnete Journal befindet sich in {current}."
+
+#. Stable TextMoney key: ui.notification_journal_same_name; do not translate
+#. this identifier.
+msgid "ui.notification_journal_same_name"
+msgstr "Dies sind verschiedene Ordner mit demselben Namen."
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_help; do not
+#. translate this identifier.
+msgid "ui.notification_journal_mismatch_help"
+msgstr ""
+"Um ihn dort zu speichern, wählen Sie diesen Ordner. Oder verwenden Sie "
+"stattdessen das geöffnete Journal. Konten und Kategorien, die es nicht "
+"hat, bleiben leer, damit Sie sie wählen können."
+
+#. Stable TextMoney key: ui.notification_journal_use_open; do not translate
+#. this identifier.
+msgid "ui.notification_journal_use_open"
+msgstr "Geöffnetes Journal verwenden"
+
+#. Stable TextMoney key: ui.notification_journal_saving_title; do not translate
+#. this identifier.
+msgid "ui.notification_journal_saving_title"
+msgstr "Ungeklärter Speichervorgang in einem anderen Journal"
+
+#. Stable TextMoney key: ui.notification_journal_saving_body; do not translate
+#. this identifier.
+msgid "ui.notification_journal_saving_body"
+msgstr ""
+"Dieser Speichervorgang wurde im Journal in {target} gestartet. Wählen Sie"
+" diesen Ordner, um zu prüfen, ob die Buchung geschrieben wurde."
+
+#. Stable TextMoney key: ui.notification_journal_mismatch; do not translate
+#. this identifier.
+msgid "ui.notification_journal_mismatch"
+msgstr ""
+"Diese Benachrichtigung gehört zu einem anderen Journal. Öffnen Sie sie im"
+" Posteingang, um zu sehen, zu welchem."
+
+#. Stable TextMoney key: ui.notification_inbox_status_accepted; do not
+#. translate this identifier.
+msgid "ui.notification_inbox_status_accepted"
+msgstr "Übernommen"
+
+#. Stable TextMoney key: ui.notification_inbox_status_entered; do not translate
+#. this identifier.
+msgid "ui.notification_inbox_status_entered"
+msgstr "Bereits erfasst"
+
+#. Stable TextMoney key: ui.notification_processed_undo; do not translate this
+#. identifier.
+msgid "ui.notification_processed_undo"
+msgstr "Rückgängig"
+
+#. Stable TextMoney key: ui.notification_processed_undo_import; do not
+#. translate this identifier.
+msgid "ui.notification_processed_undo_import"
+msgstr "Import rückgängig machen"
+
+#. Stable TextMoney key: ui.notification_processed_finish_undo; do not
+#. translate this identifier.
+msgid "ui.notification_processed_finish_undo"
+msgstr "Rückgängigmachen abschließen"
+
+#. Stable TextMoney key: ui.notification_processed_delete; do not translate
+#. this identifier.
+msgid "ui.notification_processed_delete"
+msgstr "Eintrag löschen"
+
+#. Stable TextMoney key: ui.notification_processed_unrecorded; do not translate
+#. this identifier.
+msgid "ui.notification_processed_unrecorded"
+msgstr "TextMoney hat die Buchung dieses Imports nicht aufgezeichnet"
+
+#. Stable TextMoney key: ui.notification_processed_changed; do not translate
+#. this identifier.
+msgid "ui.notification_processed_changed"
+msgstr "Buchung geändert oder entfernt"
+
+#. Stable TextMoney key: ui.notification_processed_unfinished; do not translate
+#. this identifier.
+msgid "ui.notification_processed_unfinished"
+msgstr "Rückgängigmachen nicht abgeschlossen"
+
+#. Stable TextMoney key: ui.notification_delete_title; do not translate this
+#. identifier.
+msgid "ui.notification_delete_title"
+msgstr "Eintrag löschen?"
+
+#. Stable TextMoney key: ui.notification_delete_body; do not translate this
+#. identifier.
+msgid "ui.notification_delete_body"
+msgstr ""
+"Die Benachrichtigung wird nicht erneut angeboten. Ihr Journal wird nicht "
+"geändert."
+
+#. Stable TextMoney key: ui.notification_delete_import_body; do not translate
+#. this identifier.
+msgid "ui.notification_delete_import_body"
+msgstr "Der Import kann danach nicht mehr rückgängig gemacht werden."
+
+#. Stable TextMoney key: ui.notification_delete_done; do not translate this
+#. identifier.
+msgid "ui.notification_delete_done"
+msgstr "Eintrag gelöscht."
+
+#. Stable TextMoney key: ui.notification_undo_title; do not translate this
+#. identifier.
+msgid "ui.notification_undo_title"
+msgstr "Rückgängig machen?"
+
+#. Stable TextMoney key: ui.notification_undo_body; do not translate this
+#. identifier.
+msgid "ui.notification_undo_body"
+msgstr ""
+"Diese Benachrichtigung zurück zu „Nicht verarbeitet“ verschieben? Die "
+"aktuellen Regeln sortieren sie erneut ein."
+
+#. Stable TextMoney key: ui.notification_undo_import_title; do not translate
+#. this identifier.
+msgid "ui.notification_undo_import_title"
+msgstr "Import rückgängig machen?"
+
+#. Stable TextMoney key: ui.notification_undo_import_body; do not translate
+#. this identifier.
+msgid "ui.notification_undo_import_body"
+msgstr ""
+"Entfernt diese Buchung aus „{name}“ und verschiebt die Benachrichtigung "
+"zurück zu „Nicht verarbeitet“."
+
+#. Stable TextMoney key: ui.notification_undo_import_body_unnamed; do not
+#. translate this identifier.
+msgid "ui.notification_undo_import_body_unnamed"
+msgstr ""
+"Entfernt diese Buchung aus dem Journal und verschiebt die "
+"Benachrichtigung zurück zu „Nicht verarbeitet“."
+
+#. Stable TextMoney key: ui.notification_undo_import_note; do not translate
+#. this identifier.
+msgid "ui.notification_undo_import_note"
+msgstr ""
+"Die aktuellen Regeln sortieren sie erneut ein. Vor der Änderung wird eine"
+" Sicherung erstellt."
+
+#. Stable TextMoney key: ui.notification_undo_confirm; do not translate this
+#. identifier.
+msgid "ui.notification_undo_confirm"
+msgstr "Rückgängig machen"
+
+#. Stable TextMoney key: ui.notification_undo_returned; do not translate this
+#. identifier.
+msgid "ui.notification_undo_returned"
+msgstr "Zu „Nicht verarbeitet“ zurückverschoben."
+
+#. Stable TextMoney key: ui.notification_undo_returned_import; do not translate
+#. this identifier.
+msgid "ui.notification_undo_returned_import"
+msgstr ""
+"Buchung entfernt. Die Benachrichtigung befindet sich unter „Nicht "
+"verarbeitet“."
+
+#. Stable TextMoney key: ui.notification_undo_show; do not translate this
+#. identifier.
+msgid "ui.notification_undo_show"
+msgstr "Anzeigen"
+
+#. Stable TextMoney key: ui.notification_undo_refused_title; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_title"
+msgstr "Rückgängigmachen nicht möglich"
+
+#. Stable TextMoney key: ui.notification_undo_refused_import_title; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_import_title"
+msgstr "Dieser Import kann nicht rückgängig gemacht werden"
+
+#. Stable TextMoney key: ui.notification_undo_nothing_changed; do not translate
+#. this identifier.
+msgid "ui.notification_undo_nothing_changed"
+msgstr "Es wurde nichts geändert."
+
+#. Stable TextMoney key: ui.notification_undo_by_hand; do not translate this
+#. identifier.
+msgid "ui.notification_undo_by_hand"
+msgstr ""
+"Um es von Hand rückgängig zu machen, entfernen Sie die Buchung unter "
+"„Buchungen“ und löschen Sie dann diesen Eintrag."
+
+#. Stable TextMoney key: ui.notification_undo_open_operations; do not translate
+#. this identifier.
+msgid "ui.notification_undo_open_operations"
+msgstr "Buchungen öffnen"
+
+#. Stable TextMoney key: ui.notification_undo_ok; do not translate this
+#. identifier.
+msgid "ui.notification_undo_ok"
+msgstr "OK"
+
+#. Stable TextMoney key: ui.notification_undo_refused_unselected; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_unselected"
+msgstr "Die Benachrichtigungsprüfung ist aus oder diese App ist nicht ausgewählt."
+
+#. Stable TextMoney key: ui.notification_undo_refused_access; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_access"
+msgstr ""
+"Android-Benachrichtigungen können derzeit nicht gelesen werden. Prüfen "
+"Sie den Benachrichtigungszugriff."
+
+#. Stable TextMoney key: ui.notification_undo_refused_gone; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_gone"
+msgstr ""
+"Die Benachrichtigung wird in Android nicht mehr angezeigt, daher kann ihr"
+" Text nicht erneut gelesen werden."
+
+#. Stable TextMoney key: ui.notification_undo_refused_capacity; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_capacity"
+msgstr ""
+"„Nicht verarbeitet“ ist voll. Verarbeiten Sie zuerst einige "
+"Benachrichtigungen."
+
+#. Stable TextMoney key: ui.notification_undo_refused_changed; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_changed"
+msgstr ""
+"Dieser Eintrag hat sich inzwischen geändert. Versuchen Sie es erneut über"
+" die Liste."
+
+#. Stable TextMoney key: ui.notification_undo_refused_clock; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_clock"
+msgstr "Die Geräteuhr wurde zurückgestellt. Prüfen Sie Datum und Uhrzeit."
+
+#. Stable TextMoney key: ui.notification_undo_refused_legacy; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_legacy"
+msgstr ""
+"TextMoney hat nicht aufgezeichnet, welche Buchung dieser Import erzeugt "
+"hat."
+
+#. Stable TextMoney key: ui.notification_undo_refused_journal; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_journal"
+msgstr ""
+"Das Journal ist nicht bereit. Öffnen Sie es, schließen Sie ungespeicherte"
+" Änderungen oder eine Wiederherstellung ab und versuchen Sie es dann "
+"erneut."
+
+#. Stable TextMoney key: ui.notification_undo_refused_other_journal; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_other_journal"
+msgstr ""
+"Dies wurde in ein anderes Journal importiert. Öffnen Sie zuerst diesen "
+"Datenordner."
+
+#. Stable TextMoney key: ui.notification_undo_refused_missing; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_missing"
+msgstr ""
+"Die Buchung wurde nach dem Import geändert oder entfernt, daher kann "
+"TextMoney nicht sicher sagen, was zu entfernen ist."
+
+#. Stable TextMoney key: ui.notification_undo_refused_ambiguous; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_ambiguous"
+msgstr ""
+"Es wurden identische Buchungen importiert, daher kann TextMoney nicht "
+"erkennen, welche zu dieser Benachrichtigung gehört."
+
+#. Stable TextMoney key: ui.notification_undo_refused_conflict; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_conflict"
+msgstr "Das Journal hat sich inzwischen geändert. Versuchen Sie es erneut."
+
+#. Stable TextMoney key: ui.notification_undo_refused_unfinished; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_unfinished"
+msgstr ""
+"Ein früheres Rückgängigmachen dieses Eintrags ist noch nicht "
+"abgeschlossen."
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_title; do not
+#. translate this identifier.
+msgid "ui.notification_undo_incomplete_title"
+msgstr "Rückgängigmachen nicht abgeschlossen"
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_unknown; do not
+#. translate this identifier.
+msgid "ui.notification_undo_incomplete_unknown"
+msgstr ""
+"Das Journal konnte nicht sicher aktualisiert werden. Laden Sie es neu; "
+"TextMoney prüft dann, ob die Buchung entfernt wurde."
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_removed; do not
+#. translate this identifier.
+msgid "ui.notification_undo_incomplete_removed"
+msgstr ""
+"Die Buchung wurde entfernt, aber die Benachrichtigung konnte nicht "
+"zurückverschoben werden. TextMoney versucht es erneut."
+
+#. Stable TextMoney key: ui.notification_undo_settled_kept; do not translate
+#. this identifier.
+msgid "ui.notification_undo_settled_kept"
+msgstr ""
+"Die Buchung ist noch im Journal, daher wurde der Import nicht rückgängig "
+"gemacht."
+
+#. Stable TextMoney key: ui.notification_undo_settled_closed; do not translate
+#. this identifier.
+msgid "ui.notification_undo_settled_closed"
+msgstr ""
+"Buchung entfernt. Ihre Benachrichtigung wird in Android nicht mehr "
+"angezeigt."
+
+#. Stable TextMoney key: ui.notification_undo_unsettled; do not translate this
+#. identifier.
+msgid "ui.notification_undo_unsettled"
+msgstr ""
+"Öffnen Sie das Journal, in das dies importiert wurde, prüfen Sie den "
+"Benachrichtigungszugriff und ob die App ausgewählt ist, und versuchen Sie"
+" es dann erneut."
+
+#. Stable TextMoney key: ui.notification_sharing_problem_unreadable; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_problem_unreadable"
+msgstr ""
+"Einige geteilte Dateien können nicht gelesen werden. Das Rückgängigmachen"
+" ist pausiert, und beim Speichern eines Imports wird zuerst nachgefragt."
+
+#. Stable TextMoney key: ui.notification_sharing_problem_storage; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_problem_storage"
+msgstr ""
+"Die geteilten Daten können derzeit nicht gelesen werden. Das "
+"Rückgängigmachen ist pausiert, und beim Speichern eines Imports wird "
+"zuerst nachgefragt."
+
+#. Stable TextMoney key: ui.notification_sharing_unpublished; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_unpublished"
+msgstr "Einige Änderungen sind noch nicht geteilt."
+
+#. Stable TextMoney key: ui.notification_sharing_not_combined; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_not_combined"
+msgstr ""
+"Dieser Datenordner enthält andere Benachrichtigungsregeln. Führen Sie sie"
+" zusammen, um einen gemeinsamen Satz zwischen den TextMoney-Apps auf "
+"diesem Telefon zu teilen."
+
+#. Stable TextMoney key: ui.notification_sharing_refresh; do not translate this
+#. identifier.
+msgid "ui.notification_sharing_refresh"
+msgstr "Erneut prüfen"
+
+#. Stable TextMoney key: ui.notification_sharing_unmonitored; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_unmonitored"
+msgstr "Geteilte Regeln für hier nicht ausgewählte Apps: {apps}"
+
+#. Stable TextMoney key: ui.notification_sharing_conflict_copy; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_conflict_copy"
+msgstr ""
+"Die andere Version einer Regel, die an zwei Stellen geändert wurde. "
+"Löschen Sie die, die Sie nicht benötigen."
+
+#. Stable TextMoney key: ui.notification_sharing_acknowledge; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_acknowledge"
+msgstr ""
+"Der geteilte Verlauf ist unvollständig. Trotzdem speichern, auch wenn "
+"dies bereits importiert sein könnte"
+
+#. Stable TextMoney key: ui.notification_sharing_save_incomplete; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_save_incomplete"
+msgstr ""
+"Der geteilte Verlauf ist unvollständig, daher könnte dies bereits "
+"importiert sein. Setzen Sie im Formular das Häkchen, um trotzdem zu "
+"speichern."
+
+#. Stable TextMoney key: ui.notification_sharing_processed_elsewhere; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_processed_elsewhere"
+msgstr ""
+"Eine andere TextMoney-App auf diesem Telefon hat diese Benachrichtigung "
+"bereits verarbeitet. Es wurde nichts gespeichert."
+
+#. Stable TextMoney key: ui.notification_combine_title; do not translate this
+#. identifier.
+msgid "ui.notification_combine_title"
+msgstr "Benachrichtigungsregeln zusammenführen?"
+
+#. Stable TextMoney key: ui.notification_combine_review; do not translate this
+#. identifier.
+msgid "ui.notification_combine_review"
+msgstr "Regeln zusammenführen"
+
+#. Stable TextMoney key: ui.notification_combine_confirm; do not translate this
+#. identifier.
+msgid "ui.notification_combine_confirm"
+msgstr "Zusammenführen"
+
+#. Stable TextMoney key: ui.notification_combine_not_now; do not translate this
+#. identifier.
+msgid "ui.notification_combine_not_now"
+msgstr "Nicht jetzt"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_combine_shared"
+msgid_plural "ui.notification_combine_shared.plural"
+msgstr[0] "Dieser Datenordner enthält bereits {count} geteilte Regel."
+msgstr[1] "Dieser Datenordner enthält bereits {count} geteilte Regeln."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_combine_added"
+msgid_plural "ui.notification_combine_added.plural"
+msgstr[0] "{count} Regel von diesem Gerät wird nach den geteilten hinzugefügt."
+msgstr[1] "{count} Regeln von diesem Gerät werden nach den geteilten hinzugefügt."
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_combine_duplicates"
+msgid_plural "ui.notification_combine_duplicates.plural"
+msgstr[0] "{count} identische Regel wird nur einmal behalten."
+msgstr[1] "{count} identische Regeln werden nur einmal behalten."
+
+#. Stable TextMoney key: ui.notification_combine_after; do not translate this
+#. identifier.
+msgid "ui.notification_combine_after"
+msgstr ""
+"Danach werden Regeländerungen zwischen den TextMoney-Apps auf diesem "
+"Telefon geteilt."
+
+#. Stable TextMoney key: ui.notification_combine_history_note; do not translate
+#. this identifier.
+msgid "ui.notification_combine_history_note"
+msgstr ""
+"Der Verlauf der hier verarbeiteten Benachrichtigungen wird ebenfalls "
+"geteilt, ohne ihren Text."
+
+#. Stable TextMoney key: ui.notification_combine_failed; do not translate this
+#. identifier.
+msgid "ui.notification_combine_failed"
+msgstr ""
+"Die Regeln konnten nicht zusammengeführt werden. Sie haben sich geändert,"
+" oder einige geteilte Dateien können nicht gelesen werden. Schließen Sie "
+"dies und versuchen Sie es erneut."
+
+#. Stable TextMoney key: ui.notification_processed_twice; do not translate this
+#. identifier.
+msgid "ui.notification_processed_twice"
+msgstr "Mehrfach importiert"
+
+#. Stable TextMoney key: ui.notification_delete_refused_title; do not translate
+#. this identifier.
+msgid "ui.notification_delete_refused_title"
+msgstr "Dieser Eintrag kann noch nicht gelöscht werden"
+
+#. Stable TextMoney key: ui.notification_undo_refused_incomplete; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_incomplete"
+msgstr ""
+"Ein Teil des geteilten Verlaufs fehlt oder ist unlesbar, daher sind "
+"Änderungen anderer TextMoney-Apps auf diesem Telefon möglicherweise "
+"unbekannt."
+
+#. Stable TextMoney key: ui.notification_undo_refused_combine; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_combine"
+msgstr ""
+"Eine andere TextMoney-App auf diesem Telefon hat diese Entscheidung "
+"getroffen. Führen Sie zuerst die Regeln zusammen, damit beide synchron "
+"bleiben."
+
+msgid "ui.setup_title_folder"
+msgstr "Willkommen bei TextMoney"
+
+msgid "ui.setup_title_accounts"
+msgstr "Konten"
+
+msgid "ui.setup_title_categories"
+msgstr "Kategorien"
+
+msgid "ui.setup_title_review"
+msgstr "Überprüfung"
+
+msgid "ui.setup_title_extras"
+msgstr "Optionale Extras"
+
+msgid "ui.setup_title_done"
+msgstr "Alles bereit"
+
+msgid "ui.setup_step"
+msgstr "Schritt {number} von {total}"
+
+msgid "ui.setup_folder_intro"
+msgstr ""
+"Ihre Daten sind eine einzelne Klartextdatei in einem Ordner Ihrer Wahl. "
+"Es wird nichts irgendwohin hochgeladen."
+
+msgid "ui.setup_new_records"
+msgstr "Neue Daten anlegen"
+
+msgid "ui.setup_new_records_help"
+msgstr ""
+"Wählen oder erstellen Sie einen leeren Ordner, zum Beispiel "
+"Documents/TextMoney."
+
+msgid "ui.setup_existing_records"
+msgstr "Ich habe bereits Daten"
+
+msgid "ui.setup_existing_records_help"
+msgstr "Öffnen Sie den Ordner, der textmoney.beancount enthält."
+
+msgid "ui.setup_folder_rule_android"
+msgstr ""
+"Verwenden Sie einen Ordner, der auf diesem Telefon gespeichert ist. Reine"
+" Cloud-Ordner und der Ordner „Download“ selbst funktionieren nicht. Die "
+"Synchronisierung ist optional."
+
+msgid "ui.setup_folder_rule"
+msgstr ""
+"Verwenden Sie einen Ordner auf diesem Computer, den Sie wiederfinden, "
+"außerhalb des Installationsordners der App. Die Synchronisierung ist "
+"optional."
+
+msgid "ui.setup_folder_new"
+msgstr ""
+"Der Ordner „{folder}“ ist bereit. Beim Abschluss wird ein neues Journal "
+"angelegt."
+
+msgid "ui.setup_folder_unexpected"
+msgstr ""
+"Der Ordner „{folder}“ enthält noch keine Daten. Sie können hier neue "
+"Daten anlegen."
+
+msgid "ui.setup_folder_records"
+msgstr "Daten in „{folder}“ gefunden"
+
+msgid "ui.setup_folder_records_body"
+msgstr "Sie werden unverändert geöffnet. Es wird nichts geändert."
+
+msgid "ui.setup_folder_traces"
+msgstr ""
+"Dieser Ordner enthält TextMoney-Dateien wie Sicherungen oder "
+"Einstellungen, aber kein Journal. Wenn Sie ihn synchronisieren, warten "
+"Sie, bis die Synchronisierung abgeschlossen ist, und prüfen Sie dann "
+"erneut."
+
+msgid "ui.setup_folder_problem"
+msgstr ""
+"TextMoney kann die Daten in diesem Ordner nicht öffnen. Es wurde nichts "
+"geändert."
+
+msgid "ui.setup_folder_unnamed"
+msgstr "gewählter Ordner"
+
+msgid "ui.setup_folder_changed"
+msgstr ""
+"Der Ordner enthält jetzt Daten, daher hat die Einrichtung ihn nicht "
+"verändert. Ihre Auswahl wurde nicht angewendet."
+
+msgid "ui.setup_draft_discarded"
+msgstr ""
+"Der Ordner enthält jetzt Daten, daher wurde die unvollständige "
+"Einrichtung nicht angewendet."
+
+msgid "ui.setup_change_folder"
+msgstr "Ordner ändern"
+
+msgid "ui.setup_check_again"
+msgstr "Erneut prüfen"
+
+msgid "ui.setup_create_here"
+msgstr "Trotzdem hier neue Daten anlegen"
+
+msgid "ui.setup_start_here"
+msgstr "Hier neue Daten anlegen"
+
+msgid "ui.setup_open_records"
+msgstr "Diese Daten öffnen"
+
+msgid "ui.setup_open_app"
+msgstr "App öffnen, um es zu beheben"
+
+msgid "ui.setup_next"
+msgstr "Weiter"
+
+msgid "ui.setup_to_review"
+msgstr "Zurück zur Überprüfung"
+
+msgid "ui.setup_back"
+msgstr "Zurück"
+
+msgid "ui.setup_skip"
+msgstr "Überspringen"
+
+msgid "ui.setup_skip_all"
+msgstr "Einrichtung überspringen"
+
+msgid "ui.setup_leave_title"
+msgstr "Einrichtung verlassen?"
+
+msgid "ui.setup_leave_body"
+msgstr ""
+"Es wurde noch nichts gespeichert. Sie können die Einrichtung jederzeit in"
+" den Einstellungen erneut starten."
+
+msgid "ui.setup_leave"
+msgstr "Verlassen"
+
+msgid "ui.setup_stay"
+msgstr "Bleiben"
+
+msgid "ui.setup_accounts_intro"
+msgstr ""
+"Wo bewahren Sie Geld auf? Markieren Sie, was Sie nutzen. Salden sind "
+"optional."
+
+msgid "ui.setup_main_currency"
+msgstr "Hauptwährung"
+
+msgid "ui.setup_account_no_balance"
+msgstr "noch kein Saldo"
+
+msgid "ui.setup_account_owe"
+msgstr "Geld, das Sie schulden"
+
+msgid "ui.setup_account_owes"
+msgstr "schulde {amount}"
+
+msgid "ui.setup_add_account"
+msgstr "Weiteres Konto hinzufügen"
+
+msgid "ui.setup_edit"
+msgstr "Bearbeiten"
+
+msgid "ui.setup_edit_named"
+msgstr "{name} bearbeiten"
+
+msgid "ui.setup_account_new"
+msgstr "Neues Konto"
+
+msgid "ui.setup_name"
+msgstr "Name"
+
+msgid "ui.setup_account_have"
+msgstr "Geld, das ich habe"
+
+msgid "ui.setup_account_owe_choice"
+msgstr "Geld, das ich schulde"
+
+msgid "ui.setup_account_balance"
+msgstr "Aktueller Saldo (optional)"
+
+msgid "ui.setup_account_owed_balance"
+msgstr "Geschuldeter Betrag (optional)"
+
+msgid "ui.setup_done"
+msgstr "Fertig"
+
+msgid "ui.setup_issue_name"
+msgstr "Geben Sie einen Namen ein."
+
+msgid "ui.setup_issue_currency"
+msgstr "Geben Sie einen dreibuchstabigen Währungscode ein, zum Beispiel UAH."
+
+msgid "ui.setup_issue_balance"
+msgstr "Geben Sie einen Betrag wie 1250,50 ein."
+
+msgid "ui.setup_issue_duplicate_account"
+msgstr "Ein anderes Konto hat diesen Namen und diese Währung."
+
+msgid "ui.setup_issue_duplicate_category"
+msgstr "Eine andere Kategorie hat diesen Namen."
+
+msgid "ui.setup_invalid"
+msgstr ""
+"Einige Eingaben brauchen Aufmerksamkeit. Korrigieren Sie sie und "
+"versuchen Sie es erneut."
+
+msgid "ui.setup_categories_recommended"
+msgstr "Empfohlen"
+
+msgid "ui.setup_categories_empty"
+msgstr "Leer beginnen"
+
+msgid "ui.setup_categories_intro"
+msgstr ""
+"Entfernen Sie die Markierung bei allem, was Sie nicht brauchen. Sie "
+"können später umbenennen, verschachteln und weitere hinzufügen."
+
+msgid "ui.setup_categories_empty_intro"
+msgstr ""
+"Es werden keine vorgeschlagenen Kategorien angelegt. Fügen Sie unten oder"
+" später unter „Kategorien“ eigene hinzu."
+
+msgid "ui.setup_spending_group"
+msgstr "Ausgaben · {chosen} von {total}"
+
+msgid "ui.setup_income_group"
+msgstr "Einnahmen · {chosen} von {total}"
+
+msgid "ui.setup_tick_all"
+msgstr "Alle markieren"
+
+msgid "ui.setup_untick_all"
+msgstr "Alle abwählen"
+
+msgid "ui.setup_add_spending"
+msgstr "Ausgabenkategorie hinzufügen"
+
+msgid "ui.setup_add_income"
+msgstr "Einnahmenkategorie hinzufügen"
+
+msgid "ui.setup_category_new_spending"
+msgstr "Neue Ausgabenkategorie"
+
+msgid "ui.setup_category_new_income"
+msgstr "Neue Einnahmenkategorie"
+
+msgid "ui.setup_review_target"
+msgstr "Dadurch werden Ihre Daten in „{folder}“ angelegt."
+
+msgid "ui.setup_review_accounts"
+msgstr "Konten ({count})"
+
+msgid "ui.setup_review_categories"
+msgstr "Kategorien ({count})"
+
+msgid "ui.setup_review_categories_summary"
+msgstr "{spending} für Ausgaben, {income} für Einnahmen"
+
+msgid "ui.setup_review_none"
+msgstr "Keine"
+
+msgid "ui.setup_show"
+msgstr "Anzeigen"
+
+msgid "ui.setup_hide"
+msgstr "Ausblenden"
+
+msgid "ui.setup_start_date"
+msgstr "Startdatum"
+
+msgid "ui.setup_start_help"
+msgstr "Konten, Kategorien und Salden beginnen an diesem Datum."
+
+msgid "ui.setup_start_date_invalid"
+msgstr "Wählen Sie ein Startdatum zwischen dem 1. Januar 1970 und heute."
+
+msgid "ui.setup_review_notice"
+msgstr ""
+"Es wird nichts gespeichert, bis Sie „Anlegen“ wählen. Sie können später "
+"alles ändern."
+
+msgid "ui.setup_create"
+msgstr "Anlegen"
+
+msgid "ui.setup_continue_empty"
+msgstr "Ohne Anlegen fortfahren"
+
+msgid "ui.setup_creating"
+msgstr "Ihre Daten werden angelegt …"
+
+msgid "ui.setup_create_failed"
+msgstr "Die Daten wurden möglicherweise nicht gespeichert: {reason}"
+
+msgid "ui.setup_check_continue"
+msgstr "Prüfen und fortfahren"
+
+msgid "ui.setup_check_failed"
+msgstr ""
+"Der Ordner konnte nicht gelesen werden. Prüfen Sie den Zugriff darauf und"
+" versuchen Sie es erneut."
+
+msgid "ui.setup_journal_not_empty"
+msgstr ""
+"Dieser Ordner enthält bereits Daten. Der Einrichtungsassistent ändert "
+"vorhandene Daten nicht."
+
+msgid "ui.setup_notifications_title"
+msgstr "Import aus Benachrichtigungen"
+
+msgid "ui.setup_notifications_experimental"
+msgstr "Beta. Standardmäßig aus."
+
+msgid "ui.setup_notifications_body"
+msgstr ""
+"Schlägt Buchungen aus den Benachrichtigungen von Apps vor, die Sie "
+"wählen. Die Apps wählen Sie und den Zugriff erlauben Sie später in den "
+"Einstellungen."
+
+msgid "ui.setup_ai_title"
+msgstr "KI-Unterstützung"
+
+msgid "ui.setup_ai_body"
+msgstr ""
+"Verwendet Ihren eigenen Anbieterschlüssel. Richten Sie ihn jederzeit in "
+"den Einstellungen ein."
+
+msgid "ui.setup_done_created"
+msgstr "{accounts} und {categories} sind in textmoney.beancount gespeichert."
+
+msgid "ui.setup_done_records"
+msgstr "Ihre Daten sind geöffnet."
+
+msgid "ui.setup_done_nothing"
+msgstr ""
+"Es wurde nichts angelegt. Fügen Sie Konten und Kategorien hinzu, wenn Sie"
+" so weit sind."
+
+msgid "ui.setup_add_first"
+msgstr "Erste Buchung hinzufügen"
+
+msgid "ui.setup_go_home"
+msgstr "Zur Startseite"
+
+msgid "ui.setup_go_accounts"
+msgstr "Zu Konten"
+
+msgid "ui.setup_notifications_setup"
+msgstr "Benachrichtigungsimport einrichten"
+
+msgid "ui.setup_done_hint_compact"
+msgstr ""
+"Verwalten Sie Konten und Kategorien unter „Mehr“. Die Einrichtung können "
+"Sie in den Einstellungen erneut starten."
+
+msgid "ui.setup_done_hint_wide"
+msgstr ""
+"Verwalten Sie Konten und Kategorien in der Seitenleiste. Die Einrichtung "
+"können Sie in den Einstellungen erneut starten."
+
+msgid "ui.setup_save_failed"
+msgstr ""
+"Der Einrichtungsfortschritt konnte auf diesem Gerät nicht gespeichert "
+"werden. Die Einrichtung läuft weiter, kann aber nach einem Neustart nicht"
+" fortgesetzt werden."
+
+msgid "ui.setup_run"
+msgstr "Einrichtungsassistent starten"
+
+msgid "ui.setup_settings_help"
+msgstr ""
+"Der Einrichtungsassistent hilft Ihnen, neue Daten anzulegen oder "
+"vorhandene zu öffnen. Vorhandene Daten ändert er nie."
+
+msgid "ui.setup_home_link"
+msgstr "Mit Assistent einrichten"
+
+msgid "ui.setup_preset_cash"
+msgstr "Bargeld"
+
+msgid "ui.setup_preset_card"
+msgstr "Bankkarte"
+
+msgid "ui.setup_preset_credit_card"
+msgstr "Kreditkarte"
+
+msgid "ui.setup_preset_groceries"
+msgstr "Lebensmittel"
+
+msgid "ui.setup_preset_eating_out"
+msgstr "Auswärts essen"
+
+msgid "ui.setup_preset_transport"
+msgstr "Verkehr"
+
+msgid "ui.setup_preset_housing"
+msgstr "Wohnen"
+
+msgid "ui.setup_preset_utilities"
+msgstr "Nebenkosten"
+
+msgid "ui.setup_preset_phone_internet"
+msgstr "Telefon und Internet"
+
+msgid "ui.setup_preset_health"
+msgstr "Gesundheit"
+
+msgid "ui.setup_preset_clothing"
+msgstr "Kleidung und Schuhe"
+
+msgid "ui.setup_preset_household"
+msgstr "Haushalt"
+
+msgid "ui.setup_preset_personal_care"
+msgstr "Körperpflege"
+
+msgid "ui.setup_preset_entertainment"
+msgstr "Unterhaltung"
+
+msgid "ui.setup_preset_subscriptions"
+msgstr "Abonnements"
+
+msgid "ui.setup_preset_education"
+msgstr "Bildung"
+
+msgid "ui.setup_preset_gifts_given"
+msgstr "Geschenke und Spenden"
+
+msgid "ui.setup_preset_bank_fees"
+msgstr "Bankgebühren"
+
+msgid "ui.setup_preset_other_spending"
+msgstr "Sonstige Ausgaben"
+
+msgid "ui.setup_preset_car"
+msgstr "Auto"
+
+msgid "ui.setup_preset_children"
+msgstr "Kinder"
+
+msgid "ui.setup_preset_pets"
+msgstr "Haustiere"
+
+msgid "ui.setup_preset_travel"
+msgstr "Reisen"
+
+msgid "ui.setup_preset_salary"
+msgstr "Gehalt"
+
+msgid "ui.setup_preset_side_income"
+msgstr "Nebeneinkommen"
+
+msgid "ui.setup_preset_interest_cashback"
+msgstr "Zinsen und Cashback"
+
+msgid "ui.setup_preset_gifts_received"
+msgstr "Erhaltene Geschenke"
+
+msgid "ui.setup_preset_other_income"
+msgstr "Sonstige Einnahmen"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_accounts"
+msgid_plural "ui.setup_count_accounts.plural"
+msgstr[0] "{count} Konto"
+msgstr[1] "{count} Konten"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_categories"
+msgid_plural "ui.setup_count_categories.plural"
+msgstr[0] "{count} Kategorie"
+msgstr[1] "{count} Kategorien"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_transactions"
+msgid_plural "ui.setup_count_transactions.plural"
+msgstr[0] "{count} Buchung"
+msgstr[1] "{count} Buchungen"
+

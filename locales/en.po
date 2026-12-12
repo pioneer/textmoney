@@ -1513,6 +1513,22 @@ msgstr "Default clock timezone: {zone} · transaction time is local wall time"
 msgid "ui.time"
 msgstr "Time (24-hour)"
 
+#. Long date shown in lists and headings. Placeholders: {day}, {month} (the abbreviated month name from the ui.date_month_NN entries) and {year}. Reorder or add punctuation as the language writes dates.
+msgid "ui.date_format"
+msgstr "{month} {day}, {year}"
+
+#. Numeric date typed into date fields and shown in compact lists. Python strftime/strptime codes: %d day, %m month, %Y year; the order and separator must match the hint in ui.date_hint.
+msgid "ui.date_input_format"
+msgstr "%m/%d/%Y"
+
+#. Decimal mark of amounts, for example "." in 1,234.50 or "," in 1.234,50.
+msgid "ui.number_decimal_mark"
+msgstr "."
+
+#. Thousands separator of amounts; a no-break space or narrow no-break space keeps digits together.
+msgid "ui.number_group_mark"
+msgstr ","
+
 #. Stable TextMoney key: ui.date_hint; do not translate this identifier.
 msgid "ui.date_hint"
 msgstr "MM/DD/YYYY"
@@ -2102,18 +2118,6 @@ msgid "ui.error_system_language"
 msgstr ""
 "Could not read the device language. Restart the app or select a language "
 "explicitly."
-
-#. Stable TextMoney key: ui.language_en; do not translate this identifier.
-msgid "ui.language_en"
-msgstr "English"
-
-#. Stable TextMoney key: ui.language_uk; do not translate this identifier.
-msgid "ui.language_uk"
-msgstr "Українська"
-
-#. Stable TextMoney key: ui.language_ru; do not translate this identifier.
-msgid "ui.language_ru"
-msgstr "Русский"
 
 #. Stable TextMoney key: ui.language_name; do not translate this identifier.
 msgid "ui.language_name"

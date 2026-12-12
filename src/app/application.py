@@ -10,6 +10,7 @@ from app.config import APP_NAME
 from app.infrastructure.preferences import DesktopPreferences, PreferencesError
 from app.logging_config import report_async_error
 from app.ui.home import home_view
+from app.ui.locales import supported_flet_locales
 from app.ui.theme import dark_theme, desktop_pointer, light_theme
 
 logger = logging.getLogger(__name__)
@@ -143,13 +144,7 @@ async def main(page: ft.Page, *, mobile_preview: bool = False) -> None:
     page.theme = light_theme(desktop=desktop)
     page.dark_theme = dark_theme(desktop=desktop)
     page.theme_mode = ft.ThemeMode.SYSTEM
-    page.locale_configuration = ft.LocaleConfiguration(
-        supported_locales=[
-            ft.Locale(language_code="en"),
-            ft.Locale(language_code="uk"),
-            ft.Locale(language_code="ru"),
-        ]
-    )
+    page.locale_configuration = ft.LocaleConfiguration(supported_locales=supported_flet_locales())
     native_desktop = not page.web and page.platform in {
         ft.PagePlatform.LINUX,
         ft.PagePlatform.WINDOWS,

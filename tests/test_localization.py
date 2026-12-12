@@ -17,10 +17,15 @@ from app.localization import (
     LOCALE_DIR,
     MissingTranslationKey,
     catalog_keys,
+    date_input,
     format_amount,
     format_date,
+    format_date_compact,
+    format_epoch_compact,
     format_signed_amount,
+    locale_parts,
     localized_error,
+    parse_date_input,
     system_language,
     translate,
     translate_plural,
@@ -32,6 +37,7 @@ from app.ui.finance import (
     ScreenClass,
     screen_class,
 )
+from app.ui.locales import flet_locale, supported_flet_locales
 from tools import locales as locale_tools
 
 LOCALES_SOURCE = Path(__file__).resolve().parents[1] / "locales"
@@ -43,7 +49,7 @@ def test_all_locales_have_a_nonempty_translation_for_each_ui_key() -> None:
     assert len({keys[language] for language in LANGUAGES}) == 1
     for language in LANGUAGES:
         for key in keys[language]:
-            assert translate(
+            text = translate(
                 language,
                 key,
                 currency="UAH",
@@ -111,7 +117,12 @@ def test_all_locales_have_a_nonempty_translation_for_each_ui_key() -> None:
                 income=1,
                 accounts=2,
                 reason="synthetic reason",
-            ).strip()
+                month="Jan",
+                year=2026,
+            )
+            # A thousands separator is a space in some languages, but never empty.
+            assert text if key == "number_group_mark" else text.strip(), (language, key)
+            assert text != f"ui.{key}", f"{language} shows the raw key {key!r}"
 
 
 _RULE_EDITOR_KEYS = (
@@ -154,7 +165,7 @@ _RULE_EDITOR_KEYS = (
 )
 
 
-@pytest.mark.parametrize("language", ["en", "uk", "ru"])
+@pytest.mark.parametrize("language", LANGUAGES)
 def test_rule_editor_texts_keep_braces_only_for_values_and_pattern_syntax(language: str) -> None:
     for key in _RULE_EDITOR_KEYS:
         text = translate(language, key, name="Synthetic", n=1, outcome="Synthetic", count=1)
@@ -248,7 +259,7 @@ def test_compiled_catalogs_are_available_as_runtime_resources() -> None:
         assert localization._translations(language).gettext("ui.language_name")
 
 
-@pytest.mark.parametrize("language", ["en", "uk", "ru"])
+@pytest.mark.parametrize("language", LANGUAGES)
 def test_incomplete_transfer_remains_actionable_in_each_language(language: str) -> None:
     assert localization.localized_error(
         language, "Incomplete migration. Review the migration output before opening."
@@ -284,13 +295,16 @@ def test_new_language_catalog_can_be_initialized_without_app_code_changes(
     monkeypatch.setattr(locale_tools, "LOCALES", tmp_path)
 
     locale_tools.initialize_catalog("de")
-    catalogs = locale_tools.validate_catalogs(tmp_path)
+    # A fresh catalog is untranslated: English fills in until it is translated.
+    with pytest.raises(ValueError, match="de.po has an untranslated entry"):
+        locale_tools.validate_catalogs(tmp_path)
+    catalogs = locale_tools.validate_catalogs(tmp_path, allow_untranslated=True)
 
     assert set(catalogs) == {"en", "de"}
     assert catalogs["de"].num_plurals == 2
 
     runtime = tmp_path / "runtime"
-    locale_tools.compile_catalogs(tmp_path, runtime)
+    locale_tools.compile_catalogs(tmp_path, runtime, allow_untranslated=True)
     monkeypatch.setattr(localization, "LOCALE_DIR", runtime)
     monkeypatch.setattr(localization, "LANGUAGES", ("en", "de"))
     localization._translations.cache_clear()
@@ -328,7 +342,19 @@ def test_catalog_validation_rejects_invalid_metadata_and_placeholders(
         (["ru-RU"], "ru"),
         (["ru"], "ru"),
         (["en-GB"], "en"),
-        (["de-DE"], "en"),
+        (["de-DE"], "de"),
+        (["de-AT"], "de"),
+        (["de"], "de"),
+        (["it-IT", "de-DE"], "de"),
+        (["fr-CA"], "fr"),
+        (["es-MX"], "es"),
+        (["es-419"], "es"),
+        (["pt-BR"], "pt"),
+        (["pt-PT"], "pt"),
+        (["zh-Hans-CN"], "zh_Hans"),
+        (["zh-CN"], "zh_Hans"),
+        (["ja-JP"], "ja"),
+        (["it-IT"], "en"),
         ([], "en"),
     ],
 )
@@ -345,6 +371,117 @@ def test_locale_sensitive_formatting_does_not_change_decimal_value() -> None:
     assert format_date(date(2026, 10, 18), "ru") == "18 окт. 2026"
     assert format_date(date(2026, 10, 18), "en") == "Oct 18, 2026"
     assert amount == Decimal("1234.50")
+
+
+def test_german_numbers_and_dates_follow_german_conventions() -> None:
+    amount = Decimal("1234567.50")
+    assert format_amount(amount, "de", "EUR") == "1.234.567,50 EUR"
+    assert format_amount(Decimal("-0.25"), "de", "EUR") == "−0,25 EUR"
+    assert format_signed_amount(Decimal("1200"), "de", "EUR") == "+1.200,00 EUR"
+    assert format_date(date(2026, 5, 5), "de") == "5. Mai 2026"
+    assert format_date(date(2026, 12, 18), "de") == "18. Dez. 2026"
+    assert format_date_compact(date(2026, 12, 8), "de") == "08.12.2026"
+    assert date_input(date(2026, 12, 8), "de") == "08.12.2026"
+    assert parse_date_input("08.12.2026", "de") == date(2026, 12, 8)
+    assert format_epoch_compact(0, "de", "UTC") == "01.01.1970 00:00"
+    assert translate("de", "language_name") == "Deutsch"
+    assert translate("de", "date_hint") == "TT.MM.JJJJ"
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_every_language_formats_dates_and_amounts_from_its_catalog(language: str) -> None:
+    day = date(2026, 3, 7)
+    assert parse_date_input(date_input(day, language), language) == day
+    assert str(day.year) in format_date(day, language)
+    assert translate(language, f"date_month_{day.month:02}") in format_date(day, language)
+    assert translate(language, "number_decimal_mark") != translate(language, "number_group_mark")
+    assert format_amount(Decimal("-1234.5"), language, "EUR").startswith("−1")
+    assert format_amount(Decimal("1234.5"), language).endswith(
+        translate(language, "number_decimal_mark") + "50"
+    )
+
+
+@pytest.mark.parametrize(
+    ("code", "parts"),
+    [
+        ("de", ("de", None, None)),
+        ("pt_BR", ("pt", None, "BR")),
+        ("zh_Hans", ("zh", "Hans", None)),
+        ("pt-BR", ("pt", None, "BR")),
+    ],
+)
+def test_catalog_codes_map_to_locale_subtags(
+    code: str, parts: tuple[str, str | None, str | None]
+) -> None:
+    assert locale_parts(code) == parts
+    flet = flet_locale(code)
+    assert (flet.language_code, flet.script_code, flet.country_code) == parts
+
+
+def test_flet_supports_every_installed_language_with_its_bare_language_first() -> None:
+    supported = supported_flet_locales()
+    assert ft.Locale(language_code="de") in supported
+    assert all(flet_locale(language) in supported for language in LANGUAGES)
+    tags = [locale.language_tag for locale in supported]
+    assert len(tags) == len(set(tags))
+
+
+def test_region_and_script_catalog_codes_are_valid_language_codes() -> None:
+    for code in ("de", "fr", "es", "pt_BR", "zh_Hans", "ja"):
+        assert locale_tools.LANGUAGE_CODE.fullmatch(code), code
+    for code in ("DE", "pt_br", "zh-Hans", "english", "d"):
+        assert not locale_tools.LANGUAGE_CODE.fullmatch(code), code
+
+
+def test_english_is_listed_first_and_other_languages_alphabetically() -> None:
+    assert LANGUAGES[0] == "en"
+    assert list(LANGUAGES[1:]) == sorted(LANGUAGES[1:])
+
+
+def test_all_catalogs_match_english_keys_and_placeholders() -> None:
+    """Every shipped language has English's exact keys and placeholders, fully translated."""
+    catalogs = {
+        language: locale_tools.read_catalog(path, language)
+        for language, path in locale_tools.locale_files(LOCALES_SOURCE).items()
+    }
+    assert set(catalogs) == set(LANGUAGES)
+    problems = locale_tools.catalog_problems(catalogs)
+    assert not problems, "Translation catalogs differ from en.po:\n" + "\n".join(
+        f"  - {problem}" for problem in problems
+    )
+
+
+def test_catalog_differences_are_all_listed_in_one_message(tmp_path: Path) -> None:
+    for source in LOCALES_SOURCE.glob("*.po"):
+        shutil.copy(source, tmp_path / source.name)
+    shutil.copy(LOCALES_SOURCE / "messages.pot", tmp_path / "messages.pot")
+    german = tmp_path / "de.po"
+    text = german.read_text(encoding="utf-8")
+    # One missing key, one extra key, one changed placeholder and one untranslated entry.
+    text = text.replace('msgid "ui.ai_key"\nmsgstr "Neuer API-Schlüssel"\n', "", 1)
+    text = text.replace(
+        'msgid "ui.ai_save_key"',
+        'msgid "ui.not_in_english"\nmsgstr "Extra"\n\nmsgid "ui.ai_save_key"',
+        1,
+    )
+    text = text.replace('{count} Konto"', '{anzahl} Konto"', 1)
+    text = text.replace(
+        'msgid "ui.ai_loading"\nmsgstr "Lokale KI-Einstellungen werden verarbeitet …"',
+        'msgid "ui.ai_loading"\nmsgstr ""',
+        1,
+    )
+    german.write_text(text, encoding="utf-8")
+
+    with pytest.raises(ValueError) as error:
+        locale_tools.validate_catalogs(tmp_path)
+
+    message = str(error.value)
+    assert "de.po is missing key 'ui.ai_key'" in message
+    assert "de.po has key 'ui.not_in_english' that en.po does not" in message
+    assert "de.po placeholder mismatch for 'ui.setup_count_accounts'" in message
+    assert "de.po has an untranslated entry for 'ui.ai_loading'" in message
+    assert message.startswith("4 translation catalog problem(s):")
+    assert "uk.po" not in message
 
 
 def test_signed_amount_marks_only_positive_values() -> None:
@@ -467,12 +604,7 @@ def test_system_language_option_tracks_device_even_after_manual_selection(
         view.preferences = MagicMock()
         view.preferences.set = AsyncMock(return_value=True)
         assert view.language_choice.value == "system"
-        assert [option.key for option in view.language_choice.options] == [
-            "system",
-            "en",
-            "uk",
-            "ru",
-        ]
+        assert [option.key for option in view.language_choice.options] == ["system", *LANGUAGES]
         locale_event = MagicMock()
         locale_event.locales = [ft.Locale(language_code="uk", country_code="UA")]
         view._host_locale_changed(locale_event)
@@ -493,7 +625,7 @@ def test_system_language_option_tracks_device_even_after_manual_selection(
         assert view.language_choice.value == "system"
         assert page.locale_configuration.current_locale == ft.Locale(language_code="ru")
         view.preferences.set.assert_awaited_with("textmoney.language.v1", "system")
-        locale_event.locales = [ft.Locale(language_code="de")]
+        locale_event.locales = [ft.Locale(language_code="it")]
         view._host_locale_changed(locale_event)
         assert view.language == "en"
         assert view.language_choice.value == "system"
@@ -502,7 +634,7 @@ def test_system_language_option_tracks_device_even_after_manual_selection(
     asyncio.run(scenario())
 
 
-@pytest.mark.parametrize("saved", [None, "system", "en", "uk", "ru"])
+@pytest.mark.parametrize("saved", [None, "system", *LANGUAGES])
 def test_language_mode_restores_on_startup(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -532,8 +664,8 @@ def test_language_mode_restores_on_startup(
         assert view.language == (saved if manual else "uk")
         assert view.language_choice.value == (saved if manual else "system")
         assert view.system_language_name == "uk"
-        assert page.locale_configuration.current_locale == ft.Locale(
-            language_code=saved if saved in LANGUAGES and saved is not None else "uk"
+        assert page.locale_configuration.current_locale == flet_locale(
+            saved if saved in LANGUAGES and saved is not None else "uk"
         )
         page.get_device_info.assert_awaited_once()
 
@@ -566,7 +698,10 @@ def test_missing_device_language_info_is_reported_explicitly(
     [
         (["uk-UA", "en-US"], "uk"),
         (["ru-RU", "uk-UA"], "ru"),
-        (["de-DE"], "en"),
+        (["de-DE", "en-US"], "de"),
+        (["ja-JP", "en-US"], "ja"),
+        (["pt-BR", "en-US"], "pt"),
+        (["it-IT"], "en"),
         ([], "en"),
     ],
 )
@@ -585,7 +720,11 @@ def test_startup_system_language_uses_client_locale_order_not_app_default(
         page.locale_configuration = ft.LocaleConfiguration()
         page.get_device_info = AsyncMock(
             return_value=DeviceInfo(
-                locales=[ft.Locale(language_code=tag.split("-")[0]) for tag in tags]
+                locales=[
+                    ft.Locale(language_code=tag.partition("-")[0], country_code=region or None)
+                    for tag in tags
+                    for region in [tag.partition("-")[2]]
+                ]
             )
         )
         monkeypatch.setattr(FinanceView, "page", property(lambda self: page))
@@ -595,7 +734,7 @@ def test_startup_system_language_uses_client_locale_order_not_app_default(
             await view._lifecycle()
         assert view.language == expected
         assert view.language_choice.value == "system"
-        assert page.locale_configuration.current_locale == ft.Locale(language_code=expected)
+        assert page.locale_configuration.current_locale == flet_locale(expected)
         assert not view.error_message
 
     asyncio.run(scenario())

@@ -1,0 +1,4850 @@
+# TextMoney gettext catalog.
+# Stable msgids are translation keys; translate msgstr values only.
+msgid ""
+msgstr ""
+"Project-Id-Version: TextMoney 0.4.32\n"
+"Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
+"POT-Creation-Date: 2026-12-12 04:10+0200\n"
+"PO-Revision-Date: 2026-12-12 04:10+0200\n"
+"Last-Translator: TextMoney localization contributors\n"
+"Language: zh_Hans\n"
+"Language-Team: TextMoney zh_Hans translators\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "ui.ai_settings"
+msgstr "AI"
+
+msgid "ui.ai_settings_help"
+msgstr "为每项功能选择提供商和模型。已保存的密钥仅保留在此设备上，用于刷新该密钥可用的模型。今后的 AI 操作会将其输入发送给所选提供商，并可能产生费用。"
+
+msgid "ui.ai_provider"
+msgstr "API 密钥提供商"
+
+msgid "ui.ai_key"
+msgstr "新的 API 密钥"
+
+msgid "ui.ai_save_key"
+msgstr "保存 API 密钥"
+
+msgid "ui.ai_remove_key"
+msgstr "删除 API 密钥"
+
+msgid "ui.ai_key_saved"
+msgstr "API 密钥已保存在此设备上"
+
+msgid "ui.ai_key_missing"
+msgstr "未保存 API 密钥"
+
+msgid "ui.ai_key_removed"
+msgstr "API 密钥已删除"
+
+msgid "ui.ai_invalid_key"
+msgstr "请输入不含空格的 API 密钥。"
+
+msgid "ui.ai_understand"
+msgstr "图像理解模型"
+
+msgid "ui.ai_generate"
+msgstr "图像生成模型"
+
+msgid "ui.ai_unconfigured"
+msgstr "未配置"
+
+msgid "ui.ai_model_unavailable"
+msgstr "已保存的模型不可用"
+
+msgid "ui.ai_model_needs_key"
+msgstr "此模型需要其提供商的 API 密钥。"
+
+msgid "ui.ai_model_saved"
+msgstr "模型选择已保存"
+
+msgid "ui.ai_adapt_icons"
+msgstr "让生成的图标适应主题"
+
+msgid "ui.ai_adapt_icons_help"
+msgstr ""
+"对于新的 AI "
+"图标，会让中性部分适应浅色和深色主题，同时保留彩色点缀。中性的明暗层次可能会被简化。关闭后将保留原始颜色；现有图标和导入的图标不会改变。"
+
+msgid "ui.ai_adapt_icons_saved"
+msgstr "图标适配设置已保存"
+
+msgid "ui.icon_ai_adaptation_error"
+msgstr "生成的图像需要透明背景和可见的图案才能适应主题。之前的图标未更改。请重新生成，或在“设置 → AI”中关闭图标适配以保留原始颜色。"
+
+msgid "ui.ai_loading"
+msgstr "正在处理本地 AI 设置…"
+
+msgid "ui.ai_settings_error"
+msgstr "无法访问本地 AI 设置或安全存储。"
+
+msgid "ui.ai_retry_settings"
+msgstr "重试"
+
+msgid "ui.ai_refresh_models"
+msgstr "刷新可用模型"
+
+msgid "ui.ai_models_refreshed"
+msgstr "可用模型已刷新。"
+
+msgid "ui.ai_models_refresh_failed"
+msgstr "部分提供商的模型列表无法刷新。仍可使用内置的备用模型。"
+
+msgid "ui.ai_key_saved_models_failed"
+msgstr "API 密钥已保存，但无法刷新其模型列表。"
+
+msgid "ui.ai_native_only"
+msgstr "AI 设置需要原生应用。"
+
+msgid "ui.icon_choose"
+msgstr "选择图标"
+
+msgid "ui.icon_target_draft"
+msgstr "新条目（尚未保存）"
+
+msgid "ui.icon_target_empty"
+msgstr "未填写"
+
+msgid "ui.home_view_budgets"
+msgstr "查看预算"
+
+msgid "ui.home_view_transactions"
+msgstr "查看交易"
+
+msgid "ui.home_view_accounts"
+msgstr "查看账户"
+
+msgid "ui.show_codes_setting"
+msgstr "显示账户和分类代码"
+
+msgid "ui.show_codes_section"
+msgstr "账户和分类代码"
+
+msgid "ui.show_codes_help"
+msgstr "在列表、选择器和规则选项中，于名称旁显示内部代码。创建和编辑账户或分类时始终会显示其代码。此选项属于账本文件夹，并会随文件夹同步到其他设备。"
+
+msgid "ui.root_assets"
+msgstr "资产"
+
+msgid "ui.root_liabilities"
+msgstr "负债"
+
+msgid "ui.root_equity"
+msgstr "权益"
+
+msgid "ui.root_income"
+msgstr "收入"
+
+msgid "ui.root_expenses"
+msgstr "支出"
+
+msgid "ui.home_budgets_show"
+msgstr "在首页显示预算"
+
+msgid "ui.home_budgets_count"
+msgstr "超支：本月 {total} 个预算中有 {count} 个"
+
+msgid "ui.home_budgets_more"
+msgid_plural "ui.home_budgets_more.plural"
+msgstr[0] "另有 {count} 个预算"
+
+msgid "ui.home_budgets_ok"
+msgstr "本月没有超支的预算。"
+
+msgid "ui.home_budgets_failed"
+msgstr "无法计算预算摘要。请重新加载账本后重试。"
+
+msgid "ui.home_budgets_setting_failed"
+msgstr "无法保存首页预算设置。请检查设置存储后重试。"
+
+msgid "ui.home_budgets_invalid_setting"
+msgstr "首页预算设置无效。请检查设置存储。"
+
+msgid "ui.icon_search"
+msgstr "搜索图标"
+
+msgid "ui.icon_results_limit"
+msgstr "最多显示 100 个匹配项。添加搜索词可缩小结果范围。"
+
+msgid "ui.icon_import"
+msgstr "导入图片"
+
+msgid "ui.icon_ai_title"
+msgstr "用 AI 创建"
+
+msgid "ui.icon_ai_prompt"
+msgstr "描述你的图标"
+
+msgid "ui.icon_ai_generate"
+msgstr "生成图标"
+
+msgid "ui.icon_ai_generate_again"
+msgstr "重新生成"
+
+msgid "ui.icon_ai_generating"
+msgstr "正在生成图标"
+
+msgid "ui.icon_ai_ready"
+msgstr "已生成。请检查所选图标，然后点按“保存图标”。"
+
+msgid "ui.icon_ai_cancel"
+msgstr "取消生成"
+
+msgid "ui.icon_ai_key_hint"
+msgstr "请在 AI 设置中设置图像生成提供商的 API 密钥以生成图标。"
+
+msgid "ui.icon_ai_model_hint"
+msgstr "请在 AI 设置中选择可用的图像生成模型。"
+
+msgid "ui.icon_ai_notice"
+msgstr "在你点按 AI 按钮之前不会发送任何内容。它会将你的描述、应用说明和所选图片发送给你的 AI 提供商，并可能产生费用。"
+
+msgid "ui.icon_ai_reference"
+msgstr "参考图标（可选）"
+
+msgid "ui.icon_ai_reference_picture"
+msgstr "我的图片…"
+
+msgid "ui.icon_sample_title"
+msgstr "示例图标"
+
+msgid "ui.icon_sample_search"
+msgstr "按名称搜索"
+
+msgid "ui.icon_sample_clear"
+msgstr "清除搜索"
+
+msgid "ui.icon_sample_accounts"
+msgstr "账户"
+
+msgid "ui.icon_sample_categories_count"
+msgstr "分类（{count}）"
+
+msgid "ui.icon_sample_accounts_count"
+msgstr "账户（{count}）"
+
+msgid "ui.icon_sample_no_category_icons"
+msgstr "目前没有可用的分类图标。"
+
+msgid "ui.icon_sample_no_account_icons"
+msgstr "目前没有可用的账户图标。"
+
+msgid "ui.icon_picture_whole"
+msgstr "整张图片"
+
+msgid "ui.icon_picture_trimmed"
+msgstr "裁掉边距"
+
+msgid "ui.icon_picture_emblem"
+msgstr "仅徽标"
+
+msgid "ui.icon_picture_cut"
+msgstr "抠出徽标（AI）"
+
+msgid "ui.icon_picture_cut_hint"
+msgstr "描述是抠出徽标时的可选提示。"
+
+msgid "ui.icon_picture_cut_ready"
+msgstr "徽标已抠出。请检查所选图标，然后点按“保存图标”。"
+
+msgid "ui.icon_picture_cut_cancel"
+msgstr "取消抠图"
+
+msgid "ui.icon_picture_cut_cancelled"
+msgstr "抠图已取消。你的选择未更改。"
+
+msgid "ui.icon_picture_working"
+msgstr "正在处理图片"
+
+msgid "ui.icon_picture_box"
+msgstr "AI 未找到可用的徽标。你的选择未更改。请重试或添加提示。"
+
+msgid "ui.icon_picture_response_error"
+msgstr "提供商返回了无效的响应。请重试。"
+
+msgid "ui.icon_picture_size"
+msgstr "图片太大。请选择不超过 10 MiB 的文件。"
+
+msgid "ui.icon_picture_dimensions"
+msgstr "请选择边长为 48 到 8192 像素、不超过 4000 万像素且宽高比不超过 10:1 的图片。"
+
+msgid "ui.icon_picture_format"
+msgstr "无法读取此图片。请选择有效的、非动画的 PNG、JPEG 或 WebP。"
+
+msgid "ui.icon_picture_blank"
+msgstr "此图片完全透明。"
+
+msgid "ui.icon_ai_generate_unavailable"
+msgstr "要生成图标，请在 AI 设置中选择已保存 API 密钥的图像生成模型。"
+
+msgid "ui.icon_ai_understand_unavailable"
+msgstr "要抠出徽标，请在 AI 设置中选择已保存 API 密钥的图像理解模型。"
+
+msgid "ui.icon_ai_reference_none"
+msgstr "无参考图标"
+
+msgid "ui.icon_ai_reference_opening"
+msgstr "打开此对话框时的图标"
+
+msgid "ui.icon_ai_reference_source"
+msgstr "参考图标的来源和许可"
+
+msgid "ui.icon_ai_reference_error"
+msgstr "无法为 AI 生成准备现有图标，或其署名信息太大而无法保留。"
+
+msgid "ui.icon_ai_prompt_required"
+msgstr "生成前请先描述图标。"
+
+msgid "ui.icon_ai_generated"
+msgstr "AI 生成的图像"
+
+msgid "ui.icon_ai_rights"
+msgstr "AI 生成；权利未核实"
+
+msgid "ui.icon_ai_rights_notice"
+msgstr "使用此图像之前，请查看提供商的条款以及你的权利。"
+
+msgid "ui.icon_ai_cancelled"
+msgstr "生成已取消。你的选择未更改。"
+
+msgid "ui.icon_ai_credentials_error"
+msgstr "提供商拒绝了访问。请在 AI 设置中检查你的 API 密钥和提供商权限。"
+
+msgid "ui.icon_ai_rate_error"
+msgstr "已达到提供商的速率限制。请稍后重试。"
+
+msgid "ui.icon_ai_refusal"
+msgstr "提供商拒绝了此请求。请尝试其他描述。"
+
+msgid "ui.icon_ai_network_error"
+msgstr "无法连接到提供商，或请求已超时。请检查网络连接后重试。"
+
+msgid "ui.icon_ai_response_error"
+msgstr "提供商返回了无效的图像响应。请重试。"
+
+msgid "ui.icon_ai_request_error"
+msgstr "提供商无法完成此请求。请检查你的 AI 配置后重试。"
+
+msgid "ui.icon_remove"
+msgstr "删除图标"
+
+msgid "ui.icon_save"
+msgstr "保存图标"
+
+msgid "ui.icon_remove_confirm"
+msgstr "删除此图标？"
+
+msgid "ui.icon_none"
+msgstr "未选择图标"
+
+msgid "ui.icon_selected"
+msgstr "已选图标 — 将被保存"
+
+msgid "ui.icon_attribution"
+msgstr "来源和许可"
+
+msgid "ui.icon_privacy"
+msgstr "内置图标库在此设备上搜索，不会发出任何网络请求；分配的图标保存在你的账本旁边。"
+
+msgid "ui.icon_import_notice"
+msgstr "仅导入你有权使用的图片。调整大小不会改变版权或商标权利。"
+
+msgid "ui.icon_imported"
+msgstr "已导入的图片"
+
+msgid "ui.icon_user_license"
+msgstr "用户提供；权利未核实"
+
+msgid "ui.icon_no_results"
+msgstr "没有匹配的图标。请尝试其他词语或导入图片。"
+
+msgid "ui.icon_dimensions"
+msgstr "请选择宽高比在 1:2 到 2:1 之间的图片。位图的每边至少 48 像素，至多 4096 像素。"
+
+msgid "ui.icon_size"
+msgstr "图片太大。请导入不超过 2 MiB 的文件；规范化后的记录必须在 384 KiB 以内。"
+
+msgid "ui.icon_svg"
+msgstr "不支持此 SVG。请使用带有 viewBox 和路径/形状的简单 SVG，不含嵌入图片、脚本、引用或效果。"
+
+msgid "ui.icon_format"
+msgstr "无法读取此图片。请选择有效的、非动画的 PNG、JPEG、WebP 或简单 SVG。"
+
+msgid "ui.icon_import_failed"
+msgstr "选择器没有返回图片数据。请重新选择文件。"
+
+msgid "ui.icon_records_invalid"
+msgstr "图标附属文件无效或超出支持的限制。请检查 textmoney-icons 中是否有损坏或同步冲突的副本。账本未更改。"
+
+msgid "ui.icon_sync_incomplete"
+msgstr "部分图标修订尚未同步。请先完成 textmoney-icons 的同步，然后重新加载。"
+
+msgid "ui.icon_storage"
+msgstr "无法访问图标附属文件。请检查文件夹权限、磁盘空间和同步状态，然后重新加载。"
+
+msgid "ui.icon_stale"
+msgstr "此选择器打开期间，图标分配发生了变化。请取消并在保存前重新打开。你的账本未更改。"
+
+msgid "ui.icon_conflicts"
+msgstr "同步了相互冲突的图标分配。请为受影响的账户/分类重新选择图标以解决冲突。"
+
+msgid "ui.icon_migration_failed"
+msgstr "账本迁移已成功，但无法移动图标分配。请检查图标存储，并为其新分类重新分配图标。"
+
+msgid "ui.icon_failed"
+msgstr "图标操作失败。你的选择已保留；请检查诊断信息后重试。"
+
+msgid "ui.icon_delete_failed"
+msgstr "账户/分类已删除，但无法移除其旧的图标分配。在重用相同的分类/账户代码之前，请检查图标存储。"
+
+msgid "ui.icon_create_failed"
+msgstr "账户/分类已创建，但无法保存其图标。请检查图标存储，然后对现有账户/分类使用“选择图标”。请勿重复创建。"
+
+msgid "ui.error_migration_incomplete"
+msgstr "数据迁移未完成。请勿编辑此文件夹。保留原文件并重新迁移到新文件夹。"
+
+msgid "ui.budget_title"
+msgstr "预算"
+
+msgid "ui.budget_simple_filters"
+msgstr "筛选"
+
+msgid "ui.operations_all_categories"
+msgstr "所有分类"
+
+msgid "ui.operations_filters"
+msgstr "筛选"
+
+msgid "ui.operations_no_matches"
+msgstr "没有符合这些筛选条件的交易。"
+
+msgid "ui.operations_newer"
+msgstr "较新"
+
+msgid "ui.operations_older"
+msgstr "较早"
+
+msgid "ui.operations_latest"
+msgstr "最新"
+
+msgid "ui.operations_end"
+msgstr "历史记录结束"
+
+msgid "ui.operations_retry"
+msgstr "重试"
+
+msgid "ui.operations_load_failed"
+msgstr "无法加载此页。已保留上一页。"
+
+msgid "ui.show_operations"
+msgstr "在交易中打开"
+
+msgid "ui.operations_categorized"
+msgstr "已分类的分录"
+
+msgid "ui.operations_summary_help"
+msgstr "每日汇总包含完整的匹配交易，而不仅限于所选的分类或币种。可能与预算和报表中的数字不同。"
+
+msgid "ui.operations_preview_truncated"
+msgstr "显示最新的 {limit} 条匹配项。在交易中打开可浏览所有匹配的交易。"
+
+msgid "ui.budget_account"
+msgstr "账户"
+
+msgid "ui.budget_all_accounts"
+msgstr "所有账户"
+
+msgid "ui.budget_all_currencies"
+msgstr "所有币种"
+
+msgid "ui.budget_account_warning"
+msgstr "支出按账户筛选；预算不变。其他账户的支出不计入。"
+
+msgid "ui.budget_only_overspent"
+msgstr "仅显示超支"
+
+msgid "ui.budget_reset_filters"
+msgstr "清除所有筛选"
+
+msgid "ui.budget_clear_filter"
+msgstr "移除筛选"
+
+msgid "ui.budget_search_tree"
+msgstr "按名称搜索"
+
+msgid "ui.budget_search_transactions"
+msgstr "搜索收款方或描述"
+
+msgid "ui.budget_no_matches"
+msgstr "没有匹配项。"
+
+msgid "ui.budget_choose_month"
+msgstr "选择月份"
+
+msgid "ui.budget_month"
+msgstr "月"
+
+msgid "ui.budget_year"
+msgstr "年"
+
+msgid "ui.budget_show_month"
+msgstr "显示"
+
+msgid "ui.budget_month_error"
+msgstr "请选择月份并输入 1 到 9998 之间的年份。"
+
+msgid "ui.report_overview"
+msgstr "概览"
+
+msgid "ui.budget_report_empty"
+msgstr "此期间和所选范围内没有生效的预算。"
+
+msgid "ui.budget_add"
+msgstr "新建预算定义"
+
+msgid "ui.budget_apply"
+msgstr "应用筛选"
+
+msgid "ui.budget_previous"
+msgstr "上个月"
+
+msgid "ui.budget_next"
+msgstr "下个月"
+
+msgid "ui.budget_period"
+msgstr "期间"
+
+msgid "ui.budget_period_hint"
+msgstr "2026-01、2026-Q1、FY2026，或 2026-01-15 to 2026-02-10"
+
+msgid "ui.budget_interval"
+msgstr "周期"
+
+msgid "ui.budget_daily"
+msgstr "每日"
+
+msgid "ui.budget_weekly"
+msgstr "每周"
+
+msgid "ui.budget_monthly"
+msgstr "每月"
+
+msgid "ui.budget_quarterly"
+msgstr "每季度"
+
+msgid "ui.budget_yearly"
+msgstr "每年"
+
+msgid "ui.budget_report"
+msgstr "报表"
+
+msgid "ui.budget_overview"
+msgstr "月度概览"
+
+msgid "ui.budget_management"
+msgstr "管理"
+
+msgid "ui.budget_limit_effective"
+msgstr "限额：{amount} {currency} · {interval} · 自 {date} 起"
+
+msgid "ui.nav_more"
+msgstr "更多"
+
+msgid "ui.budget_changes"
+msgstr "分类变动"
+
+msgid "ui.budget_balances"
+msgstr "分类累计余额"
+
+msgid "ui.budget_charts"
+msgstr "周期合计（最近 100 个）"
+
+msgid "ui.budget_income_statement"
+msgstr "损益表序列"
+
+msgid "ui.budget_net_profit"
+msgstr "净利润（无 Fava 预算）"
+
+msgid "ui.budget_account_filter"
+msgstr "账户筛选"
+
+msgid "ui.budget_category"
+msgstr "分类"
+
+msgid "ui.budget_text_filter"
+msgstr "收款方或描述包含"
+
+msgid "ui.budget_tag_filter"
+msgstr "标签（不含 #）"
+
+msgid "ui.budget_all"
+msgstr "所有分类"
+
+msgid "ui.budget_conversion"
+msgstr "实际金额估值"
+
+msgid "ui.budget_units"
+msgstr "原始币种"
+
+msgid "ui.budget_at_cost"
+msgstr "按成本"
+
+msgid "ui.budget_at_value"
+msgstr "按市价"
+
+msgid "ui.budget_filters"
+msgstr "报表、筛选和估值"
+
+msgid "ui.budget_semantics"
+msgstr ""
+"Fava 1.30.16 规则：按日分摊；预算保留各自的币种。分类报表使用账户树；周期合计使用字面账户前缀。展开分类可查看直接金额和交易。进度是 "
+"TextMoney 的显示比例。将指针悬停在金额上可查看精确的 Decimal 值。"
+
+msgid "ui.budget_limit_history"
+msgstr "预算历史"
+
+msgid "ui.budget_order"
+msgstr "预算顺序"
+
+msgid "ui.budget_order_help"
+msgstr "拖动手柄或使用箭头。子项会跟随其父项。此列表包含所有预算分类，与月份或筛选无关。"
+
+msgid "ui.budget_order_up"
+msgstr "上移"
+
+msgid "ui.budget_order_down"
+msgstr "下移"
+
+msgid "ui.budget_order_drag"
+msgstr "拖动以重新排序"
+
+msgid "ui.budget_order_reset"
+msgstr "恢复默认顺序"
+
+msgid "ui.budget_order_stale"
+msgstr "此对话框打开期间，预算或其共享顺序发生了变化。你的草稿已保留。请先关闭并重新打开“预算顺序”以查看最新版本，然后再保存。"
+
+msgid "ui.budget_order_siblings"
+msgstr "在其所属组内移动预算。移动父项可移动整组。"
+
+msgid "ui.budget_order_unavailable"
+msgstr "无法加载预算顺序。当前显示的是之前的顺序或默认顺序。请先完成同步并重新打开“预算顺序”，然后再保存。仍可访问账本。"
+
+msgid "ui.budget_order_conflict"
+msgstr "预算顺序存在冲突。当前显示的是之前的顺序或默认顺序。请打开“预算顺序”，查看冲突的顺序，整理列表并保存以解决冲突。"
+
+msgid "ui.budget_order_save_failed"
+msgstr ""
+"无法确认预算顺序已保存。你的草稿已保留。请先关闭并重新打开“预算顺序”以重新加载共享历史，然后再重试。请检查访问权限，并同步完整的 "
+"textmoney-budget-order/ 目录。"
+
+msgid "ui.budget_history_help"
+msgstr "要在不改变过去月份的情况下更改未来的预算，请使用“从某日起更改”。未用完的金额不会结转到下个月。"
+
+msgid "ui.budget_new_help"
+msgstr "选择金额和起始日期。其他币种的预算保持不变。"
+
+msgid "ui.budget_stop_help"
+msgstr "此预算将从所选日期起停止使用该币种。更早日期的预算以及其他币种的预算保持不变。"
+
+msgid "ui.budget_empty"
+msgstr "还没有预算定义。请为现有分类添加一个。"
+
+msgid "ui.budget_planned"
+msgstr "预算"
+
+msgid "ui.budget_actual"
+msgstr "已花费"
+
+msgid "ui.budget_remaining"
+msgstr "剩余"
+
+msgid "ui.budget_consumed"
+msgstr "已使用"
+
+msgid "ui.budget_zero_progress"
+msgstr "预算为零：百分比未定义。"
+
+msgid "ui.budget_overspent"
+msgstr "超支"
+
+msgid "ui.budget_missing"
+msgstr "无预算"
+
+msgid "ui.budget_direct"
+msgstr "不含子分类"
+
+msgid "ui.budget_subtree"
+msgstr "含子项"
+
+msgid "ui.budget_transactions"
+msgstr "相关交易"
+
+msgid "ui.daily_summary"
+msgstr "当日合计 · 按分类"
+
+msgid "ui.daily_no_cashflow"
+msgstr "无支出或收入"
+
+msgid "ui.daily_report"
+msgstr "每日报表 · {day}"
+
+msgid "ui.daily_report_help"
+msgstr "支出包含手续费并扣除报销款。收入单独显示。不会换算币种；父分类包含其所有子孙分类。这是只读快照；更改后请重新打开。"
+
+msgid "ui.daily_report_close"
+msgstr "关闭"
+
+msgid "ui.default_account"
+msgstr "默认账户"
+
+msgid "ui.default_account_none"
+msgstr "无默认账户"
+
+msgid "ui.default_account_help"
+msgstr "可选，会与同步此账本文件夹的设备共享，不存储在账本中。为新的支出和收款预先选择账户，或为转账预先选择转出账户。已打开的表单和已保存的交易不变。"
+
+msgid "ui.default_account_unavailable_choice"
+msgstr "{identifier}（不可用）"
+
+msgid "ui.default_account_unavailable"
+msgstr "已保存的默认账户在此账本中不存在或已停用。新交易将不会预先选择账户。请选择一个启用的账户或“无默认账户”，然后保存。"
+
+msgid "ui.default_account_invalid"
+msgstr "已保存的默认账户设置无效。请检查此设备的设置。"
+
+msgid "ui.default_account_save_failed"
+msgstr "无法保存默认账户。之前的设置未更改；你的选择已保留。请检查设备存储后重试。"
+
+msgid "ui.default_account_saved"
+msgstr "默认交易账户已保存，并已与此账本文件夹共享。"
+
+msgid "ui.category_migration_advanced"
+msgstr "高级：更改分类代码或层级"
+
+msgid "ui.category_migration_start"
+msgstr "更改分类代码或移动它…"
+
+msgid "ui.category_migration_intro"
+msgstr "此独立操作会更改所选分类的技术代码和/或父分类。其所有子孙分类会随之移动：它们的路径会更新，但各自的代码部分保持不变。历史记录和预算会更新为使用新路径。显示名称和启用状态不变；上方未保存的修改不会被应用。不允许合并，也不允许在支出与收入之间切换。"
+
+msgid "ui.category_migration_code"
+msgstr "输入一个不含冒号的代码部分。"
+
+msgid "ui.category_migration_code_title"
+msgstr "新代码"
+
+msgid "ui.category_migration_review"
+msgstr "查看分类迁移"
+
+msgid "ui.category_migration_counts"
+msgstr "分类：{categories} · 交易：{transactions} · 预算：{budgets} · 引用：{references}"
+
+msgid "ui.category_migration_warning"
+msgstr ""
+"警告：此操作会重写整个账本，可能需要一些时间。继续之前，请关闭其他编辑器，停止所有其他应用/设备的写入，并暂停同步。此操作期间任何人都不得写入该文件。请保持"
+" TextMoney "
+"打开直至完成。在原子替换文件之前会创建经过验证的备份；替换前失败会使原文件保持完好。原子替换可防止产生不完整的文件，但不会阻止其他写入者，也不能保证断电后数据不丢失。其他设备的本地分类设置需要另行检查。"
+
+msgid "ui.category_migration_ack"
+msgstr "我已阅读警告，已停止其他写入者并暂停了同步。"
+
+msgid "ui.category_migration_confirm"
+msgstr "迁移整个分支"
+
+msgid "ui.category_migration_ack_required"
+msgstr "继续之前，请阅读并确认迁移警告。"
+
+msgid "ui.category_migration_target_invalid"
+msgstr "请在同一分类类型下选择一个现有的启用父分类，并输入有效的新代码。分支不能移动到自身之中，也不能保持不变。"
+
+msgid "ui.category_migration_collision"
+msgstr "目标分类或子树已被引用。不支持合并；请选择未使用的代码。"
+
+msgid "ui.category_migration_atomic_required"
+msgstr "迁移需要原子文件替换，且仅在使用桌面文件系统存储时可用。Android SAF 无法保证原子替换，因此迁移已被阻止。"
+
+msgid "ui.category_migration_preferences_failed"
+msgstr "账本迁移已保存，但无法保存本地手续费设置。请勿重试迁移。重启之前，请在设置中检查并保存手续费分类及其默认值。"
+
+msgid "ui.budget_view_report"
+msgstr "在报表中查看"
+
+msgid "ui.budget_change"
+msgstr "从某日起更改"
+
+msgid "ui.budget_stop"
+msgstr "从某日起停用"
+
+msgid "ui.budget_edit_help"
+msgstr "编辑此定义会重新计算其历史期间。要保留过去的预算，请取消并改用“从某日起更改”。"
+
+msgid "ui.budget_effective"
+msgstr "生效日期（可为未来日期）"
+
+msgid "ui.budget_delete_help"
+msgstr "移除定义会重新计算历史，并可能重新启用更早的定义。若只想停止今后的分摊，请取消并使用“从某日起停用”。"
+
+msgid "ui.budget_interval_error"
+msgstr "请选择每日、每周、每月、每季度或每年。"
+
+msgid "ui.budget_amount_error"
+msgstr "请输入有限的十进制预算金额，不含千位分隔符。"
+
+msgid "ui.budget_currency_error"
+msgstr "请输入有效的 Beancount 商品代码，例如 UAH、USD 或 EUR。"
+
+msgid "ui.budget_category_error"
+msgstr "请选择现有分类。"
+
+msgid "ui.budget_directive_error"
+msgstr "预算指令需要账户、周期字符串以及带币种的金额。"
+
+msgid "ui.budget_range_error"
+msgstr "请输入有效的 Fava 期间，例如 2026-01、2026-Q1、FY2026 或 2026-01-15 to 2026-02-10。"
+
+msgid "ui.budget_fiscal_quarter_error"
+msgstr "财政季度要求财政年度从某个月的第一天开始。"
+
+msgid "ui.budget_settings_error"
+msgstr "请检查账本的 Fava 区域设置和财政年度结束设置。"
+
+#. Stable TextMoney key: ui.sync_required; do not translate this identifier.
+msgid "ui.sync_required"
+msgstr "发现并保留了相互冲突的账本版本。已阻止保存。请打开“设置 → 查看同步冲突”。"
+
+#. Stable TextMoney key: ui.sync_review; do not translate this identifier.
+msgid "ui.sync_review"
+msgstr "查看同步冲突"
+
+#. Stable TextMoney key: ui.sync_details; do not translate this identifier.
+msgid "ui.sync_details"
+msgstr "来源和元数据（只读）"
+
+#. Stable TextMoney key: ui.sync_version; do not translate this identifier.
+msgid "ui.sync_version"
+msgstr "另一个账本版本"
+
+#. Stable TextMoney key: ui.sync_local; do not translate this identifier.
+msgid "ui.sync_local"
+msgstr "当前账本"
+
+#. Stable TextMoney key: ui.sync_remote; do not translate this identifier.
+msgid "ui.sync_remote"
+msgstr "另一个版本"
+
+#. Stable TextMoney key: ui.sync_whole; do not translate this identifier.
+msgid "ui.sync_whole"
+msgstr "明确选择一个完整版本"
+
+#. Stable TextMoney key: ui.sync_choose; do not translate this identifier.
+msgid "ui.sync_choose"
+msgstr "选择保留此交易的哪个版本"
+
+#. Stable TextMoney key: ui.sync_confirm; do not translate this identifier.
+msgid "ui.sync_confirm"
+msgstr "确认已查看的结果"
+
+#. Stable TextMoney key: ui.sync_absent; do not translate this identifier.
+msgid "ui.sync_absent"
+msgstr "不存在（选择此项会移除/省略该交易）"
+
+#. Stable TextMoney key: ui.sync_added; do not translate this identifier.
+msgid "ui.sync_added"
+msgstr "已添加"
+
+#. Stable TextMoney key: ui.sync_deleted; do not translate this identifier.
+msgid "ui.sync_deleted"
+msgstr "不存在或已删除"
+
+#. Stable TextMoney key: ui.sync_modified; do not translate this identifier.
+msgid "ui.sync_modified"
+msgstr "已修改"
+
+#. Stable TextMoney key: ui.sync_base_known; do not translate this identifier.
+msgid "ui.sync_base_known"
+msgstr "已根据记录的父哈希和精确快照验证了共同祖先。"
+
+#. Stable TextMoney key: ui.sync_no_base; do not translate this identifier.
+msgid "ui.sync_no_base"
+msgstr "没有经过验证的共同祖先。每处差异都需要你选择；缺失并不证明已被删除。"
+
+#. Stable TextMoney key: ui.sync_auto; do not translate this identifier.
+msgid "ui.sync_auto"
+msgstr "已根据验证过的祖先选择了互不冲突的更改。确认前请检查。"
+
+#. Stable TextMoney key: ui.sync_manual; do not translate this identifier.
+msgid "ui.sync_manual"
+msgstr "自动合并不安全：声明、选项、注释或不受支持的内容存在差异。请在外部比较两个保留的文件，或明确选择一个完整的有效版本。选择整个版本可能会丢失另一个版本中的更改。"
+
+#. Stable TextMoney key: ui.sync_help; do not translate this identifier.
+msgid "ui.sync_help"
+msgstr ""
+"请在所有设备上暂停 Dropbox/Dropsync。两个版本都保存在 .textmoney-sync "
+"中。取消可推迟处理而不更改账本。原始冲突文件绝不会被删除。本地检查无法证明同步已完成。如有提示，请先处理 Android 中断保存的恢复。"
+
+#. Stable TextMoney key: ui.sync_changed; do not translate this identifier.
+msgid "ui.sync_changed"
+msgstr "解决过程中某个来源版本发生了变化。不会自动重试任何操作。请重新加载并再次查看。"
+
+#. Stable TextMoney key: ui.sync_metadata; do not translate this identifier.
+msgid "ui.sync_metadata"
+msgstr "同步证据缺失、损坏或含糊不清。已阻止保存。请保留该文件夹并检查 .textmoney-sync；不要为绕过审查而删除证据。"
+
+#. Stable TextMoney key: ui.sync_remaining; do not translate this identifier.
+msgid "ui.sync_remaining"
+msgstr "已保存查看后的结果。其他冲突的版本仍需在设置中查看。"
+
+#. Stable TextMoney key: ui.recovery_required; do not translate this
+#. identifier.
+msgid "ui.recovery_required"
+msgstr "有未完成或不确定的 Android 保存需要查看。已阻止保存。请打开“设置 → 查看中断的保存”。请勿重新提交该交易。"
+
+#. Stable TextMoney key: ui.recovery_review; do not translate this identifier.
+msgid "ui.recovery_review"
+msgstr "查看中断的保存"
+
+#. Stable TextMoney key: ui.recovery_keep; do not translate this identifier.
+msgid "ui.recovery_keep"
+msgstr "我已查看此版本 — 保留它"
+
+#. Stable TextMoney key: ui.recovery_restore_external; do not translate this
+#. identifier.
+msgid "ui.recovery_restore_external"
+msgstr "请从 TextMoney 之外经过验证的备份还原账本，然后重新加载并查看。未尝试任何自动还原。"
+
+#. Stable TextMoney key: ui.recovery_help; do not translate this identifier.
+msgid "ui.recovery_help"
+msgstr ""
+"取消可保留所有内容。决定前请暂停 "
+"Dropbox/Dropsync，并检查账本和备份。要还原备份，请先在外部保留当前账本，还原经过验证的副本，然后重新加载并再次查看。保留此版本不会重放该交易：它会保存新的快照和旧的恢复记录，然后允许编辑。有效的账本仍可能缺少交易。不得假定未经验证的备份是安全的。"
+
+#. Stable TextMoney key: ui.recovery_summary; do not translate this identifier.
+msgid "ui.recovery_summary"
+msgstr ""
+"检测到的状态：{state}\n"
+"当前账本：{valid}；交易数：{count}\n"
+"之前的备份：{backup}\n"
+"备份状态：{verified}"
+
+#. Stable TextMoney key: ui.recovery_candidate; do not translate this
+#. identifier.
+msgid "ui.recovery_candidate"
+msgstr "与预期的新版本一致；可能已保存"
+
+#. Stable TextMoney key: ui.recovery_unchanged; do not translate this
+#. identifier.
+msgid "ui.recovery_unchanged"
+msgstr "与之前的版本一致"
+
+#. Stable TextMoney key: ui.recovery_unexpected; do not translate this
+#. identifier.
+msgid "ui.recovery_unexpected"
+msgstr "意外的版本 — 可能被截断或被外部更改"
+
+#. Stable TextMoney key: ui.recovery_metadata; do not translate this
+#. identifier.
+msgid "ui.recovery_metadata"
+msgstr "保存元数据缺失或已损坏"
+
+#. Stable TextMoney key: ui.recovery_valid; do not translate this identifier.
+msgid "ui.recovery_valid"
+msgstr "通过验证"
+
+#. Stable TextMoney key: ui.recovery_invalid; do not translate this identifier.
+msgid "ui.recovery_invalid"
+msgstr "缺失或无效"
+
+#. Stable TextMoney key: ui.recovery_verified; do not translate this
+#. identifier.
+msgid "ui.recovery_verified"
+msgstr "哈希和账本验证已通过"
+
+#. Stable TextMoney key: ui.recovery_unverified; do not translate this
+#. identifier.
+msgid "ui.recovery_unverified"
+msgstr "缺失、已损坏或无法验证"
+
+#. Stable TextMoney key: ui.primary_account; do not translate this identifier.
+msgid "ui.primary_account"
+msgstr "账户"
+
+#. Stable TextMoney key: ui.amount_debit_hint; do not translate this
+#. identifier.
+msgid "ui.amount_debit_hint"
+msgstr "−：钱从账户中转出"
+
+#. Stable TextMoney key: ui.amount_credit_hint; do not translate this
+#. identifier.
+msgid "ui.amount_credit_hint"
+msgstr "+：钱转入账户"
+
+#. Stable TextMoney key: ui.amount_transfer_hint; do not translate this
+#. identifier.
+msgid "ui.amount_transfer_hint"
+msgstr "↔：账户之间转账"
+
+#. Stable TextMoney key: ui.source_account; do not translate this identifier.
+msgid "ui.source_account"
+msgstr "转出账户"
+
+#. Stable TextMoney key: ui.destination_account; do not translate this
+#. identifier.
+msgid "ui.destination_account"
+msgstr "转入账户"
+
+#. Stable TextMoney key: ui.source_account_optional; do not translate this
+#. identifier.
+msgid "ui.source_account_optional"
+msgstr "转出账户（可选）"
+
+#. Stable TextMoney key: ui.destination_account_optional; do not translate this
+#. identifier.
+msgid "ui.destination_account_optional"
+msgstr "转入账户（可选）"
+
+#. Stable TextMoney key: ui.transaction_advanced; do not translate this
+#. identifier.
+msgid "ui.transaction_advanced"
+msgstr "高级"
+
+#. Stable TextMoney key: ui.transaction_code; do not translate this identifier.
+msgid "ui.transaction_code"
+msgstr "交易代码：{identifier}"
+
+#. Stable TextMoney key: ui.second_account; do not translate this identifier.
+msgid "ui.second_account"
+msgstr "第二个账户（可选）"
+
+#. Stable TextMoney key: ui.no_second_account; do not translate this
+#. identifier.
+msgid "ui.no_second_account"
+msgstr "无第二个账户"
+
+#. Stable TextMoney key: ui.special_receipt; do not translate this identifier.
+msgid "ui.special_receipt"
+msgstr "收款"
+
+#. Stable TextMoney key: ui.transfer_preview; do not translate this identifier.
+msgid "ui.transfer_preview"
+msgstr ""
+"扣款：{debited}\n"
+"入账：{credited}"
+
+#. Stable TextMoney key: ui.kind_transfer; do not translate this identifier.
+msgid "ui.kind_transfer"
+msgstr "转账"
+
+#. Stable TextMoney key: ui.account_debt_balance; do not translate this
+#. identifier.
+msgid "ui.account_debt_balance"
+msgstr "未还债务：{amount}"
+
+#. Stable TextMoney key: ui.account_credit_balance; do not translate this
+#. identifier.
+msgid "ui.account_credit_balance"
+msgstr "贷方余额：{amount}"
+
+#. Stable TextMoney key: ui.form_liability_balance; do not translate this
+#. identifier.
+msgid "ui.form_liability_balance"
+msgstr ""
+"{now}\n"
+"→ {after}"
+
+#. Stable TextMoney key: ui.transaction_help_transfer; do not translate this
+#. identifier.
+msgid "ui.transaction_help_transfer"
+msgstr "在你的账户之间转移资金。币种不同时，请输入总扣款额和实际入账额（含手续费的影响）。只有手续费计入支出。向贷款账户还款会减少欠款金额。余额为负时会提示，但不会阻止保存。"
+
+#. Stable TextMoney key: ui.exchange_debited; do not translate this identifier.
+msgid "ui.exchange_debited"
+msgstr "总扣款额"
+
+#. Stable TextMoney key: ui.exchange_credited; do not translate this
+#. identifier.
+msgid "ui.exchange_credited"
+msgstr "实际入账额"
+
+#. Stable TextMoney key: ui.exchange_fee_currency; do not translate this
+#. identifier.
+msgid "ui.exchange_fee_currency"
+msgstr "手续费币种"
+
+#. Stable TextMoney key: ui.exchange_preview; do not translate this identifier.
+msgid "ui.exchange_preview"
+msgstr ""
+"扣款：{debited}\n"
+"入账：{credited}\n"
+"兑换：{principal} → {gross}\n"
+"不含手续费的汇率：{rate}"
+
+#. Stable TextMoney key: ui.exchange_invalid; do not translate this identifier.
+msgid "ui.exchange_invalid"
+msgstr "不支持或不平衡的兑换。请使用一笔按总价计价的转出本金、一个转入账户以及可选的转出/转入币种手续费。"
+
+#. Stable TextMoney key: ui.exchange_fee_invalid; do not translate this
+#. identifier.
+msgid "ui.exchange_fee_invalid"
+msgstr "手续费必须使用转出币种或转入币种。"
+
+#. Stable TextMoney key: ui.transfer_counterparty; do not translate this
+#. identifier.
+msgid "ui.transfer_counterparty"
+msgstr "交易对方（可选）"
+
+#. Stable TextMoney key: ui.transfer_account_type; do not translate this
+#. identifier.
+msgid "ui.transfer_account_type"
+msgstr "账户类型"
+
+#. Stable TextMoney key: ui.transfer_asset; do not translate this identifier.
+msgid "ui.transfer_asset"
+msgstr "自有资金 / 现金"
+
+#. Stable TextMoney key: ui.transfer_liability; do not translate this
+#. identifier.
+msgid "ui.transfer_liability"
+msgstr "贷款 / 信用"
+
+#. Stable TextMoney key: ui.transfer_owed; do not translate this identifier.
+msgid "ui.transfer_owed"
+msgstr "期初欠款金额"
+
+#. Stable TextMoney key: ui.transfer_destination; do not translate this
+#. identifier.
+msgid "ui.transfer_destination"
+msgstr "转账至"
+
+#. Stable TextMoney key: ui.transfer_fee_enabled; do not translate this
+#. identifier.
+msgid "ui.transfer_fee_enabled"
+msgstr "包含手续费"
+
+#. Stable TextMoney key: ui.transfer_fee; do not translate this identifier.
+msgid "ui.transfer_fee"
+msgstr "手续费"
+
+#. Stable TextMoney key: ui.transfer_mode; do not translate this identifier.
+msgid "ui.transfer_mode"
+msgstr "手续费扣除方式"
+
+#. Stable TextMoney key: ui.transfer_added; do not translate this identifier.
+msgid "ui.transfer_added"
+msgstr "加在金额之上"
+
+#. Stable TextMoney key: ui.transfer_deducted; do not translate this
+#. identifier.
+msgid "ui.transfer_deducted"
+msgstr "从金额中扣除"
+
+#. Stable TextMoney key: ui.transfer_fee_category; do not translate this
+#. identifier.
+msgid "ui.transfer_fee_category"
+msgstr "手续费分类"
+
+#. Stable TextMoney key: ui.transfer_default_fee; do not translate this
+#. identifier.
+msgid "ui.transfer_default_fee"
+msgstr "默认手续费分类"
+
+#. Stable TextMoney key: ui.fee_categories; do not translate this identifier.
+msgid "ui.fee_categories"
+msgstr "手续费分类"
+
+#. Stable TextMoney key: ui.fee_categories_help; do not translate this
+#. identifier.
+msgid "ui.fee_categories_help"
+msgstr "选择用于手续费选择器的分支；其子分类会自动包含在内。取消勾选“所有支出分类”可缩小列表。请在下方选择默认值并保存。分支和默认值会随此账本文件夹一起同步；已打开的表单和已保存的交易不变。"
+
+msgid "ui.device_settings"
+msgstr "设备设置"
+
+msgid "ui.home_section"
+msgstr "首页"
+
+msgid "ui.journal_defaults"
+msgstr "默认值"
+
+msgid "ui.shared_settings_now"
+msgstr "当前共享"
+
+msgid "ui.shared_settings_conflict_choices"
+msgstr "冲突的选择"
+
+msgid "ui.shared_settings_fee_offered"
+msgstr "手续费列表中提供"
+
+msgid "ui.shared_settings_unpublished"
+msgstr "尚未共享。请选择一个值并点按“保存”以发布。"
+
+msgid "ui.shared_settings_legacy_invalid"
+msgstr "旧的设备默认值无效，未被导入。请在此选择并保存共享默认值；账本未更改。"
+
+msgid "ui.shared_settings_conflicts"
+msgstr "共享默认值存在冲突的选择。不会预先选择任何冲突的默认值。请在设置中查看这些选择，选定所需的账户或手续费分支/默认值，然后点按“保存”以解决该组冲突。"
+
+msgid "ui.shared_settings_stale"
+msgstr "此草稿打开后，共享默认值发生了变化。草稿已保留。保存前请查看最新设置。"
+
+msgid "ui.shared_settings_review"
+msgstr "查看默认值"
+
+msgid "ui.shared_settings_review_help"
+msgstr "这些是最新的默认选择。继续会保留你的设置草稿，并确认这些版本用于你的下一次保存。它不会发布任何内容，也不会更改已打开的交易。保存前请检查账户/分类是否可用。"
+
+msgid "ui.shared_settings_keep_draft"
+msgstr "保留草稿用于下次保存"
+
+msgid "ui.shared_settings_invalid"
+msgstr ""
+"共享设置记录已损坏、被重命名或无效。仍可访问账本。请完成同步并重新加载；如果问题持续，请检查 textmoney-settings/ "
+"并还原经过验证的完整副本。请勿删除单条历史记录。"
+
+msgid "ui.shared_settings_incomplete"
+msgstr "共享设置历史不完整。请先等同步完成并重新加载，再保存默认值。"
+
+msgid "ui.shared_settings_limit"
+msgstr "共享设置超出了存储上限。请保留一份经过验证的副本，并仅在所有设备都关闭时重建完整历史；请勿清理单条记录。"
+
+msgid "ui.shared_settings_storage"
+msgstr "无法访问共享设置。请检查所选文件夹的权限和离线可用性，然后重新加载。账本访问不受影响。"
+
+msgid "ui.shared_settings_not_ready"
+msgstr "共享设置尚未加载。请先选择账本文件夹或重新加载，再保存默认值。"
+
+msgid "ui.shared_settings_write_uncertain"
+msgstr "无法确认共享设置已保存。草稿已保留；账本未更改。请勿盲目重试。请先完成同步、重新加载并查看已保存的选择。"
+
+msgid "ui.shared_settings_migration_failed"
+msgstr "账本已迁移，但无法更新共享的手续费设置。请勿重试分类迁移。换用其他设备之前，请检查并保存设置。"
+
+#. Stable TextMoney key: ui.fee_categories_all; do not translate this
+#. identifier.
+msgid "ui.fee_categories_all"
+msgstr "所有支出分类"
+
+msgid "ui.fee_category_branch_required"
+msgstr "新的手续费分类需要一个在设置中允许用于手续费的启用支出分支。"
+
+#. Stable TextMoney key: ui.fee_categories_invalid; do not translate this
+#. identifier.
+msgid "ui.fee_categories_invalid"
+msgstr "请至少选择一个支出分类分支，并在这些分支内选择一个默认值。如果已保存的设置无效，请检查此设备的手续费设置。"
+
+#. Stable TextMoney key: ui.transfer_bank_fees; do not translate this
+#. identifier.
+msgid "ui.transfer_bank_fees"
+msgstr "银行手续费"
+
+#. Stable TextMoney key: ui.transfer_accounts; do not translate this
+#. identifier.
+msgid "ui.transfer_accounts"
+msgstr "请选择两个不同的、已明确创建的账户。"
+
+#. Stable TextMoney key: ui.transfer_currency; do not translate this
+#. identifier.
+msgid "ui.transfer_currency"
+msgstr "账户币种不同时，请输入扣款额和入账额；币种相同时，只需输入一个转账金额。"
+
+#. Stable TextMoney key: ui.transfer_amount; do not translate this identifier.
+msgid "ui.transfer_amount"
+msgstr "请输入正的转账金额和非负的手续费。扣除的手续费必须小于金额。"
+
+#. Stable TextMoney key: ui.transfer_category; do not translate this
+#. identifier.
+msgid "ui.transfer_category"
+msgstr "请选择一个支出分类作为默认手续费分类。"
+
+#. Stable TextMoney key: ui.commission_amount; do not translate this
+#. identifier.
+msgid "ui.commission_amount"
+msgstr "请输入正的金额和非负的手续费。扣除的手续费必须小于金额。"
+
+#. Stable TextMoney key: ui.commission_purchase; do not translate this
+#. identifier.
+msgid "ui.commission_purchase"
+msgstr "手续费前的购买额"
+
+#. Stable TextMoney key: ui.commission_gross; do not translate this identifier.
+msgid "ui.commission_gross"
+msgstr "手续费前的收入"
+
+#. Stable TextMoney key: ui.commission_expense_preview; do not translate this
+#. identifier.
+msgid "ui.commission_expense_preview"
+msgstr "购买额：{principal}；总扣款额：{total}"
+
+#. Stable TextMoney key: ui.commission_income_preview; do not translate this
+#. identifier.
+msgid "ui.commission_income_preview"
+msgstr "总收入：{principal}；净入账额：{total}"
+
+#. Stable TextMoney key: ui.transfer_negative; do not translate this
+#. identifier.
+msgid "ui.transfer_negative"
+msgstr "警告：这些账户的历史中某个时刻出现过负余额。仍允许保存："
+
+#. Stable TextMoney key: ui.add_transaction; do not translate this identifier.
+msgid "ui.add_transaction"
+msgstr "添加交易"
+
+#. Stable TextMoney key: ui.income_category; do not translate this identifier.
+msgid "ui.income_category"
+msgstr "收入分类"
+
+#. Stable TextMoney key: ui.transaction_help_expense; do not translate this
+#. identifier.
+msgid "ui.transaction_help_expense"
+msgstr "从账户中支出的钱。使用账户的币种。"
+
+#. Stable TextMoney key: ui.transaction_help_income; do not translate this
+#. identifier.
+msgid "ui.transaction_help_income"
+msgstr "作为收入收到的钱。请在“账户”下创建收入分类。"
+
+#. Stable TextMoney key: ui.transaction_help_reimbursement; do not translate
+#. this identifier.
+msgid "ui.transaction_help_reimbursement"
+msgstr "在收款日期减少支出，而不是增加收入。选择一笔原始支出可自动填入分类和金额，也可不关联。允许部分报销；不跟踪债务，也没有报销上限。"
+
+#. Stable TextMoney key: ui.transaction_help_adjustment; do not translate this
+#. identifier.
+msgid "ui.transaction_help_adjustment"
+msgstr "在不改变收入或支出的情况下增加余额，例如开始记账之前购物退回的钱。不会更改期初余额。"
+
+#. Stable TextMoney key: ui.incoming_type; do not translate this identifier.
+msgid "ui.incoming_type"
+msgstr "类型"
+
+#. Stable TextMoney key: ui.kind_income; do not translate this identifier.
+msgid "ui.kind_income"
+msgstr "收入"
+
+#. Stable TextMoney key: ui.kind_reimbursement; do not translate this
+#. identifier.
+msgid "ui.kind_reimbursement"
+msgstr "支出报销"
+
+#. Stable TextMoney key: ui.kind_adjustment; do not translate this identifier.
+msgid "ui.kind_adjustment"
+msgstr "余额调整"
+
+#. Stable TextMoney key: ui.incoming_account; do not translate this identifier.
+msgid "ui.incoming_account"
+msgstr "收入账户"
+
+#. Stable TextMoney key: ui.incoming_choose_account; do not translate this
+#. identifier.
+msgid "ui.incoming_choose_account"
+msgstr "请选择现有的收款账户。"
+
+#. Stable TextMoney key: ui.incoming_sender; do not translate this identifier.
+msgid "ui.incoming_sender"
+msgstr "付款人（可选）"
+
+#. Stable TextMoney key: ui.incoming_reference_label; do not translate this
+#. identifier.
+msgid "ui.incoming_reference_label"
+msgstr "原始支出（可选）"
+
+#. Stable TextMoney key: ui.incoming_no_reference; do not translate this
+#. identifier.
+msgid "ui.incoming_no_reference"
+msgstr "不关联支出"
+
+#. Stable TextMoney key: ui.incoming_linked; do not translate this identifier.
+msgid "ui.incoming_linked"
+msgstr "支出：{details}"
+
+#. Stable TextMoney key: ui.incoming_category; do not translate this
+#. identifier.
+msgid "ui.incoming_category"
+msgstr "请选择与此交易类型匹配的启用分类。"
+
+#. Stable TextMoney key: ui.incoming_amount; do not translate this identifier.
+msgid "ui.incoming_amount"
+msgstr "金额必须大于零。"
+
+#. Stable TextMoney key: ui.incoming_date; do not translate this identifier.
+msgid "ui.incoming_date"
+msgstr "请选择 1970 年 1 月 1 日至今天之间的日期。"
+
+#. Stable TextMoney key: ui.incoming_reference; do not translate this
+#. identifier.
+msgid "ui.incoming_reference"
+msgstr "请选择分类和币种相同、日期不晚于此次收款的现有支出。"
+
+#. Stable TextMoney key: ui.incoming_period; do not translate this identifier.
+msgid "ui.incoming_period"
+msgstr "结束日期不能早于开始日期。"
+
+#. Stable TextMoney key: ui.app_name; do not translate this identifier.
+msgid "ui.app_name"
+msgstr "TextMoney"
+
+#. Stable TextMoney key: ui.timezone; do not translate this identifier.
+msgid "ui.timezone"
+msgstr "时区"
+
+#. Stable TextMoney key: ui.advanced; do not translate this identifier.
+msgid "ui.advanced"
+msgstr "高级"
+
+msgid "ui.journal_viewer_setting"
+msgstr "显示账本查看器"
+
+msgid "ui.journal_viewer_open"
+msgstr "查看账本文件"
+
+msgid "ui.journal_viewer_title"
+msgstr "账本文件"
+
+msgid "ui.journal_viewer_read_only"
+msgstr "只读"
+
+msgid "ui.journal_viewer_back"
+msgstr "返回设置"
+
+msgid "ui.journal_viewer_refresh"
+msgstr "刷新"
+
+msgid "ui.journal_viewer_selection_help"
+msgstr "选择源文本即可复制片段。不包含行号。"
+
+msgid "ui.journal_viewer_lines"
+msgstr "已显示 {shown} / {total} 行"
+
+msgid "ui.journal_viewer_more"
+msgstr "显示更多行"
+
+msgid "ui.journal_viewer_loading"
+msgstr "正在读取账本快照…"
+
+msgid "ui.journal_viewer_ready"
+msgstr "快照已读取。在你刷新或重新打开此界面之前不会改变。"
+
+msgid "ui.journal_viewer_unloadable"
+msgstr "文件可读，但 TextMoney 无法将其加载用于记账。其源内容显示如下，且未被更改。"
+
+msgid "ui.journal_viewer_missing"
+msgstr "账本文件缺失。请在此文件夹中还原它，或重新选择文件夹，然后点按“刷新”。"
+
+msgid "ui.journal_viewer_empty"
+msgstr "账本文件为空。请在所选文件夹中还原一个 UTF-8 账本，然后点按“刷新”。"
+
+msgid "ui.journal_viewer_access_lost"
+msgstr "已失去对所选文件夹的访问权限。请返回设置，重新选择文件夹，然后点按“刷新”。"
+
+msgid "ui.journal_viewer_invalid_utf8"
+msgstr "该文件不是有效的 UTF-8。TextMoney 未修改它。请用外部编辑器还原或转换，然后点按“刷新”。"
+
+msgid "ui.journal_viewer_recovery"
+msgstr "Android 保存需要先恢复才能读取此快照。请查看下方中断的保存。"
+
+msgid "ui.journal_viewer_setting_invalid"
+msgstr "已保存的账本查看器偏好设置无效。"
+
+msgid "ui.journal_viewer_setting_failed"
+msgstr "无法保存账本查看器偏好设置。"
+
+msgid "ui.journal_viewer_refresh_failed"
+msgstr "无法刷新快照。请查看应用消息后重试。"
+
+#. Stable TextMoney key: ui.payee_help; do not translate this identifier.
+msgid "ui.payee_help"
+msgstr "可选：收款的商店或个人，而不是支出分类。不需要时可留空。"
+
+#. Stable TextMoney key: ui.display_currency_codes; do not translate this
+#. identifier.
+msgid "ui.display_currency_codes"
+msgstr "以空格分隔的代码，例如 UAH USD EUR。新账户的币种会自动添加；已有的选择会保留。"
+
+#. Stable TextMoney key: ui.timezone_help; do not translate this identifier.
+msgid "ui.timezone_help"
+msgstr ""
+"仅用于默认的当前时钟和日期选择器。“系统”跟随此设备，也可输入 IANA 名称，例如 "
+"Europe/Kyiv。更改此设置时，已保存的交易日期和本地墙上时间不会被换算；不存储时区或 UTC 偏移。"
+
+#. Stable TextMoney key: ui.timezone_system; do not translate this identifier.
+msgid "ui.timezone_system"
+msgstr "系统"
+
+#. Stable TextMoney key: ui.timezone_saved; do not translate this identifier.
+msgid "ui.timezone_saved"
+msgstr "时区已保存。"
+
+#. Stable TextMoney key: ui.timezone_current; do not translate this identifier.
+msgid "ui.timezone_current"
+msgstr "默认时钟时区：{zone} · 交易时间为本地墙上时间"
+
+#. Stable TextMoney key: ui.time; do not translate this identifier.
+msgid "ui.time"
+msgstr "时间（24 小时制）"
+
+#. Long date shown in lists and headings. Placeholders: {day}, {month} (the
+#. abbreviated month name from the ui.date_month_NN entries) and {year}.
+#. Reorder or add punctuation as the language writes dates.
+msgid "ui.date_format"
+msgstr "{year}年{month}{day}日"
+
+#. Numeric date typed into date fields and shown in compact lists. Python
+#. strftime/strptime codes: %d day, %m month, %Y year; the order and separator
+#. must match the hint in ui.date_hint.
+msgid "ui.date_input_format"
+msgstr "%Y-%m-%d"
+
+#. Decimal mark of amounts, for example "." in 1,234.50 or "," in 1.234,50.
+msgid "ui.number_decimal_mark"
+msgstr "."
+
+#. Thousands separator of amounts; a no-break space or narrow no-break space
+#. keeps digits together.
+msgid "ui.number_group_mark"
+msgstr ","
+
+#. Stable TextMoney key: ui.date_hint; do not translate this identifier.
+msgid "ui.date_hint"
+msgstr "YYYY-MM-DD"
+
+#. Stable TextMoney key: ui.time_hint; do not translate this identifier.
+msgid "ui.time_hint"
+msgstr "HH:MM 或 HH:MM:SS"
+
+#. Stable TextMoney key: ui.pick_date; do not translate this identifier.
+msgid "ui.pick_date"
+msgstr "选择日期"
+
+#. Stable TextMoney key: ui.pick_time; do not translate this identifier.
+msgid "ui.pick_time"
+msgstr "选择时间"
+
+#. Stable TextMoney key: ui.item_actions; do not translate this identifier.
+msgid "ui.item_actions"
+msgstr "{name}的操作"
+
+#. Stable TextMoney key: ui.details; do not translate this identifier.
+msgid "ui.details"
+msgstr "详情"
+
+#. Stable TextMoney key: ui.crud_timezone_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_timezone_invalid"
+msgstr "未知时区。请使用“系统”或 IANA 名称，例如 Europe/Kyiv。"
+
+#. Stable TextMoney key: ui.crud_timezone_unavailable; do not translate this
+#. identifier.
+msgid "ui.crud_timezone_unavailable"
+msgstr "无法读取设备时区。请重试，或在设置中指定明确的时区。"
+
+#. Stable TextMoney key: ui.crud_timezone_save; do not translate this
+#. identifier.
+msgid "ui.crud_timezone_save"
+msgstr "无法保存时区设置。请重试。"
+
+#. Stable TextMoney key: ui.crud_date_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_date_invalid"
+msgstr "请按字段下方显示的格式输入有效日期。"
+
+#. Stable TextMoney key: ui.crud_time_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_time_invalid"
+msgstr "请输入有效的 24 小时制时间：HH:MM 或 HH:MM:SS。"
+
+#. Stable TextMoney key: ui.crud_time_missing; do not translate this
+#. identifier.
+msgid "ui.crud_time_missing"
+msgstr "此本地时间不存在，因为时钟向前拨动了。请选择其他时间。"
+
+#. Stable TextMoney key: ui.crud_time_ambiguous; do not translate this
+#. identifier.
+msgid "ui.crud_time_ambiguous"
+msgstr "此本地时间在时钟回拨时会出现两次。请选择没有歧义的时间。未更改的现有时间戳仍可保存。"
+
+#. Stable TextMoney key: ui.multiple_postings; do not translate this
+#. identifier.
+msgid "ui.multiple_postings"
+msgstr "多笔分录"
+
+#. Stable TextMoney key: ui.version; do not translate this identifier.
+msgid "ui.version"
+msgstr "版本 0.1"
+
+#. Stable TextMoney key: ui.nav_home; do not translate this identifier.
+msgid "ui.nav_home"
+msgstr "首页"
+
+#. Stable TextMoney key: ui.nav_transactions; do not translate this identifier.
+msgid "ui.nav_transactions"
+msgstr "交易"
+
+#. Stable TextMoney key: ui.nav_accounts; do not translate this identifier.
+msgid "ui.nav_accounts"
+msgstr "记账"
+
+#. Stable TextMoney key: ui.nav_settings; do not translate this identifier.
+msgid "ui.nav_settings"
+msgstr "设置"
+
+#. Stable TextMoney key: ui.nav_back; do not translate this identifier.
+msgid "ui.nav_back"
+msgstr "返回"
+
+#. Stable TextMoney key: ui.nav_forward; do not translate this identifier.
+msgid "ui.nav_forward"
+msgstr "前进"
+
+#. Stable TextMoney key: ui.nav_reports; do not translate this identifier.
+msgid "ui.nav_reports"
+msgstr "报表"
+
+#. Stable TextMoney key: ui.report_period; do not translate this identifier.
+msgid "ui.report_period"
+msgstr "期间"
+
+#. Stable TextMoney key: ui.report_current_month; do not translate this
+#. identifier.
+msgid "ui.report_current_month"
+msgstr "本月"
+
+#. Stable TextMoney key: ui.report_previous_month; do not translate this
+#. identifier.
+msgid "ui.report_previous_month"
+msgstr "上个月"
+
+#. Stable TextMoney key: ui.report_current_year; do not translate this
+#. identifier.
+msgid "ui.report_current_year"
+msgstr "今年"
+
+#. Stable TextMoney key: ui.report_custom_range; do not translate this
+#. identifier.
+msgid "ui.report_custom_range"
+msgstr "自定义日期范围"
+
+#. Stable TextMoney key: ui.report_start_date; do not translate this
+#. identifier.
+msgid "ui.report_start_date"
+msgstr "开始日期"
+
+#. Stable TextMoney key: ui.report_end_date; do not translate this identifier.
+msgid "ui.report_end_date"
+msgstr "结束日期"
+
+#. Stable TextMoney key: ui.report_income; do not translate this identifier.
+msgid "ui.report_income"
+msgstr "收入"
+
+#. Stable TextMoney key: ui.report_expenses; do not translate this identifier.
+msgid "ui.report_expenses"
+msgstr "支出"
+
+#. Stable TextMoney key: ui.report_net; do not translate this identifier.
+msgid "ui.report_net"
+msgstr "净结果"
+
+#. Stable TextMoney key: ui.report_balances; do not translate this identifier.
+msgid "ui.report_balances"
+msgstr "期末账户余额"
+
+#. Stable TextMoney key: ui.report_balance_detail; do not translate this
+#. identifier.
+msgid "ui.report_balance_detail"
+msgstr "期初 {start} · 变动 {change}"
+
+#. Stable TextMoney key: ui.form_balance; do not translate this identifier.
+msgid "ui.form_balance"
+msgstr "余额：{now} → {after}"
+
+#. Stable TextMoney key: ui.form_balance_now; do not translate this identifier.
+msgid "ui.form_balance_now"
+msgstr "余额：{now}"
+
+#. Stable TextMoney key: ui.operations_totals; do not translate this
+#. identifier.
+msgid "ui.operations_totals"
+msgstr "余额"
+
+#. Stable TextMoney key: ui.report_expense_categories; do not translate this
+#. identifier.
+msgid "ui.report_expense_categories"
+msgstr "按分类的支出"
+
+#. Stable TextMoney key: ui.report_income_categories; do not translate this
+#. identifier.
+msgid "ui.report_income_categories"
+msgstr "按分类的收入"
+
+#. Stable TextMoney key: ui.report_uncategorized; do not translate this
+#. identifier.
+msgid "ui.report_uncategorized"
+msgstr "未分类"
+
+#. Stable TextMoney key: ui.report_percentage_unavailable; do not translate
+#. this identifier.
+msgid "ui.report_percentage_unavailable"
+msgstr "—"
+
+#. Stable TextMoney key: ui.report_categories_empty; do not translate this
+#. identifier.
+msgid "ui.report_categories_empty"
+msgstr "没有分类活动。"
+
+#. Stable TextMoney key: ui.report_empty_period; do not translate this
+#. identifier.
+msgid "ui.report_empty_period"
+msgstr "此期间没有记录收入或支出。"
+
+#. Stable TextMoney key: ui.report_unavailable; do not translate this
+#. identifier.
+msgid "ui.report_unavailable"
+msgstr "请选择并加载账本以查看报表。"
+
+#. Stable TextMoney key: ui.report_date_range; do not translate this
+#. identifier.
+msgid "ui.report_date_range"
+msgstr "结束日期不能早于开始日期。"
+
+#. Stable TextMoney key: ui.welcome_title; do not translate this identifier.
+msgid "ui.welcome_title"
+msgstr "欢迎使用 TextMoney"
+
+#. Stable TextMoney key: ui.welcome_body; do not translate this identifier.
+msgid "ui.welcome_body"
+msgstr "将你的账户和支出保存在本地的纯文本 Beancount 文件中。你的数据留在你选择的文件夹里。云同步是可选的，由你自己的同步应用负责。"
+
+#. Stable TextMoney key: ui.welcome_step; do not translate this identifier.
+msgid "ui.welcome_step"
+msgstr "请选择一个文件夹开始。接下来你可以创建第一个账户。"
+
+#. Stable TextMoney key: ui.select_folder; do not translate this identifier.
+msgid "ui.select_folder"
+msgstr "选择数据文件夹"
+
+#. Stable TextMoney key: ui.change_folder; do not translate this identifier.
+msgid "ui.change_folder"
+msgstr "更改文件夹"
+
+#. Stable TextMoney key: ui.reload; do not translate this identifier.
+msgid "ui.reload"
+msgstr "重新加载数据"
+
+#. Stable TextMoney key: ui.no_folder; do not translate this identifier.
+msgid "ui.no_folder"
+msgstr "请选择一个文件夹开始使用。"
+
+#. Stable TextMoney key: ui.folder; do not translate this identifier.
+msgid "ui.folder"
+msgstr "数据文件夹"
+
+#. Stable TextMoney key: ui.folder_selected; do not translate this identifier.
+msgid "ui.folder_selected"
+msgstr "已选择文件夹"
+
+#. Stable TextMoney key: ui.access; do not translate this identifier.
+msgid "ui.access"
+msgstr "文件夹访问权限"
+
+#. Stable TextMoney key: ui.access_unchecked; do not translate this identifier.
+msgid "ui.access_unchecked"
+msgstr "尚未检查访问权限。"
+
+#. Stable TextMoney key: ui.access_ok; do not translate this identifier.
+msgid "ui.access_ok"
+msgstr "可以访问该文件夹。"
+
+#. Stable TextMoney key: ui.access_failed; do not translate this identifier.
+msgid "ui.access_failed"
+msgstr "无法确认对文件夹的访问权限。请重新选择该文件夹。"
+
+#. Stable TextMoney key: ui.journal_loaded; do not translate this identifier.
+msgid "ui.journal_loaded"
+msgstr "你的数据已是最新。"
+
+#. Stable TextMoney key: ui.journal_new; do not translate this identifier.
+msgid "ui.journal_new"
+msgstr "文件夹已就绪。准备好后，请添加你的第一个账户。"
+
+#. Stable TextMoney key: ui.external_reloaded; do not translate this
+#. identifier.
+msgid "ui.external_reloaded"
+msgstr "已加载外部更改。你在表单中输入的内容未改变。"
+
+#. Stable TextMoney key: ui.reloaded; do not translate this identifier.
+msgid "ui.reloaded"
+msgstr "数据已重新加载。你在表单中输入的内容未改变。"
+
+#. Stable TextMoney key: ui.reload_hint; do not translate this identifier.
+msgid "ui.reload_hint"
+msgstr "重试前，请先检查更新后的余额和历史记录。"
+
+#. Stable TextMoney key: ui.saved; do not translate this identifier.
+msgid "ui.saved"
+msgstr "已保存并验证。"
+
+#. Stable TextMoney key: ui.saved_backup; do not translate this identifier.
+msgid "ui.saved_backup"
+msgstr "已保存并验证。已创建备份。"
+
+#. Stable TextMoney key: ui.backups_title; do not translate this identifier.
+msgid "ui.backups_title"
+msgstr "备份"
+
+#. Stable TextMoney key: ui.backups_automatic; do not translate this
+#. identifier.
+msgid "ui.backups_automatic"
+msgstr "自动清理旧备份"
+
+#. Stable TextMoney key: ui.backups_policy; do not translate this identifier.
+msgid "ui.backups_policy"
+msgstr "保留最近的 20 份副本，另加 30 个自然日内每天一份、12 个自然月内每月一份（包括今天和本月）。"
+
+#. Stable TextMoney key: ui.backups_protected; do not translate this
+#. identifier.
+msgid "ui.backups_protected"
+msgstr "未完成写入的恢复副本、手动备份和较早的无日期备份绝不会被自动删除。请另行检查它们。删除操作会通过同步传播。"
+
+#. Stable TextMoney key: ui.backups_clean; do not translate this identifier.
+msgid "ui.backups_clean"
+msgstr "清理旧备份"
+
+#. Stable TextMoney key: ui.backups_cleaned; do not translate this identifier.
+msgid "ui.backups_cleaned"
+msgstr "备份清理已完成。受保护的副本已保留。"
+
+#. Stable TextMoney key: ui.backups_saved_warning; do not translate this
+#. identifier.
+msgid "ui.backups_saved_warning"
+msgstr "更改已保存并验证，但备份维护失败。恢复副本已保留；请检查文件夹访问权限，并在设置中重试清理。"
+
+#. Stable TextMoney key: ui.backups_setting_saved; do not translate this
+#. identifier.
+msgid "ui.backups_setting_saved"
+msgstr "备份清理偏好设置已保存在此设备上。"
+
+#. Stable TextMoney key: ui.backups_setting_failed; do not translate this
+#. identifier.
+msgid "ui.backups_setting_failed"
+msgstr "无法保存备份清理偏好设置。请重试。"
+
+#. Stable TextMoney key: ui.backups_invalid_setting; do not translate this
+#. identifier.
+msgid "ui.backups_invalid_setting"
+msgstr "备份清理偏好设置无效。请检查本地设置文件。"
+
+#. Stable TextMoney key: ui.saved_new; do not translate this identifier.
+msgid "ui.saved_new"
+msgstr "已保存并验证。这是一个新文件。"
+
+#. Stable TextMoney key: ui.cancelled; do not translate this identifier.
+msgid "ui.cancelled"
+msgstr "已取消选择文件夹。未做任何更改。"
+
+#. Stable TextMoney key: ui.action_failed; do not translate this identifier.
+msgid "ui.action_failed"
+msgstr "无法完成该操作。"
+
+#. Stable TextMoney key: ui.conflict_title; do not translate this identifier.
+msgid "ui.conflict_title"
+msgstr "保存已暂停"
+
+#. Stable TextMoney key: ui.conflict_body; do not translate this identifier.
+msgid "ui.conflict_body"
+msgstr ""
+"账本在 TextMoney "
+"之外被更改。未覆盖任何内容，你在表单中输入的内容仍在这里。请查看外部更改或重新加载。这个过时的表单无法保存到较新的账本上：请保留你的草稿，然后重新打开新的表单并重新输入。"
+
+msgid "ui.external_notice"
+msgstr "账本在 TextMoney 之外被更改。已打开的草稿会保留，绝不会被重新基于新版本。请查看更改，然后在保存过时草稿之前重新打开新的表单。"
+
+msgid "ui.external_details"
+msgstr "查看外部更改"
+
+msgid "ui.external_observed"
+msgstr "本地观察到的时间：{observed}。这不是文件被编辑的时间。"
+
+msgid "ui.external_summary"
+msgstr "{kind}：新增 {added}，移除 {removed}，更改 {changed}。"
+
+msgid "ui.external_summary_unavailable"
+msgstr "无法提供安全的摘要。请查看下方的源差异。"
+
+msgid "ui.external_diff"
+msgstr "源差异（只读）"
+
+msgid "ui.conflict_copies"
+msgstr "可能的冲突副本（仅文件名）。当前账本仍然有效，保存不会被阻止。请在外部检查这些文件；TextMoney 不会读取、合并、删除或启用它们："
+
+msgid "ui.conflict_copy_scan_failed"
+msgstr "无法检查同级文件名中是否有可能的冲突副本。当前账本仍可使用。"
+
+msgid "ui.default_fee_saved"
+msgstr "手续费分类和默认值已保存，并已与此账本文件夹共享。"
+
+msgid "ui.default_fee_save_failed"
+msgstr "无法保存本地手续费设置。之前的设置未更改。"
+
+msgid "ui.default_fee_unavailable"
+msgstr "默认手续费分类在此账本中不可用或已停用。新交易将不会预先选择手续费分类。请选择一个启用的支出分类，然后保存。"
+
+msgid "ui.default_fee_invalid"
+msgstr "本地默认手续费分类偏好设置无效。请检查此设备的设置。"
+
+#. Stable TextMoney key: ui.keep_editing; do not translate this identifier.
+msgid "ui.keep_editing"
+msgstr "继续编辑"
+
+#. Stable TextMoney key: ui.home_balances; do not translate this identifier.
+msgid "ui.home_balances"
+msgstr "你的余额"
+
+#. Stable TextMoney key: ui.home_recent; do not translate this identifier.
+msgid "ui.home_recent"
+msgstr "最近活动"
+
+#. Stable TextMoney key: ui.home_no_accounts; do not translate this identifier.
+msgid "ui.home_no_accounts"
+msgstr "还没有账户。准备好后再创建一个。"
+
+#. Stable TextMoney key: ui.home_no_transactions; do not translate this
+#. identifier.
+msgid "ui.home_no_transactions"
+msgstr "你的最近活动将显示在这里。"
+
+#. Stable TextMoney key: ui.currency_group; do not translate this identifier.
+msgid "ui.currency_group"
+msgstr "以{currency}计"
+
+#. Stable TextMoney key: ui.transactions_empty; do not translate this
+#. identifier.
+msgid "ui.transactions_empty"
+msgstr "还没有交易。"
+
+#. Stable TextMoney key: ui.accounts_title; do not translate this identifier.
+msgid "ui.accounts_title"
+msgstr "账户"
+
+#. Stable TextMoney key: ui.accounts_empty; do not translate this identifier.
+msgid "ui.accounts_empty"
+msgstr "还没有账户。"
+
+#. Stable TextMoney key: ui.categories_title; do not translate this identifier.
+msgid "ui.categories_title"
+msgstr "分类"
+
+#. Stable TextMoney key: ui.categories_expenses; do not translate this
+#. identifier.
+msgid "ui.categories_expenses"
+msgstr "支出"
+
+#. Stable TextMoney key: ui.categories_income; do not translate this
+#. identifier.
+msgid "ui.categories_income"
+msgstr "收入"
+
+#. Stable TextMoney key: ui.categories_empty; do not translate this identifier.
+msgid "ui.categories_empty"
+msgstr "还没有分类。"
+
+#. Stable TextMoney key: ui.create_account; do not translate this identifier.
+#. Stable TextMoney key: ui.code_suggestion_status; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_status"
+msgstr "建议的代码。你可以随时编辑。"
+
+#. Stable TextMoney key: ui.code_suggestion_manual; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_manual"
+msgstr "自定义代码。保存前会检查。"
+
+#. Stable TextMoney key: ui.code_suggestion_collision; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_collision"
+msgstr "此代码已被使用：{code}"
+
+#. Stable TextMoney key: ui.code_suggestion_invalid; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_invalid"
+msgstr "此代码对所选类型或父分类无效。"
+
+#. Stable TextMoney key: ui.code_suggestion_regenerate; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_regenerate"
+msgstr "恢复建议的代码"
+
+#. Stable TextMoney key: ui.code_suggestion_alternatives; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_alternatives"
+msgstr "其他建议"
+
+#. Stable TextMoney key: ui.code_suggestion_parent; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_parent"
+msgstr "父分类（可选）"
+
+#. Stable TextMoney key: ui.category_parent_none; do not translate this
+#. identifier.
+msgid "ui.category_parent_none"
+msgstr "无父分类"
+
+#. Stable TextMoney key: ui.crud_code_collision; do not translate this
+#. identifier.
+msgid "ui.crud_code_collision"
+msgstr "此账户或分类代码已存在。"
+
+#. Stable TextMoney key: ui.crud_code_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_code_invalid"
+msgstr "请在所选类型和父分类下输入有效的代码。"
+
+msgid "ui.create_account"
+msgstr "创建账户"
+
+msgid "ui.create_budget"
+msgstr "创建预算"
+
+#. Stable TextMoney key: ui.account_name; do not translate this identifier.
+msgid "ui.account_name"
+msgstr "账户名称"
+
+#. Stable TextMoney key: ui.account_code; do not translate this identifier.
+msgid "ui.account_code"
+msgstr "账户代码"
+
+#. Stable TextMoney key: ui.account_code_hint; do not translate this
+#. identifier.
+msgid "ui.account_code_hint"
+msgstr "例如 Cash 或 Bank:Daily"
+
+#. Stable TextMoney key: ui.currency; do not translate this identifier.
+msgid "ui.currency"
+msgstr "币种"
+
+#. Stable TextMoney key: ui.opening_balance; do not translate this identifier.
+msgid "ui.opening_balance"
+msgstr "期初余额（可选）"
+
+#. Stable TextMoney key: ui.create_category; do not translate this identifier.
+msgid "ui.create_category"
+msgstr "创建分类"
+
+#. Stable TextMoney key: ui.category_path; do not translate this identifier.
+msgid "ui.category_path"
+msgstr "分类代码"
+
+#. Stable TextMoney key: ui.category_path_hint; do not translate this
+#. identifier.
+msgid "ui.category_path_hint"
+msgstr "例如 Food:Groceries"
+
+#. Stable TextMoney key: ui.category_none_available; do not translate this
+#. identifier.
+msgid "ui.category_none_available"
+msgstr "还没有分类 — 添加一个"
+
+#. Stable TextMoney key: ui.category_name; do not translate this identifier.
+msgid "ui.category_name"
+msgstr "分类名称"
+
+#. Stable TextMoney key: ui.pay_from; do not translate this identifier.
+msgid "ui.pay_from"
+msgstr "付款账户"
+
+#. Stable TextMoney key: ui.choose_account; do not translate this identifier.
+msgid "ui.choose_account"
+msgstr "选择账户"
+
+#. Stable TextMoney key: ui.expense_category; do not translate this identifier.
+msgid "ui.expense_category"
+msgstr "分类"
+
+#. Stable TextMoney key: ui.choose_category; do not translate this identifier.
+msgid "ui.choose_category"
+msgstr "选择分类"
+
+#. Stable TextMoney key: ui.amount; do not translate this identifier.
+msgid "ui.amount"
+msgstr "金额"
+
+#. Stable TextMoney key: ui.payee; do not translate this identifier.
+msgid "ui.payee"
+msgstr "商店 / 收款方（可选）"
+
+#. Stable TextMoney key: ui.date; do not translate this identifier.
+msgid "ui.date"
+msgstr "日期"
+
+#. Stable TextMoney key: ui.initial_date; do not translate this identifier.
+msgid "ui.initial_date"
+msgstr "期初"
+
+#. Stable TextMoney key: ui.kind_opening; do not translate this identifier.
+msgid "ui.kind_opening"
+msgstr "期初余额"
+
+#. Stable TextMoney key: ui.kind_expense; do not translate this identifier.
+msgid "ui.kind_expense"
+msgstr "支出"
+
+#. Stable TextMoney key: ui.kind_external; do not translate this identifier.
+msgid "ui.kind_external"
+msgstr "交易"
+
+#. Stable TextMoney key: ui.settings_title; do not translate this identifier.
+msgid "ui.settings_title"
+msgstr "设置"
+
+#. Stable TextMoney key: ui.language; do not translate this identifier.
+msgid "ui.language"
+msgstr "语言"
+
+#. Stable TextMoney key: ui.language_system; do not translate this identifier.
+msgid "ui.language_system"
+msgstr "系统"
+
+#. Stable TextMoney key: ui.error_system_language; do not translate this
+#. identifier.
+msgid "ui.error_system_language"
+msgstr "无法读取设备语言。请重启应用或明确选择一种语言。"
+
+#. Stable TextMoney key: ui.language_name; do not translate this identifier.
+msgid "ui.language_name"
+msgstr "简体中文"
+
+#. Stable TextMoney key: ui.appearance; do not translate this identifier.
+msgid "ui.appearance"
+msgstr "外观"
+
+#. Stable TextMoney key: ui.motion; do not translate this identifier.
+msgid "ui.motion"
+msgstr "动效"
+
+#. Stable TextMoney key: ui.motion_system; do not translate this identifier.
+msgid "ui.motion_system"
+msgstr "系统默认"
+
+#. Stable TextMoney key: ui.motion_reduced; do not translate this identifier.
+msgid "ui.motion_reduced"
+msgstr "减少动效"
+
+#. Stable TextMoney key: ui.motion_full; do not translate this identifier.
+msgid "ui.motion_full"
+msgstr "完整动效"
+
+#. Stable TextMoney key: ui.error_motion_save; do not translate this
+#. identifier.
+msgid "ui.error_motion_save"
+msgstr "无法保存动效设置。"
+
+#. Stable TextMoney key: ui.theme_system; do not translate this identifier.
+msgid "ui.theme_system"
+msgstr "使用设备设置"
+
+#. Stable TextMoney key: ui.theme_light; do not translate this identifier.
+msgid "ui.theme_light"
+msgstr "浅色"
+
+#. Stable TextMoney key: ui.theme_dark; do not translate this identifier.
+msgid "ui.theme_dark"
+msgstr "深色"
+
+#. Stable TextMoney key: ui.storage_section; do not translate this identifier.
+msgid "ui.storage_section"
+msgstr "你的数据"
+
+#. Stable TextMoney key: ui.storage_explanation; do not translate this
+#. identifier.
+msgid "ui.storage_explanation"
+msgstr ""
+"你的账本是此文件夹中 Beancount 格式的纯文本文件。TextMoney 不会上传它。若要在设备之间同步，请使用你信任的同步应用（如 "
+"Dropbox、Google Drive 或 Syncthing）。"
+
+#. Stable TextMoney key: ui.storage_filename; do not translate this identifier.
+msgid "ui.storage_filename"
+msgstr "账本文件：textmoney.beancount"
+
+#. Stable TextMoney key: ui.storage_folder_name; do not translate this
+#. identifier.
+msgid "ui.storage_folder_name"
+msgstr "文件夹：{name}"
+
+#. Stable TextMoney key: ui.about; do not translate this identifier.
+msgid "ui.about"
+msgstr "关于 TextMoney"
+
+#. Stable TextMoney key: ui.about_body; do not translate this identifier.
+msgid "ui.about_body"
+msgstr "离线优先的个人支出记录。你的文件始终由你掌控。"
+
+#. Stable TextMoney key: ui.diagnostics; do not translate this identifier.
+msgid "ui.diagnostics"
+msgstr "技术诊断"
+
+#. Stable TextMoney key: ui.diagnostics_show; do not translate this identifier.
+msgid "ui.diagnostics_show"
+msgstr "显示诊断信息"
+
+#. Stable TextMoney key: ui.diagnostics_hide; do not translate this identifier.
+msgid "ui.diagnostics_hide"
+msgstr "隐藏诊断信息"
+
+#. Stable TextMoney key: ui.app_version; do not translate this identifier.
+msgid "ui.app_version"
+msgstr "应用版本"
+
+#. Stable TextMoney key: ui.account_created; do not translate this identifier.
+msgid "ui.account_created"
+msgstr "账户已创建。"
+
+#. Stable TextMoney key: ui.category_created; do not translate this identifier.
+msgid "ui.category_created"
+msgstr "分类已创建。"
+
+#. Stable TextMoney key: ui.form_error; do not translate this identifier.
+msgid "ui.form_error"
+msgstr "请检查信息后重试。"
+
+#. Stable TextMoney key: ui.error_reload; do not translate this identifier.
+msgid "ui.error_reload"
+msgstr "请先重新加载有效的账本。你在表单中输入的内容已保留。"
+
+#. Stable TextMoney key: ui.error_folder_starting; do not translate this
+#. identifier.
+msgid "ui.error_folder_starting"
+msgstr "文件夹访问正在启动。请重试。"
+
+#. Stable TextMoney key: ui.error_select_folder_first; do not translate this
+#. identifier.
+msgid "ui.error_select_folder_first"
+msgstr "请先选择数据文件夹。"
+
+#. Stable TextMoney key: ui.error_duplicate_account; do not translate this
+#. identifier.
+msgid "ui.error_duplicate_account"
+msgstr "该账户代码已被使用。"
+
+#. Stable TextMoney key: ui.error_duplicate_category; do not translate this
+#. identifier.
+msgid "ui.error_duplicate_category"
+msgstr "该分类已存在。"
+
+#. Stable TextMoney key: ui.error_date_format; do not translate this
+#. identifier.
+msgid "ui.error_date_format"
+msgstr "请按 YYYY-MM-DD 输入日期。"
+
+#. Stable TextMoney key: ui.error_amount_format; do not translate this
+#. identifier.
+msgid "ui.error_amount_format"
+msgstr "请输入非负金额，最多两位小数。"
+
+#. Stable TextMoney key: ui.error_amount_invalid; do not translate this
+#. identifier.
+msgid "ui.error_amount_invalid"
+msgstr "该金额无效。"
+
+#. Stable TextMoney key: ui.error_amount_range; do not translate this
+#. identifier.
+msgid "ui.error_amount_range"
+msgstr "金额的整数部分最多 12 位，小数部分最多 2 位。"
+
+#. Stable TextMoney key: ui.error_identifier; do not translate this identifier.
+msgid "ui.error_identifier"
+msgstr "请使用以大写字母开头、以冒号分隔的代码段。"
+
+#. Stable TextMoney key: ui.error_name; do not translate this identifier.
+msgid "ui.error_name"
+msgstr "请输入 1 到 120 个字符的名称，不含控制字符。"
+
+#. Stable TextMoney key: ui.error_currency; do not translate this identifier.
+msgid "ui.error_currency"
+msgstr "请输入三个字母的币种代码，例如 UAH、USD 或 EUR。"
+
+#. Stable TextMoney key: ui.error_negative; do not translate this identifier.
+msgid "ui.error_negative"
+msgstr "此账户中的钱不足以支付这笔支出。"
+
+#. Stable TextMoney key: ui.error_expense_positive; do not translate this
+#. identifier.
+msgid "ui.error_expense_positive"
+msgstr "支出金额必须大于零。"
+
+#. Stable TextMoney key: ui.error_expense_date; do not translate this
+#. identifier.
+msgid "ui.error_expense_date"
+msgstr "请选择 1970-01-01 至今天之间的日期。"
+
+#. Stable TextMoney key: ui.error_future_transaction; do not translate this
+#. identifier.
+msgid "ui.error_future_transaction"
+msgstr "不支持未来日期的交易。"
+
+#. Stable TextMoney key: ui.error_choose_account_category; do not translate
+#. this
+#. identifier.
+msgid "ui.error_choose_account_category"
+msgstr "请选择在此应用中创建的账户和分类。"
+
+#. Stable TextMoney key: ui.error_conflict; do not translate this identifier.
+msgid "ui.error_conflict"
+msgstr "账本在 TextMoney 之外被更改。未覆盖任何内容。请先重新加载再保存。"
+
+#. Stable TextMoney key: ui.error_invalid_journal; do not translate this
+#. identifier.
+msgid "ui.error_invalid_journal"
+msgstr "账本包含无效或不受支持的会计数据。未做任何更改。"
+
+#. Stable TextMoney key: ui.error_unsupported; do not translate this
+#. identifier.
+msgid "ui.error_unsupported"
+msgstr "此账本使用了这里不支持的会计功能。未做任何更改。"
+
+#. Stable TextMoney key: ui.error_unbalanced; do not translate this identifier.
+msgid "ui.error_unbalanced"
+msgstr "交易不平衡或使用了多种币种。未做任何更改。"
+
+#. Stable TextMoney key: ui.error_undeclared; do not translate this identifier.
+msgid "ui.error_undeclared"
+msgstr "某笔交易引用了尚未创建的账户。"
+
+#. Stable TextMoney key: ui.error_currency_mismatch; do not translate this
+#. identifier.
+msgid "ui.error_currency_mismatch"
+msgstr "交易币种与账户币种不一致。"
+
+#. Stable TextMoney key: ui.error_duplicate_id; do not translate this
+#. identifier.
+msgid "ui.error_duplicate_id"
+msgstr "交易 ID 重复。请先在账本文件中解决，再保存。"
+
+#. Stable TextMoney key: ui.error_transaction_shape; do not translate this
+#. identifier.
+msgid "ui.error_transaction_shape"
+msgstr "每笔交易必须至少有两条明确的分录。"
+
+#. Stable TextMoney key: ui.error_date_order; do not translate this identifier.
+msgid "ui.error_date_order"
+msgstr "某笔交易早于其账户或分类。"
+
+#. Stable TextMoney key: ui.error_utf8; do not translate this identifier.
+msgid "ui.error_utf8"
+msgstr "账本不是有效的 UTF-8。文件未更改。"
+
+#. Stable TextMoney key: ui.error_not_ready; do not translate this identifier.
+msgid "ui.error_not_ready"
+msgstr "请先读取账本再保存。"
+
+#. Stable TextMoney key: ui.error_no_backup_source; do not translate this
+#. identifier.
+msgid "ui.error_no_backup_source"
+msgstr "没有可备份的现有文件。"
+
+#. Stable TextMoney key: ui.error_backup; do not translate this identifier.
+msgid "ui.error_backup"
+msgstr "无法验证备份。账本未更改。"
+
+#. Stable TextMoney key: ui.error_write_uncertain; do not translate this
+#. identifier.
+msgid "ui.error_write_uncertain"
+msgstr "保存可能未完成。重试前请重新加载，并检查历史记录和备份。"
+
+#. Stable TextMoney key: ui.error_read; do not translate this identifier.
+msgid "ui.error_read"
+msgstr "无法读取账本。请检查文件夹访问权限。"
+
+#. Stable TextMoney key: ui.error_folder_missing; do not translate this
+#. identifier.
+msgid "ui.error_folder_missing"
+msgstr "文件夹不可用。请重新选择。"
+
+#. Stable TextMoney key: ui.error_file_disappeared; do not translate this
+#. identifier.
+msgid "ui.error_file_disappeared"
+msgstr "账本不见了。请先还原再重新加载。"
+
+#. Stable TextMoney key: ui.error_grant; do not translate this identifier.
+msgid "ui.error_grant"
+msgstr "缺少读写权限。请重新选择文件夹。"
+
+#. Stable TextMoney key: ui.error_symlink; do not translate this identifier.
+msgid "ui.error_symlink"
+msgstr "所选账本位置不安全。请选择普通的本地文件夹。"
+
+#. Stable TextMoney key: ui.error_invalid_response; do not translate this
+#. identifier.
+msgid "ui.error_invalid_response"
+msgstr "存储提供方返回了无效的响应。"
+
+#. Stable TextMoney key: ui.error_storage_generic; do not translate this
+#. identifier.
+msgid "ui.error_storage_generic"
+msgstr "存储操作失败。请检查文件夹访问权限和可用空间。"
+
+#. Stable TextMoney key: ui.error_timeout; do not translate this identifier.
+msgid "ui.error_timeout"
+msgstr "存储超时。保存结果可能不确定；重试前请重新加载，并检查账本和备份。"
+
+#. Stable TextMoney key: ui.error_unexpected; do not translate this identifier.
+msgid "ui.error_unexpected"
+msgstr "发生了意外情况。保存已暂停；请检查诊断信息。"
+
+#. Stable TextMoney key: ui.error_language_save; do not translate this
+#. identifier.
+msgid "ui.error_language_save"
+msgstr "无法保存语言设置。当前选择仍然有效。"
+
+#. Stable TextMoney key: ui.error_theme_save; do not translate this identifier.
+msgid "ui.error_theme_save"
+msgstr "无法保存外观设置。"
+
+#. Stable TextMoney key: ui.account_list_title; do not translate this
+#. identifier.
+msgid "ui.account_list_title"
+msgstr "你的账户"
+
+#. Stable TextMoney key: ui.category_form_title; do not translate this
+#. identifier.
+msgid "ui.category_form_title"
+msgstr "添加分类"
+
+#. Stable TextMoney key: ui.account_form_title; do not translate this
+#. identifier.
+msgid "ui.account_form_title"
+msgstr "添加账户"
+
+#. Stable TextMoney key: ui.sync_status; do not translate this identifier.
+msgid "ui.sync_status"
+msgstr "会自动检查外部更改。"
+
+#. Stable TextMoney key: ui.operation_category; do not translate this
+#. identifier.
+msgid "ui.operation_category"
+msgstr "分类"
+
+#. Stable TextMoney key: ui.operation_account; do not translate this
+#. identifier.
+msgid "ui.operation_account"
+msgstr "账户"
+
+#. Stable TextMoney key: ui.operation_amount; do not translate this identifier.
+msgid "ui.operation_amount"
+msgstr "金额"
+
+#. Stable TextMoney key: ui.technical_id; do not translate this identifier.
+msgid "ui.technical_id"
+msgstr "技术 ID"
+
+#. Stable TextMoney key: ui.status_new_file; do not translate this identifier.
+msgid "ui.status_new_file"
+msgstr "保存第一个账户时会创建账本。"
+
+#. Stable TextMoney key: ui.no_activity; do not translate this identifier.
+msgid "ui.no_activity"
+msgstr "暂无可显示的内容。"
+
+#. Stable TextMoney key: ui.crud_edit; do not translate this identifier.
+msgid "ui.crud_edit"
+msgstr "编辑"
+
+#. Stable TextMoney key: ui.crud_delete; do not translate this identifier.
+msgid "ui.crud_delete"
+msgstr "删除"
+
+#. Stable TextMoney key: ui.crud_save; do not translate this identifier.
+msgid "ui.crud_save"
+msgstr "保存更改"
+
+#. Stable TextMoney key: ui.crud_cancel; do not translate this identifier.
+msgid "ui.crud_cancel"
+msgstr "取消"
+
+msgid "ui.batch_add"
+msgstr "批量添加…"
+
+msgid "ui.batch_unavailable"
+msgstr "批量录入支持不含手续费或其他模式草稿的普通支出和收入。"
+
+msgid "ui.batch_title"
+msgstr "添加多笔交易"
+
+msgid "ui.batch_shared"
+msgstr "共享详情"
+
+msgid "ui.batch_row"
+msgstr "交易 {number}"
+
+msgid "ui.batch_add_row"
+msgstr "添加一行"
+
+msgid "ui.batch_row_details"
+msgstr "行详情"
+
+msgid "ui.batch_overridden"
+msgstr "覆盖项"
+
+msgid "ui.batch_use_shared"
+msgstr "使用共享值"
+
+msgid "ui.batch_override_payee"
+msgstr "此行使用不同的收款方"
+
+msgid "ui.batch_remove_row"
+msgstr "移除交易"
+
+msgid "ui.batch_save"
+msgstr "保存 {count} 笔交易"
+
+msgid "ui.batch_totals"
+msgstr "{count} 笔交易 · {totals}"
+
+msgid "ui.batch_added"
+msgstr "已添加 {count} 笔交易"
+
+msgid "ui.batch_view"
+msgstr "在交易中查看"
+
+msgid "ui.batch_discard_title"
+msgstr "放弃这批交易？"
+
+msgid "ui.batch_discard_body"
+msgstr "未保存的交易将会丢失。"
+
+msgid "ui.batch_discard"
+msgstr "放弃"
+
+msgid "ui.batch_reload"
+msgstr "重新加载并检查"
+
+msgid "ui.batch_reload_required"
+msgstr "保存已停止。重试前请重新加载并检查账本。"
+
+msgid "ui.batch_reload_unchanged"
+msgstr "账本未更改。你可以重试保存。"
+
+msgid "ui.batch_reload_changed"
+msgstr "账本已更改。开始下一批之前，请先查看交易。"
+
+#. Stable TextMoney key: ui.crud_active; do not translate this identifier.
+msgid "ui.crud_active"
+msgstr "启用（可用于新支出）"
+
+#. Stable TextMoney key: ui.crud_inactive_label; do not translate this
+#. identifier.
+msgid "ui.crud_inactive_label"
+msgstr "已停用"
+
+#. Stable TextMoney key: ui.crud_description_label; do not translate this
+#. identifier.
+msgid "ui.crud_description_label"
+msgstr "描述"
+
+#. Stable TextMoney key: ui.crud_timestamp; do not translate this identifier.
+msgid "ui.crud_timestamp"
+msgstr "日期/时间（ISO，含时区）"
+
+#. Stable TextMoney key: ui.crud_timestamp_hint; do not translate this
+#. identifier.
+msgid "ui.crud_timestamp_hint"
+msgstr "留空表示使用当前时间，或输入 2026-01-01T12:00:00+02:00"
+
+#. Stable TextMoney key: ui.crud_operating; do not translate this identifier.
+msgid "ui.crud_operating"
+msgstr "账本显示币种"
+
+#. Stable TextMoney key: ui.crud_operating_help; do not translate this
+#. identifier.
+msgid "ui.crud_operating_help"
+msgstr "在兼容的应用中查看此账本时，用于整理金额的币种。账户保留各自的币种；此设置不会换算金额，也不会合并余额。"
+
+#. Stable TextMoney key: ui.crud_confirm; do not translate this identifier.
+msgid "ui.crud_confirm"
+msgstr "永久删除？"
+
+#. Stable TextMoney key: ui.crud_delete_blocked; do not translate this
+#. identifier.
+msgid "ui.crud_delete_blocked"
+msgstr "无法删除"
+
+#. Stable TextMoney key: ui.crud_confirm_body; do not translate this
+#. identifier.
+msgid "ui.crud_confirm_body"
+msgstr "这会从账本中移除该条目，而不是添加一条冲销分录。保存前会创建经过验证的备份。要继续吗？"
+
+#. Stable TextMoney key: ui.crud_account_help; do not translate this
+#. identifier.
+msgid "ui.crud_account_help"
+msgstr "技术 ID 和币种无法更改。有历史记录的账户（包括期初分录）只能停用。较低的期初余额仍必须能覆盖所有支出。"
+
+#. Stable TextMoney key: ui.crud_category_help; do not translate this
+#. identifier.
+msgid "ui.crud_category_help"
+msgstr "使用“高级”可迁移技术代码或层级。有历史记录或子分类的分类无法删除。停用父分类也会使其子孙分类无法用于新支出。"
+
+#. Stable TextMoney key: ui.crud_transaction_readonly; do not translate this
+#. identifier.
+msgid "ui.crud_transaction_readonly"
+msgstr "这里只能编辑或删除具有固定 ID 的 TextMoney 双分录支出。请在“账户”中更改期初余额。拆分和外部条目保持只读。"
+
+#. Stable TextMoney key: ui.crud_inactive; do not translate this identifier.
+msgid "ui.crud_inactive"
+msgstr "请先重新启用该账户/分类（及其父级），再用于支出。"
+
+#. Stable TextMoney key: ui.crud_active_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_active_invalid"
+msgstr "启用状态元数据无效。应为 TRUE 或 FALSE；账本未更改。"
+
+#. Stable TextMoney key: ui.crud_lossless; do not translate this identifier.
+msgid "ui.crud_lossless"
+msgstr "无法保证无损编辑。账本未更改。"
+
+#. Stable TextMoney key: ui.crud_stale; do not translate this identifier.
+msgid "ui.crud_stale"
+msgstr "此表单打开后数据发生了变化。未覆盖任何内容。请查看当前数据后，取消并重新打开表单。"
+
+#. Stable TextMoney key: ui.crud_missing; do not translate this identifier.
+msgid "ui.crud_missing"
+msgstr "所选账户/分类已不存在。请重新加载账本。"
+
+#. Stable TextMoney key: ui.crud_datetime; do not translate this identifier.
+msgid "ui.crud_datetime"
+msgstr "请输入有效的日期，以及带时区的 ISO 日期/时间。"
+
+#. Stable TextMoney key: ui.crud_description; do not translate this identifier.
+msgid "ui.crud_description"
+msgstr "描述最多 500 个字符。允许换行；不允许其他控制字符。"
+
+#. Stable TextMoney key: ui.crud_currencies; do not translate this identifier.
+msgid "ui.crud_currencies"
+msgstr "请至少指定一种三个字母的显示币种，例如 UAH USD。"
+
+#. Stable TextMoney key: ui.crud_opening_complex; do not translate this
+#. identifier.
+msgid "ui.crud_opening_complex"
+msgstr "此期初余额包含多条或复杂的分录。无法在此安全更改；请使用外部 Beancount 编辑器。"
+
+#. Stable TextMoney key: ui.crud_opening_help; do not translate this
+#. identifier.
+msgid "ui.crud_opening_help"
+msgstr "可在此处或“编辑账户”中更改金额。原始日期和元数据会保留。"
+
+#. Stable TextMoney key: ui.crud_children; do not translate this identifier.
+msgid "ui.crud_children"
+msgstr "此分类有子分类。请先删除未使用的子分类，或停用父分类。"
+
+#. Stable TextMoney key: ui.crud_has_history; do not translate this identifier.
+msgid "ui.crud_has_history"
+msgstr "此账户/分类有交易历史，无法删除。请使用“启用”复选框来停用或重新启用。"
+
+#. Stable TextMoney key: ui.crud_referenced; do not translate this identifier.
+msgid "ui.crud_referenced"
+msgstr "账本中的其他指令引用了此账户/分类。删除已被阻止；请改用停用。"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_01"
+msgstr "1月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_02"
+msgstr "2月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_03"
+msgstr "3月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_04"
+msgstr "4月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_05"
+msgstr "5月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_06"
+msgstr "6月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_07"
+msgstr "7月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_08"
+msgstr "8月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_09"
+msgstr "9月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_10"
+msgstr "10月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_11"
+msgstr "11月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_12"
+msgstr "12月"
+
+#. Plural message; keep the named {count} and {size} placeholders.
+msgid "ui.backups_preview"
+msgid_plural "ui.backups_preview.plural"
+msgstr[0] "可删除：{count} 个文件，{size} 字节。最近的、每日的和每月的副本会保留。清理前会再次检查该列表。"
+
+#. Stable TextMoney key; date on which a new account is declared.
+msgid "ui.account_opened_date"
+msgstr "账户开立日期"
+
+#. Stable TextMoney key; date on which a new category becomes available.
+msgid "ui.category_available_date"
+msgstr "分类可用日期"
+
+#. Stable TextMoney key; accounting date for an opening-balance transaction.
+msgid "ui.opening_balance_date"
+msgstr "期初余额生效日期"
+
+#. Stable TextMoney key; validation error for a newly entered declaration date.
+msgid "ui.crud_record_date"
+msgstr "请选择 1970-01-01 至今天之间的日期。"
+
+#. Stable TextMoney key; an opening balance cannot predate its account.
+msgid "ui.crud_opening_before_account"
+msgstr "期初余额日期不能早于账户开立日期。"
+
+#. Stable TextMoney key; a child category cannot predate its parent.
+msgid "ui.crud_category_before_parent"
+msgstr "分类可用日期不能早于其父分类。"
+
+#. Stable TextMoney key; a parent category cannot become available after a
+#. child.
+msgid "ui.crud_category_after_child"
+msgstr "分类可用日期不能晚于子分类。"
+
+msgid "ui.notification_source"
+msgstr "来源通知"
+
+msgid "ui.notification_no_rule"
+msgstr "无匹配的规则"
+
+msgid "ui.notification_unavailable"
+msgstr "不可用"
+
+msgid "ui.notification_kind_required"
+msgstr "请选择交易类型。"
+
+msgid "ui.notification_currency_mismatch"
+msgstr "请输入所选账户的币种。"
+
+msgid "ui.notification_gap_summary"
+msgstr "仍需补全：{fields}"
+
+msgid "ui.notification_gap_title"
+msgstr "请先补全这些字段"
+
+msgid "ui.notification_gap_type_label"
+msgstr "交易类型"
+
+msgid "ui.notification_gap_type"
+msgstr "选择交易类型"
+
+msgid "ui.notification_gap_currency"
+msgstr "输入币种代码"
+
+msgid "ui.notification_gap_amount"
+msgstr "输入大于零的金额"
+
+msgid "ui.notification_gap_account"
+msgstr "选择账户"
+
+msgid "ui.notification_gap_account_currency"
+msgstr "账户币种为 {account}，不是 {currency}"
+
+msgid "ui.notification_gap_category"
+msgstr "选择分类"
+
+msgid "ui.notification_gap_date"
+msgstr "输入日期"
+
+msgid "ui.notification_gap_date_format"
+msgstr "请按 {format} 输入日期"
+
+msgid "ui.notification_gap_time"
+msgstr "输入时间"
+
+msgid "ui.notification_time_from_arrival"
+msgstr "来自通知的到达时间"
+
+msgid "ui.notification_fee_unread"
+msgstr "无法读取此通知中的手续费。保存前请检查。"
+
+msgid "ui.notification_state_error"
+msgstr "通知状态已更改或不可用。请重新打开该项，并在重试前检查任何未解决的保存。"
+
+msgid "ui.notification_rule_editor"
+msgstr "通知规则"
+
+msgid "ui.notification_rule_details"
+msgstr "规则"
+
+msgid "ui.notification_rule_name"
+msgstr "规则名称"
+
+msgid "ui.notification_rule_source"
+msgstr "来源应用"
+
+msgid "ui.notification_rule_action"
+msgstr "匹配时"
+
+msgid "ui.notification_rule_suggest"
+msgstr "建议一笔交易"
+
+msgid "ui.notification_rule_ignore"
+msgstr "忽略通知"
+
+msgid "ui.notification_rule_title_pattern"
+msgstr "标题模式"
+
+msgid "ui.notification_rule_pattern_help"
+msgstr ""
+"用字面文本和 {{capture_name}} 取值来匹配整条通知。紧邻的金额/币种可使用 {{amount}}{{currency}}。用 .*"
+" 跳过一段及其后的文本；双花括号匹配字面花括号。"
+
+msgid "ui.notification_rule_body_pattern"
+msgstr "正文模式"
+
+msgid "ui.notification_rule_enabled"
+msgstr "启用此规则"
+
+msgid "ui.notification_rule_priority"
+msgstr "优先级（1 为最高）"
+
+msgid "ui.notification_rule_mapping"
+msgstr "交易字段"
+
+msgid "ui.notification_rule_kind"
+msgstr "交易类型"
+
+msgid "ui.notification_rule_amount"
+msgstr "金额"
+
+msgid "ui.notification_rule_currency"
+msgstr "币种"
+
+msgid "ui.notification_rule_account"
+msgstr "账户"
+
+msgid "ui.notification_rule_destination"
+msgstr "转入账户"
+
+msgid "ui.notification_rule_destination_amount"
+msgstr "转入金额"
+
+msgid "ui.notification_rule_fee_mode"
+msgstr "手续费方式"
+
+msgid "ui.notification_rule_category"
+msgstr "分类"
+
+msgid "ui.notification_rule_payee"
+msgstr "收款方"
+
+msgid "ui.notification_rule_description"
+msgstr "描述"
+
+msgid "ui.notification_rule_date"
+msgstr "日期"
+
+msgid "ui.notification_rule_time"
+msgstr "时间"
+
+msgid "ui.notification_rule_unmapped"
+msgstr "未设置"
+
+msgid "ui.notification_rule_fixed"
+msgstr "固定值"
+
+msgid "ui.notification_rule_capture"
+msgstr "来自文本"
+
+msgid "ui.notification_rule_mapping_value"
+msgstr "值"
+
+msgid "ui.notification_rule_decimal_separator"
+msgstr "小数点"
+
+msgid "ui.notification_rule_grouping_separator"
+msgstr "分组分隔符"
+
+msgid "ui.notification_rule_group_none"
+msgstr "无"
+
+msgid "ui.notification_rule_group_."
+msgstr "句点"
+
+msgid "ui.notification_rule_group_,"
+msgstr "逗号"
+
+msgid "ui.notification_rule_group_space"
+msgstr "空格"
+
+msgid "ui.notification_rule_group_nbsp"
+msgstr "不换行空格"
+
+msgid "ui.notification_rule_group_narrow"
+msgstr "窄不换行空格"
+
+msgid "ui.notification_rule_date_format"
+msgstr "日期格式"
+
+msgid "ui.notification_rule_date_0"
+msgstr "年-月-日"
+
+msgid "ui.notification_rule_date_1"
+msgstr "日.月.年"
+
+msgid "ui.notification_rule_date_2"
+msgstr "日/月/年"
+
+msgid "ui.notification_rule_date_3"
+msgstr "月/日/年"
+
+msgid "ui.notification_rule_currency_symbols"
+msgstr "币种符号，每行一个 符号=代码"
+
+msgid "ui.notification_rule_sample"
+msgstr "示例通知"
+
+msgid "ui.notification_rule_sample_choice"
+msgstr "来源"
+
+msgid "ui.notification_rule_sample_manual"
+msgstr "你自己的文本"
+
+msgid "ui.notification_ai_title"
+msgstr "用 AI 起草规则"
+
+msgid "ui.ai_notification_rule"
+msgstr "通知规则模型"
+
+msgid "ui.notification_ai_consent"
+msgstr "发送给 {model} 之前，请检查并遮盖这条通知中的敏感内容。提供商可能会对此请求收费。不会自动导入或启用任何内容。"
+
+msgid "ui.notification_ai_send"
+msgstr "发送此示例"
+
+msgid "ui.notification_ai_model_changed"
+msgstr "所选模型已更改。请重新打开此对话框，并在发送前检查接收方。"
+
+msgid "ui.notification_ai_sample_required"
+msgstr "发送前请输入通知标题或正文。"
+
+msgid "ui.notification_ai_samples_failed"
+msgstr "无法加载当前的 Android 通知。请选择已保留的示例或手动输入。"
+
+msgid "ui.notification_ai_refused"
+msgstr "提供商拒绝了此示例。请编辑示例、选择其他模型，或手动创建规则。"
+
+msgid "ui.notification_ai_invalid"
+msgstr "提供商返回了无效的规则。你可以重试，或手动创建规则。"
+
+msgid "ui.notification_ai_invalid_json"
+msgstr "提供商没有返回有效的 JSON。请用此模型重试，或选择其他模型。"
+
+msgid "ui.notification_ai_invalid_structure"
+msgstr "提供商返回了不受支持的规则结构。请用此模型重试，或选择其他模型。"
+
+msgid "ui.notification_ai_invalid_rule"
+msgstr "提供商返回了无效的模式或规则值。请重试，或手动创建规则。"
+
+msgid "ui.notification_ai_invalid_mapping"
+msgstr "提供商引用了通知模式中不存在的字段。请重试，或手动创建规则。"
+
+msgid "ui.notification_ai_sample_mismatch"
+msgstr "生成的模式与此通知不匹配。请用同一示例重试，或手动创建规则。"
+
+msgid "ui.notification_ai_error_code"
+msgstr "诊断代码：{code}"
+
+msgid "ui.notification_ai_failed"
+msgstr "无法起草规则。请检查 AI 设置后重试，或手动创建规则。"
+
+msgid "ui.notification_settings_title"
+msgstr "通知导入（测试版）"
+
+msgid "ui.notification_experimental_enable"
+msgstr "启用通知导入"
+
+msgid "ui.notification_experimental_error"
+msgstr "无法访问通知导入设置。请重试。"
+
+msgid "ui.notification_settings_last_check"
+msgstr "上次成功检查：{time}"
+
+msgid "ui.notification_settings_never_checked"
+msgstr "尚未检查过通知。"
+
+msgid "ui.notification_settings_help"
+msgstr "在{inbox}中点按{check}，然后查看建议的交易。检查会读取当前的 Android 通知，但不会清除它们。"
+
+msgid "ui.notification_settings_import_needs_app"
+msgstr "请先选择要监控的应用。"
+
+msgid "ui.notification_settings_mode_off"
+msgstr "检查已关闭。"
+
+msgid "ui.notification_settings_mode_manual"
+msgstr "检查已开启。"
+
+msgid "ui.notification_settings_mode_background"
+msgstr "已选择后台检测。"
+
+msgid "ui.notification_settings_access_unknown"
+msgstr "通知访问状态未知。请刷新以检查。"
+
+msgid "ui.notification_settings_access_required"
+msgstr "需要通知访问权限。请打开 Android 设置授予权限。"
+
+msgid "ui.notification_settings_disconnected"
+msgstr "已授予通知访问权限，但监听器未连接。请刷新或检查 Android 设置。"
+
+msgid "ui.notification_settings_connected"
+msgstr "通知访问已连接。"
+
+msgid "ui.notification_settings_enable"
+msgstr "启用检查"
+
+msgid "ui.notification_settings_disable"
+msgstr "关闭"
+
+msgid "ui.notification_settings_access_button"
+msgstr "打开 Android 设置"
+
+msgid "ui.notification_settings_refresh"
+msgstr "刷新状态"
+
+msgid "ui.notification_settings_apps"
+msgstr "要监控的应用"
+
+msgid "ui.notification_settings_apps_close"
+msgstr "完成"
+
+msgid "ui.notification_settings_search"
+msgstr "搜索已安装的应用"
+
+msgid "ui.notification_settings_search_more"
+msgstr "还有更多匹配的应用。请细化搜索以查看。"
+
+msgid "ui.notification_settings_apps_empty"
+msgstr "没有应用匹配此搜索。"
+
+msgid "ui.notification_settings_rules"
+msgstr "规则"
+
+msgid "ui.notification_settings_rule_move_up"
+msgstr "上移 {name}"
+
+msgid "ui.notification_settings_rule_move_down"
+msgstr "下移 {name}"
+
+msgid "ui.notification_settings_rule_drag"
+msgstr "拖动 {name} 以重新排序"
+
+msgid "ui.notification_settings_edit"
+msgstr "编辑"
+
+msgid "ui.notification_settings_duplicate"
+msgstr "复制"
+
+msgid "ui.notification_settings_delete"
+msgstr "删除"
+
+msgid "ui.notification_settings_rule_edit"
+msgstr "编辑 {name}"
+
+msgid "ui.notification_settings_rule_duplicate"
+msgstr "复制 {name}"
+
+msgid "ui.notification_settings_rule_delete"
+msgstr "删除 {name}"
+
+msgid "ui.notification_settings_move_up"
+msgstr "上移"
+
+msgid "ui.notification_settings_move_down"
+msgstr "下移"
+
+msgid "ui.notification_settings_add_rule"
+msgstr "添加规则"
+
+msgid "ui.notification_settings_choose_apps"
+msgstr "请选择一个应用以创建规则。"
+
+msgid "ui.notification_settings_bridge_error"
+msgstr "无法访问 Android 通知设置。请检查访问权限并刷新。"
+
+msgid "ui.notification_settings_store_error"
+msgstr "无法更改通知设置或规则。请刷新后重试。"
+
+msgid "ui.notification_settings_delete_title"
+msgstr "删除“{name}”？"
+
+msgid "ui.notification_settings_delete_help"
+msgstr "这只会删除规则。现有的交易草稿和其他来源应用的通知不会改变。"
+
+msgid "ui.notification_settings_clear"
+msgstr "删除已捕获的数据"
+
+msgid "ui.notification_settings_clear_title"
+msgstr "删除已捕获的数据？"
+
+msgid "ui.notification_settings_clear_help"
+msgstr ""
+"从 TextMoney 中删除所有已捕获的通知文本和建议的交易。此操作无法撤销。规则、所选应用和防重复历史会保留。Android "
+"通知和你的账本不会改变。"
+
+msgid "ui.notification_settings_reset"
+msgstr "重置导入历史"
+
+msgid "ui.notification_settings_reset_title"
+msgstr "重置导入历史？"
+
+msgid "ui.notification_settings_reset_help"
+msgstr "删除此设备上已捕获的草稿、示例和重复抑制历史。已共享的决定仍保留在数据文件夹中。普通检查不会再次建议旧通知，但有意恢复较早的通知可能会产生重复。来源通知不会改变。"
+
+msgid "ui.notification_settings_data_title"
+msgstr "此设备上的数据"
+
+msgid "ui.notification_settings_busy"
+msgstr "正在更新…"
+
+msgid "ui.notification_settings_history_failed"
+msgstr "无法更改历史。请先处理任何不确定的保存，然后刷新并重试。"
+
+msgid "ui.notification_old_title"
+msgstr "添加较早的通知"
+
+msgid "ui.notification_old_select"
+msgstr "选择通知"
+
+msgid "ui.notification_old_help"
+msgstr "Android 仍显示这些通知，但检查不会添加它们：你可能已经处理过了。只有账本中没有时，才将其添加到“待处理”。Android 中的通知会保留。"
+
+msgid "ui.notification_old_ack"
+msgstr "我明白这可能是重复项。"
+
+msgid "ui.notification_old_confirm"
+msgstr "添加到“待处理”"
+
+msgid "ui.notification_old_failed"
+msgstr "无法恢复此通知。请检查来源设置后重试。"
+
+msgid "ui.notification_old_empty"
+msgstr "没有可添加的内容：Android 显示的所有通知都已处理。"
+
+msgid "ui.notification_old_recovered"
+msgstr "该通知在“待处理”中。导入前请检查你的账本。"
+
+msgid "ui.notification_inbox_title"
+msgstr "导入通知"
+
+msgid "ui.notification_pending_count"
+msgstr "{count} 条待处理的通知导入"
+
+msgid "ui.notification_inbox_check"
+msgstr "立即检查"
+
+msgid "ui.notification_inbox_settings"
+msgstr "导入设置"
+
+msgid "ui.notification_inbox_tab_unprocessed"
+msgstr "待处理"
+
+msgid "ui.notification_inbox_tab_processed"
+msgstr "已处理"
+
+msgid "ui.notification_inbox_previous"
+msgstr "上一页"
+
+msgid "ui.notification_inbox_next"
+msgstr "下一页"
+
+msgid "ui.notification_inbox_page"
+msgstr "第 {page} 页，共 {pages} 页"
+
+msgid "ui.notification_inbox_setup"
+msgstr "设置通知导入并选择要检查的应用。"
+
+msgid "ui.notification_inbox_empty_unprocessed"
+msgstr "检查通知以查找交易。"
+
+msgid "ui.notification_inbox_waiting"
+msgstr "正在等待匹配的通知。"
+
+msgid "ui.notification_inbox_empty_processed"
+msgstr "已导入和已跳过的通知在仍保留于 Android 时会显示在这里。重启后，或在 Android 中清除它们后，此列表会在下次检查时清空。"
+
+msgid "ui.notification_processed_shade_note"
+msgstr "只要通知仍在 Android 中，条目就会保留在这里。在 Android 中移除某条通知后，其条目会在下次检查时从此列表中消失。"
+
+msgid "ui.notification_inbox_expired"
+msgstr "{count} 条未查看的建议已过期，其内容已被移除。"
+
+msgid "ui.notification_inbox_acknowledge_expired"
+msgstr "确认"
+
+msgid "ui.notification_inbox_expired_changed"
+msgstr "过期数量已变化。确认前请查看。"
+
+msgid "ui.notification_inbox_expiring"
+msgstr "此建议将在七天内过期。"
+
+msgid "ui.notification_inbox_changed_source"
+msgstr "来源通知已更改。请仔细查看。"
+
+msgid "ui.notification_inbox_stale_rule"
+msgstr "自创建此建议以来，规则可能已更改。保存前请查看。"
+
+msgid "ui.notification_duplicate_possible"
+msgstr "可能已录入"
+
+msgid "ui.notification_duplicate_title"
+msgstr "相似的账本条目"
+
+msgid "ui.notification_duplicate_count"
+msgstr "{count} 个可能的匹配项"
+
+msgid "ui.notification_duplicate_entry"
+msgstr "账本条目"
+
+msgid "ui.notification_duplicate_date_amount"
+msgstr "日期、金额和币种匹配"
+
+msgid "ui.notification_duplicate_amount"
+msgstr "金额和币种匹配"
+
+msgid "ui.notification_duplicate_day_earlier"
+msgstr "日期早一天"
+
+msgid "ui.notification_duplicate_day_later"
+msgstr "日期晚一天"
+
+msgid "ui.notification_duplicate_account_match"
+msgstr "账户匹配"
+
+msgid "ui.notification_duplicate_time_match"
+msgstr "时间匹配"
+
+msgid "ui.notification_duplicate_time_difference"
+msgstr "时间相差"
+
+msgid "ui.notification_duplicate_minutes"
+msgstr "分钟"
+
+msgid "ui.notification_duplicate_no_time"
+msgstr "账本条目没有时间"
+
+msgid "ui.notification_duplicate_mark_entered"
+msgstr "标记为已录入"
+
+msgid "ui.notification_duplicate_import_separate"
+msgstr "作为单独的交易导入"
+
+msgid "ui.notification_inbox_posted"
+msgstr "通知时间：{time}"
+
+msgid "ui.notification_inbox_title_unavailable"
+msgstr "通知标题不可用。"
+
+msgid "ui.notification_inbox_body_unavailable"
+msgstr "通知正文不可用。"
+
+msgid "ui.notification_recent_title"
+msgstr "将规则应用于最近的通知"
+
+msgid "ui.notification_recent_help"
+msgstr "在你选择“应用更改”之前不会有任何变化。只列出最近未匹配或被忽略的通知；等待查看的建议和可能的重复项不会被触及。不会向账本保存任何内容。"
+
+msgid "ui.notification_recent_previous_rule"
+msgstr "之前的规则：{name}"
+
+msgid "ui.notification_recent_confirm"
+msgstr "应用更改"
+
+msgid "ui.notification_recent_empty"
+msgstr "没有最近的通知会发生变化。"
+
+msgid "ui.notification_recent_failed"
+msgstr "未应用任何更改。请检查账本、规则和最近的示例，然后重新预览。"
+
+msgid "ui.notification_recent_applied"
+msgstr "已重新评估最近的通知。保存前请查看新的建议。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_recent_available"
+msgid_plural "ui.notification_recent_available.plural"
+msgstr[0] "按你当前的规则，有 {count} 条最近的通知会被归入不同的类别。"
+
+msgid "ui.notification_recent_review"
+msgstr "查看"
+
+msgid "ui.notification_recent_not_now"
+msgstr "暂不"
+
+msgid "ui.notification_recent_change_new"
+msgstr "新建议"
+
+msgid "ui.notification_recent_change_instead"
+msgstr "改为建议，而非忽略"
+
+msgid "ui.notification_recent_change_ignored"
+msgstr "将被忽略"
+
+msgid "ui.notification_recent_change_unmatched"
+msgstr "不再被忽略，没有规则匹配"
+
+msgid "ui.notification_recent_before"
+msgstr "之前：{outcome} · {name}"
+
+msgid "ui.notification_recent_before_plain"
+msgstr "之前：{outcome}"
+
+msgid "ui.notification_recent_rule_only_title"
+msgstr "仅规则变化"
+
+msgid "ui.notification_recent_rule_only_help"
+msgstr "这些仍会被忽略。应用后会为它们记录新规则。"
+
+msgid "ui.notification_recent_outcomes"
+msgid_plural "ui.notification_recent_outcomes.plural"
+msgstr[0] "{count} 条通知将得到新的结果"
+
+msgid "ui.notification_recent_rule_only"
+msgid_plural "ui.notification_recent_rule_only.plural"
+msgstr[0] "{count} 条通知保持原结果，仅获得新规则"
+
+msgid "ui.notification_inbox_status_pending"
+msgstr "可供查看"
+
+msgid "ui.notification_inbox_rule_label"
+msgstr "规则："
+
+msgid "ui.notification_inbox_status_saving"
+msgstr "需要查看保存结果"
+
+msgid "ui.notification_inbox_status_unmatched"
+msgstr "无匹配的规则"
+
+msgid "ui.notification_inbox_status_ignored"
+msgstr "被规则忽略"
+
+msgid "ui.notification_inbox_status_uncertain"
+msgstr "可能重复"
+
+msgid "ui.notification_inbox_status_imported"
+msgstr "已导入"
+
+msgid "ui.notification_inbox_status_skipped"
+msgstr "已跳过"
+
+msgid "ui.notification_inbox_status_expired"
+msgstr "已过期"
+
+msgid "ui.notification_inbox_status_cleared"
+msgstr "已清除捕获的内容"
+
+msgid "ui.notification_inbox_review"
+msgstr "查看交易"
+
+msgid "ui.notification_inbox_marked_processed"
+msgstr "该通知已标记为已处理。"
+
+msgid "ui.notification_inbox_complete"
+msgstr "补全交易"
+
+msgid "ui.notification_discard_title"
+msgstr "不保存此交易？"
+
+msgid "ui.notification_discard_incomplete"
+msgstr "仍需补全："
+
+msgid "ui.notification_discard_ready"
+msgstr "交易已就绪，但尚未保存。"
+
+msgid "ui.notification_discard_amount"
+msgstr "{amount} 不会添加到账本。"
+
+msgid "ui.notification_discard_no_amount"
+msgstr "不会向账本添加任何内容。"
+
+msgid "ui.notification_discard_erase"
+msgstr "TextMoney 会删除其保存的通知文本副本和草稿。Android 中的通知保持原样。此操作无法撤销。"
+
+msgid "ui.notification_discard_confirm"
+msgstr "标记但不保存"
+
+msgid "ui.notification_inbox_rule"
+msgstr "创建规则"
+
+msgid "ui.notification_edit_matching_rule"
+msgstr "编辑匹配的规则"
+
+msgid "ui.notification_inbox_capacity"
+msgstr "等待查看的建议太多。请先查看或跳过一些，再重新检查。"
+
+msgid "ui.notification_inbox_access_error"
+msgstr "无法读取通知。请在导入设置中检查 Android 访问权限和监听器状态。"
+
+msgid "ui.notification_inbox_check_error"
+msgstr "无法完成通知检查。请检查导入设置后重试。"
+
+msgid "ui.notification_inbox_changed"
+msgstr "此通知已更改。跳过前请再次查看。"
+
+msgid "ui.notification_inbox_storage_error"
+msgstr "通知存储不可用。该建议未被跳过。"
+
+msgid "ui.notification_recovery_title"
+msgstr "查看中断的保存"
+
+msgid "ui.notification_recovery_help"
+msgstr "保存结果不确定。请先处理任何账本恢复，并检查原始账本中是否有这笔交易。选错可能导致重复，或隐藏未保存的交易。这里不会写入任何交易。"
+
+msgid "ui.notification_recovery_outcome"
+msgstr "你在账本中发现了什么？"
+
+msgid "ui.notification_recovery_saved"
+msgstr "交易已保存"
+
+msgid "ui.notification_recovery_not_saved"
+msgstr "交易未保存"
+
+msgid "ui.notification_recovery_acknowledge"
+msgstr "我已检查原始账本，并了解重复的风险。"
+
+msgid "ui.notification_recovery_confirm"
+msgstr "确认结果"
+
+msgid "ui.notification_recovery_failed"
+msgstr "无法解决此次保存。请重新加载原始账本并再次查看。"
+
+msgid "ui.notification_apply_title"
+msgstr "将规则应用于此通知？"
+
+msgid "ui.notification_apply_help"
+msgstr "在你确认之前不会有任何变化。只会重新评估此通知，不会向账本保存任何内容。"
+
+msgid "ui.notification_apply_rule_section"
+msgstr "匹配的规则"
+
+msgid "ui.notification_apply_fields_section"
+msgstr "检测到的交易"
+
+msgid "ui.notification_apply_actions_required"
+msgstr "导入前必须完成"
+
+msgid "ui.notification_apply_outcome"
+msgstr "新结果：{outcome}"
+
+msgid "ui.notification_apply_empty"
+msgstr "（空）"
+
+msgid "ui.notification_apply_change"
+msgstr "{field}：{before} → {after}"
+
+msgid "ui.notification_apply_changes_section"
+msgstr "对已打开草稿的更改"
+
+msgid "ui.notification_apply_outcome_change"
+msgstr "结果：{before} → {after}"
+
+msgid "ui.notification_apply_replaces_edit"
+msgstr "将替换你的修改"
+
+msgid "ui.notification_apply_edits_replaced"
+msgstr "你在这些字段中的修改将被替换：{fields}。"
+
+msgid "ui.notification_apply_edits_discarded"
+msgstr "你在这些字段中的修改将被丢弃：{fields}。"
+
+msgid "ui.notification_apply_removes_suggestion"
+msgstr "这会移除该建议。已打开的草稿将关闭且不保存。"
+
+msgid "ui.notification_apply_no_changes"
+msgstr "已打开的草稿不会有任何变化。"
+
+msgid "ui.notification_apply_yes"
+msgstr "是"
+
+msgid "ui.notification_apply_no"
+msgstr "否"
+
+msgid "ui.notification_apply_duplicate_ack"
+msgstr "我明白此通知可能已被导入。"
+
+msgid "ui.notification_apply_confirm"
+msgstr "应用于此项"
+
+msgid "ui.notification_apply_failed"
+msgstr "通知或规则已更改。请重新预览更改。"
+
+msgid "ui.notification_rule_sample_title"
+msgstr "标题"
+
+msgid "ui.notification_rule_sample_body"
+msgstr "文本"
+
+msgid "ui.notification_rule_test"
+msgstr "测试规则"
+
+msgid "ui.notification_rule_test_other"
+msgstr "另一条规则"
+
+msgid "ui.notification_rule_outcome_suggest"
+msgstr "建议一笔交易供查看"
+
+msgid "ui.notification_rule_outcome_ignore"
+msgstr "忽略通知"
+
+msgid "ui.notification_rule_outcome_unmatched"
+msgstr "无匹配的规则"
+
+msgid "ui.notification_rule_test_failed"
+msgstr "无法测试此规则。请检查其字段和优先级。"
+
+msgid "ui.notification_rule_error_other"
+msgstr "有一个映射的值需要查看。"
+
+msgid "ui.notification_rule_error_required"
+msgstr "导入前请选择一个值。"
+
+msgid "ui.notification_rule_error_missing"
+msgstr "缺少映射的值。"
+
+msgid "ui.notification_rule_error_kind"
+msgstr "请选择支出、收入或转账。"
+
+msgid "ui.notification_rule_error_positive"
+msgstr "金额必须为正数。"
+
+msgid "ui.notification_rule_error_currency"
+msgstr "请将币种映射为三个字母的代码。"
+
+msgid "ui.notification_rule_error_fee"
+msgstr "手续费不能为负数。"
+
+msgid "ui.notification_rule_error_fee_mode"
+msgstr "请选择手续费是加在金额上还是从金额中扣除。"
+
+msgid "ui.notification_rule_error_date_range"
+msgstr "日期必须在 1970-01-01 至今天之间。"
+
+msgid "ui.notification_rule_error_date_format"
+msgstr "日期与配置的格式不匹配。"
+
+msgid "ui.notification_rule_error_time"
+msgstr "时间必须是本地的 HH:MM 或 HH:MM:SS 值。"
+
+msgid "ui.notification_rule_error_account"
+msgstr "所选账本中缺少该账户，或该账户已停用。"
+
+msgid "ui.notification_rule_error_account_currency"
+msgstr "账户币种与提取出的币种不一致。"
+
+msgid "ui.notification_rule_error_account_date"
+msgstr "账户在此日期尚未开立。"
+
+msgid "ui.notification_rule_error_transfer"
+msgstr "转账的两个账户必须不同。"
+
+msgid "ui.notification_rule_error_transfer_amount"
+msgstr "相同币种的转账金额必须相等。"
+
+msgid "ui.notification_rule_error_category"
+msgstr "该分类不适用于此交易类型。"
+
+msgid "ui.notification_rule_error_category_date"
+msgstr "该分类在此日期尚未启用。"
+
+msgid "ui.notification_rule_error_payee"
+msgstr "收款方无效。"
+
+msgid "ui.notification_rule_error_description"
+msgstr "描述无效。"
+
+msgid "ui.notification_rule_invalid"
+msgstr "请检查规则名称、模式、映射和优先级。"
+
+msgid "ui.notification_rule_error_pattern"
+msgstr "请检查模式：使用以字面文本分隔的唯一 {{capture}} 名称，并转义字面花括号。"
+
+msgid "ui.notification_rule_error_name_pattern"
+msgstr "请输入规则名称和至少一个标题或正文模式。"
+
+msgid "ui.notification_rule_error_mapping_config"
+msgstr "请为每个映射输入一个值，并在某个模式中定义每个被引用的捕获。"
+
+msgid "ui.notification_rule_error_priority"
+msgstr "请在可用的规则顺序范围内输入整数优先级。"
+
+msgid "ui.notification_rule_error_number_format"
+msgstr "请选择不同的小数点和分组分隔符。"
+
+msgid "ui.notification_rule_error_currency_config"
+msgstr "请输入唯一的 符号=代码 映射，并使用三个字母的币种代码。"
+
+msgid "ui.notification_rule_conflict"
+msgstr "规则已更改。保存此草稿前请重新测试。"
+
+msgid "ui.notification_rule_save_failed"
+msgstr "无法保存此规则。你的修改仍保留在这里。"
+
+msgid "ui.notification_inbox_menu_older"
+msgstr "添加较早的通知"
+
+msgid "ui.notification_inbox_menu_reapply"
+msgstr "重新应用规则"
+
+msgid "ui.notification_rule_source_origin"
+msgstr "你据以开始的通知"
+
+msgid "ui.notification_rule_source_saved"
+msgstr "此应用中已保存的通知"
+
+msgid "ui.notification_rule_source_own"
+msgstr "输入或粘贴通知"
+
+msgid "ui.notification_rule_ai_title"
+msgstr "让 AI 填写此规则"
+
+msgid "ui.notification_rule_ai_text"
+msgstr "AI 会读取此通知并建议模式和字段。你在发送前查看文本，在保存前查看规则。"
+
+msgid "ui.notification_rule_ai_button"
+msgstr "用 AI 填写"
+
+msgid "ui.notification_rule_ai_again"
+msgstr "用 AI 重新填写"
+
+msgid "ui.notification_rule_ai_drafted"
+msgstr "由 AI 起草。请检查模式和字段，然后测试规则。"
+
+msgid "ui.notification_rule_ai_setup_title"
+msgstr "设置 AI 规则起草"
+
+msgid "ui.notification_rule_ai_setup_text"
+msgstr "请选择一个通知规则模型，并在 AI 设置中保存其 API 密钥。通知文本只会在你确认后发送。"
+
+msgid "ui.notification_rule_ai_setup_button"
+msgstr "AI 设置"
+
+msgid "ui.notification_rule_test_title"
+msgstr "测试规则"
+
+msgid "ui.notification_rule_test_help"
+msgstr "显示此规则对该示例会怎么处理。不会导入任何内容。"
+
+msgid "ui.notification_rule_verdict_suggest"
+msgstr "此规则将建议一笔交易"
+
+msgid "ui.notification_rule_verdict_suggest_ok"
+msgstr "匹配，且优先级最高。"
+
+msgid "ui.notification_rule_verdict_suggest_gaps"
+msgstr "匹配，但有些字段需要留意。"
+
+msgid "ui.notification_rule_verdict_ignore"
+msgstr "此规则将忽略此通知"
+
+msgid "ui.notification_rule_verdict_ignore_help"
+msgstr "它会留在“被规则忽略”中等待，可随时接受。"
+
+msgid "ui.notification_rule_verdict_other"
+msgstr "由“{name}”处理此通知"
+
+msgid "ui.notification_rule_verdict_other_also"
+msgstr "此规则也匹配，但“{name}”的优先级更高。"
+
+msgid "ui.notification_rule_verdict_other_not"
+msgstr "此规则与它不匹配。"
+
+msgid "ui.notification_rule_move_priority"
+msgstr "移到优先级 {n}"
+
+msgid "ui.notification_rule_verdict_none"
+msgstr "此规则与该示例不匹配"
+
+msgid "ui.notification_rule_verdict_none_hint"
+msgstr "{{…}} 之外的文本必须完全匹配，包括空格和标点。"
+
+msgid "ui.notification_rule_title_matches"
+msgstr "标题模式匹配"
+
+msgid "ui.notification_rule_title_differs"
+msgstr "标题模式不匹配"
+
+msgid "ui.notification_rule_text_matches"
+msgstr "文本模式匹配"
+
+msgid "ui.notification_rule_text_differs"
+msgstr "文本模式不匹配"
+
+msgid "ui.notification_rule_verdict_fix"
+msgstr "请修正标记的字段以测试规则"
+
+msgid "ui.notification_rule_test_now"
+msgstr "现在：{outcome}"
+
+msgid "ui.notification_rule_test_preview"
+msgstr "建议的交易"
+
+msgid "ui.notification_rule_test_values"
+msgstr "在文本中找到的值（{count}）"
+
+msgid "ui.notification_rule_test_unused"
+msgstr "未使用"
+
+msgid "ui.notification_rule_test_required"
+msgstr "查看时由你选择"
+
+msgid "ui.notification_inbox_short_title"
+msgstr "通知"
+
+msgid "ui.notification_inbox_checking"
+msgstr "正在检查通知…"
+
+msgid "ui.notification_inbox_checked_today"
+msgstr "今天 {time} 已检查"
+
+msgid "ui.notification_inbox_checked_yesterday"
+msgstr "昨天 {time} 已检查"
+
+msgid "ui.notification_inbox_checked_on"
+msgstr "{date} {time} 已检查"
+
+msgid "ui.notification_inbox_never_checked"
+msgstr "尚未检查"
+
+msgid "ui.notification_inbox_check_failed"
+msgstr "上次检查失败"
+
+msgid "ui.notification_inbox_not_set_up"
+msgstr "未设置"
+
+msgid "ui.notification_inbox_background_on"
+msgstr "后台检查已开启"
+
+msgid "ui.notification_inbox_section_attention"
+msgstr "需要处理"
+
+msgid "ui.notification_inbox_section_suggested"
+msgstr "建议的交易"
+
+msgid "ui.notification_inbox_section_ignored"
+msgstr "被规则忽略"
+
+msgid "ui.notification_inbox_accept"
+msgstr "接受"
+
+msgid "ui.notification_inbox_accept_all"
+msgstr "全部接受（{count}）"
+
+msgid "ui.notification_inbox_skip"
+msgstr "跳过"
+
+msgid "ui.notification_inbox_review_short"
+msgstr "查看"
+
+msgid "ui.notification_inbox_complete_short"
+msgstr "补全"
+
+msgid "ui.notification_inbox_recover_short"
+msgstr "查看保存"
+
+msgid "ui.notification_inbox_ai_short"
+msgstr "用 AI 起草规则"
+
+msgid "ui.notification_inbox_accepted"
+msgstr "已接受 · 已移至“已处理”。Android 通知保持原样。"
+
+msgid "ui.notification_inbox_skipped"
+msgstr "已跳过 · 已移至“已处理”。Android 通知保持原样。"
+
+msgid "ui.notification_inbox_entered"
+msgstr "已录入 · 已移至“已处理”。Android 通知保持原样。"
+
+msgid "ui.notification_inbox_undo"
+msgstr "撤销"
+
+msgid "ui.notification_inbox_retry"
+msgstr "重试"
+
+msgid "ui.notification_inbox_caught_up"
+msgstr "已全部处理"
+
+msgid "ui.notification_inbox_setup_title"
+msgstr "尚未设置导入"
+
+msgid "ui.notification_inbox_processed_title"
+msgstr "没有可显示的已处理通知"
+
+msgid "ui.notification_inbox_not_selected"
+msgstr "来源应用未被选为导入对象"
+
+msgid "ui.notification_inbox_uncertain"
+msgstr "可能重复的通知"
+
+msgid "ui.notification_inbox_booked"
+msgstr "记账日期 {date}"
+
+msgid "ui.notification_inbox_today"
+msgstr "今天"
+
+msgid "ui.notification_inbox_yesterday"
+msgstr "昨天"
+
+msgid "ui.notification_inbox_yesterday_at"
+msgstr "昨天 {time}"
+
+msgid "ui.notification_inbox_no_new"
+msgstr "没有新通知。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_accepted_count"
+msgid_plural "ui.notification_inbox_accepted_count.plural"
+msgstr[0] "已接受 {count} 条通知。Android 通知保持原样。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_new_count"
+msgid_plural "ui.notification_inbox_new_count.plural"
+msgstr[0] "已导入 {count} 条新通知。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_changed_count"
+msgid_plural "ui.notification_inbox_changed_count.plural"
+msgstr[0] "{count} 条通知已更改。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_capacity_count"
+msgid_plural "ui.notification_inbox_capacity_count.plural"
+msgstr[0] "{count} 条通知未添加：待查看队列已满。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_skipped_count"
+msgid_plural "ui.notification_inbox_skipped_count.plural"
+msgstr[0] "{count} 条通知已跳过：其文本过大。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_older_count"
+msgid_plural "ui.notification_inbox_older_count.plural"
+msgstr[0] "Android 中有 {count} 条较早的通知未添加；你可能已经处理过了。"
+
+msgid "ui.notification_inbox_apply_rules"
+msgstr "应用规则"
+
+msgid "ui.notification_inbox_posted_again"
+msgstr "{time} 再次发布"
+
+msgid "ui.notification_inbox_posted_again_earlier"
+msgstr "再次发布：{time}"
+
+msgid "ui.notification_inbox_reposted_imported"
+msgstr "再次发布，文本与你已导入的某条通知相同（{time}）。"
+
+msgid "ui.notification_inbox_reposted_skipped"
+msgstr "再次发布，文本与你已跳过或接受的某条通知相同（{time}）。"
+
+msgid "ui.notification_inbox_reposted_expired"
+msgstr "再次发布，文本与已过期的某条建议相同（{time}）。"
+
+msgid "ui.notification_inbox_reposted_cleared"
+msgstr "再次发布，文本与已清除文本的某条通知相同（{time}）。"
+
+msgid "ui.notification_inbox_reposted_saving"
+msgstr "再次发布，文本与保存结果尚未解决的某条通知相同（{time}）。"
+
+msgid "ui.notification_inbox_reposted_unknown"
+msgstr "由应用再次发布。它可能已在你的账本中。"
+
+msgid "ui.notification_inbox_recovered_seen"
+msgstr "已恢复较早的通知。此前已见过身份相同的通知（{time}）。"
+
+msgid "ui.notification_inbox_recovered_note"
+msgstr "已恢复较早的通知。导入前请检查你的账本。"
+
+msgid "ui.notification_inbox_replaced"
+msgstr "替换了此应用较早的一条通知（{time}）。"
+
+msgid "ui.notification_inbox_same_text"
+msgstr "文本与较早的一条通知相同（{time}）。"
+
+msgid "ui.notification_split_title"
+msgstr "作为单独的一笔消费添加？"
+
+msgid "ui.notification_split_help"
+msgstr "应用以相同的文本再次发布了此通知。通常这是同一条通知。只有确属单独的消费时，才将其作为独立项添加。不会向账本保存任何内容。"
+
+msgid "ui.notification_split_confirm"
+msgstr "单独添加"
+
+msgid "ui.notification_apply_duplicate_section"
+msgstr "可能重复"
+
+msgid "ui.notification_apply_journal_no_matches"
+msgstr "你的账本中没有任何交易的金额与此相同且日期与此日期相差一天以内。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_posted_again_count"
+msgid_plural "ui.notification_inbox_posted_again_count.plural"
+msgstr[0] "已再次发布 {count} 次，最近一次在 {time}"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_posted_again_count_earlier"
+msgid_plural "ui.notification_inbox_posted_again_count_earlier.plural"
+msgstr[0] "已再次发布 {count} 次，最近一次：{time}"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_apply_journal_matches"
+msgid_plural "ui.notification_apply_journal_matches.plural"
+msgstr[0] "你的账本中有 {count} 笔交易的金额与此相同，且日期与此日期相差一天以内。"
+
+msgid "ui.notification_close"
+msgstr "关闭"
+
+msgid "ui.notification_access_about"
+msgstr "关于通知访问"
+
+msgid "ui.notification_access_continue"
+msgstr "继续"
+
+msgid "ui.notification_access_scope"
+msgstr ""
+"Android 通知访问权限允许 TextMoney 查看所有应用的通知。在 TextMoney 中选择应用只会限制它处理和保留的内容，而不会限制"
+" Android 允许的范围。"
+
+msgid "ui.notification_access_kept"
+msgstr "对于你选择的应用，TextMoney 会在此设备上保留通知文本和建议的交易，保留时间有限。"
+
+msgid "ui.notification_access_history"
+msgstr "你之前清除的通知无法恢复。"
+
+msgid "ui.notification_access_processed"
+msgstr ""
+"已处理的通知仅在仍保留于 Android 时才会列出。当你在 Android "
+"中移除某条通知，或手机重启后，其条目会在下次检查时从“已处理”中消失。你的账本不会改变，该通知也不会再次出现。"
+
+msgid "ui.notification_access_untouched"
+msgstr "TextMoney 绝不会清除或更改其他应用的通知。"
+
+msgid "ui.notification_captured_drafts"
+msgstr "建议的交易：{count}"
+
+msgid "ui.notification_captured_samples"
+msgstr "其他通知示例：{count}"
+
+msgid "ui.notification_captured_saving"
+msgstr "未完成的保存：{count}"
+
+msgid "ui.notification_captured_keep"
+msgstr "保留"
+
+msgid "ui.notification_captured_untouched"
+msgstr "Android 通知和你的账本不会改变。"
+
+msgid "ui.notification_captured_delete_app_help"
+msgstr "删除从 {name} 捕获的通知文本和建议的交易。此操作无法撤销。规则和防重复历史会保留。Android 通知和你的账本不会改变。"
+
+msgid "ui.notification_captured_delete_failed"
+msgstr "无法删除已捕获的数据。请重试。"
+
+msgid "ui.notification_stopped_monitoring_title"
+msgstr "检查已关闭"
+
+msgid "ui.notification_stopped_monitoring_kept"
+msgstr "除非你现在删除，否则建议的交易和未完成的保存会将其文本保留最多 30 天，其他示例最多 7 天。"
+
+msgid "ui.notification_stopped_imports_title"
+msgstr "通知导入已关闭"
+
+msgid "ui.notification_stopped_imports_kept"
+msgstr "除非你现在删除，否则它会保留在此设备上：导入关闭期间不会移除任何内容。重新开启后，通常的时间限制会再次生效。"
+
+msgid "ui.notification_stopped_app_title"
+msgstr "不再监控 {name}"
+
+msgid "ui.notification_stopped_app_kept"
+msgstr "除非你现在删除，否则来自此应用的建议交易和未完成的保存会将其文本保留最多 30 天。"
+
+msgid "ui.notification_stopped_app_removed"
+msgstr "来自此应用的其他通知示例已被移除。"
+
+msgid "ui.notification_duplicate_source_stays"
+msgstr "Android 中的通知保持原样。"
+
+#. Stable TextMoney key: ui.notification_journal_label; do not translate this
+#. identifier.
+msgid "ui.notification_journal_label"
+msgstr "文件夹"
+
+#. Stable TextMoney key: ui.notification_journal_unknown; do not translate this
+#. identifier.
+msgid "ui.notification_journal_unknown"
+msgstr "之前选择的"
+
+#. Stable TextMoney key: ui.notification_journal_not_open; do not translate
+#. this identifier.
+msgid "ui.notification_journal_not_open"
+msgstr "{name} · 不是当前打开的文件夹"
+
+#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this
+#. identifier.
+msgid "ui.notification_review_saves_to"
+msgstr "保存到文件夹 {name}"
+
+#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate
+#. this identifier.
+msgid "ui.notification_review_saves_to_open"
+msgstr "保存到当前打开的账本"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_title; do not
+#. translate this identifier.
+msgid "ui.notification_journal_mismatch_title"
+msgstr "针对另一个账本的建议"
+
+#. Stable TextMoney key: ui.notification_journal_folder_named; do not translate
+#. this identifier.
+msgid "ui.notification_journal_folder_named"
+msgstr "数据文件夹“{name}”"
+
+#. Stable TextMoney key: ui.notification_journal_folder_unknown; do not
+#. translate this identifier.
+msgid "ui.notification_journal_folder_unknown"
+msgstr "之前使用过的文件夹"
+
+#. Stable TextMoney key: ui.notification_journal_current_unknown; do not
+#. translate this identifier.
+msgid "ui.notification_journal_current_unknown"
+msgstr "在设置中选择的文件夹"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_body; do not
+#. translate this identifier.
+msgid "ui.notification_journal_mismatch_body"
+msgstr "此建议是为 {target} 中的账本准备的。当前打开的账本位于 {current}。"
+
+#. Stable TextMoney key: ui.notification_journal_same_name; do not translate
+#. this identifier.
+msgid "ui.notification_journal_same_name"
+msgstr "这些是同名的不同文件夹。"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_help; do not
+#. translate this identifier.
+msgid "ui.notification_journal_mismatch_help"
+msgstr "要保存到那里，请选择该文件夹。或者改用当前打开的账本。它没有的账户和分类会留空，由你选择。"
+
+#. Stable TextMoney key: ui.notification_journal_use_open; do not translate
+#. this identifier.
+msgid "ui.notification_journal_use_open"
+msgstr "使用当前打开的账本"
+
+#. Stable TextMoney key: ui.notification_journal_saving_title; do not translate
+#. this identifier.
+msgid "ui.notification_journal_saving_title"
+msgstr "另一个账本中未解决的保存"
+
+#. Stable TextMoney key: ui.notification_journal_saving_body; do not translate
+#. this identifier.
+msgid "ui.notification_journal_saving_body"
+msgstr "此次保存是在 {target} 中的账本里开始的。请选择该文件夹，检查交易是否已写入。"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch; do not translate
+#. this identifier.
+msgid "ui.notification_journal_mismatch"
+msgstr "此通知属于另一个账本。请在收件箱中打开它以查看是哪一个。"
+
+#. Stable TextMoney key: ui.notification_inbox_status_accepted; do not
+#. translate this identifier.
+msgid "ui.notification_inbox_status_accepted"
+msgstr "已接受"
+
+#. Stable TextMoney key: ui.notification_inbox_status_entered; do not translate
+#. this identifier.
+msgid "ui.notification_inbox_status_entered"
+msgstr "已录入"
+
+#. Stable TextMoney key: ui.notification_processed_undo; do not translate this
+#. identifier.
+msgid "ui.notification_processed_undo"
+msgstr "撤销"
+
+#. Stable TextMoney key: ui.notification_processed_undo_import; do not
+#. translate this identifier.
+msgid "ui.notification_processed_undo_import"
+msgstr "撤销导入"
+
+#. Stable TextMoney key: ui.notification_processed_finish_undo; do not
+#. translate this identifier.
+msgid "ui.notification_processed_finish_undo"
+msgstr "完成撤销"
+
+#. Stable TextMoney key: ui.notification_processed_delete; do not translate
+#. this identifier.
+msgid "ui.notification_processed_delete"
+msgstr "删除条目"
+
+#. Stable TextMoney key: ui.notification_processed_unrecorded; do not translate
+#. this identifier.
+msgid "ui.notification_processed_unrecorded"
+msgstr "TextMoney 没有记录此次导入的交易"
+
+#. Stable TextMoney key: ui.notification_processed_changed; do not translate
+#. this identifier.
+msgid "ui.notification_processed_changed"
+msgstr "交易已被更改或移除"
+
+#. Stable TextMoney key: ui.notification_processed_unfinished; do not translate
+#. this identifier.
+msgid "ui.notification_processed_unfinished"
+msgstr "撤销未完成"
+
+#. Stable TextMoney key: ui.notification_delete_title; do not translate this
+#. identifier.
+msgid "ui.notification_delete_title"
+msgstr "删除条目？"
+
+#. Stable TextMoney key: ui.notification_delete_body; do not translate this
+#. identifier.
+msgid "ui.notification_delete_body"
+msgstr "该通知不会再次出现。你的账本不会改变。"
+
+#. Stable TextMoney key: ui.notification_delete_import_body; do not translate
+#. this identifier.
+msgid "ui.notification_delete_import_body"
+msgstr "之后将无法再撤销此次导入。"
+
+#. Stable TextMoney key: ui.notification_delete_done; do not translate this
+#. identifier.
+msgid "ui.notification_delete_done"
+msgstr "条目已删除。"
+
+#. Stable TextMoney key: ui.notification_undo_title; do not translate this
+#. identifier.
+msgid "ui.notification_undo_title"
+msgstr "撤销？"
+
+#. Stable TextMoney key: ui.notification_undo_body; do not translate this
+#. identifier.
+msgid "ui.notification_undo_body"
+msgstr "将此通知退回“待处理”？当前的规则会重新对它分类。"
+
+#. Stable TextMoney key: ui.notification_undo_import_title; do not translate
+#. this identifier.
+msgid "ui.notification_undo_import_title"
+msgstr "撤销导入？"
+
+#. Stable TextMoney key: ui.notification_undo_import_body; do not translate
+#. this identifier.
+msgid "ui.notification_undo_import_body"
+msgstr "从“{name}”中移除这笔交易，并将通知退回“待处理”。"
+
+#. Stable TextMoney key: ui.notification_undo_import_body_unnamed; do not
+#. translate this identifier.
+msgid "ui.notification_undo_import_body_unnamed"
+msgstr "从账本中移除这笔交易，并将通知退回“待处理”。"
+
+#. Stable TextMoney key: ui.notification_undo_import_note; do not translate
+#. this identifier.
+msgid "ui.notification_undo_import_note"
+msgstr "当前的规则会重新对它分类。更改前会创建备份。"
+
+#. Stable TextMoney key: ui.notification_undo_confirm; do not translate this
+#. identifier.
+msgid "ui.notification_undo_confirm"
+msgstr "撤销"
+
+#. Stable TextMoney key: ui.notification_undo_returned; do not translate this
+#. identifier.
+msgid "ui.notification_undo_returned"
+msgstr "已退回“待处理”。"
+
+#. Stable TextMoney key: ui.notification_undo_returned_import; do not translate
+#. this identifier.
+msgid "ui.notification_undo_returned_import"
+msgstr "交易已移除。该通知在“待处理”中。"
+
+#. Stable TextMoney key: ui.notification_undo_show; do not translate this
+#. identifier.
+msgid "ui.notification_undo_show"
+msgstr "显示"
+
+#. Stable TextMoney key: ui.notification_undo_refused_title; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_title"
+msgstr "无法撤销"
+
+#. Stable TextMoney key: ui.notification_undo_refused_import_title; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_import_title"
+msgstr "无法撤销此次导入"
+
+#. Stable TextMoney key: ui.notification_undo_nothing_changed; do not translate
+#. this identifier.
+msgid "ui.notification_undo_nothing_changed"
+msgstr "未做任何更改。"
+
+#. Stable TextMoney key: ui.notification_undo_by_hand; do not translate this
+#. identifier.
+msgid "ui.notification_undo_by_hand"
+msgstr "要手动撤销，请在“交易”中移除该交易，然后删除此条目。"
+
+#. Stable TextMoney key: ui.notification_undo_open_operations; do not translate
+#. this identifier.
+msgid "ui.notification_undo_open_operations"
+msgstr "打开交易"
+
+#. Stable TextMoney key: ui.notification_undo_ok; do not translate this
+#. identifier.
+msgid "ui.notification_undo_ok"
+msgstr "确定"
+
+#. Stable TextMoney key: ui.notification_undo_refused_unselected; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_unselected"
+msgstr "通知检查已关闭，或此应用未被选中。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_access; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_access"
+msgstr "目前无法读取 Android 通知。请检查通知访问权限。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_gone; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_gone"
+msgstr "该通知已不在 Android 中显示，因此无法再次读取其文本。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_capacity; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_capacity"
+msgstr "“待处理”已满。请先处理一些通知。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_changed; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_changed"
+msgstr "此条目在此期间已更改。请从列表中重试。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_clock; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_clock"
+msgstr "设备时钟被回拨了。请检查日期和时间。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_legacy; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_legacy"
+msgstr "TextMoney 没有记录此次导入创建了哪笔交易。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_journal; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_journal"
+msgstr "账本尚未就绪。请先打开它，完成任何未保存的更改或恢复，然后重试。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_other_journal; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_other_journal"
+msgstr "这是导入到另一个账本的。请先打开那个数据文件夹。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_missing; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_missing"
+msgstr "该交易在导入后被更改或移除，因此 TextMoney 无法确定该移除什么。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_ambiguous; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_ambiguous"
+msgstr "导入了相同的交易，因此 TextMoney 无法判断哪一笔属于此通知。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_conflict; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_conflict"
+msgstr "账本在此期间已更改。请重试。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_unfinished; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_unfinished"
+msgstr "此条目之前的撤销尚未完成。"
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_title; do not
+#. translate this identifier.
+msgid "ui.notification_undo_incomplete_title"
+msgstr "撤销未完成"
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_unknown; do not
+#. translate this identifier.
+msgid "ui.notification_undo_incomplete_unknown"
+msgstr "无法安全地更新账本。请重新加载它；TextMoney 随后会检查该交易是否已被移除。"
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_removed; do not
+#. translate this identifier.
+msgid "ui.notification_undo_incomplete_removed"
+msgstr "交易已移除，但无法退回通知。TextMoney 将重试。"
+
+#. Stable TextMoney key: ui.notification_undo_settled_kept; do not translate
+#. this identifier.
+msgid "ui.notification_undo_settled_kept"
+msgstr "交易仍在账本中，因此此次导入没有被撤销。"
+
+#. Stable TextMoney key: ui.notification_undo_settled_closed; do not translate
+#. this identifier.
+msgid "ui.notification_undo_settled_closed"
+msgstr "交易已移除。其通知已不在 Android 中显示。"
+
+#. Stable TextMoney key: ui.notification_undo_unsettled; do not translate this
+#. identifier.
+msgid "ui.notification_undo_unsettled"
+msgstr "请打开导入所在的账本，检查通知访问权限以及该应用已被选中，然后重试。"
+
+#. Stable TextMoney key: ui.notification_sharing_problem_unreadable; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_problem_unreadable"
+msgstr "部分共享文件无法读取。撤销已暂停，保存导入前会先询问。"
+
+#. Stable TextMoney key: ui.notification_sharing_problem_storage; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_problem_storage"
+msgstr "目前无法读取共享数据。撤销已暂停，保存导入前会先询问。"
+
+#. Stable TextMoney key: ui.notification_sharing_unpublished; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_unpublished"
+msgstr "部分更改尚未共享。"
+
+#. Stable TextMoney key: ui.notification_sharing_not_combined; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_not_combined"
+msgstr "此数据文件夹有其他通知规则。请合并它们，以便在此手机上的各个 TextMoney 应用之间共享同一套规则。"
+
+#. Stable TextMoney key: ui.notification_sharing_refresh; do not translate this
+#. identifier.
+msgid "ui.notification_sharing_refresh"
+msgstr "重新检查"
+
+#. Stable TextMoney key: ui.notification_sharing_unmonitored; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_unmonitored"
+msgstr "此处未选中的应用的共享规则：{apps}"
+
+#. Stable TextMoney key: ui.notification_sharing_conflict_copy; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_conflict_copy"
+msgstr "在两处被更改过的规则的另一个版本。请删除你不需要的那个。"
+
+#. Stable TextMoney key: ui.notification_sharing_acknowledge; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_acknowledge"
+msgstr "共享历史不完整。即使可能已被导入，也要保存"
+
+#. Stable TextMoney key: ui.notification_sharing_save_incomplete; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_save_incomplete"
+msgstr "共享历史不完整，因此这可能已被导入。请勾选表单中的复选框以仍然保存。"
+
+#. Stable TextMoney key: ui.notification_sharing_processed_elsewhere; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_processed_elsewhere"
+msgstr "此手机上的另一个 TextMoney 应用已处理过此通知。未保存任何内容。"
+
+#. Stable TextMoney key: ui.notification_combine_title; do not translate this
+#. identifier.
+msgid "ui.notification_combine_title"
+msgstr "合并通知规则？"
+
+#. Stable TextMoney key: ui.notification_combine_review; do not translate this
+#. identifier.
+msgid "ui.notification_combine_review"
+msgstr "合并规则"
+
+#. Stable TextMoney key: ui.notification_combine_confirm; do not translate this
+#. identifier.
+msgid "ui.notification_combine_confirm"
+msgstr "合并"
+
+#. Stable TextMoney key: ui.notification_combine_not_now; do not translate this
+#. identifier.
+msgid "ui.notification_combine_not_now"
+msgstr "暂不"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_combine_shared"
+msgid_plural "ui.notification_combine_shared.plural"
+msgstr[0] "此数据文件夹已有 {count} 条共享规则。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_combine_added"
+msgid_plural "ui.notification_combine_added.plural"
+msgstr[0] "此设备上的 {count} 条规则将添加到共享规则之后。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_combine_duplicates"
+msgid_plural "ui.notification_combine_duplicates.plural"
+msgstr[0] "{count} 条相同的规则只保留一份。"
+
+#. Stable TextMoney key: ui.notification_combine_after; do not translate this
+#. identifier.
+msgid "ui.notification_combine_after"
+msgstr "此后，规则更改会在此手机上的各个 TextMoney 应用之间共享。"
+
+#. Stable TextMoney key: ui.notification_combine_history_note; do not translate
+#. this identifier.
+msgid "ui.notification_combine_history_note"
+msgstr "在此处理的通知的历史也会共享，但不含其文本。"
+
+#. Stable TextMoney key: ui.notification_combine_failed; do not translate this
+#. identifier.
+msgid "ui.notification_combine_failed"
+msgstr "无法合并规则。它们已发生变化，或部分共享文件无法读取。请关闭后重试。"
+
+#. Stable TextMoney key: ui.notification_processed_twice; do not translate this
+#. identifier.
+msgid "ui.notification_processed_twice"
+msgstr "已导入多次"
+
+#. Stable TextMoney key: ui.notification_delete_refused_title; do not translate
+#. this identifier.
+msgid "ui.notification_delete_refused_title"
+msgstr "暂时无法删除此条目"
+
+#. Stable TextMoney key: ui.notification_undo_refused_incomplete; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_incomplete"
+msgstr "部分共享历史缺失或无法读取，因此此手机上其他 TextMoney 应用所做的更改可能未知。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_combine; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_combine"
+msgstr "此决定由此手机上的另一个 TextMoney 应用做出。请先合并规则，使两者保持一致。"
+
+msgid "ui.setup_title_folder"
+msgstr "欢迎使用 TextMoney"
+
+msgid "ui.setup_title_accounts"
+msgstr "账户"
+
+msgid "ui.setup_title_categories"
+msgstr "分类"
+
+msgid "ui.setup_title_review"
+msgstr "核对"
+
+msgid "ui.setup_title_extras"
+msgstr "可选附加项"
+
+msgid "ui.setup_title_done"
+msgstr "一切就绪"
+
+msgid "ui.setup_step"
+msgstr "第 {number} 步，共 {total} 步"
+
+msgid "ui.setup_folder_intro"
+msgstr "你的记录是你所选文件夹中的一个纯文本文件。不会上传到任何地方。"
+
+msgid "ui.setup_new_records"
+msgstr "开始新记录"
+
+msgid "ui.setup_new_records_help"
+msgstr "选择或创建一个空文件夹，例如 Documents/TextMoney。"
+
+msgid "ui.setup_existing_records"
+msgstr "我已有记录"
+
+msgid "ui.setup_existing_records_help"
+msgstr "打开包含 textmoney.beancount 的文件夹。"
+
+msgid "ui.setup_folder_rule_android"
+msgstr "请使用存储在此手机上的文件夹。仅云端的文件夹和“下载”文件夹本身都不可用。同步是可选的。"
+
+msgid "ui.setup_folder_rule"
+msgstr "请使用此电脑上你日后能找到的文件夹，且位于应用安装文件夹之外。同步是可选的。"
+
+msgid "ui.setup_folder_new"
+msgstr "文件夹“{folder}”已就绪。完成时将创建新的账本。"
+
+msgid "ui.setup_folder_unexpected"
+msgstr "文件夹“{folder}”中还没有记录。你可以在这里开始新记录。"
+
+msgid "ui.setup_folder_records"
+msgstr "在“{folder}”中找到了记录"
+
+msgid "ui.setup_folder_records_body"
+msgstr "它们将按原样打开。不会更改任何内容。"
+
+msgid "ui.setup_folder_traces"
+msgstr "此文件夹中有 TextMoney 的文件（如备份或设置），但没有账本。如果你同步它，请等同步完成后再重新检查。"
+
+msgid "ui.setup_folder_problem"
+msgstr "TextMoney 无法打开此文件夹中的记录。未做任何更改。"
+
+msgid "ui.setup_folder_unnamed"
+msgstr "所选文件夹"
+
+msgid "ui.setup_folder_changed"
+msgstr "该文件夹现在包含记录，因此设置向导没有更改它。你的选择未被应用。"
+
+msgid "ui.setup_draft_discarded"
+msgstr "该文件夹现在包含记录，因此未完成的设置没有被应用。"
+
+msgid "ui.setup_change_folder"
+msgstr "更改文件夹"
+
+msgid "ui.setup_check_again"
+msgstr "重新检查"
+
+msgid "ui.setup_create_here"
+msgstr "仍在此处创建新记录"
+
+msgid "ui.setup_start_here"
+msgstr "在此处开始新记录"
+
+msgid "ui.setup_open_records"
+msgstr "打开这些记录"
+
+msgid "ui.setup_open_app"
+msgstr "打开应用进行修复"
+
+msgid "ui.setup_next"
+msgstr "下一步"
+
+msgid "ui.setup_to_review"
+msgstr "返回核对"
+
+msgid "ui.setup_back"
+msgstr "返回"
+
+msgid "ui.setup_skip"
+msgstr "跳过"
+
+msgid "ui.setup_skip_all"
+msgstr "跳过设置"
+
+msgid "ui.setup_leave_title"
+msgstr "退出设置？"
+
+msgid "ui.setup_leave_body"
+msgstr "目前还没有保存任何内容。你可以随时在设置中重新运行设置向导。"
+
+msgid "ui.setup_leave"
+msgstr "退出"
+
+msgid "ui.setup_stay"
+msgstr "留下"
+
+msgid "ui.setup_accounts_intro"
+msgstr "你的钱存放在哪里？勾选你使用的项目。余额是可选的。"
+
+msgid "ui.setup_main_currency"
+msgstr "主要币种"
+
+msgid "ui.setup_account_no_balance"
+msgstr "暂无余额"
+
+msgid "ui.setup_account_owe"
+msgstr "你欠的钱"
+
+msgid "ui.setup_account_owes"
+msgstr "欠 {amount}"
+
+msgid "ui.setup_add_account"
+msgstr "添加另一个账户"
+
+msgid "ui.setup_edit"
+msgstr "编辑"
+
+msgid "ui.setup_edit_named"
+msgstr "编辑 {name}"
+
+msgid "ui.setup_account_new"
+msgstr "新账户"
+
+msgid "ui.setup_name"
+msgstr "名称"
+
+msgid "ui.setup_account_have"
+msgstr "我拥有的钱"
+
+msgid "ui.setup_account_owe_choice"
+msgstr "我欠的钱"
+
+msgid "ui.setup_account_balance"
+msgstr "当前余额（可选）"
+
+msgid "ui.setup_account_owed_balance"
+msgstr "欠款金额（可选）"
+
+msgid "ui.setup_done"
+msgstr "完成"
+
+msgid "ui.setup_issue_name"
+msgstr "请输入名称。"
+
+msgid "ui.setup_issue_currency"
+msgstr "请输入三个字母的币种代码，例如 UAH。"
+
+msgid "ui.setup_issue_balance"
+msgstr "请输入类似 1250.50 的金额。"
+
+msgid "ui.setup_issue_duplicate_account"
+msgstr "另一个账户使用了相同的名称和币种。"
+
+msgid "ui.setup_issue_duplicate_category"
+msgstr "另一个分类使用了相同的名称。"
+
+msgid "ui.setup_invalid"
+msgstr "部分输入需要处理。请更正后重试。"
+
+msgid "ui.setup_categories_recommended"
+msgstr "推荐"
+
+msgid "ui.setup_categories_empty"
+msgstr "从空白开始"
+
+msgid "ui.setup_categories_intro"
+msgstr "取消勾选你不需要的项目。以后可以重命名、嵌套和添加更多。"
+
+msgid "ui.setup_categories_empty_intro"
+msgstr "不会创建任何建议的分类。请在下方添加你自己的分类，或稍后在“分类”中添加。"
+
+msgid "ui.setup_spending_group"
+msgstr "支出 · {chosen} / {total}"
+
+msgid "ui.setup_income_group"
+msgstr "收入 · {chosen} / {total}"
+
+msgid "ui.setup_tick_all"
+msgstr "全选"
+
+msgid "ui.setup_untick_all"
+msgstr "全部取消勾选"
+
+msgid "ui.setup_add_spending"
+msgstr "添加支出分类"
+
+msgid "ui.setup_add_income"
+msgstr "添加收入分类"
+
+msgid "ui.setup_category_new_spending"
+msgstr "新支出分类"
+
+msgid "ui.setup_category_new_income"
+msgstr "新收入分类"
+
+msgid "ui.setup_review_target"
+msgstr "这会在“{folder}”中创建你的记录。"
+
+msgid "ui.setup_review_accounts"
+msgstr "账户（{count}）"
+
+msgid "ui.setup_review_categories"
+msgstr "分类（{count}）"
+
+msgid "ui.setup_review_categories_summary"
+msgstr "支出 {spending} 个，收入 {income} 个"
+
+msgid "ui.setup_review_none"
+msgstr "无"
+
+msgid "ui.setup_show"
+msgstr "显示"
+
+msgid "ui.setup_hide"
+msgstr "隐藏"
+
+msgid "ui.setup_start_date"
+msgstr "开始日期"
+
+msgid "ui.setup_start_help"
+msgstr "账户、分类和余额从这一天开始。"
+
+msgid "ui.setup_start_date_invalid"
+msgstr "请选择 1970 年 1 月 1 日至今天之间的开始日期。"
+
+msgid "ui.setup_review_notice"
+msgstr "在你选择“创建”之前不会保存任何内容。之后你可以更改一切。"
+
+msgid "ui.setup_create"
+msgstr "创建"
+
+msgid "ui.setup_continue_empty"
+msgstr "不创建，继续"
+
+msgid "ui.setup_creating"
+msgstr "正在创建你的记录…"
+
+msgid "ui.setup_create_failed"
+msgstr "记录可能未能保存：{reason}"
+
+msgid "ui.setup_check_continue"
+msgstr "检查并继续"
+
+msgid "ui.setup_check_failed"
+msgstr "无法读取该文件夹。请检查对它的访问权限后重试。"
+
+msgid "ui.setup_journal_not_empty"
+msgstr "此文件夹已包含记录。设置向导不会更改现有记录。"
+
+msgid "ui.setup_notifications_title"
+msgstr "从通知导入"
+
+msgid "ui.setup_notifications_experimental"
+msgstr "测试版。默认关闭。"
+
+msgid "ui.setup_notifications_body"
+msgstr "根据你所选应用的通知建议交易。应用的选择和访问授权可稍后在设置中进行。"
+
+msgid "ui.setup_ai_title"
+msgstr "AI 辅助"
+
+msgid "ui.setup_ai_body"
+msgstr "使用你自己的提供商密钥。可随时在设置中配置。"
+
+msgid "ui.setup_done_created"
+msgstr "{accounts}和{categories}已保存到 textmoney.beancount。"
+
+msgid "ui.setup_done_records"
+msgstr "你的记录已打开。"
+
+msgid "ui.setup_done_nothing"
+msgstr "未创建任何内容。准备好后再添加账户和分类。"
+
+msgid "ui.setup_add_first"
+msgstr "添加你的第一笔交易"
+
+msgid "ui.setup_go_home"
+msgstr "前往首页"
+
+msgid "ui.setup_go_accounts"
+msgstr "前往账户"
+
+msgid "ui.setup_notifications_setup"
+msgstr "设置通知导入"
+
+msgid "ui.setup_done_hint_compact"
+msgstr "在“更多”中管理账户和分类。可随时在设置中重新运行设置向导。"
+
+msgid "ui.setup_done_hint_wide"
+msgstr "在侧边栏中管理账户和分类。可随时在设置中重新运行设置向导。"
+
+msgid "ui.setup_save_failed"
+msgstr "无法在此设备上保存设置进度。设置会继续，但重启后无法恢复。"
+
+msgid "ui.setup_run"
+msgstr "运行设置向导"
+
+msgid "ui.setup_settings_help"
+msgstr "设置向导帮助你开始新记录或打开现有记录。它绝不会更改现有记录。"
+
+msgid "ui.setup_home_link"
+msgstr "使用向导设置"
+
+msgid "ui.setup_preset_cash"
+msgstr "现金"
+
+msgid "ui.setup_preset_card"
+msgstr "银行卡"
+
+msgid "ui.setup_preset_credit_card"
+msgstr "信用卡"
+
+msgid "ui.setup_preset_groceries"
+msgstr "食品杂货"
+
+msgid "ui.setup_preset_eating_out"
+msgstr "外出就餐"
+
+msgid "ui.setup_preset_transport"
+msgstr "交通"
+
+msgid "ui.setup_preset_housing"
+msgstr "住房"
+
+msgid "ui.setup_preset_utilities"
+msgstr "水电燃气"
+
+msgid "ui.setup_preset_phone_internet"
+msgstr "电话和网络"
+
+msgid "ui.setup_preset_health"
+msgstr "健康"
+
+msgid "ui.setup_preset_clothing"
+msgstr "服装鞋帽"
+
+msgid "ui.setup_preset_household"
+msgstr "家居"
+
+msgid "ui.setup_preset_personal_care"
+msgstr "个人护理"
+
+msgid "ui.setup_preset_entertainment"
+msgstr "娱乐"
+
+msgid "ui.setup_preset_subscriptions"
+msgstr "订阅"
+
+msgid "ui.setup_preset_education"
+msgstr "教育"
+
+msgid "ui.setup_preset_gifts_given"
+msgstr "礼品和捐赠"
+
+msgid "ui.setup_preset_bank_fees"
+msgstr "银行手续费"
+
+msgid "ui.setup_preset_other_spending"
+msgstr "其他支出"
+
+msgid "ui.setup_preset_car"
+msgstr "汽车"
+
+msgid "ui.setup_preset_children"
+msgstr "子女"
+
+msgid "ui.setup_preset_pets"
+msgstr "宠物"
+
+msgid "ui.setup_preset_travel"
+msgstr "旅行"
+
+msgid "ui.setup_preset_salary"
+msgstr "工资"
+
+msgid "ui.setup_preset_side_income"
+msgstr "副业收入"
+
+msgid "ui.setup_preset_interest_cashback"
+msgstr "利息和返现"
+
+msgid "ui.setup_preset_gifts_received"
+msgstr "收到的礼品"
+
+msgid "ui.setup_preset_other_income"
+msgstr "其他收入"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_accounts"
+msgid_plural "ui.setup_count_accounts.plural"
+msgstr[0] "{count} 个账户"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_categories"
+msgid_plural "ui.setup_count_categories.plural"
+msgstr[0] "{count} 个分类"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_transactions"
+msgid_plural "ui.setup_count_transactions.plural"
+msgstr[0] "{count} 笔交易"
+

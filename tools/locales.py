@@ -16,7 +16,10 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCALES = ROOT / "locales"
 RUNTIME = ROOT / "src/app/locale"
 DOMAIN = "textmoney"
-LANGUAGE_CODE = re.compile(r"[a-z]{2,3}")
+# ``de``, ``pt_BR`` (region) or ``zh_Hans`` (script): the catalog and runtime directory name.
+LANGUAGE_CODE = re.compile(r"[a-z]{2,3}(_([A-Z]{2}|[A-Z][a-z]{3}))?")
+# Languages listed first, in this order; any further language follows alphabetically.
+LANGUAGE_ORDER = {"en": 0}
 
 
 def locale_files(locales_dir: Path = LOCALES) -> dict[str, Path]:
@@ -26,8 +29,12 @@ def locale_files(locales_dir: Path = LOCALES) -> dict[str, Path]:
     invalid = [language for language in files if not LANGUAGE_CODE.fullmatch(language)]
     if invalid:
         raise ValueError(f"Invalid locale filename(s): {sorted(invalid)}")
-    priority = {"en": 0, "uk": 1, "ru": 2}
-    return dict(sorted(files.items(), key=lambda item: (priority.get(item[0], 3), item[0])))
+    return dict(
+        sorted(
+            files.items(),
+            key=lambda item: (LANGUAGE_ORDER.get(item[0], len(LANGUAGE_ORDER)), item[0]),
+        )
+    )
 
 
 def project_version() -> str:
@@ -75,57 +82,100 @@ def placeholders(value: str) -> set[str]:
         raise ValueError(f"Invalid named placeholders in translation: {value!r}") from exc
 
 
-def validate_catalogs(locales_dir: Path = LOCALES) -> dict[str, Catalog]:
-    files = locale_files(locales_dir)
-    catalogs = {language: read_catalog(path, language) for language, path in files.items()}
+def _forms(value: object) -> tuple[str, ...]:
+    if isinstance(value, str):
+        return (value,)
+    if isinstance(value, (tuple, list)):
+        return tuple(str(item) for item in value)
+    return ("",)
+
+
+def _label(msgid: object) -> str:
+    return str(msgid[0] if isinstance(msgid, (tuple, list)) else msgid)
+
+
+def catalog_problems(
+    catalogs: dict[str, Catalog],
+    *,
+    allow_untranslated: bool = False,
+) -> list[str]:
+    """Every way the catalogs differ from English, one readable line each.
+
+    Compares keys, named placeholders, plural form counts and (unless allowed)
+    empty translations, so one run reports everything a translator must fix.
+    """
     baseline = catalogs["en"]
-    expected = {(message.context, message_ids(message)) for message in baseline if message.id}
+    expected = {
+        (message.context, message_ids(message)): message for message in baseline if message.id
+    }
+    problems: list[str] = []
     for language, catalog in catalogs.items():
+        filename = f"{language}.po"
         headers = dict(catalog.mime_headers)
         if catalog.locale is None or str(catalog.locale) != language:
-            raise ValueError(f"{language}.po has incorrect Language metadata")
+            problems.append(f"{filename} has incorrect Language metadata")
         if headers.get("Language") != language or headers.get("Content-Type") != (
             "text/plain; charset=utf-8"
         ):
-            raise ValueError(f"{language}.po has invalid gettext headers")
+            problems.append(f"{filename} has invalid gettext headers")
         if catalog.num_plurals < 1:
-            raise ValueError(f"{language}.po must define at least one plural form")
-        actual = {(message.context, message_ids(message)) for message in catalog if message.id}
-        if actual != expected:
-            missing, extra = expected - actual, actual - expected
-            raise ValueError(f"{language}.po key mismatch; missing={missing}, extra={extra}")
-        for message in catalog:
-            if not message.id:
-                continue
-            english = baseline.get(message.id, context=message.context)
+            problems.append(f"{filename} must define at least one plural form")
+        actual = {
+            (message.context, message_ids(message)): message for message in catalog if message.id
+        }
+        for key in sorted(expected.keys() - actual.keys(), key=str):
+            problems.append(f"{filename} is missing key {_label(key[1])!r}")
+        for key in sorted(actual.keys() - expected.keys(), key=str):
+            problems.append(f"{filename} has key {_label(key[1])!r} that en.po does not")
+        for key, message in actual.items():
+            english = expected.get(key)
             if english is None:
-                raise ValueError(f"{language}.po contains an unknown message {message.id!r}")
-            translated_values = (
-                message.string if isinstance(message.string, tuple) else (message.string,)
-            )
-            english_values = (
-                english.string if isinstance(english.string, tuple) else (english.string,)
-            )
+                continue
+            label = _label(message.id)
+            translated_values = _forms(message.string)
+            english_values = _forms(english.string)
             if language == "en" and any(not value for value in english_values):
-                raise ValueError(f"en.po contains an empty English translation for {message.id!r}")
+                problems.append(f"en.po contains an empty English translation for {label!r}")
             if isinstance(message.id, tuple) and len(translated_values) != catalog.num_plurals:
-                raise ValueError(
-                    f"{language}.po plural {message.id[0]!r} needs "
-                    f"{catalog.num_plurals} msgstr forms"
+                problems.append(
+                    f"{filename} plural {label!r} needs {catalog.num_plurals} msgstr forms, "
+                    f"has {len(translated_values)}"
                 )
-            source_placeholders = set().union(
-                *(placeholders(value) for value in english_values if isinstance(value, str))
-            )
+            source_placeholders = set().union(*(placeholders(value) for value in english_values))
             for translated in translated_values:
                 if not translated:
+                    if language != "en" and not allow_untranslated:
+                        problems.append(f"{filename} has an untranslated entry for {label!r}")
+                        break
                     continue
-                if not isinstance(translated, str):
-                    raise ValueError(f"{language}.po has an invalid translation for {message.id!r}")
-                if placeholders(translated) != source_placeholders:
-                    raise ValueError(
-                        f"{language}.po placeholder mismatch for {message.id!r}: "
-                        f"expected {source_placeholders}, got {placeholders(translated)}"
+                try:
+                    found = placeholders(translated)
+                except ValueError:
+                    problems.append(f"{filename} has unbalanced braces in {label!r}")
+                    break
+                if found != source_placeholders:
+                    problems.append(
+                        f"{filename} placeholder mismatch for {label!r}: expected "
+                        f"{sorted(source_placeholders)}, got {sorted(found)}"
                     )
+                    break
+    return problems
+
+
+def validate_catalogs(
+    locales_dir: Path = LOCALES,
+    *,
+    allow_untranslated: bool = False,
+) -> dict[str, Catalog]:
+    files = locale_files(locales_dir)
+    catalogs = {language: read_catalog(path, language) for language, path in files.items()}
+    problems = catalog_problems(catalogs, allow_untranslated=allow_untranslated)
+    if problems:
+        raise ValueError(
+            f"{len(problems)} translation catalog problem(s):\n"
+            + "\n".join(f"  - {problem}" for problem in problems)
+        )
+    expected = {(message.context, message_ids(message)) for message in catalogs["en"] if message.id}
     template = read_catalog(locales_dir / "messages.pot")
     template_keys = {(message.context, message_ids(message)) for message in template if message.id}
     if template_keys != expected:
@@ -136,8 +186,10 @@ def validate_catalogs(locales_dir: Path = LOCALES) -> dict[str, Catalog]:
 def compile_catalogs(
     locales_dir: Path = LOCALES,
     runtime_dir: Path = RUNTIME,
+    *,
+    allow_untranslated: bool = False,
 ) -> None:
-    catalogs = validate_catalogs(locales_dir)
+    catalogs = validate_catalogs(locales_dir, allow_untranslated=allow_untranslated)
     for language, catalog in catalogs.items():
         destination = runtime_dir / language / "LC_MESSAGES" / f"{DOMAIN}.mo"
         destination.parent.mkdir(parents=True, exist_ok=True)

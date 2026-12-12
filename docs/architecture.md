@@ -184,7 +184,9 @@ the create/edit forms; names are formatted only through `app/ui/entity_labels.py
 GNU gettext PO files in `locales/` are the editable translation source;
 Invoke compiles them to packaged MO catalogs in `src/app/locale/`. Runtime
 language choices are discovered from those compiled catalogs, with English as
-the required fallback. See the [localization guide](localization.md) for
+the required fallback. A language is one PO file: adding it needs no Python,
+because the catalog also owns its display conventions (date and number
+patterns). See the [localization guide](localization.md) for adding a language,
 validation, compilation and Weblate setup. One width classifier selects bottom navigation for compact displays and
 a navigation rail for medium/expanded displays. The ordered rail destinations are
 the single source for compact navigation: exclude Settings from the first four
@@ -1025,8 +1027,8 @@ The compact UI keeps one movement amount in ordinary transaction rows and
 opens details/editors through icon actions. The shared date/time control
 shows one date/time group. It retains the original accounting date and exact
 wall-clock time until the date or time is edited; an edit synchronizes both from the
-visible date/time. Display dates use explicit
-English/Ukrainian/Russian month names, never the Python host's process locale.
+visible date/time. Display dates and numbers use the selected catalog's month names and
+date, number and separator patterns, never the Python host's process locale.
 Manual formats and picker locales follow app language. Transaction times have
 no UTC offset; a timezone preference cannot move existing transactions.
 Optional payee fields are collapsed and blank for new expenses; saved payees

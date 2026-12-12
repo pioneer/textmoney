@@ -1,0 +1,4900 @@
+# TextMoney gettext catalog.
+# Stable msgids are translation keys; translate msgstr values only.
+msgid ""
+msgstr ""
+"Project-Id-Version: TextMoney 0.4.32\n"
+"Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
+"POT-Creation-Date: 2026-12-12 04:10+0200\n"
+"PO-Revision-Date: 2026-12-12 04:10+0200\n"
+"Last-Translator: TextMoney localization contributors\n"
+"Language: ja\n"
+"Language-Team: TextMoney ja translators\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+msgid "ui.ai_settings"
+msgstr "AI"
+
+msgid "ui.ai_settings_help"
+msgstr ""
+"機能ごとにプロバイダーとモデルを選択します。保存したキーはこの端末にのみ残り、そのキーで使えるモデルの更新に使われます。今後の AI "
+"操作では入力が選択したプロバイダーに送信され、料金が発生する場合があります。"
+
+msgid "ui.ai_provider"
+msgstr "API キーのプロバイダー"
+
+msgid "ui.ai_key"
+msgstr "新しい API キー"
+
+msgid "ui.ai_save_key"
+msgstr "API キーを保存"
+
+msgid "ui.ai_remove_key"
+msgstr "API キーを削除"
+
+msgid "ui.ai_key_saved"
+msgstr "API キーをこの端末に保存しました"
+
+msgid "ui.ai_key_missing"
+msgstr "API キーは保存されていません"
+
+msgid "ui.ai_key_removed"
+msgstr "API キーを削除しました"
+
+msgid "ui.ai_invalid_key"
+msgstr "スペースを含まない API キーを入力してください。"
+
+msgid "ui.ai_understand"
+msgstr "画像理解モデル"
+
+msgid "ui.ai_generate"
+msgstr "画像生成モデル"
+
+msgid "ui.ai_unconfigured"
+msgstr "未設定"
+
+msgid "ui.ai_model_unavailable"
+msgstr "保存したモデルは利用できません"
+
+msgid "ui.ai_model_needs_key"
+msgstr "このモデルにはプロバイダーの API キーが必要です。"
+
+msgid "ui.ai_model_saved"
+msgstr "モデルの選択を保存しました"
+
+msgid "ui.ai_adapt_icons"
+msgstr "生成したアイコンをテーマに合わせる"
+
+msgid "ui.ai_adapt_icons_help"
+msgstr ""
+"新しい AI "
+"アイコンでは、色付きのアクセントを保ったまま、無彩色の部分をライト／ダークテーマに合わせます。無彩色の陰影は簡略化されることがあります。オフにすると元の色が保たれます。既存のアイコンやインポート済みのアイコンは変わりません。"
+
+msgid "ui.ai_adapt_icons_saved"
+msgstr "アイコンの調整設定を保存しました"
+
+msgid "ui.icon_ai_adaptation_error"
+msgstr ""
+"テーマに合わせるには、生成画像に透明な背景と見える図柄が必要です。以前のアイコンは変更されていません。もう一度生成するか、「設定 → "
+"AI」でアイコンの調整をオフにして元の色を保ってください。"
+
+msgid "ui.ai_loading"
+msgstr "ローカルの AI 設定を処理しています…"
+
+msgid "ui.ai_settings_error"
+msgstr "ローカルの AI 設定またはセキュアストレージにアクセスできませんでした。"
+
+msgid "ui.ai_retry_settings"
+msgstr "再試行"
+
+msgid "ui.ai_refresh_models"
+msgstr "利用可能なモデルを更新"
+
+msgid "ui.ai_models_refreshed"
+msgstr "利用可能なモデルを更新しました。"
+
+msgid "ui.ai_models_refresh_failed"
+msgstr "一部のプロバイダーのモデル一覧を更新できませんでした。内蔵の代替モデルは引き続き利用できます。"
+
+msgid "ui.ai_key_saved_models_failed"
+msgstr "API キーは保存されましたが、モデル一覧を更新できませんでした。"
+
+msgid "ui.ai_native_only"
+msgstr "AI 設定にはネイティブアプリが必要です。"
+
+msgid "ui.icon_choose"
+msgstr "アイコンを選択"
+
+msgid "ui.icon_target_draft"
+msgstr "新しい項目（未保存）"
+
+msgid "ui.icon_target_empty"
+msgstr "未入力"
+
+msgid "ui.home_view_budgets"
+msgstr "予算を見る"
+
+msgid "ui.home_view_transactions"
+msgstr "取引を見る"
+
+msgid "ui.home_view_accounts"
+msgstr "口座を見る"
+
+msgid "ui.show_codes_setting"
+msgstr "口座とカテゴリのコードを表示"
+
+msgid "ui.show_codes_section"
+msgstr "口座とカテゴリのコード"
+
+msgid "ui.show_codes_help"
+msgstr "一覧、選択画面、ルールの選択肢で、名前の横に内部コードを表示します。口座やカテゴリの作成・編集では常にコードが表示されます。この設定は帳簿フォルダに属し、他の端末にも引き継がれます。"
+
+msgid "ui.root_assets"
+msgstr "資産"
+
+msgid "ui.root_liabilities"
+msgstr "負債"
+
+msgid "ui.root_equity"
+msgstr "純資産"
+
+msgid "ui.root_income"
+msgstr "収入"
+
+msgid "ui.root_expenses"
+msgstr "支出"
+
+msgid "ui.home_budgets_show"
+msgstr "ホームに予算を表示"
+
+msgid "ui.home_budgets_count"
+msgstr "超過：今月の予算 {total} 件中 {count} 件"
+
+msgid "ui.home_budgets_more"
+msgid_plural "ui.home_budgets_more.plural"
+msgstr[0] "ほか {count} 件の予算"
+
+msgid "ui.home_budgets_ok"
+msgstr "今月は予算を超過したものはありません。"
+
+msgid "ui.home_budgets_failed"
+msgstr "予算の概要を計算できませんでした。帳簿を再読み込みして、もう一度お試しください。"
+
+msgid "ui.home_budgets_setting_failed"
+msgstr "ホームの予算設定を保存できませんでした。設定の保存先を確認して、もう一度お試しください。"
+
+msgid "ui.home_budgets_invalid_setting"
+msgstr "ホームの予算設定が無効です。設定の保存先を確認してください。"
+
+msgid "ui.icon_search"
+msgstr "アイコンを検索"
+
+msgid "ui.icon_results_limit"
+msgstr "一致する項目は最大 100 件まで表示されます。検索語を追加して絞り込んでください。"
+
+msgid "ui.icon_import"
+msgstr "画像をインポート"
+
+msgid "ui.icon_ai_title"
+msgstr "AI で作成"
+
+msgid "ui.icon_ai_prompt"
+msgstr "アイコンの説明を入力"
+
+msgid "ui.icon_ai_generate"
+msgstr "アイコンを生成"
+
+msgid "ui.icon_ai_generate_again"
+msgstr "再生成"
+
+msgid "ui.icon_ai_generating"
+msgstr "アイコンを生成しています"
+
+msgid "ui.icon_ai_ready"
+msgstr "生成しました。選択したアイコンを確認して「アイコンを保存」を押してください。"
+
+msgid "ui.icon_ai_cancel"
+msgstr "生成をキャンセル"
+
+msgid "ui.icon_ai_key_hint"
+msgstr "アイコンを生成するには、AI 設定で画像生成プロバイダーの API キーを設定してください。"
+
+msgid "ui.icon_ai_model_hint"
+msgstr "AI 設定で、利用可能な画像生成モデルを選択してください。"
+
+msgid "ui.icon_ai_notice"
+msgstr "AI ボタンを押すまで何も送信されません。説明、アプリの指示、選択した画像が AI プロバイダーに送信され、料金が発生する場合があります。"
+
+msgid "ui.icon_ai_reference"
+msgstr "参考アイコン（任意）"
+
+msgid "ui.icon_ai_reference_picture"
+msgstr "自分の画像…"
+
+msgid "ui.icon_sample_title"
+msgstr "サンプルアイコン"
+
+msgid "ui.icon_sample_search"
+msgstr "名前で検索"
+
+msgid "ui.icon_sample_clear"
+msgstr "検索をクリア"
+
+msgid "ui.icon_sample_accounts"
+msgstr "口座"
+
+msgid "ui.icon_sample_categories_count"
+msgstr "カテゴリ（{count}）"
+
+msgid "ui.icon_sample_accounts_count"
+msgstr "口座（{count}）"
+
+msgid "ui.icon_sample_no_category_icons"
+msgstr "使用できるアイコンを持つカテゴリはまだありません。"
+
+msgid "ui.icon_sample_no_account_icons"
+msgstr "使用できるアイコンを持つ口座はまだありません。"
+
+msgid "ui.icon_picture_whole"
+msgstr "画像全体"
+
+msgid "ui.icon_picture_trimmed"
+msgstr "余白をトリミング"
+
+msgid "ui.icon_picture_emblem"
+msgstr "エンブレムのみ"
+
+msgid "ui.icon_picture_cut"
+msgstr "エンブレムを切り抜く（AI）"
+
+msgid "ui.icon_picture_cut_hint"
+msgstr "説明は、エンブレムを切り抜くための任意のヒントです。"
+
+msgid "ui.icon_picture_cut_ready"
+msgstr "エンブレムを切り抜きました。選択したアイコンを確認して「アイコンを保存」を押してください。"
+
+msgid "ui.icon_picture_cut_cancel"
+msgstr "切り抜きをキャンセル"
+
+msgid "ui.icon_picture_cut_cancelled"
+msgstr "切り抜きをキャンセルしました。選択内容は変更されていません。"
+
+msgid "ui.icon_picture_working"
+msgstr "画像を処理しています"
+
+msgid "ui.icon_picture_box"
+msgstr "AI は使用できるエンブレムを見つけられませんでした。選択内容は変更されていません。もう一度試すか、ヒントを追加してください。"
+
+msgid "ui.icon_picture_response_error"
+msgstr "プロバイダーが無効な応答を返しました。もう一度お試しください。"
+
+msgid "ui.icon_picture_size"
+msgstr "画像が大きすぎます。10 MiB までのファイルを選んでください。"
+
+msgid "ui.icon_picture_dimensions"
+msgstr "辺が 48〜8192 ピクセル、4,000 万画素以内、縦横比が 10:1 以下の画像を選んでください。"
+
+msgid "ui.icon_picture_format"
+msgstr "この画像を読み取れません。有効で、アニメーションではない PNG、JPEG、WebP を選んでください。"
+
+msgid "ui.icon_picture_blank"
+msgstr "この画像は完全に透明です。"
+
+msgid "ui.icon_ai_generate_unavailable"
+msgstr "生成するには、AI 設定で API キーを保存した画像生成モデルを選択してください。"
+
+msgid "ui.icon_ai_understand_unavailable"
+msgstr "エンブレムを切り抜くには、AI 設定で API キーを保存した画像理解モデルを選択してください。"
+
+msgid "ui.icon_ai_reference_none"
+msgstr "参考なし"
+
+msgid "ui.icon_ai_reference_opening"
+msgstr "このダイアログを開いたときのアイコン"
+
+msgid "ui.icon_ai_reference_source"
+msgstr "参考アイコンの出典とライセンス"
+
+msgid "ui.icon_ai_reference_error"
+msgstr "既存のアイコンを AI 生成用に準備できなかったか、帰属表示が大きすぎて保持できません。"
+
+msgid "ui.icon_ai_prompt_required"
+msgstr "生成する前にアイコンの説明を入力してください。"
+
+msgid "ui.icon_ai_generated"
+msgstr "AI が生成した画像"
+
+msgid "ui.icon_ai_rights"
+msgstr "AI 生成。権利は未確認"
+
+msgid "ui.icon_ai_rights_notice"
+msgstr "この画像を使用する前に、プロバイダーの規約とご自身の権利を確認してください。"
+
+msgid "ui.icon_ai_cancelled"
+msgstr "生成をキャンセルしました。選択内容は変更されていません。"
+
+msgid "ui.icon_ai_credentials_error"
+msgstr "プロバイダーがアクセスを拒否しました。AI 設定で API キーとプロバイダーの権限を確認してください。"
+
+msgid "ui.icon_ai_rate_error"
+msgstr "プロバイダーのレート制限に達しました。しばらくしてからもう一度お試しください。"
+
+msgid "ui.icon_ai_refusal"
+msgstr "プロバイダーがこのリクエストを拒否しました。別の説明をお試しください。"
+
+msgid "ui.icon_ai_network_error"
+msgstr "プロバイダーに接続できないか、リクエストがタイムアウトしました。接続を確認して、もう一度お試しください。"
+
+msgid "ui.icon_ai_response_error"
+msgstr "プロバイダーが無効な画像応答を返しました。もう一度お試しください。"
+
+msgid "ui.icon_ai_request_error"
+msgstr "プロバイダーがリクエストを完了できませんでした。AI の設定を確認して、もう一度お試しください。"
+
+msgid "ui.icon_remove"
+msgstr "アイコンを削除"
+
+msgid "ui.icon_save"
+msgstr "アイコンを保存"
+
+msgid "ui.icon_remove_confirm"
+msgstr "このアイコンを削除しますか？"
+
+msgid "ui.icon_none"
+msgstr "アイコンが選択されていません"
+
+msgid "ui.icon_selected"
+msgstr "選択中のアイコン — 保存されます"
+
+msgid "ui.icon_attribution"
+msgstr "出典とライセンス"
+
+msgid "ui.icon_privacy"
+msgstr "内蔵カタログはこの端末内で検索されます。ネットワークリクエストは行われず、割り当てたアイコンは帳簿の隣に保存されます。"
+
+msgid "ui.icon_import_notice"
+msgstr "使用する許可を得ている画像のみインポートしてください。サイズ変更しても著作権や商標権は変わりません。"
+
+msgid "ui.icon_imported"
+msgstr "インポートした画像"
+
+msgid "ui.icon_user_license"
+msgstr "ユーザー提供。権利は未確認"
+
+msgid "ui.icon_no_results"
+msgstr "一致するアイコンがありません。別の語句を試すか、画像をインポートしてください。"
+
+msgid "ui.icon_dimensions"
+msgstr "縦横比が 1:2 から 2:1 の画像を選んでください。ラスター画像は各辺が 48 ピクセル以上 4096 ピクセル以下である必要があります。"
+
+msgid "ui.icon_size"
+msgstr "画像が大きすぎます。2 MiB までのファイルをインポートしてください。正規化後のレコードは 384 KiB に収まる必要があります。"
+
+msgid "ui.icon_svg"
+msgstr ""
+"この SVG には対応していません。viewBox とパス／図形を持つ、画像・スクリプト・参照・効果を埋め込まないシンプルな SVG "
+"を使ってください。"
+
+msgid "ui.icon_format"
+msgstr "この画像を読み取れません。有効で、アニメーションではない PNG、JPEG、WebP、またはシンプルな SVG を選んでください。"
+
+msgid "ui.icon_import_failed"
+msgstr "ピッカーから画像データが返されませんでした。もう一度ファイルを選択してください。"
+
+msgid "ui.icon_records_invalid"
+msgstr ""
+"アイコンのサイドカーファイルが無効か、サポートされる上限を超えています。textmoney-icons "
+"に破損したコピーや同期競合のコピーがないか確認してください。帳簿は変更されていません。"
+
+msgid "ui.icon_sync_incomplete"
+msgstr "一部のアイコンのリビジョンがまだ同期されていません。textmoney-icons の同期を完了してから再読み込みしてください。"
+
+msgid "ui.icon_storage"
+msgstr "アイコンのサイドカーファイルにアクセスできません。フォルダの権限、ディスクの空き容量、同期の状態を確認してから再読み込みしてください。"
+
+msgid "ui.icon_stale"
+msgstr "このピッカーを開いている間にアイコンの割り当てが変わりました。保存する前にキャンセルして開き直してください。帳簿は変更されていません。"
+
+msgid "ui.icon_conflicts"
+msgstr "競合するアイコンの割り当てが同期されました。解決するには、該当する口座／カテゴリのアイコンを選び直してください。"
+
+msgid "ui.icon_migration_failed"
+msgstr "帳簿の移行は成功しましたが、アイコンの割り当てを移せませんでした。アイコンの保存先を確認し、新しいカテゴリにアイコンを割り当て直してください。"
+
+msgid "ui.icon_failed"
+msgstr "アイコンの操作に失敗しました。選択内容は保持されています。診断情報を確認して、もう一度お試しください。"
+
+msgid "ui.icon_delete_failed"
+msgstr "口座／カテゴリは削除されましたが、古いアイコンの割り当てを削除できませんでした。同じカテゴリ／口座コードを再利用する前に、アイコンの保存先を確認してください。"
+
+msgid "ui.icon_create_failed"
+msgstr "口座／カテゴリは作成されましたが、アイコンを保存できませんでした。アイコンの保存先を確認し、既存の口座／カテゴリで「アイコンを選択」を使ってください。もう一度作成しないでください。"
+
+msgid "ui.error_migration_incomplete"
+msgstr "データの移行が完了しませんでした。このフォルダは編集しないでください。元のデータを保持し、新しいフォルダへの移行をやり直してください。"
+
+msgid "ui.budget_title"
+msgstr "予算"
+
+msgid "ui.budget_simple_filters"
+msgstr "フィルタ"
+
+msgid "ui.operations_all_categories"
+msgstr "すべてのカテゴリ"
+
+msgid "ui.operations_filters"
+msgstr "フィルタ"
+
+msgid "ui.operations_no_matches"
+msgstr "これらのフィルタに一致する取引はありません。"
+
+msgid "ui.operations_newer"
+msgstr "新しい順"
+
+msgid "ui.operations_older"
+msgstr "古い順"
+
+msgid "ui.operations_latest"
+msgstr "最新"
+
+msgid "ui.operations_end"
+msgstr "履歴の終わり"
+
+msgid "ui.operations_retry"
+msgstr "再試行"
+
+msgid "ui.operations_load_failed"
+msgstr "このページを読み込めませんでした。前のページはそのまま表示されています。"
+
+msgid "ui.show_operations"
+msgstr "取引で開く"
+
+msgid "ui.operations_categorized"
+msgstr "分類済みの仕訳"
+
+msgid "ui.operations_summary_help"
+msgstr "日別の集計には、選択したカテゴリや通貨だけでなく、一致した取引全体が含まれます。予算やレポートの数値と異なる場合があります。"
+
+msgid "ui.operations_preview_truncated"
+msgstr "最新の {limit} 件の一致を表示しています。一致する取引をすべて見るには、取引で開いてください。"
+
+msgid "ui.budget_account"
+msgstr "口座"
+
+msgid "ui.budget_all_accounts"
+msgstr "すべての口座"
+
+msgid "ui.budget_all_currencies"
+msgstr "すべての通貨"
+
+msgid "ui.budget_account_warning"
+msgstr "支出は口座で絞り込まれます。予算は変わりません。他の口座の支出は除外されます。"
+
+msgid "ui.budget_only_overspent"
+msgstr "超過のみ"
+
+msgid "ui.budget_reset_filters"
+msgstr "すべてのフィルタをクリア"
+
+msgid "ui.budget_clear_filter"
+msgstr "フィルタを解除"
+
+msgid "ui.budget_search_tree"
+msgstr "名前で検索"
+
+msgid "ui.budget_search_transactions"
+msgstr "支払先または説明を検索"
+
+msgid "ui.budget_no_matches"
+msgstr "一致する項目はありません。"
+
+msgid "ui.budget_choose_month"
+msgstr "月を選択"
+
+msgid "ui.budget_month"
+msgstr "月"
+
+msgid "ui.budget_year"
+msgstr "年"
+
+msgid "ui.budget_show_month"
+msgstr "表示"
+
+msgid "ui.budget_month_error"
+msgstr "月を選び、1 から 9998 までの年を入力してください。"
+
+msgid "ui.report_overview"
+msgstr "概要"
+
+msgid "ui.budget_report_empty"
+msgstr "この期間と選択に有効な予算はありません。"
+
+msgid "ui.budget_add"
+msgstr "新しい予算の定義"
+
+msgid "ui.budget_apply"
+msgstr "フィルタを適用"
+
+msgid "ui.budget_previous"
+msgstr "前の月"
+
+msgid "ui.budget_next"
+msgstr "次の月"
+
+msgid "ui.budget_period"
+msgstr "期間"
+
+msgid "ui.budget_period_hint"
+msgstr "2026-01、2026-Q1、FY2026、または 2026-01-15 to 2026-02-10"
+
+msgid "ui.budget_interval"
+msgstr "間隔"
+
+msgid "ui.budget_daily"
+msgstr "日次"
+
+msgid "ui.budget_weekly"
+msgstr "週次"
+
+msgid "ui.budget_monthly"
+msgstr "月次"
+
+msgid "ui.budget_quarterly"
+msgstr "四半期"
+
+msgid "ui.budget_yearly"
+msgstr "年次"
+
+msgid "ui.budget_report"
+msgstr "レポート"
+
+msgid "ui.budget_overview"
+msgstr "月次の概要"
+
+msgid "ui.budget_management"
+msgstr "管理"
+
+msgid "ui.budget_limit_effective"
+msgstr "上限：{amount} {currency} · {interval} · {date} から"
+
+msgid "ui.nav_more"
+msgstr "その他"
+
+msgid "ui.budget_changes"
+msgstr "カテゴリの増減"
+
+msgid "ui.budget_balances"
+msgstr "カテゴリの累計残高"
+
+msgid "ui.budget_charts"
+msgstr "間隔ごとの合計（直近 100 件）"
+
+msgid "ui.budget_income_statement"
+msgstr "損益計算書の推移"
+
+msgid "ui.budget_net_profit"
+msgstr "純利益（Fava の予算なし）"
+
+msgid "ui.budget_account_filter"
+msgstr "口座フィルタ"
+
+msgid "ui.budget_category"
+msgstr "カテゴリ"
+
+msgid "ui.budget_text_filter"
+msgstr "支払先または説明に含まれる語"
+
+msgid "ui.budget_tag_filter"
+msgstr "タグ（# なし）"
+
+msgid "ui.budget_all"
+msgstr "すべてのカテゴリ"
+
+msgid "ui.budget_conversion"
+msgstr "実績の評価方法"
+
+msgid "ui.budget_units"
+msgstr "元の通貨"
+
+msgid "ui.budget_at_cost"
+msgstr "取得原価"
+
+msgid "ui.budget_at_value"
+msgstr "時価"
+
+msgid "ui.budget_filters"
+msgstr "レポート、フィルタ、評価"
+
+msgid "ui.budget_semantics"
+msgstr ""
+"Fava 1.30.16 "
+"のルール：日割りで配分し、予算は元の通貨を保ちます。カテゴリのレポートは口座ツリーを使い、間隔ごとの合計は口座名のそのままの接頭辞を使います。カテゴリを展開すると直接の金額と取引が表示されます。進捗は"
+" TextMoney の表示用の比率です。正確な Decimal はカーソルを合わせると確認できます。"
+
+msgid "ui.budget_limit_history"
+msgstr "予算の履歴"
+
+msgid "ui.budget_order"
+msgstr "予算の順序"
+
+msgid "ui.budget_order_help"
+msgstr "ハンドルをドラッグするか、矢印を使ってください。子は親と一緒に動きます。この一覧には、月やフィルタに関係なくすべての予算カテゴリが含まれます。"
+
+msgid "ui.budget_order_up"
+msgstr "上へ移動"
+
+msgid "ui.budget_order_down"
+msgstr "下へ移動"
+
+msgid "ui.budget_order_drag"
+msgstr "ドラッグして並べ替え"
+
+msgid "ui.budget_order_reset"
+msgstr "既定の順序に戻す"
+
+msgid "ui.budget_order_stale"
+msgstr "このダイアログを開いている間に、予算または共有された順序が変わりました。下書きは保持されています。保存する前に、「予算の順序」を閉じて開き直し、最新の内容を確認してください。"
+
+msgid "ui.budget_order_siblings"
+msgstr "予算をグループ内で移動します。グループ全体を動かすには親を移動してください。"
+
+msgid "ui.budget_order_unavailable"
+msgstr "予算の順序を読み込めませんでした。以前の順序または既定の順序を表示しています。保存する前に同期を完了し、「予算の順序」を開き直してください。帳簿へのアクセスは引き続き可能です。"
+
+msgid "ui.budget_order_conflict"
+msgstr "予算の順序が競合しています。以前の順序または既定の順序を表示しています。「予算の順序」を開き、競合する順序を確認して並べ替え、保存して解決してください。"
+
+msgid "ui.budget_order_save_failed"
+msgstr ""
+"予算の順序が保存されたことを確認できませんでした。下書きは保持されています。やり直す前に、「予算の順序」を閉じて開き直し、共有された履歴を再読み込みしてください。アクセス権を確認し"
+"、textmoney-budget-order/ ディレクトリ全体を同期してください。"
+
+msgid "ui.budget_history_help"
+msgstr "過去の月を変えずに将来の予算を変更するには、「日付から変更」を使ってください。使い切れなかった金額は翌月に繰り越されません。"
+
+msgid "ui.budget_new_help"
+msgstr "金額と開始日を選んでください。他の通貨の予算は変わりません。"
+
+msgid "ui.budget_stop_help"
+msgstr "この予算は、選択した日付からこの通貨で停止します。それより前の日付の予算と他の通貨の予算は変わりません。"
+
+msgid "ui.budget_empty"
+msgstr "予算の定義はまだありません。既存のカテゴリに追加してください。"
+
+msgid "ui.budget_planned"
+msgstr "予算"
+
+msgid "ui.budget_actual"
+msgstr "使用額"
+
+msgid "ui.budget_remaining"
+msgstr "残り"
+
+msgid "ui.budget_consumed"
+msgstr "消化"
+
+msgid "ui.budget_zero_progress"
+msgstr "予算がゼロです：割合は定義されません。"
+
+msgid "ui.budget_overspent"
+msgstr "超過"
+
+msgid "ui.budget_missing"
+msgstr "予算なし"
+
+msgid "ui.budget_direct"
+msgstr "子カテゴリを除く"
+
+msgid "ui.budget_subtree"
+msgstr "子カテゴリを含む"
+
+msgid "ui.budget_transactions"
+msgstr "対象の取引"
+
+msgid "ui.daily_summary"
+msgstr "日別合計 · カテゴリ別"
+
+msgid "ui.daily_no_cashflow"
+msgstr "支出も収入もありません"
+
+msgid "ui.daily_report"
+msgstr "日次レポート · {day}"
+
+msgid "ui.daily_report_help"
+msgstr "支出には手数料が含まれ、払い戻しが差し引かれます。収入は別に表示されます。通貨は換算されず、親カテゴリには子孫のカテゴリも含まれます。これは読み取り専用のスナップショットです。変更後は開き直してください。"
+
+msgid "ui.daily_report_close"
+msgstr "閉じる"
+
+msgid "ui.default_account"
+msgstr "既定の口座"
+
+msgid "ui.default_account_none"
+msgstr "既定の口座なし"
+
+msgid "ui.default_account_help"
+msgstr "任意。この帳簿フォルダを同期している端末と共有され、帳簿には保存されません。新しい支出や入金では口座を、振替では振替元の口座をあらかじめ選択します。開いているフォームや保存済みの取引は変わりません。"
+
+msgid "ui.default_account_unavailable_choice"
+msgstr "{identifier}（利用不可）"
+
+msgid "ui.default_account_unavailable"
+msgstr "保存された既定の口座は、この帳簿に存在しないか無効です。新しい取引では口座が選択されません。有効な口座または「既定の口座なし」を選んで保存してください。"
+
+msgid "ui.default_account_invalid"
+msgstr "保存された既定の口座の設定が無効です。この端末の設定を確認してください。"
+
+msgid "ui.default_account_save_failed"
+msgstr "既定の口座を保存できませんでした。以前の設定は変わっていません。選択内容は保持されています。端末の保存領域を確認して、もう一度お試しください。"
+
+msgid "ui.default_account_saved"
+msgstr "既定の取引口座を保存し、この帳簿フォルダと共有しました。"
+
+msgid "ui.category_migration_advanced"
+msgstr "詳細設定：カテゴリのコードや階層を変更"
+
+msgid "ui.category_migration_start"
+msgstr "カテゴリのコードを変更、または移動…"
+
+msgid "ui.category_migration_intro"
+msgstr "この独立した操作は、選択したカテゴリの技術コードや親を変更します。子孫のカテゴリも一緒に移動します。パスは更新されますが、各自のコード部分は変わりません。履歴の記録と予算は新しいパスを使うよう更新されます。表示名と有効状態は変わらず、上の未保存の編集は適用されません。統合や、支出と収入の間の変更はできません。"
+
+msgid "ui.category_migration_code"
+msgstr "コロンを含まないコードの要素を 1 つ入力してください。"
+
+msgid "ui.category_migration_code_title"
+msgstr "新しいコード"
+
+msgid "ui.category_migration_review"
+msgstr "カテゴリの移行を確認"
+
+msgid "ui.category_migration_counts"
+msgstr "カテゴリ：{categories} · 取引：{transactions} · 予算：{budgets} · 参照：{references}"
+
+msgid "ui.category_migration_warning"
+msgstr ""
+"警告：この操作は帳簿全体を書き換えるため、時間がかかる場合があります。続ける前に、他のエディタを閉じ、他のすべてのアプリ／端末からの書き込みを止め、同期を一時停止してください。この操作中は誰もファイルに書き込んではいけません。完了するまで"
+" TextMoney "
+"を開いたままにしてください。ファイルをアトミックに置き換える前に、検証済みのバックアップが作成されます。置き換え前に失敗した場合は元のファイルが保たれます。アトミックな置き換えは不完全なファイルを防ぎますが、他の書き込みを締め出すことや、停電時の保全を保証するものではありません。他の端末のローカルなカテゴリ設定は別途確認してください。"
+
+msgid "ui.category_migration_ack"
+msgstr "警告を読み、他の書き込みを止め、同期を一時停止しました。"
+
+msgid "ui.category_migration_confirm"
+msgstr "ブランチ全体を移行"
+
+msgid "ui.category_migration_ack_required"
+msgstr "続ける前に、移行の警告を読んで確認してください。"
+
+msgid "ui.category_migration_target_invalid"
+msgstr "同じカテゴリ種別の有効な既存の親と、有効な新しいコードを選んでください。ブランチを自分自身の中へ移動したり、そのままにしたりすることはできません。"
+
+msgid "ui.category_migration_collision"
+msgstr "移行先のカテゴリまたはサブツリーはすでに参照されています。統合には対応していません。使われていないコードを選んでください。"
+
+msgid "ui.category_migration_atomic_required"
+msgstr ""
+"移行にはアトミックなファイルの置き換えが必要で、デスクトップのファイルシステムストレージでのみ利用できます。Android の SAF "
+"ではアトミックな置き換えを保証できないため、移行はブロックされます。"
+
+msgid "ui.category_migration_preferences_failed"
+msgstr "帳簿の移行は保存済みですが、ローカルの手数料設定を保存できませんでした。移行をやり直さないでください。再起動する前に、設定で手数料カテゴリとその既定値を確認して保存してください。"
+
+msgid "ui.budget_view_report"
+msgstr "レポートで見る"
+
+msgid "ui.budget_change"
+msgstr "日付から変更"
+
+msgid "ui.budget_stop"
+msgstr "日付から終了"
+
+msgid "ui.budget_edit_help"
+msgstr "この定義を編集すると、過去の期間も再計算されます。過去の予算を保つには、キャンセルして「日付から変更」を使ってください。"
+
+msgid "ui.budget_effective"
+msgstr "適用日（将来の日付も可）"
+
+msgid "ui.budget_delete_help"
+msgstr "定義を削除すると履歴が再計算され、以前の定義が再び有効になる場合があります。将来の配分だけを止めるには、キャンセルして「日付から終了」を使ってください。"
+
+msgid "ui.budget_interval_error"
+msgstr "日次、週次、月次、四半期、年次のいずれかを選んでください。"
+
+msgid "ui.budget_amount_error"
+msgstr "桁区切りなしの、有限の小数の予算額を入力してください。"
+
+msgid "ui.budget_currency_error"
+msgstr "UAH、USD、EUR など、有効な Beancount の商品コードを入力してください。"
+
+msgid "ui.budget_category_error"
+msgstr "既存のカテゴリを選んでください。"
+
+msgid "ui.budget_directive_error"
+msgstr "予算ディレクティブには、口座、間隔の文字列、通貨付きの金額が必要です。"
+
+msgid "ui.budget_range_error"
+msgstr "2026-01、2026-Q1、FY2026、2026-01-15 to 2026-02-10 など、有効な Fava の期間を入力してください。"
+
+msgid "ui.budget_fiscal_quarter_error"
+msgstr "会計四半期を使うには、会計年度が月の初日から始まっている必要があります。"
+
+msgid "ui.budget_settings_error"
+msgstr "帳簿の Fava のロケール設定と会計年度末の設定を確認してください。"
+
+#. Stable TextMoney key: ui.sync_required; do not translate this identifier.
+msgid "ui.sync_required"
+msgstr "競合する帳簿のバージョンが見つかり、保全されました。保存はブロックされています。「設定 → 同期の競合を確認」を開いてください。"
+
+#. Stable TextMoney key: ui.sync_review; do not translate this identifier.
+msgid "ui.sync_review"
+msgstr "同期の競合を確認"
+
+#. Stable TextMoney key: ui.sync_details; do not translate this identifier.
+msgid "ui.sync_details"
+msgstr "ソースとメタデータ（読み取り専用）"
+
+#. Stable TextMoney key: ui.sync_version; do not translate this identifier.
+msgid "ui.sync_version"
+msgstr "もう一方の帳簿バージョン"
+
+#. Stable TextMoney key: ui.sync_local; do not translate this identifier.
+msgid "ui.sync_local"
+msgstr "現在の帳簿"
+
+#. Stable TextMoney key: ui.sync_remote; do not translate this identifier.
+msgid "ui.sync_remote"
+msgstr "もう一方のバージョン"
+
+#. Stable TextMoney key: ui.sync_whole; do not translate this identifier.
+msgid "ui.sync_whole"
+msgstr "完全な 1 つのバージョンを明示的に選ぶ"
+
+#. Stable TextMoney key: ui.sync_choose; do not translate this identifier.
+msgid "ui.sync_choose"
+msgstr "この取引のどのバージョンを残すか選んでください"
+
+#. Stable TextMoney key: ui.sync_confirm; do not translate this identifier.
+msgid "ui.sync_confirm"
+msgstr "確認した結果を確定"
+
+#. Stable TextMoney key: ui.sync_absent; do not translate this identifier.
+msgid "ui.sync_absent"
+msgstr "存在しない（これを選ぶと取引が削除／省略されます）"
+
+#. Stable TextMoney key: ui.sync_added; do not translate this identifier.
+msgid "ui.sync_added"
+msgstr "追加"
+
+#. Stable TextMoney key: ui.sync_deleted; do not translate this identifier.
+msgid "ui.sync_deleted"
+msgstr "存在しない、または削除"
+
+#. Stable TextMoney key: ui.sync_modified; do not translate this identifier.
+msgid "ui.sync_modified"
+msgstr "変更"
+
+#. Stable TextMoney key: ui.sync_base_known; do not translate this identifier.
+msgid "ui.sync_base_known"
+msgstr "記録された親ハッシュと正確なスナップショットから、共通の祖先が検証されました。"
+
+#. Stable TextMoney key: ui.sync_no_base; do not translate this identifier.
+msgid "ui.sync_no_base"
+msgstr "検証済みの共通の祖先がありません。すべての差分についてご自身で選ぶ必要があります。存在しないことは削除の証明にはなりません。"
+
+#. Stable TextMoney key: ui.sync_auto; do not translate this identifier.
+msgid "ui.sync_auto"
+msgstr "検証済みの祖先を使って、互いに独立した変更が選択されました。確定する前に確認してください。"
+
+#. Stable TextMoney key: ui.sync_manual; do not translate this identifier.
+msgid "ui.sync_manual"
+msgstr ""
+"自動マージは安全ではありません。宣言、オプション、コメント、または未対応の内容が異なっています。保全された 2 "
+"つのファイルを外部で比較するか、有効な完全なバージョンを 1 "
+"つ明示的に選んでください。バージョン全体を選ぶと、もう一方の変更が失われる場合があります。"
+
+#. Stable TextMoney key: ui.sync_help; do not translate this identifier.
+msgid "ui.sync_help"
+msgstr ""
+"すべての端末で Dropbox/Dropsync を一時停止してください。両方のバージョンは .textmoney-sync "
+"に保全されています。キャンセルすると、帳簿を変更せずに後回しにできます。元の競合ファイルは削除されません。ローカルでの確認だけでは、同期が完了したことは証明できません。求められた場合は、先に"
+" Android の中断した保存の復旧を行ってください。"
+
+#. Stable TextMoney key: ui.sync_changed; do not translate this identifier.
+msgid "ui.sync_changed"
+msgstr "解決中にソースのバージョンが変更されました。自動で再試行されることはありません。再読み込みして、もう一度確認してください。"
+
+#. Stable TextMoney key: ui.sync_metadata; do not translate this identifier.
+msgid "ui.sync_metadata"
+msgstr ""
+"同期の証拠が欠けている、破損している、または曖昧です。保存はブロックされています。フォルダを保全して .textmoney-sync "
+"を調べてください。確認を回避するために証拠を削除しないでください。"
+
+#. Stable TextMoney key: ui.sync_remaining; do not translate this identifier.
+msgid "ui.sync_remaining"
+msgstr "確認した結果を保存しました。他の競合するバージョンは、設定でまだ確認が必要です。"
+
+#. Stable TextMoney key: ui.recovery_required; do not translate this
+#. identifier.
+msgid "ui.recovery_required"
+msgstr ""
+"未完了または不確かな Android の保存を確認する必要があります。保存はブロックされています。「設定 → "
+"中断した保存を確認」を開いてください。取引を再送信しないでください。"
+
+#. Stable TextMoney key: ui.recovery_review; do not translate this identifier.
+msgid "ui.recovery_review"
+msgstr "中断した保存を確認"
+
+#. Stable TextMoney key: ui.recovery_keep; do not translate this identifier.
+msgid "ui.recovery_keep"
+msgstr "このバージョンを確認しました — 保持する"
+
+#. Stable TextMoney key: ui.recovery_restore_external; do not translate this
+#. identifier.
+msgid "ui.recovery_restore_external"
+msgstr "TextMoney の外にある検証済みのバックアップから帳簿を復元し、再読み込みして確認してください。自動復元は試行されていません。"
+
+#. Stable TextMoney key: ui.recovery_help; do not translate this identifier.
+msgid "ui.recovery_help"
+msgstr ""
+"キャンセルするとすべて保全されます。決める前に Dropbox/Dropsync "
+"を一時停止し、帳簿とバックアップを調べてください。バックアップを復元するには、まず現在の帳簿を外部に保全し、検証済みのコピーを復元してから、再読み込みして再度確認してください。このバージョンを保持しても取引は再実行されません。新しいスナップショットと古い復旧記録を保全して、編集を可能にします。有効な帳簿でも取引が欠けている場合があります。未検証のバックアップを安全と見なしてはいけません。"
+
+#. Stable TextMoney key: ui.recovery_summary; do not translate this identifier.
+msgid "ui.recovery_summary"
+msgstr ""
+"検出された状態：{state}\n"
+"現在の帳簿：{valid}、取引数：{count}\n"
+"以前のバックアップ：{backup}\n"
+"バックアップの状態：{verified}"
+
+#. Stable TextMoney key: ui.recovery_candidate; do not translate this
+#. identifier.
+msgid "ui.recovery_candidate"
+msgstr "意図した新しいバージョンと一致します。すでに保存されている可能性があります"
+
+#. Stable TextMoney key: ui.recovery_unchanged; do not translate this
+#. identifier.
+msgid "ui.recovery_unchanged"
+msgstr "以前のバージョンと一致します"
+
+#. Stable TextMoney key: ui.recovery_unexpected; do not translate this
+#. identifier.
+msgid "ui.recovery_unexpected"
+msgstr "想定外のバージョン — 途中で切れたか、外部で変更された可能性があります"
+
+#. Stable TextMoney key: ui.recovery_metadata; do not translate this
+#. identifier.
+msgid "ui.recovery_metadata"
+msgstr "保存メタデータが欠けているか破損しています"
+
+#. Stable TextMoney key: ui.recovery_valid; do not translate this identifier.
+msgid "ui.recovery_valid"
+msgstr "検証に合格"
+
+#. Stable TextMoney key: ui.recovery_invalid; do not translate this identifier.
+msgid "ui.recovery_invalid"
+msgstr "欠けている、または無効"
+
+#. Stable TextMoney key: ui.recovery_verified; do not translate this
+#. identifier.
+msgid "ui.recovery_verified"
+msgstr "ハッシュと帳簿の検証に合格しました"
+
+#. Stable TextMoney key: ui.recovery_unverified; do not translate this
+#. identifier.
+msgid "ui.recovery_unverified"
+msgstr "欠けている、破損している、または検証できません"
+
+#. Stable TextMoney key: ui.primary_account; do not translate this identifier.
+msgid "ui.primary_account"
+msgstr "口座"
+
+#. Stable TextMoney key: ui.amount_debit_hint; do not translate this
+#. identifier.
+msgid "ui.amount_debit_hint"
+msgstr "−：口座からお金が出ます"
+
+#. Stable TextMoney key: ui.amount_credit_hint; do not translate this
+#. identifier.
+msgid "ui.amount_credit_hint"
+msgstr "+：口座にお金が入ります"
+
+#. Stable TextMoney key: ui.amount_transfer_hint; do not translate this
+#. identifier.
+msgid "ui.amount_transfer_hint"
+msgstr "↔：口座間の振替"
+
+#. Stable TextMoney key: ui.source_account; do not translate this identifier.
+msgid "ui.source_account"
+msgstr "振替元の口座"
+
+#. Stable TextMoney key: ui.destination_account; do not translate this
+#. identifier.
+msgid "ui.destination_account"
+msgstr "振替先の口座"
+
+#. Stable TextMoney key: ui.source_account_optional; do not translate this
+#. identifier.
+msgid "ui.source_account_optional"
+msgstr "振替元の口座（任意）"
+
+#. Stable TextMoney key: ui.destination_account_optional; do not translate this
+#. identifier.
+msgid "ui.destination_account_optional"
+msgstr "振替先の口座（任意）"
+
+#. Stable TextMoney key: ui.transaction_advanced; do not translate this
+#. identifier.
+msgid "ui.transaction_advanced"
+msgstr "詳細設定"
+
+#. Stable TextMoney key: ui.transaction_code; do not translate this identifier.
+msgid "ui.transaction_code"
+msgstr "取引コード：{identifier}"
+
+#. Stable TextMoney key: ui.second_account; do not translate this identifier.
+msgid "ui.second_account"
+msgstr "2 つ目の口座（任意）"
+
+#. Stable TextMoney key: ui.no_second_account; do not translate this
+#. identifier.
+msgid "ui.no_second_account"
+msgstr "2 つ目の口座なし"
+
+#. Stable TextMoney key: ui.special_receipt; do not translate this identifier.
+msgid "ui.special_receipt"
+msgstr "受け取ったお金"
+
+#. Stable TextMoney key: ui.transfer_preview; do not translate this identifier.
+msgid "ui.transfer_preview"
+msgstr ""
+"引き落とし：{debited}\n"
+"入金：{credited}"
+
+#. Stable TextMoney key: ui.kind_transfer; do not translate this identifier.
+msgid "ui.kind_transfer"
+msgstr "振替"
+
+#. Stable TextMoney key: ui.account_debt_balance; do not translate this
+#. identifier.
+msgid "ui.account_debt_balance"
+msgstr "未払いの債務：{amount}"
+
+#. Stable TextMoney key: ui.account_credit_balance; do not translate this
+#. identifier.
+msgid "ui.account_credit_balance"
+msgstr "貸方残高：{amount}"
+
+#. Stable TextMoney key: ui.form_liability_balance; do not translate this
+#. identifier.
+msgid "ui.form_liability_balance"
+msgstr ""
+"{now}\n"
+"→ {after}"
+
+#. Stable TextMoney key: ui.transaction_help_transfer; do not translate this
+#. identifier.
+msgid "ui.transaction_help_transfer"
+msgstr "自分の口座間でお金を移動します。通貨が異なる場合は、手数料の影響を含めた引き落とし総額と実際の入金額を入力してください。支出になるのは手数料だけです。ローン口座への返済は、借入残高を減らします。残高がマイナスになる場合は警告されますが、保存はできます。"
+
+#. Stable TextMoney key: ui.exchange_debited; do not translate this identifier.
+msgid "ui.exchange_debited"
+msgstr "引き落とし総額"
+
+#. Stable TextMoney key: ui.exchange_credited; do not translate this
+#. identifier.
+msgid "ui.exchange_credited"
+msgstr "実際の入金額"
+
+#. Stable TextMoney key: ui.exchange_fee_currency; do not translate this
+#. identifier.
+msgid "ui.exchange_fee_currency"
+msgstr "手数料の通貨"
+
+#. Stable TextMoney key: ui.exchange_preview; do not translate this identifier.
+msgid "ui.exchange_preview"
+msgstr ""
+"引き落とし：{debited}\n"
+"入金：{credited}\n"
+"交換：{principal} → {gross}\n"
+"手数料を除いたレート：{rate}"
+
+#. Stable TextMoney key: ui.exchange_invalid; do not translate this identifier.
+msgid "ui.exchange_invalid"
+msgstr ""
+"対応していない、または不均衡な通貨交換です。総額で評価した振替元の元本 1 件、振替先 1 "
+"件、および振替元／振替先の通貨での任意の手数料を使ってください。"
+
+#. Stable TextMoney key: ui.exchange_fee_invalid; do not translate this
+#. identifier.
+msgid "ui.exchange_fee_invalid"
+msgstr "手数料は振替元または振替先の通貨である必要があります。"
+
+#. Stable TextMoney key: ui.transfer_counterparty; do not translate this
+#. identifier.
+msgid "ui.transfer_counterparty"
+msgstr "取引相手（任意）"
+
+#. Stable TextMoney key: ui.transfer_account_type; do not translate this
+#. identifier.
+msgid "ui.transfer_account_type"
+msgstr "口座の種類"
+
+#. Stable TextMoney key: ui.transfer_asset; do not translate this identifier.
+msgid "ui.transfer_asset"
+msgstr "自分のお金／現金"
+
+#. Stable TextMoney key: ui.transfer_liability; do not translate this
+#. identifier.
+msgid "ui.transfer_liability"
+msgstr "ローン／クレジット"
+
+#. Stable TextMoney key: ui.transfer_owed; do not translate this identifier.
+msgid "ui.transfer_owed"
+msgstr "期首の借入額"
+
+#. Stable TextMoney key: ui.transfer_destination; do not translate this
+#. identifier.
+msgid "ui.transfer_destination"
+msgstr "振替先"
+
+#. Stable TextMoney key: ui.transfer_fee_enabled; do not translate this
+#. identifier.
+msgid "ui.transfer_fee_enabled"
+msgstr "手数料を含める"
+
+#. Stable TextMoney key: ui.transfer_fee; do not translate this identifier.
+msgid "ui.transfer_fee"
+msgstr "手数料"
+
+#. Stable TextMoney key: ui.transfer_mode; do not translate this identifier.
+msgid "ui.transfer_mode"
+msgstr "手数料の差し引き方法"
+
+#. Stable TextMoney key: ui.transfer_added; do not translate this identifier.
+msgid "ui.transfer_added"
+msgstr "金額に上乗せ"
+
+#. Stable TextMoney key: ui.transfer_deducted; do not translate this
+#. identifier.
+msgid "ui.transfer_deducted"
+msgstr "金額から差し引き"
+
+#. Stable TextMoney key: ui.transfer_fee_category; do not translate this
+#. identifier.
+msgid "ui.transfer_fee_category"
+msgstr "手数料のカテゴリ"
+
+#. Stable TextMoney key: ui.transfer_default_fee; do not translate this
+#. identifier.
+msgid "ui.transfer_default_fee"
+msgstr "既定の手数料カテゴリ"
+
+#. Stable TextMoney key: ui.fee_categories; do not translate this identifier.
+msgid "ui.fee_categories"
+msgstr "手数料カテゴリ"
+
+#. Stable TextMoney key: ui.fee_categories_help; do not translate this
+#. identifier.
+msgid "ui.fee_categories_help"
+msgstr "手数料の選択肢に使うブランチを選んでください。その子カテゴリは自動的に含まれます。一覧を絞り込むには「すべての支出カテゴリ」のチェックを外してください。下で既定値を選んで保存します。ブランチと既定値はこの帳簿フォルダと一緒に同期されます。開いているフォームや保存済みの取引は変わりません。"
+
+msgid "ui.device_settings"
+msgstr "端末の設定"
+
+msgid "ui.home_section"
+msgstr "ホーム"
+
+msgid "ui.journal_defaults"
+msgstr "既定値"
+
+msgid "ui.shared_settings_now"
+msgstr "現在の共有内容"
+
+msgid "ui.shared_settings_conflict_choices"
+msgstr "競合する選択"
+
+msgid "ui.shared_settings_fee_offered"
+msgstr "手数料の一覧に表示"
+
+msgid "ui.shared_settings_unpublished"
+msgstr "まだ共有されていません。値を選んで「保存」を押すと公開されます。"
+
+msgid "ui.shared_settings_legacy_invalid"
+msgstr "古い端末の既定値が無効なため、取り込まれませんでした。ここで共有の既定値を選んで保存してください。帳簿は変更されていません。"
+
+msgid "ui.shared_settings_conflicts"
+msgstr "共有の既定値に競合する選択があります。競合する既定値はあらかじめ選択されません。設定で選択内容を確認し、使いたい口座または手数料のブランチ／既定値を選んで、「保存」でそのグループを解決してください。"
+
+msgid "ui.shared_settings_stale"
+msgstr "この下書きを開いた後で、共有の既定値が変更されました。下書きは保持されています。保存する前に最新の設定を確認してください。"
+
+msgid "ui.shared_settings_review"
+msgstr "既定値を確認"
+
+msgid "ui.shared_settings_review_help"
+msgstr "これらが最新の既定の選択です。続けると設定の下書きが保持され、次回の保存でこれらのバージョンを確認済みとして扱います。何かを公開したり、開いている取引を変更したりはしません。保存する前に、口座／カテゴリが使えるかを確認してください。"
+
+msgid "ui.shared_settings_keep_draft"
+msgstr "次回の保存まで下書きを保持"
+
+msgid "ui.shared_settings_invalid"
+msgstr ""
+"共有設定の記録が破損している、名前が変更されている、または無効です。帳簿へのアクセスは引き続き可能です。同期を完了して再読み込みしてください。解決しない場合は"
+" textmoney-settings/ を調べ、検証済みの完全なコピーを復元してください。個々の履歴記録を削除しないでください。"
+
+msgid "ui.shared_settings_incomplete"
+msgstr "共有設定の履歴が不完全です。同期が終わるのを待ち、再読み込みしてから既定値を保存してください。"
+
+msgid "ui.shared_settings_limit"
+msgstr "共有設定が保存容量の上限を超えています。検証済みのコピーを保管し、すべての端末を閉じた状態でのみ完全な履歴を再構築してください。個々の記録を削除しないでください。"
+
+msgid "ui.shared_settings_storage"
+msgstr "共有設定にアクセスできません。選択したフォルダの権限とオフラインでの利用可否を確認してから、再読み込みしてください。帳簿へのアクセスには影響しません。"
+
+msgid "ui.shared_settings_not_ready"
+msgstr "共有設定が読み込まれていません。既定値を保存する前に、帳簿フォルダを選択するか再読み込みしてください。"
+
+msgid "ui.shared_settings_write_uncertain"
+msgstr "共有設定の保存を確認できませんでした。下書きは保持され、帳簿は変更されていません。むやみにやり直さないでください。まず同期を完了し、再読み込みして、保存された選択内容を確認してください。"
+
+msgid "ui.shared_settings_migration_failed"
+msgstr "帳簿は移行されましたが、共有の手数料設定を更新できませんでした。カテゴリの移行をやり直さないでください。別の端末を使う前に、設定を確認して保存してください。"
+
+#. Stable TextMoney key: ui.fee_categories_all; do not translate this
+#. identifier.
+msgid "ui.fee_categories_all"
+msgstr "すべての支出カテゴリ"
+
+msgid "ui.fee_category_branch_required"
+msgstr "新しい手数料カテゴリには、設定で手数料に許可された有効な支出ブランチが必要です。"
+
+#. Stable TextMoney key: ui.fee_categories_invalid; do not translate this
+#. identifier.
+msgid "ui.fee_categories_invalid"
+msgstr ""
+"支出カテゴリのブランチを 1 "
+"つ以上選び、それらのブランチ内で既定値を選んでください。保存された設定が無効な場合は、この端末の手数料設定を確認してください。"
+
+#. Stable TextMoney key: ui.transfer_bank_fees; do not translate this
+#. identifier.
+msgid "ui.transfer_bank_fees"
+msgstr "銀行手数料"
+
+#. Stable TextMoney key: ui.transfer_accounts; do not translate this
+#. identifier.
+msgid "ui.transfer_accounts"
+msgstr "明示的に作成された、異なる 2 つの口座を選んでください。"
+
+#. Stable TextMoney key: ui.transfer_currency; do not translate this
+#. identifier.
+msgid "ui.transfer_currency"
+msgstr "口座の通貨が異なる場合は引き落とし額と入金額の両方を、同じ通貨の場合は振替額を 1 つ入力してください。"
+
+#. Stable TextMoney key: ui.transfer_amount; do not translate this identifier.
+msgid "ui.transfer_amount"
+msgstr "正の振替額と、0 以上の手数料を入力してください。差し引く手数料は金額より小さくする必要があります。"
+
+#. Stable TextMoney key: ui.transfer_category; do not translate this
+#. identifier.
+msgid "ui.transfer_category"
+msgstr "既定の手数料カテゴリとして支出カテゴリを選んでください。"
+
+#. Stable TextMoney key: ui.commission_amount; do not translate this
+#. identifier.
+msgid "ui.commission_amount"
+msgstr "正の金額と、0 以上の手数料を入力してください。差し引く手数料は金額より小さくする必要があります。"
+
+#. Stable TextMoney key: ui.commission_purchase; do not translate this
+#. identifier.
+msgid "ui.commission_purchase"
+msgstr "手数料前の購入額"
+
+#. Stable TextMoney key: ui.commission_gross; do not translate this identifier.
+msgid "ui.commission_gross"
+msgstr "手数料前の収入"
+
+#. Stable TextMoney key: ui.commission_expense_preview; do not translate this
+#. identifier.
+msgid "ui.commission_expense_preview"
+msgstr "購入額：{principal}、引き落とし総額：{total}"
+
+#. Stable TextMoney key: ui.commission_income_preview; do not translate this
+#. identifier.
+msgid "ui.commission_income_preview"
+msgstr "総収入：{principal}、正味の入金額：{total}"
+
+#. Stable TextMoney key: ui.transfer_negative; do not translate this
+#. identifier.
+msgid "ui.transfer_negative"
+msgstr "警告：これらの口座は、履歴のある時点で残高がマイナスです。保存はできます："
+
+#. Stable TextMoney key: ui.add_transaction; do not translate this identifier.
+msgid "ui.add_transaction"
+msgstr "取引を追加"
+
+#. Stable TextMoney key: ui.income_category; do not translate this identifier.
+msgid "ui.income_category"
+msgstr "収入カテゴリ"
+
+#. Stable TextMoney key: ui.transaction_help_expense; do not translate this
+#. identifier.
+msgid "ui.transaction_help_expense"
+msgstr "口座から使ったお金です。口座の通貨が使われます。"
+
+#. Stable TextMoney key: ui.transaction_help_income; do not translate this
+#. identifier.
+msgid "ui.transaction_help_income"
+msgstr "収入として受け取ったお金です。収入カテゴリは「口座」で作成してください。"
+
+#. Stable TextMoney key: ui.transaction_help_reimbursement; do not translate
+#. this identifier.
+msgid "ui.transaction_help_reimbursement"
+msgstr "収入ではなく、受け取った日の支出を減らします。元の支出を選ぶとカテゴリと金額が入力されます。関連付けなくても構いません。一部の払い戻しも可能です。債務の管理や払い戻しの上限はありません。"
+
+#. Stable TextMoney key: ui.transaction_help_adjustment; do not translate this
+#. identifier.
+msgid "ui.transaction_help_adjustment"
+msgstr "収入や支出を変えずに残高を増やします。たとえば、記録を始める前の購入で返金されたお金などです。期首残高は変わりません。"
+
+#. Stable TextMoney key: ui.incoming_type; do not translate this identifier.
+msgid "ui.incoming_type"
+msgstr "種類"
+
+#. Stable TextMoney key: ui.kind_income; do not translate this identifier.
+msgid "ui.kind_income"
+msgstr "収入"
+
+#. Stable TextMoney key: ui.kind_reimbursement; do not translate this
+#. identifier.
+msgid "ui.kind_reimbursement"
+msgstr "支出の払い戻し"
+
+#. Stable TextMoney key: ui.kind_adjustment; do not translate this identifier.
+msgid "ui.kind_adjustment"
+msgstr "残高の調整"
+
+#. Stable TextMoney key: ui.incoming_account; do not translate this identifier.
+msgid "ui.incoming_account"
+msgstr "入金先の口座"
+
+#. Stable TextMoney key: ui.incoming_choose_account; do not translate this
+#. identifier.
+msgid "ui.incoming_choose_account"
+msgstr "既存の入金先口座を選んでください。"
+
+#. Stable TextMoney key: ui.incoming_sender; do not translate this identifier.
+msgid "ui.incoming_sender"
+msgstr "送り主（任意）"
+
+#. Stable TextMoney key: ui.incoming_reference_label; do not translate this
+#. identifier.
+msgid "ui.incoming_reference_label"
+msgstr "元の支出（任意）"
+
+#. Stable TextMoney key: ui.incoming_no_reference; do not translate this
+#. identifier.
+msgid "ui.incoming_no_reference"
+msgstr "関連する支出なし"
+
+#. Stable TextMoney key: ui.incoming_linked; do not translate this identifier.
+msgid "ui.incoming_linked"
+msgstr "支出：{details}"
+
+#. Stable TextMoney key: ui.incoming_category; do not translate this
+#. identifier.
+msgid "ui.incoming_category"
+msgstr "この取引の種類に合う有効なカテゴリを選んでください。"
+
+#. Stable TextMoney key: ui.incoming_amount; do not translate this identifier.
+msgid "ui.incoming_amount"
+msgstr "金額は 0 より大きくしてください。"
+
+#. Stable TextMoney key: ui.incoming_date; do not translate this identifier.
+msgid "ui.incoming_date"
+msgstr "1970 年 1 月 1 日から今日までの日付を選んでください。"
+
+#. Stable TextMoney key: ui.incoming_reference; do not translate this
+#. identifier.
+msgid "ui.incoming_reference"
+msgstr "同じカテゴリと通貨で、この入金より後ではない日付の既存の支出を選んでください。"
+
+#. Stable TextMoney key: ui.incoming_period; do not translate this identifier.
+msgid "ui.incoming_period"
+msgstr "終了日は開始日より前にできません。"
+
+#. Stable TextMoney key: ui.app_name; do not translate this identifier.
+msgid "ui.app_name"
+msgstr "TextMoney"
+
+#. Stable TextMoney key: ui.timezone; do not translate this identifier.
+msgid "ui.timezone"
+msgstr "タイムゾーン"
+
+#. Stable TextMoney key: ui.advanced; do not translate this identifier.
+msgid "ui.advanced"
+msgstr "詳細設定"
+
+msgid "ui.journal_viewer_setting"
+msgstr "帳簿ビューアを表示"
+
+msgid "ui.journal_viewer_open"
+msgstr "帳簿ファイルを表示"
+
+msgid "ui.journal_viewer_title"
+msgstr "帳簿ファイル"
+
+msgid "ui.journal_viewer_read_only"
+msgstr "読み取り専用"
+
+msgid "ui.journal_viewer_back"
+msgstr "設定に戻る"
+
+msgid "ui.journal_viewer_refresh"
+msgstr "更新"
+
+msgid "ui.journal_viewer_selection_help"
+msgstr "ソースのテキストを選択すると、一部をコピーできます。行番号は含まれません。"
+
+msgid "ui.journal_viewer_lines"
+msgstr "{total} 行中 {shown} 行を表示"
+
+msgid "ui.journal_viewer_more"
+msgstr "さらに行を表示"
+
+msgid "ui.journal_viewer_loading"
+msgstr "帳簿のスナップショットを読み取っています…"
+
+msgid "ui.journal_viewer_ready"
+msgstr "スナップショットを読み取りました。更新するか、この画面を開き直すまで変わりません。"
+
+msgid "ui.journal_viewer_unloadable"
+msgstr "ファイルは読み取れますが、TextMoney は会計用に読み込めませんでした。ソースを下に表示します。ファイルは変更されていません。"
+
+msgid "ui.journal_viewer_missing"
+msgstr "帳簿ファイルがありません。このフォルダに復元するか、フォルダを選び直してから、更新してください。"
+
+msgid "ui.journal_viewer_empty"
+msgstr "帳簿ファイルが空です。選択したフォルダに UTF-8 の帳簿を復元してから、更新してください。"
+
+msgid "ui.journal_viewer_access_lost"
+msgstr "選択したフォルダへのアクセスが失われました。設定に戻ってフォルダを選び直し、更新してください。"
+
+msgid "ui.journal_viewer_invalid_utf8"
+msgstr "このファイルは有効な UTF-8 ではありません。TextMoney は変更していません。外部エディタで復元または変換してから、更新してください。"
+
+msgid "ui.journal_viewer_recovery"
+msgstr "このスナップショットを読み取る前に、Android の保存の復旧が必要です。下の中断した保存を確認してください。"
+
+msgid "ui.journal_viewer_setting_invalid"
+msgstr "保存された帳簿ビューアの設定が無効です。"
+
+msgid "ui.journal_viewer_setting_failed"
+msgstr "帳簿ビューアの設定を保存できませんでした。"
+
+msgid "ui.journal_viewer_refresh_failed"
+msgstr "スナップショットを更新できませんでした。アプリのメッセージを確認して、もう一度お試しください。"
+
+#. Stable TextMoney key: ui.payee_help; do not translate this identifier.
+msgid "ui.payee_help"
+msgstr "任意：お金を受け取るお店や人です。支出カテゴリではありません。不要なら空欄のままにしてください。"
+
+#. Stable TextMoney key: ui.display_currency_codes; do not translate this
+#. identifier.
+msgid "ui.display_currency_codes"
+msgstr "スペース区切りのコード（例：UAH USD EUR）。新しい口座の通貨は自動的に追加され、既存の選択は保持されます。"
+
+#. Stable TextMoney key: ui.timezone_help; do not translate this identifier.
+msgid "ui.timezone_help"
+msgstr ""
+"既定の現在時刻とカレンダーの表示にのみ使われます。「システム」はこの端末に従います。または Europe/Kyiv のような IANA "
+"名を入力してください。この設定を変更しても、保存済みの取引の日付や現地時刻は換算されません。タイムゾーンや UTC オフセットは保存されません。"
+
+#. Stable TextMoney key: ui.timezone_system; do not translate this identifier.
+msgid "ui.timezone_system"
+msgstr "システム"
+
+#. Stable TextMoney key: ui.timezone_saved; do not translate this identifier.
+msgid "ui.timezone_saved"
+msgstr "タイムゾーンを保存しました。"
+
+#. Stable TextMoney key: ui.timezone_current; do not translate this identifier.
+msgid "ui.timezone_current"
+msgstr "既定の時計のタイムゾーン：{zone} · 取引時刻は現地の壁時計の時刻です"
+
+#. Stable TextMoney key: ui.time; do not translate this identifier.
+msgid "ui.time"
+msgstr "時刻（24 時間制）"
+
+#. Long date shown in lists and headings. Placeholders: {day}, {month} (the
+#. abbreviated month name from the ui.date_month_NN entries) and {year}.
+#. Reorder or add punctuation as the language writes dates.
+msgid "ui.date_format"
+msgstr "{year}年{month}{day}日"
+
+#. Numeric date typed into date fields and shown in compact lists. Python
+#. strftime/strptime codes: %d day, %m month, %Y year; the order and separator
+#. must match the hint in ui.date_hint.
+msgid "ui.date_input_format"
+msgstr "%Y/%m/%d"
+
+#. Decimal mark of amounts, for example "." in 1,234.50 or "," in 1.234,50.
+msgid "ui.number_decimal_mark"
+msgstr "."
+
+#. Thousands separator of amounts; a no-break space or narrow no-break space
+#. keeps digits together.
+msgid "ui.number_group_mark"
+msgstr ","
+
+#. Stable TextMoney key: ui.date_hint; do not translate this identifier.
+msgid "ui.date_hint"
+msgstr "YYYY/MM/DD"
+
+#. Stable TextMoney key: ui.time_hint; do not translate this identifier.
+msgid "ui.time_hint"
+msgstr "HH:MM または HH:MM:SS"
+
+#. Stable TextMoney key: ui.pick_date; do not translate this identifier.
+msgid "ui.pick_date"
+msgstr "日付を選択"
+
+#. Stable TextMoney key: ui.pick_time; do not translate this identifier.
+msgid "ui.pick_time"
+msgstr "時刻を選択"
+
+#. Stable TextMoney key: ui.item_actions; do not translate this identifier.
+msgid "ui.item_actions"
+msgstr "{name}の操作"
+
+#. Stable TextMoney key: ui.details; do not translate this identifier.
+msgid "ui.details"
+msgstr "詳細"
+
+#. Stable TextMoney key: ui.crud_timezone_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_timezone_invalid"
+msgstr "不明なタイムゾーンです。「システム」または Europe/Kyiv のような IANA 名を使ってください。"
+
+#. Stable TextMoney key: ui.crud_timezone_unavailable; do not translate this
+#. identifier.
+msgid "ui.crud_timezone_unavailable"
+msgstr "端末のタイムゾーンを読み取れませんでした。再試行するか、設定でタイムゾーンを明示的に指定してください。"
+
+#. Stable TextMoney key: ui.crud_timezone_save; do not translate this
+#. identifier.
+msgid "ui.crud_timezone_save"
+msgstr "タイムゾーンの設定を保存できませんでした。もう一度お試しください。"
+
+#. Stable TextMoney key: ui.crud_date_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_date_invalid"
+msgstr "フィールドの下に表示された形式で、有効な日付を入力してください。"
+
+#. Stable TextMoney key: ui.crud_time_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_time_invalid"
+msgstr "有効な 24 時間制の時刻を入力してください：HH:MM または HH:MM:SS。"
+
+#. Stable TextMoney key: ui.crud_time_missing; do not translate this
+#. identifier.
+msgid "ui.crud_time_missing"
+msgstr "時計が進むため、この現地時刻は存在しません。別の時刻を選んでください。"
+
+#. Stable TextMoney key: ui.crud_time_ambiguous; do not translate this
+#. identifier.
+msgid "ui.crud_time_ambiguous"
+msgstr "時計が戻るため、この現地時刻は 2 回あります。あいまいでない時刻を選んでください。変更していない既存のタイムスタンプは保存できます。"
+
+#. Stable TextMoney key: ui.multiple_postings; do not translate this
+#. identifier.
+msgid "ui.multiple_postings"
+msgstr "複数の仕訳"
+
+#. Stable TextMoney key: ui.version; do not translate this identifier.
+msgid "ui.version"
+msgstr "バージョン 0.1"
+
+#. Stable TextMoney key: ui.nav_home; do not translate this identifier.
+msgid "ui.nav_home"
+msgstr "ホーム"
+
+#. Stable TextMoney key: ui.nav_transactions; do not translate this identifier.
+msgid "ui.nav_transactions"
+msgstr "取引"
+
+#. Stable TextMoney key: ui.nav_accounts; do not translate this identifier.
+msgid "ui.nav_accounts"
+msgstr "会計"
+
+#. Stable TextMoney key: ui.nav_settings; do not translate this identifier.
+msgid "ui.nav_settings"
+msgstr "設定"
+
+#. Stable TextMoney key: ui.nav_back; do not translate this identifier.
+msgid "ui.nav_back"
+msgstr "戻る"
+
+#. Stable TextMoney key: ui.nav_forward; do not translate this identifier.
+msgid "ui.nav_forward"
+msgstr "進む"
+
+#. Stable TextMoney key: ui.nav_reports; do not translate this identifier.
+msgid "ui.nav_reports"
+msgstr "レポート"
+
+#. Stable TextMoney key: ui.report_period; do not translate this identifier.
+msgid "ui.report_period"
+msgstr "期間"
+
+#. Stable TextMoney key: ui.report_current_month; do not translate this
+#. identifier.
+msgid "ui.report_current_month"
+msgstr "今月"
+
+#. Stable TextMoney key: ui.report_previous_month; do not translate this
+#. identifier.
+msgid "ui.report_previous_month"
+msgstr "先月"
+
+#. Stable TextMoney key: ui.report_current_year; do not translate this
+#. identifier.
+msgid "ui.report_current_year"
+msgstr "今年"
+
+#. Stable TextMoney key: ui.report_custom_range; do not translate this
+#. identifier.
+msgid "ui.report_custom_range"
+msgstr "日付範囲を指定"
+
+#. Stable TextMoney key: ui.report_start_date; do not translate this
+#. identifier.
+msgid "ui.report_start_date"
+msgstr "開始日"
+
+#. Stable TextMoney key: ui.report_end_date; do not translate this identifier.
+msgid "ui.report_end_date"
+msgstr "終了日"
+
+#. Stable TextMoney key: ui.report_income; do not translate this identifier.
+msgid "ui.report_income"
+msgstr "収入"
+
+#. Stable TextMoney key: ui.report_expenses; do not translate this identifier.
+msgid "ui.report_expenses"
+msgstr "支出"
+
+#. Stable TextMoney key: ui.report_net; do not translate this identifier.
+msgid "ui.report_net"
+msgstr "純損益"
+
+#. Stable TextMoney key: ui.report_balances; do not translate this identifier.
+msgid "ui.report_balances"
+msgstr "期末の口座残高"
+
+#. Stable TextMoney key: ui.report_balance_detail; do not translate this
+#. identifier.
+msgid "ui.report_balance_detail"
+msgstr "期首 {start} · 増減 {change}"
+
+#. Stable TextMoney key: ui.form_balance; do not translate this identifier.
+msgid "ui.form_balance"
+msgstr "残高：{now} → {after}"
+
+#. Stable TextMoney key: ui.form_balance_now; do not translate this identifier.
+msgid "ui.form_balance_now"
+msgstr "残高：{now}"
+
+#. Stable TextMoney key: ui.operations_totals; do not translate this
+#. identifier.
+msgid "ui.operations_totals"
+msgstr "残高"
+
+#. Stable TextMoney key: ui.report_expense_categories; do not translate this
+#. identifier.
+msgid "ui.report_expense_categories"
+msgstr "カテゴリ別の支出"
+
+#. Stable TextMoney key: ui.report_income_categories; do not translate this
+#. identifier.
+msgid "ui.report_income_categories"
+msgstr "カテゴリ別の収入"
+
+#. Stable TextMoney key: ui.report_uncategorized; do not translate this
+#. identifier.
+msgid "ui.report_uncategorized"
+msgstr "未分類"
+
+#. Stable TextMoney key: ui.report_percentage_unavailable; do not translate
+#. this identifier.
+msgid "ui.report_percentage_unavailable"
+msgstr "—"
+
+#. Stable TextMoney key: ui.report_categories_empty; do not translate this
+#. identifier.
+msgid "ui.report_categories_empty"
+msgstr "カテゴリの動きはありません。"
+
+#. Stable TextMoney key: ui.report_empty_period; do not translate this
+#. identifier.
+msgid "ui.report_empty_period"
+msgstr "この期間には収入も支出も記録されていません。"
+
+#. Stable TextMoney key: ui.report_unavailable; do not translate this
+#. identifier.
+msgid "ui.report_unavailable"
+msgstr "レポートを見るには、帳簿を選択して読み込んでください。"
+
+#. Stable TextMoney key: ui.report_date_range; do not translate this
+#. identifier.
+msgid "ui.report_date_range"
+msgstr "終了日は開始日より前にできません。"
+
+#. Stable TextMoney key: ui.welcome_title; do not translate this identifier.
+msgid "ui.welcome_title"
+msgstr "TextMoney へようこそ"
+
+#. Stable TextMoney key: ui.welcome_body; do not translate this identifier.
+msgid "ui.welcome_body"
+msgstr ""
+"口座と支出を、ローカルのプレーンテキストの Beancount "
+"ファイルで管理します。データは選んだフォルダに残ります。クラウド同期は任意で、ご自身の同期アプリが管理します。"
+
+#. Stable TextMoney key: ui.welcome_step; do not translate this identifier.
+msgid "ui.welcome_step"
+msgstr "フォルダを選んで始めましょう。次に最初の口座を作成できます。"
+
+#. Stable TextMoney key: ui.select_folder; do not translate this identifier.
+msgid "ui.select_folder"
+msgstr "データフォルダを選択"
+
+#. Stable TextMoney key: ui.change_folder; do not translate this identifier.
+msgid "ui.change_folder"
+msgstr "フォルダを変更"
+
+#. Stable TextMoney key: ui.reload; do not translate this identifier.
+msgid "ui.reload"
+msgstr "データを再読み込み"
+
+#. Stable TextMoney key: ui.no_folder; do not translate this identifier.
+msgid "ui.no_folder"
+msgstr "フォルダを選んで始めましょう。"
+
+#. Stable TextMoney key: ui.folder; do not translate this identifier.
+msgid "ui.folder"
+msgstr "データフォルダ"
+
+#. Stable TextMoney key: ui.folder_selected; do not translate this identifier.
+msgid "ui.folder_selected"
+msgstr "フォルダを選択しました"
+
+#. Stable TextMoney key: ui.access; do not translate this identifier.
+msgid "ui.access"
+msgstr "フォルダへのアクセス"
+
+#. Stable TextMoney key: ui.access_unchecked; do not translate this identifier.
+msgid "ui.access_unchecked"
+msgstr "アクセスはまだ確認されていません。"
+
+#. Stable TextMoney key: ui.access_ok; do not translate this identifier.
+msgid "ui.access_ok"
+msgstr "フォルダにアクセスできます。"
+
+#. Stable TextMoney key: ui.access_failed; do not translate this identifier.
+msgid "ui.access_failed"
+msgstr "フォルダへのアクセスを確認できませんでした。フォルダを選び直してください。"
+
+#. Stable TextMoney key: ui.journal_loaded; do not translate this identifier.
+msgid "ui.journal_loaded"
+msgstr "データは最新です。"
+
+#. Stable TextMoney key: ui.journal_new; do not translate this identifier.
+msgid "ui.journal_new"
+msgstr "フォルダの準備ができました。準備ができたら最初の口座を追加してください。"
+
+#. Stable TextMoney key: ui.external_reloaded; do not translate this
+#. identifier.
+msgid "ui.external_reloaded"
+msgstr "外部での変更を読み込みました。フォームの入力内容は変わっていません。"
+
+#. Stable TextMoney key: ui.reloaded; do not translate this identifier.
+msgid "ui.reloaded"
+msgstr "データを再読み込みしました。フォームの入力内容は変わっていません。"
+
+#. Stable TextMoney key: ui.reload_hint; do not translate this identifier.
+msgid "ui.reload_hint"
+msgstr "やり直す前に、更新された残高と履歴を確認してください。"
+
+#. Stable TextMoney key: ui.saved; do not translate this identifier.
+msgid "ui.saved"
+msgstr "保存し、検証しました。"
+
+#. Stable TextMoney key: ui.saved_backup; do not translate this identifier.
+msgid "ui.saved_backup"
+msgstr "保存し、検証しました。バックアップを作成しました。"
+
+#. Stable TextMoney key: ui.backups_title; do not translate this identifier.
+msgid "ui.backups_title"
+msgstr "バックアップ"
+
+#. Stable TextMoney key: ui.backups_automatic; do not translate this
+#. identifier.
+msgid "ui.backups_automatic"
+msgstr "古いバックアップを自動で整理"
+
+#. Stable TextMoney key: ui.backups_policy; do not translate this identifier.
+msgid "ui.backups_policy"
+msgstr "最新の 20 件に加えて、暦日で 30 日間は 1 日 1 件、暦月で 12 か月間は 1 か月 1 件を保持します（今日と今月を含む）。"
+
+#. Stable TextMoney key: ui.backups_protected; do not translate this
+#. identifier.
+msgid "ui.backups_protected"
+msgstr "未完了の書き込みの復旧用コピー、手動のバックアップ、日付のない古いバックアップは、自動では削除されません。それらは別途確認してください。削除は同期を通じて伝わります。"
+
+#. Stable TextMoney key: ui.backups_clean; do not translate this identifier.
+msgid "ui.backups_clean"
+msgstr "古いバックアップを整理"
+
+#. Stable TextMoney key: ui.backups_cleaned; do not translate this identifier.
+msgid "ui.backups_cleaned"
+msgstr "バックアップの整理が完了しました。保護されたコピーは保持されました。"
+
+#. Stable TextMoney key: ui.backups_saved_warning; do not translate this
+#. identifier.
+msgid "ui.backups_saved_warning"
+msgstr "変更は保存・検証されましたが、バックアップの整理に失敗しました。復旧用コピーは保持されています。フォルダへのアクセスを確認し、設定から整理をやり直してください。"
+
+#. Stable TextMoney key: ui.backups_setting_saved; do not translate this
+#. identifier.
+msgid "ui.backups_setting_saved"
+msgstr "バックアップ整理の設定をこの端末に保存しました。"
+
+#. Stable TextMoney key: ui.backups_setting_failed; do not translate this
+#. identifier.
+msgid "ui.backups_setting_failed"
+msgstr "バックアップ整理の設定を保存できませんでした。もう一度お試しください。"
+
+#. Stable TextMoney key: ui.backups_invalid_setting; do not translate this
+#. identifier.
+msgid "ui.backups_invalid_setting"
+msgstr "バックアップ整理の設定が無効です。ローカルの設定ファイルを確認してください。"
+
+#. Stable TextMoney key: ui.saved_new; do not translate this identifier.
+msgid "ui.saved_new"
+msgstr "保存し、検証しました。これは新しいファイルでした。"
+
+#. Stable TextMoney key: ui.cancelled; do not translate this identifier.
+msgid "ui.cancelled"
+msgstr "フォルダの選択をキャンセルしました。何も変更されていません。"
+
+#. Stable TextMoney key: ui.action_failed; do not translate this identifier.
+msgid "ui.action_failed"
+msgstr "その操作を完了できませんでした。"
+
+#. Stable TextMoney key: ui.conflict_title; do not translate this identifier.
+msgid "ui.conflict_title"
+msgstr "保存を一時停止しました"
+
+#. Stable TextMoney key: ui.conflict_body; do not translate this identifier.
+msgid "ui.conflict_body"
+msgstr ""
+"帳簿が TextMoney "
+"の外で変更されました。何も上書きされておらず、フォームの入力内容はそのまま残っています。外部での変更を確認するか、再読み込みしてください。この古いフォームは、より新しい帳簿に対して保存できません。下書きを保持したうえで、新しいフォームを開き直して再入力してください。"
+
+msgid "ui.external_notice"
+msgstr ""
+"帳簿が TextMoney "
+"の外で変更されました。開いている下書きは保持され、新しい内容に合わせて組み直されることはありません。変更を確認してから、新しいフォームを開き直して、古い下書きを保存してください。"
+
+msgid "ui.external_details"
+msgstr "外部での変更を確認"
+
+msgid "ui.external_observed"
+msgstr "ローカルで検出された時刻：{observed}。ファイルが編集された時刻ではありません。"
+
+msgid "ui.external_summary"
+msgstr "{kind}：追加 {added}、削除 {removed}、変更 {changed}。"
+
+msgid "ui.external_summary_unavailable"
+msgstr "安全な要約を表示できません。下のソースの差分を確認してください。"
+
+msgid "ui.external_diff"
+msgstr "ソースの差分（読み取り専用）"
+
+msgid "ui.conflict_copies"
+msgstr ""
+"競合コピーの可能性があるファイル（名前のみ）。現在の帳簿は引き続き有効で、保存はブロックされません。これらのファイルは外部で確認してください。TextMoney"
+" は読み取り、マージ、削除、有効化を行いません："
+
+msgid "ui.conflict_copy_scan_failed"
+msgstr "競合コピーの可能性があるファイルを調べるための、同じ階層のファイル名を確認できませんでした。現在の帳簿は引き続き使用できます。"
+
+msgid "ui.default_fee_saved"
+msgstr "手数料カテゴリと既定値を保存し、この帳簿フォルダと共有しました。"
+
+msgid "ui.default_fee_save_failed"
+msgstr "ローカルの手数料設定を保存できませんでした。以前の設定は変わっていません。"
+
+msgid "ui.default_fee_unavailable"
+msgstr "既定の手数料カテゴリは、この帳簿で利用できないか無効です。新しい取引では手数料カテゴリが選択されません。有効な支出カテゴリを選んで保存してください。"
+
+msgid "ui.default_fee_invalid"
+msgstr "ローカルの既定の手数料カテゴリの設定が無効です。この端末の設定を確認してください。"
+
+#. Stable TextMoney key: ui.keep_editing; do not translate this identifier.
+msgid "ui.keep_editing"
+msgstr "編集を続ける"
+
+#. Stable TextMoney key: ui.home_balances; do not translate this identifier.
+msgid "ui.home_balances"
+msgstr "残高"
+
+#. Stable TextMoney key: ui.home_recent; do not translate this identifier.
+msgid "ui.home_recent"
+msgstr "最近の動き"
+
+#. Stable TextMoney key: ui.home_no_accounts; do not translate this identifier.
+msgid "ui.home_no_accounts"
+msgstr "口座はまだありません。準備ができたら作成してください。"
+
+#. Stable TextMoney key: ui.home_no_transactions; do not translate this
+#. identifier.
+msgid "ui.home_no_transactions"
+msgstr "最近の動きがここに表示されます。"
+
+#. Stable TextMoney key: ui.currency_group; do not translate this identifier.
+msgid "ui.currency_group"
+msgstr "{currency}建て"
+
+#. Stable TextMoney key: ui.transactions_empty; do not translate this
+#. identifier.
+msgid "ui.transactions_empty"
+msgstr "取引はまだありません。"
+
+#. Stable TextMoney key: ui.accounts_title; do not translate this identifier.
+msgid "ui.accounts_title"
+msgstr "口座"
+
+#. Stable TextMoney key: ui.accounts_empty; do not translate this identifier.
+msgid "ui.accounts_empty"
+msgstr "口座はまだありません。"
+
+#. Stable TextMoney key: ui.categories_title; do not translate this identifier.
+msgid "ui.categories_title"
+msgstr "カテゴリ"
+
+#. Stable TextMoney key: ui.categories_expenses; do not translate this
+#. identifier.
+msgid "ui.categories_expenses"
+msgstr "支出"
+
+#. Stable TextMoney key: ui.categories_income; do not translate this
+#. identifier.
+msgid "ui.categories_income"
+msgstr "収入"
+
+#. Stable TextMoney key: ui.categories_empty; do not translate this identifier.
+msgid "ui.categories_empty"
+msgstr "カテゴリはまだありません。"
+
+#. Stable TextMoney key: ui.create_account; do not translate this identifier.
+#. Stable TextMoney key: ui.code_suggestion_status; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_status"
+msgstr "候補のコードです。いつでも編集できます。"
+
+#. Stable TextMoney key: ui.code_suggestion_manual; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_manual"
+msgstr "独自のコードです。保存前に確認されます。"
+
+#. Stable TextMoney key: ui.code_suggestion_collision; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_collision"
+msgstr "このコードはすでに使われています：{code}"
+
+#. Stable TextMoney key: ui.code_suggestion_invalid; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_invalid"
+msgstr "このコードは、選択した種別または親では無効です。"
+
+#. Stable TextMoney key: ui.code_suggestion_regenerate; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_regenerate"
+msgstr "候補のコードに戻す"
+
+#. Stable TextMoney key: ui.code_suggestion_alternatives; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_alternatives"
+msgstr "ほかの候補"
+
+#. Stable TextMoney key: ui.code_suggestion_parent; do not translate this
+#. identifier.
+msgid "ui.code_suggestion_parent"
+msgstr "親カテゴリ（任意）"
+
+#. Stable TextMoney key: ui.category_parent_none; do not translate this
+#. identifier.
+msgid "ui.category_parent_none"
+msgstr "親なし"
+
+#. Stable TextMoney key: ui.crud_code_collision; do not translate this
+#. identifier.
+msgid "ui.crud_code_collision"
+msgstr "この口座またはカテゴリのコードはすでに存在します。"
+
+#. Stable TextMoney key: ui.crud_code_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_code_invalid"
+msgstr "選択した種別と親のもとで有効なコードを入力してください。"
+
+msgid "ui.create_account"
+msgstr "口座を作成"
+
+msgid "ui.create_budget"
+msgstr "予算を作成"
+
+#. Stable TextMoney key: ui.account_name; do not translate this identifier.
+msgid "ui.account_name"
+msgstr "口座名"
+
+#. Stable TextMoney key: ui.account_code; do not translate this identifier.
+msgid "ui.account_code"
+msgstr "口座コード"
+
+#. Stable TextMoney key: ui.account_code_hint; do not translate this
+#. identifier.
+msgid "ui.account_code_hint"
+msgstr "例：Cash または Bank:Daily"
+
+#. Stable TextMoney key: ui.currency; do not translate this identifier.
+msgid "ui.currency"
+msgstr "通貨"
+
+#. Stable TextMoney key: ui.opening_balance; do not translate this identifier.
+msgid "ui.opening_balance"
+msgstr "期首残高（任意）"
+
+#. Stable TextMoney key: ui.create_category; do not translate this identifier.
+msgid "ui.create_category"
+msgstr "カテゴリを作成"
+
+#. Stable TextMoney key: ui.category_path; do not translate this identifier.
+msgid "ui.category_path"
+msgstr "カテゴリコード"
+
+#. Stable TextMoney key: ui.category_path_hint; do not translate this
+#. identifier.
+msgid "ui.category_path_hint"
+msgstr "例：Food:Groceries"
+
+#. Stable TextMoney key: ui.category_none_available; do not translate this
+#. identifier.
+msgid "ui.category_none_available"
+msgstr "カテゴリはまだありません — 追加してください"
+
+#. Stable TextMoney key: ui.category_name; do not translate this identifier.
+msgid "ui.category_name"
+msgstr "カテゴリ名"
+
+#. Stable TextMoney key: ui.pay_from; do not translate this identifier.
+msgid "ui.pay_from"
+msgstr "支払元"
+
+#. Stable TextMoney key: ui.choose_account; do not translate this identifier.
+msgid "ui.choose_account"
+msgstr "口座を選択"
+
+#. Stable TextMoney key: ui.expense_category; do not translate this identifier.
+msgid "ui.expense_category"
+msgstr "カテゴリ"
+
+#. Stable TextMoney key: ui.choose_category; do not translate this identifier.
+msgid "ui.choose_category"
+msgstr "カテゴリを選択"
+
+#. Stable TextMoney key: ui.amount; do not translate this identifier.
+msgid "ui.amount"
+msgstr "金額"
+
+#. Stable TextMoney key: ui.payee; do not translate this identifier.
+msgid "ui.payee"
+msgstr "店／受取人（任意）"
+
+#. Stable TextMoney key: ui.date; do not translate this identifier.
+msgid "ui.date"
+msgstr "日付"
+
+#. Stable TextMoney key: ui.initial_date; do not translate this identifier.
+msgid "ui.initial_date"
+msgstr "期首"
+
+#. Stable TextMoney key: ui.kind_opening; do not translate this identifier.
+msgid "ui.kind_opening"
+msgstr "期首残高"
+
+#. Stable TextMoney key: ui.kind_expense; do not translate this identifier.
+msgid "ui.kind_expense"
+msgstr "支出"
+
+#. Stable TextMoney key: ui.kind_external; do not translate this identifier.
+msgid "ui.kind_external"
+msgstr "取引"
+
+#. Stable TextMoney key: ui.settings_title; do not translate this identifier.
+msgid "ui.settings_title"
+msgstr "設定"
+
+#. Stable TextMoney key: ui.language; do not translate this identifier.
+msgid "ui.language"
+msgstr "言語"
+
+#. Stable TextMoney key: ui.language_system; do not translate this identifier.
+msgid "ui.language_system"
+msgstr "システム"
+
+#. Stable TextMoney key: ui.error_system_language; do not translate this
+#. identifier.
+msgid "ui.error_system_language"
+msgstr "端末の言語を読み取れませんでした。アプリを再起動するか、言語を明示的に選択してください。"
+
+#. Stable TextMoney key: ui.language_name; do not translate this identifier.
+msgid "ui.language_name"
+msgstr "日本語"
+
+#. Stable TextMoney key: ui.appearance; do not translate this identifier.
+msgid "ui.appearance"
+msgstr "外観"
+
+#. Stable TextMoney key: ui.motion; do not translate this identifier.
+msgid "ui.motion"
+msgstr "モーション"
+
+#. Stable TextMoney key: ui.motion_system; do not translate this identifier.
+msgid "ui.motion_system"
+msgstr "システムの既定"
+
+#. Stable TextMoney key: ui.motion_reduced; do not translate this identifier.
+msgid "ui.motion_reduced"
+msgstr "モーションを減らす"
+
+#. Stable TextMoney key: ui.motion_full; do not translate this identifier.
+msgid "ui.motion_full"
+msgstr "フルモーション"
+
+#. Stable TextMoney key: ui.error_motion_save; do not translate this
+#. identifier.
+msgid "ui.error_motion_save"
+msgstr "モーションの設定を保存できませんでした。"
+
+#. Stable TextMoney key: ui.theme_system; do not translate this identifier.
+msgid "ui.theme_system"
+msgstr "端末の設定を使用"
+
+#. Stable TextMoney key: ui.theme_light; do not translate this identifier.
+msgid "ui.theme_light"
+msgstr "ライト"
+
+#. Stable TextMoney key: ui.theme_dark; do not translate this identifier.
+msgid "ui.theme_dark"
+msgstr "ダーク"
+
+#. Stable TextMoney key: ui.storage_section; do not translate this identifier.
+msgid "ui.storage_section"
+msgstr "データ"
+
+#. Stable TextMoney key: ui.storage_explanation; do not translate this
+#. identifier.
+msgid "ui.storage_explanation"
+msgstr ""
+"帳簿は、このフォルダにある Beancount 形式のプレーンテキストファイルです。TextMoney "
+"はアップロードしません。端末間で同期するには、信頼できる同期アプリ（Dropbox、Google Drive、Syncthing "
+"など）を使ってください。"
+
+#. Stable TextMoney key: ui.storage_filename; do not translate this identifier.
+msgid "ui.storage_filename"
+msgstr "帳簿ファイル：textmoney.beancount"
+
+#. Stable TextMoney key: ui.storage_folder_name; do not translate this
+#. identifier.
+msgid "ui.storage_folder_name"
+msgstr "フォルダ：{name}"
+
+#. Stable TextMoney key: ui.about; do not translate this identifier.
+msgid "ui.about"
+msgstr "TextMoney について"
+
+#. Stable TextMoney key: ui.about_body; do not translate this identifier.
+msgid "ui.about_body"
+msgstr "オフライン優先の個人用支出管理アプリです。ファイルは常にご自身の管理下にあります。"
+
+#. Stable TextMoney key: ui.diagnostics; do not translate this identifier.
+msgid "ui.diagnostics"
+msgstr "技術的な診断情報"
+
+#. Stable TextMoney key: ui.diagnostics_show; do not translate this identifier.
+msgid "ui.diagnostics_show"
+msgstr "診断情報を表示"
+
+#. Stable TextMoney key: ui.diagnostics_hide; do not translate this identifier.
+msgid "ui.diagnostics_hide"
+msgstr "診断情報を非表示"
+
+#. Stable TextMoney key: ui.app_version; do not translate this identifier.
+msgid "ui.app_version"
+msgstr "アプリのバージョン"
+
+#. Stable TextMoney key: ui.account_created; do not translate this identifier.
+msgid "ui.account_created"
+msgstr "口座を作成しました。"
+
+#. Stable TextMoney key: ui.category_created; do not translate this identifier.
+msgid "ui.category_created"
+msgstr "カテゴリを作成しました。"
+
+#. Stable TextMoney key: ui.form_error; do not translate this identifier.
+msgid "ui.form_error"
+msgstr "内容を確認して、もう一度お試しください。"
+
+#. Stable TextMoney key: ui.error_reload; do not translate this identifier.
+msgid "ui.error_reload"
+msgstr "先に有効な帳簿を再読み込みしてください。フォームの入力内容は保持されています。"
+
+#. Stable TextMoney key: ui.error_folder_starting; do not translate this
+#. identifier.
+msgid "ui.error_folder_starting"
+msgstr "フォルダへのアクセスを開始しています。もう一度お試しください。"
+
+#. Stable TextMoney key: ui.error_select_folder_first; do not translate this
+#. identifier.
+msgid "ui.error_select_folder_first"
+msgstr "先にデータフォルダを選択してください。"
+
+#. Stable TextMoney key: ui.error_duplicate_account; do not translate this
+#. identifier.
+msgid "ui.error_duplicate_account"
+msgstr "その口座コードはすでに使われています。"
+
+#. Stable TextMoney key: ui.error_duplicate_category; do not translate this
+#. identifier.
+msgid "ui.error_duplicate_category"
+msgstr "そのカテゴリはすでに存在します。"
+
+#. Stable TextMoney key: ui.error_date_format; do not translate this
+#. identifier.
+msgid "ui.error_date_format"
+msgstr "日付は YYYY-MM-DD の形式で入力してください。"
+
+#. Stable TextMoney key: ui.error_amount_format; do not translate this
+#. identifier.
+msgid "ui.error_amount_format"
+msgstr "小数点以下 2 桁までの、0 以上の金額を入力してください。"
+
+#. Stable TextMoney key: ui.error_amount_invalid; do not translate this
+#. identifier.
+msgid "ui.error_amount_invalid"
+msgstr "その金額は無効です。"
+
+#. Stable TextMoney key: ui.error_amount_range; do not translate this
+#. identifier.
+msgid "ui.error_amount_range"
+msgstr "金額は、小数点の前が最大 12 桁、後ろが最大 2 桁です。"
+
+#. Stable TextMoney key: ui.error_identifier; do not translate this identifier.
+msgid "ui.error_identifier"
+msgstr "大文字で始まり、コロンで区切られたコードの要素を使ってください。"
+
+#. Stable TextMoney key: ui.error_name; do not translate this identifier.
+msgid "ui.error_name"
+msgstr "制御文字を含まない、1〜120 文字の名前を入力してください。"
+
+#. Stable TextMoney key: ui.error_currency; do not translate this identifier.
+msgid "ui.error_currency"
+msgstr "UAH、USD、EUR など、3 文字の通貨コードを入力してください。"
+
+#. Stable TextMoney key: ui.error_negative; do not translate this identifier.
+msgid "ui.error_negative"
+msgstr "この口座には、その支出に足りるお金がありません。"
+
+#. Stable TextMoney key: ui.error_expense_positive; do not translate this
+#. identifier.
+msgid "ui.error_expense_positive"
+msgstr "支出額は 0 より大きくしてください。"
+
+#. Stable TextMoney key: ui.error_expense_date; do not translate this
+#. identifier.
+msgid "ui.error_expense_date"
+msgstr "1970-01-01 から今日までの日付を選んでください。"
+
+#. Stable TextMoney key: ui.error_future_transaction; do not translate this
+#. identifier.
+msgid "ui.error_future_transaction"
+msgstr "未来の日付の取引には対応していません。"
+
+#. Stable TextMoney key: ui.error_choose_account_category; do not translate
+#. this
+#. identifier.
+msgid "ui.error_choose_account_category"
+msgstr "このアプリで作成した口座とカテゴリを選んでください。"
+
+#. Stable TextMoney key: ui.error_conflict; do not translate this identifier.
+msgid "ui.error_conflict"
+msgstr "帳簿が TextMoney の外で変更されました。何も上書きされていません。保存する前に再読み込みしてください。"
+
+#. Stable TextMoney key: ui.error_invalid_journal; do not translate this
+#. identifier.
+msgid "ui.error_invalid_journal"
+msgstr "帳簿に、無効または未対応の会計データが含まれています。変更はされていません。"
+
+#. Stable TextMoney key: ui.error_unsupported; do not translate this
+#. identifier.
+msgid "ui.error_unsupported"
+msgstr "この帳簿は、ここでは対応していない会計機能を使っています。変更はされていません。"
+
+#. Stable TextMoney key: ui.error_unbalanced; do not translate this identifier.
+msgid "ui.error_unbalanced"
+msgstr "取引の貸借が一致していないか、複数の通貨が使われています。変更はされていません。"
+
+#. Stable TextMoney key: ui.error_undeclared; do not translate this identifier.
+msgid "ui.error_undeclared"
+msgstr "取引が、作成されていない口座を参照しています。"
+
+#. Stable TextMoney key: ui.error_currency_mismatch; do not translate this
+#. identifier.
+msgid "ui.error_currency_mismatch"
+msgstr "取引の通貨が口座の通貨と一致しません。"
+
+#. Stable TextMoney key: ui.error_duplicate_id; do not translate this
+#. identifier.
+msgid "ui.error_duplicate_id"
+msgstr "取引 ID が重複しています。保存する前に、帳簿ファイルで解決してください。"
+
+#. Stable TextMoney key: ui.error_transaction_shape; do not translate this
+#. identifier.
+msgid "ui.error_transaction_shape"
+msgstr "各取引には、明示的な仕訳が 2 つ以上必要です。"
+
+#. Stable TextMoney key: ui.error_date_order; do not translate this identifier.
+msgid "ui.error_date_order"
+msgstr "取引が、口座またはカテゴリより前の日付になっています。"
+
+#. Stable TextMoney key: ui.error_utf8; do not translate this identifier.
+msgid "ui.error_utf8"
+msgstr "帳簿が有効な UTF-8 ではありません。ファイルは変更されていません。"
+
+#. Stable TextMoney key: ui.error_not_ready; do not translate this identifier.
+msgid "ui.error_not_ready"
+msgstr "保存する前に帳簿を読み込んでください。"
+
+#. Stable TextMoney key: ui.error_no_backup_source; do not translate this
+#. identifier.
+msgid "ui.error_no_backup_source"
+msgstr "バックアップできる既存のファイルがありません。"
+
+#. Stable TextMoney key: ui.error_backup; do not translate this identifier.
+msgid "ui.error_backup"
+msgstr "バックアップを検証できませんでした。帳簿は変更されていません。"
+
+#. Stable TextMoney key: ui.error_write_uncertain; do not translate this
+#. identifier.
+msgid "ui.error_write_uncertain"
+msgstr "保存が完了していない可能性があります。やり直す前に、再読み込みして履歴とバックアップを確認してください。"
+
+#. Stable TextMoney key: ui.error_read; do not translate this identifier.
+msgid "ui.error_read"
+msgstr "帳簿を読み込めませんでした。フォルダへのアクセスを確認してください。"
+
+#. Stable TextMoney key: ui.error_folder_missing; do not translate this
+#. identifier.
+msgid "ui.error_folder_missing"
+msgstr "フォルダを利用できません。選び直してください。"
+
+#. Stable TextMoney key: ui.error_file_disappeared; do not translate this
+#. identifier.
+msgid "ui.error_file_disappeared"
+msgstr "帳簿が見つかりません。再読み込みする前に復元してください。"
+
+#. Stable TextMoney key: ui.error_grant; do not translate this identifier.
+msgid "ui.error_grant"
+msgstr "読み書きのアクセス権がありません。フォルダを選び直してください。"
+
+#. Stable TextMoney key: ui.error_symlink; do not translate this identifier.
+msgid "ui.error_symlink"
+msgstr "選択した帳簿の場所は安全ではありません。通常のローカルフォルダを選んでください。"
+
+#. Stable TextMoney key: ui.error_invalid_response; do not translate this
+#. identifier.
+msgid "ui.error_invalid_response"
+msgstr "ストレージプロバイダーが無効な応答を返しました。"
+
+#. Stable TextMoney key: ui.error_storage_generic; do not translate this
+#. identifier.
+msgid "ui.error_storage_generic"
+msgstr "ストレージの操作に失敗しました。フォルダへのアクセスと空き容量を確認してください。"
+
+#. Stable TextMoney key: ui.error_timeout; do not translate this identifier.
+msgid "ui.error_timeout"
+msgstr "ストレージがタイムアウトしました。保存の結果が不確かな可能性があります。やり直す前に、再読み込みして帳簿とバックアップを確認してください。"
+
+#. Stable TextMoney key: ui.error_unexpected; do not translate this identifier.
+msgid "ui.error_unexpected"
+msgstr "予期しない問題が発生しました。保存は一時停止されています。診断情報を確認してください。"
+
+#. Stable TextMoney key: ui.error_language_save; do not translate this
+#. identifier.
+msgid "ui.error_language_save"
+msgstr "言語を保存できませんでした。現在の選択がそのまま有効です。"
+
+#. Stable TextMoney key: ui.error_theme_save; do not translate this identifier.
+msgid "ui.error_theme_save"
+msgstr "外観の設定を保存できませんでした。"
+
+#. Stable TextMoney key: ui.account_list_title; do not translate this
+#. identifier.
+msgid "ui.account_list_title"
+msgstr "口座"
+
+#. Stable TextMoney key: ui.category_form_title; do not translate this
+#. identifier.
+msgid "ui.category_form_title"
+msgstr "カテゴリを追加"
+
+#. Stable TextMoney key: ui.account_form_title; do not translate this
+#. identifier.
+msgid "ui.account_form_title"
+msgstr "口座を追加"
+
+#. Stable TextMoney key: ui.sync_status; do not translate this identifier.
+msgid "ui.sync_status"
+msgstr "外部での変更は自動的に確認されます。"
+
+#. Stable TextMoney key: ui.operation_category; do not translate this
+#. identifier.
+msgid "ui.operation_category"
+msgstr "カテゴリ"
+
+#. Stable TextMoney key: ui.operation_account; do not translate this
+#. identifier.
+msgid "ui.operation_account"
+msgstr "口座"
+
+#. Stable TextMoney key: ui.operation_amount; do not translate this identifier.
+msgid "ui.operation_amount"
+msgstr "金額"
+
+#. Stable TextMoney key: ui.technical_id; do not translate this identifier.
+msgid "ui.technical_id"
+msgstr "技術 ID"
+
+#. Stable TextMoney key: ui.status_new_file; do not translate this identifier.
+msgid "ui.status_new_file"
+msgstr "最初の口座を保存すると、帳簿が作成されます。"
+
+#. Stable TextMoney key: ui.no_activity; do not translate this identifier.
+msgid "ui.no_activity"
+msgstr "まだ表示するものはありません。"
+
+#. Stable TextMoney key: ui.crud_edit; do not translate this identifier.
+msgid "ui.crud_edit"
+msgstr "編集"
+
+#. Stable TextMoney key: ui.crud_delete; do not translate this identifier.
+msgid "ui.crud_delete"
+msgstr "削除"
+
+#. Stable TextMoney key: ui.crud_save; do not translate this identifier.
+msgid "ui.crud_save"
+msgstr "変更を保存"
+
+#. Stable TextMoney key: ui.crud_cancel; do not translate this identifier.
+msgid "ui.crud_cancel"
+msgstr "キャンセル"
+
+msgid "ui.batch_add"
+msgstr "まとめて追加…"
+
+msgid "ui.batch_unavailable"
+msgstr "まとめて入力では、手数料やその他のモードの下書きを含まない、通常の支出と収入に対応しています。"
+
+msgid "ui.batch_title"
+msgstr "複数の取引を追加"
+
+msgid "ui.batch_shared"
+msgstr "共通の詳細"
+
+msgid "ui.batch_row"
+msgstr "取引 {number}"
+
+msgid "ui.batch_add_row"
+msgstr "行を追加"
+
+msgid "ui.batch_row_details"
+msgstr "行の詳細"
+
+msgid "ui.batch_overridden"
+msgstr "上書き"
+
+msgid "ui.batch_use_shared"
+msgstr "共通の値を使う"
+
+msgid "ui.batch_override_payee"
+msgstr "この行では別の支払先を使う"
+
+msgid "ui.batch_remove_row"
+msgstr "取引を削除"
+
+msgid "ui.batch_save"
+msgstr "{count} 件の取引を保存"
+
+msgid "ui.batch_totals"
+msgstr "{count} 件の取引 · {totals}"
+
+msgid "ui.batch_added"
+msgstr "{count} 件の取引を追加しました"
+
+msgid "ui.batch_view"
+msgstr "取引で見る"
+
+msgid "ui.batch_discard_title"
+msgstr "まとめた入力を破棄しますか？"
+
+msgid "ui.batch_discard_body"
+msgstr "未保存の取引は失われます。"
+
+msgid "ui.batch_discard"
+msgstr "破棄"
+
+msgid "ui.batch_reload"
+msgstr "再読み込みして確認"
+
+msgid "ui.batch_reload_required"
+msgstr "保存が停止しました。やり直す前に、再読み込みして帳簿を確認してください。"
+
+msgid "ui.batch_reload_unchanged"
+msgstr "帳簿は変更されていません。保存をやり直せます。"
+
+msgid "ui.batch_reload_changed"
+msgstr "帳簿が変更されました。次のまとめ入力を始める前に、取引を確認してください。"
+
+#. Stable TextMoney key: ui.crud_active; do not translate this identifier.
+msgid "ui.crud_active"
+msgstr "有効（新しい支出に使用可）"
+
+#. Stable TextMoney key: ui.crud_inactive_label; do not translate this
+#. identifier.
+msgid "ui.crud_inactive_label"
+msgstr "無効"
+
+#. Stable TextMoney key: ui.crud_description_label; do not translate this
+#. identifier.
+msgid "ui.crud_description_label"
+msgstr "説明"
+
+#. Stable TextMoney key: ui.crud_timestamp; do not translate this identifier.
+msgid "ui.crud_timestamp"
+msgstr "日付／時刻（ISO、タイムゾーン付き）"
+
+#. Stable TextMoney key: ui.crud_timestamp_hint; do not translate this
+#. identifier.
+msgid "ui.crud_timestamp_hint"
+msgstr "空欄にすると現在の時刻になります。または 2026-01-01T12:00:00+02:00 のように入力してください"
+
+#. Stable TextMoney key: ui.crud_operating; do not translate this identifier.
+msgid "ui.crud_operating"
+msgstr "帳簿の表示通貨"
+
+#. Stable TextMoney key: ui.crud_operating_help; do not translate this
+#. identifier.
+msgid "ui.crud_operating_help"
+msgstr "対応アプリでこの帳簿を表示するときに、金額を整理するために使う通貨です。口座は各自の通貨を保ちます。この設定で金額が換算されたり、残高が合算されたりすることはありません。"
+
+#. Stable TextMoney key: ui.crud_confirm; do not translate this identifier.
+msgid "ui.crud_confirm"
+msgstr "完全に削除しますか？"
+
+#. Stable TextMoney key: ui.crud_delete_blocked; do not translate this
+#. identifier.
+msgid "ui.crud_delete_blocked"
+msgstr "削除できません"
+
+#. Stable TextMoney key: ui.crud_confirm_body; do not translate this
+#. identifier.
+msgid "ui.crud_confirm_body"
+msgstr "これは帳簿から項目を取り除くもので、取り消しの仕訳ではありません。保存する前に、検証済みのバックアップが作成されます。続けますか？"
+
+#. Stable TextMoney key: ui.crud_account_help; do not translate this
+#. identifier.
+msgid "ui.crud_account_help"
+msgstr ""
+"技術 ID "
+"と通貨は変更できません。履歴のある口座（期首の仕訳を含む）は無効にすることしかできません。期首残高を下げる場合も、すべての支出をまかなえる必要があります。"
+
+#. Stable TextMoney key: ui.crud_category_help; do not translate this
+#. identifier.
+msgid "ui.crud_category_help"
+msgstr "技術コードや階層を移行するには「詳細設定」を使ってください。履歴や子カテゴリのあるカテゴリは削除できません。親を無効にすると、その子孫も新しい支出で使えなくなります。"
+
+#. Stable TextMoney key: ui.crud_transaction_readonly; do not translate this
+#. identifier.
+msgid "ui.crud_transaction_readonly"
+msgstr ""
+"ここで編集や削除ができるのは、永続的な ID を持つ、TextMoney の 2 "
+"仕訳の支出だけです。期首残高は「口座」で変更してください。分割された項目や外部の項目は読み取り専用のままです。"
+
+#. Stable TextMoney key: ui.crud_inactive; do not translate this identifier.
+msgid "ui.crud_inactive"
+msgstr "支出に使う前に、口座／カテゴリ（とその親）を再び有効にしてください。"
+
+#. Stable TextMoney key: ui.crud_active_invalid; do not translate this
+#. identifier.
+msgid "ui.crud_active_invalid"
+msgstr "有効状態のメタデータが無効です。TRUE または FALSE が必要です。帳簿は変更されていません。"
+
+#. Stable TextMoney key: ui.crud_lossless; do not translate this identifier.
+msgid "ui.crud_lossless"
+msgstr "損失のない編集を保証できませんでした。帳簿は変更されていません。"
+
+#. Stable TextMoney key: ui.crud_stale; do not translate this identifier.
+msgid "ui.crud_stale"
+msgstr "このフォームを開いた後でデータが変更されました。何も上書きされていません。現在のデータを確認してから、キャンセルしてフォームを開き直してください。"
+
+#. Stable TextMoney key: ui.crud_missing; do not translate this identifier.
+msgid "ui.crud_missing"
+msgstr "選択した口座／カテゴリは存在しなくなりました。帳簿を再読み込みしてください。"
+
+#. Stable TextMoney key: ui.crud_datetime; do not translate this identifier.
+msgid "ui.crud_datetime"
+msgstr "有効な日付と、タイムゾーンを含む ISO の日付／時刻を入力してください。"
+
+#. Stable TextMoney key: ui.crud_description; do not translate this identifier.
+msgid "ui.crud_description"
+msgstr "説明は 500 文字以内にしてください。改行は使えますが、その他の制御文字は使えません。"
+
+#. Stable TextMoney key: ui.crud_currencies; do not translate this identifier.
+msgid "ui.crud_currencies"
+msgstr "UAH USD のように、3 文字の表示通貨を 1 つ以上指定してください。"
+
+#. Stable TextMoney key: ui.crud_opening_complex; do not translate this
+#. identifier.
+msgid "ui.crud_opening_complex"
+msgstr "この期首残高には、複数または複雑な仕訳が含まれています。ここでは安全に変更できません。外部の Beancount エディタを使ってください。"
+
+#. Stable TextMoney key: ui.crud_opening_help; do not translate this
+#. identifier.
+msgid "ui.crud_opening_help"
+msgstr "金額は、ここまたは「口座を編集」で変更できます。元の日付とメタデータは保持されます。"
+
+#. Stable TextMoney key: ui.crud_children; do not translate this identifier.
+msgid "ui.crud_children"
+msgstr "このカテゴリには子カテゴリがあります。使っていない子カテゴリを先に削除するか、親を無効にしてください。"
+
+#. Stable TextMoney key: ui.crud_has_history; do not translate this identifier.
+msgid "ui.crud_has_history"
+msgstr "この口座／カテゴリには取引履歴があるため、削除できません。「有効」チェックボックスで無効化または再有効化してください。"
+
+#. Stable TextMoney key: ui.crud_referenced; do not translate this identifier.
+msgid "ui.crud_referenced"
+msgstr "帳簿内の他のディレクティブがこの口座／カテゴリを参照しています。削除はブロックされています。代わりに無効化を使ってください。"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_01"
+msgstr "1月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_02"
+msgstr "2月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_03"
+msgstr "3月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_04"
+msgstr "4月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_05"
+msgstr "5月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_06"
+msgstr "6月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_07"
+msgstr "7月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_08"
+msgstr "8月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_09"
+msgstr "9月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_10"
+msgstr "10月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_11"
+msgstr "11月"
+
+#. Abbreviated month name used in compact dates.
+msgid "ui.date_month_12"
+msgstr "12月"
+
+#. Plural message; keep the named {count} and {size} placeholders.
+msgid "ui.backups_preview"
+msgid_plural "ui.backups_preview.plural"
+msgstr[0] ""
+"削除の対象：{count} 件のファイル、{size} "
+"バイト。最近のコピー、日次のコピー、月次のコピーは残ります。整理の前に、もう一度一覧が確認されます。"
+
+#. Stable TextMoney key; date on which a new account is declared.
+msgid "ui.account_opened_date"
+msgstr "口座の開設日"
+
+#. Stable TextMoney key; date on which a new category becomes available.
+msgid "ui.category_available_date"
+msgstr "カテゴリの利用開始日"
+
+#. Stable TextMoney key; accounting date for an opening-balance transaction.
+msgid "ui.opening_balance_date"
+msgstr "期首残高の適用日"
+
+#. Stable TextMoney key; validation error for a newly entered declaration date.
+msgid "ui.crud_record_date"
+msgstr "1970-01-01 から今日までの日付を選んでください。"
+
+#. Stable TextMoney key; an opening balance cannot predate its account.
+msgid "ui.crud_opening_before_account"
+msgstr "期首残高の日付は、口座の開設日より前にできません。"
+
+#. Stable TextMoney key; a child category cannot predate its parent.
+msgid "ui.crud_category_before_parent"
+msgstr "カテゴリの利用開始日は、親カテゴリより前にできません。"
+
+#. Stable TextMoney key; a parent category cannot become available after a
+#. child.
+msgid "ui.crud_category_after_child"
+msgstr "カテゴリの利用開始日は、子カテゴリより後にできません。"
+
+msgid "ui.notification_source"
+msgstr "元の通知"
+
+msgid "ui.notification_no_rule"
+msgstr "一致するルールがありません"
+
+msgid "ui.notification_unavailable"
+msgstr "利用できません"
+
+msgid "ui.notification_kind_required"
+msgstr "取引の種類を選んでください。"
+
+msgid "ui.notification_currency_mismatch"
+msgstr "選択した口座の通貨を入力してください。"
+
+msgid "ui.notification_gap_summary"
+msgstr "未入力：{fields}"
+
+msgid "ui.notification_gap_title"
+msgstr "まず次の項目を入力してください"
+
+msgid "ui.notification_gap_type_label"
+msgstr "取引の種類"
+
+msgid "ui.notification_gap_type"
+msgstr "取引の種類を選択"
+
+msgid "ui.notification_gap_currency"
+msgstr "通貨コードを入力"
+
+msgid "ui.notification_gap_amount"
+msgstr "0 より大きい金額を入力"
+
+msgid "ui.notification_gap_account"
+msgstr "口座を選択"
+
+msgid "ui.notification_gap_account_currency"
+msgstr "口座の通貨は {account} で、{currency} ではありません"
+
+msgid "ui.notification_gap_category"
+msgstr "カテゴリを選択"
+
+msgid "ui.notification_gap_date"
+msgstr "日付を入力"
+
+msgid "ui.notification_gap_date_format"
+msgstr "日付を {format} の形式で入力"
+
+msgid "ui.notification_gap_time"
+msgstr "時刻を入力"
+
+msgid "ui.notification_time_from_arrival"
+msgstr "通知が届いた時刻から"
+
+msgid "ui.notification_fee_unread"
+msgstr "この通知の手数料を読み取れませんでした。保存する前に確認してください。"
+
+msgid "ui.notification_state_error"
+msgstr "通知の状態が変わったか、利用できません。項目を開き直し、未解決の保存があれば確認してから、やり直してください。"
+
+msgid "ui.notification_rule_editor"
+msgstr "通知ルール"
+
+msgid "ui.notification_rule_details"
+msgstr "ルール"
+
+msgid "ui.notification_rule_name"
+msgstr "ルール名"
+
+msgid "ui.notification_rule_source"
+msgstr "元のアプリ"
+
+msgid "ui.notification_rule_action"
+msgstr "一致したとき"
+
+msgid "ui.notification_rule_suggest"
+msgstr "取引を提案する"
+
+msgid "ui.notification_rule_ignore"
+msgstr "通知を無視する"
+
+msgid "ui.notification_rule_title_pattern"
+msgstr "タイトルのパターン"
+
+msgid "ui.notification_rule_pattern_help"
+msgstr ""
+"通知全体を、そのままのテキストと {{capture_name}} の値で一致させます。続けて付いた金額と通貨には "
+"{{amount}}{{currency}} を使えます。.* "
+"で、ある範囲とそれに続くテキストを読み飛ばせます。二重の波括弧は波括弧そのものに一致します。"
+
+msgid "ui.notification_rule_body_pattern"
+msgstr "本文のパターン"
+
+msgid "ui.notification_rule_enabled"
+msgstr "このルールを有効にする"
+
+msgid "ui.notification_rule_priority"
+msgstr "優先度（1 が最も高い）"
+
+msgid "ui.notification_rule_mapping"
+msgstr "取引のフィールド"
+
+msgid "ui.notification_rule_kind"
+msgstr "取引の種類"
+
+msgid "ui.notification_rule_amount"
+msgstr "金額"
+
+msgid "ui.notification_rule_currency"
+msgstr "通貨"
+
+msgid "ui.notification_rule_account"
+msgstr "口座"
+
+msgid "ui.notification_rule_destination"
+msgstr "振替先の口座"
+
+msgid "ui.notification_rule_destination_amount"
+msgstr "振替先の金額"
+
+msgid "ui.notification_rule_fee_mode"
+msgstr "手数料の方式"
+
+msgid "ui.notification_rule_category"
+msgstr "カテゴリ"
+
+msgid "ui.notification_rule_payee"
+msgstr "支払先"
+
+msgid "ui.notification_rule_description"
+msgstr "説明"
+
+msgid "ui.notification_rule_date"
+msgstr "日付"
+
+msgid "ui.notification_rule_time"
+msgstr "時刻"
+
+msgid "ui.notification_rule_unmapped"
+msgstr "未設定"
+
+msgid "ui.notification_rule_fixed"
+msgstr "固定"
+
+msgid "ui.notification_rule_capture"
+msgstr "テキストから"
+
+msgid "ui.notification_rule_mapping_value"
+msgstr "値"
+
+msgid "ui.notification_rule_decimal_separator"
+msgstr "小数点"
+
+msgid "ui.notification_rule_grouping_separator"
+msgstr "桁区切り"
+
+msgid "ui.notification_rule_group_none"
+msgstr "なし"
+
+msgid "ui.notification_rule_group_."
+msgstr "ピリオド"
+
+msgid "ui.notification_rule_group_,"
+msgstr "カンマ"
+
+msgid "ui.notification_rule_group_space"
+msgstr "スペース"
+
+msgid "ui.notification_rule_group_nbsp"
+msgstr "改行しないスペース"
+
+msgid "ui.notification_rule_group_narrow"
+msgstr "改行しない細いスペース"
+
+msgid "ui.notification_rule_date_format"
+msgstr "日付の形式"
+
+msgid "ui.notification_rule_date_0"
+msgstr "年-月-日"
+
+msgid "ui.notification_rule_date_1"
+msgstr "日.月.年"
+
+msgid "ui.notification_rule_date_2"
+msgstr "日/月/年"
+
+msgid "ui.notification_rule_date_3"
+msgstr "月/日/年"
+
+msgid "ui.notification_rule_currency_symbols"
+msgstr "通貨記号（1 行に 記号=コード を 1 つ）"
+
+msgid "ui.notification_rule_sample"
+msgstr "サンプルの通知"
+
+msgid "ui.notification_rule_sample_choice"
+msgstr "ソース"
+
+msgid "ui.notification_rule_sample_manual"
+msgstr "自分で入力"
+
+msgid "ui.notification_ai_title"
+msgstr "AI でルールを下書き"
+
+msgid "ui.ai_notification_rule"
+msgstr "通知ルールのモデル"
+
+msgid "ui.notification_ai_consent"
+msgstr ""
+"{model} に送信する前に、この通知 1 "
+"件の内容を確認し、必要に応じて伏せてください。この依頼にはプロバイダーが料金を請求する場合があります。自動でインポートや有効化されることはありません。"
+
+msgid "ui.notification_ai_send"
+msgstr "このサンプルを送信"
+
+msgid "ui.notification_ai_model_changed"
+msgstr "選択したモデルが変更されました。このダイアログを開き直し、送信前に送信先を確認してください。"
+
+msgid "ui.notification_ai_sample_required"
+msgstr "送信する前に、通知のタイトルまたは本文を入力してください。"
+
+msgid "ui.notification_ai_samples_failed"
+msgstr "現在の Android の通知を読み込めませんでした。保持されているサンプルを選ぶか、手動で入力してください。"
+
+msgid "ui.notification_ai_refused"
+msgstr "プロバイダーがこのサンプルを拒否しました。サンプルを編集するか、別のモデルを選ぶか、手動でルールを作成してください。"
+
+msgid "ui.notification_ai_invalid"
+msgstr "プロバイダーが無効なルールを返しました。再試行するか、手動でルールを作成してください。"
+
+msgid "ui.notification_ai_invalid_json"
+msgstr "プロバイダーが有効な JSON を返しませんでした。このモデルで再試行するか、別のモデルを選んでください。"
+
+msgid "ui.notification_ai_invalid_structure"
+msgstr "プロバイダーが未対応のルール構造を返しました。このモデルで再試行するか、別のモデルを選んでください。"
+
+msgid "ui.notification_ai_invalid_rule"
+msgstr "プロバイダーが無効なパターンまたはルールの値を返しました。再試行するか、手動でルールを作成してください。"
+
+msgid "ui.notification_ai_invalid_mapping"
+msgstr "プロバイダーが、通知のパターンにないフィールドを参照しました。再試行するか、手動でルールを作成してください。"
+
+msgid "ui.notification_ai_sample_mismatch"
+msgstr "生成されたパターンがこの通知と一致しません。同じサンプルで再試行するか、手動でルールを作成してください。"
+
+msgid "ui.notification_ai_error_code"
+msgstr "診断コード：{code}"
+
+msgid "ui.notification_ai_failed"
+msgstr "ルールを下書きできませんでした。AI 設定を確認して再試行するか、手動でルールを作成してください。"
+
+msgid "ui.notification_settings_title"
+msgstr "通知のインポート（ベータ）"
+
+msgid "ui.notification_experimental_enable"
+msgstr "通知のインポートを有効にする"
+
+msgid "ui.notification_experimental_error"
+msgstr "通知インポートの設定にアクセスできませんでした。もう一度お試しください。"
+
+msgid "ui.notification_settings_last_check"
+msgstr "前回の確認成功：{time}"
+
+msgid "ui.notification_settings_never_checked"
+msgstr "通知はまだ確認されていません。"
+
+msgid "ui.notification_settings_help"
+msgstr "{inbox}で{check}をタップし、提案された取引を確認してください。確認では、Android の現在の通知を消さずに読み取ります。"
+
+msgid "ui.notification_settings_import_needs_app"
+msgstr "先に監視するアプリを選んでください。"
+
+msgid "ui.notification_settings_mode_off"
+msgstr "確認はオフです。"
+
+msgid "ui.notification_settings_mode_manual"
+msgstr "確認はオンです。"
+
+msgid "ui.notification_settings_mode_background"
+msgstr "バックグラウンドでの検出が選択されています。"
+
+msgid "ui.notification_settings_access_unknown"
+msgstr "通知アクセスの状態が不明です。更新して確認してください。"
+
+msgid "ui.notification_settings_access_required"
+msgstr "通知へのアクセスが必要です。Android の設定を開いて許可してください。"
+
+msgid "ui.notification_settings_disconnected"
+msgstr "通知へのアクセスは許可されていますが、リスナーが接続されていません。更新するか、Android の設定を確認してください。"
+
+msgid "ui.notification_settings_connected"
+msgstr "通知へのアクセスが接続されています。"
+
+msgid "ui.notification_settings_enable"
+msgstr "確認を有効にする"
+
+msgid "ui.notification_settings_disable"
+msgstr "オフにする"
+
+msgid "ui.notification_settings_access_button"
+msgstr "Android の設定を開く"
+
+msgid "ui.notification_settings_refresh"
+msgstr "状態を更新"
+
+msgid "ui.notification_settings_apps"
+msgstr "監視するアプリ"
+
+msgid "ui.notification_settings_apps_close"
+msgstr "完了"
+
+msgid "ui.notification_settings_search"
+msgstr "インストール済みのアプリを検索"
+
+msgid "ui.notification_settings_search_more"
+msgstr "ほかにも一致するアプリがあります。検索を絞り込んで表示してください。"
+
+msgid "ui.notification_settings_apps_empty"
+msgstr "この検索に一致するアプリはありません。"
+
+msgid "ui.notification_settings_rules"
+msgstr "ルール"
+
+msgid "ui.notification_settings_rule_move_up"
+msgstr "{name} を上へ移動"
+
+msgid "ui.notification_settings_rule_move_down"
+msgstr "{name} を下へ移動"
+
+msgid "ui.notification_settings_rule_drag"
+msgstr "{name} をドラッグして並べ替え"
+
+msgid "ui.notification_settings_edit"
+msgstr "編集"
+
+msgid "ui.notification_settings_duplicate"
+msgstr "複製"
+
+msgid "ui.notification_settings_delete"
+msgstr "削除"
+
+msgid "ui.notification_settings_rule_edit"
+msgstr "{name} を編集"
+
+msgid "ui.notification_settings_rule_duplicate"
+msgstr "{name} を複製"
+
+msgid "ui.notification_settings_rule_delete"
+msgstr "{name} を削除"
+
+msgid "ui.notification_settings_move_up"
+msgstr "上へ移動"
+
+msgid "ui.notification_settings_move_down"
+msgstr "下へ移動"
+
+msgid "ui.notification_settings_add_rule"
+msgstr "ルールを追加"
+
+msgid "ui.notification_settings_choose_apps"
+msgstr "ルールを作成するアプリを選択してください。"
+
+msgid "ui.notification_settings_bridge_error"
+msgstr "Android の通知設定にアクセスできませんでした。アクセス権を確認して更新してください。"
+
+msgid "ui.notification_settings_store_error"
+msgstr "通知の設定またはルールを変更できませんでした。更新して、もう一度お試しください。"
+
+msgid "ui.notification_settings_delete_title"
+msgstr "「{name}」を削除しますか？"
+
+msgid "ui.notification_settings_delete_help"
+msgstr "削除されるのはルールだけです。既存の取引の下書きや、他のアプリからの通知は変わりません。"
+
+msgid "ui.notification_settings_clear"
+msgstr "取得したデータを削除"
+
+msgid "ui.notification_settings_clear_title"
+msgstr "取得したデータを削除しますか？"
+
+msgid "ui.notification_settings_clear_help"
+msgstr ""
+"取得した通知のテキストと提案された取引をすべて TextMoney "
+"から削除します。元に戻せません。ルール、選択したアプリ、重複防止の履歴は保持されます。Android の通知と帳簿は変わりません。"
+
+msgid "ui.notification_settings_reset"
+msgstr "インポート履歴をリセット"
+
+msgid "ui.notification_settings_reset_title"
+msgstr "インポート履歴をリセットしますか？"
+
+msgid "ui.notification_settings_reset_help"
+msgstr "この端末にある、取得した下書き、サンプル、重複抑制の履歴を削除します。すでに共有された判断はデータフォルダに残ります。通常の確認では古い通知が再び提案されることはありませんが、古い通知をあえて復元すると重複が生じる場合があります。元の通知は変わりません。"
+
+msgid "ui.notification_settings_data_title"
+msgstr "この端末のデータ"
+
+msgid "ui.notification_settings_busy"
+msgstr "更新しています…"
+
+msgid "ui.notification_settings_history_failed"
+msgstr "履歴を変更できませんでした。不確かな保存があれば解決してから、更新してもう一度お試しください。"
+
+msgid "ui.notification_old_title"
+msgstr "古い通知を追加"
+
+msgid "ui.notification_old_select"
+msgstr "通知を選択"
+
+msgid "ui.notification_old_help"
+msgstr ""
+"Android "
+"にはこれらの通知がまだ表示されていますが、確認では追加されません。すでに処理済みの可能性があるためです。帳簿にない場合にだけ、「未処理」に追加してください。Android"
+" 上の通知はそのまま残ります。"
+
+msgid "ui.notification_old_ack"
+msgstr "重複の可能性があることを理解しました。"
+
+msgid "ui.notification_old_confirm"
+msgstr "「未処理」に追加"
+
+msgid "ui.notification_old_failed"
+msgstr "この通知を復元できませんでした。ソースの設定を確認して、もう一度お試しください。"
+
+msgid "ui.notification_old_empty"
+msgstr "追加するものはありません。Android に表示されているすべての通知は、すでに処理されています。"
+
+msgid "ui.notification_old_recovered"
+msgstr "通知は「未処理」にあります。インポートする前に帳簿を確認してください。"
+
+msgid "ui.notification_inbox_title"
+msgstr "通知をインポート"
+
+msgid "ui.notification_pending_count"
+msgstr "インポート待ちの通知 {count} 件"
+
+msgid "ui.notification_inbox_check"
+msgstr "今すぐ確認"
+
+msgid "ui.notification_inbox_settings"
+msgstr "インポートの設定"
+
+msgid "ui.notification_inbox_tab_unprocessed"
+msgstr "未処理"
+
+msgid "ui.notification_inbox_tab_processed"
+msgstr "処理済み"
+
+msgid "ui.notification_inbox_previous"
+msgstr "前へ"
+
+msgid "ui.notification_inbox_next"
+msgstr "次へ"
+
+msgid "ui.notification_inbox_page"
+msgstr "{pages} ページ中 {page} ページ"
+
+msgid "ui.notification_inbox_setup"
+msgstr "通知のインポートを設定し、確認するアプリを選んでください。"
+
+msgid "ui.notification_inbox_empty_unprocessed"
+msgstr "通知を確認して、取引を見つけましょう。"
+
+msgid "ui.notification_inbox_waiting"
+msgstr "一致する通知を待っています。"
+
+msgid "ui.notification_inbox_empty_processed"
+msgstr ""
+"インポート済みやスキップした通知は、Android にまだ残っている間ここに表示されます。再起動後や Android "
+"側で消去した後は、次回の確認でこの一覧が空になります。"
+
+msgid "ui.notification_processed_shade_note"
+msgstr "通知が Android に残っている間、項目はここに残ります。Android 側で通知を削除すると、次回の確認でその項目がこの一覧から消えます。"
+
+msgid "ui.notification_inbox_expired"
+msgstr "未確認の提案 {count} 件の期限が切れ、内容が削除されました。"
+
+msgid "ui.notification_inbox_acknowledge_expired"
+msgstr "確認済みにする"
+
+msgid "ui.notification_inbox_expired_changed"
+msgstr "期限切れの件数が変わりました。確認済みにする前に見直してください。"
+
+msgid "ui.notification_inbox_expiring"
+msgstr "この提案は 7 日以内に期限切れになります。"
+
+msgid "ui.notification_inbox_changed_source"
+msgstr "元の通知が変更されました。注意して確認してください。"
+
+msgid "ui.notification_inbox_stale_rule"
+msgstr "この提案が作成された後で、ルールが変更された可能性があります。保存する前に確認してください。"
+
+msgid "ui.notification_duplicate_possible"
+msgstr "すでに入力済みの可能性があります"
+
+msgid "ui.notification_duplicate_title"
+msgstr "似た帳簿の項目"
+
+msgid "ui.notification_duplicate_count"
+msgstr "一致の可能性：{count} 件"
+
+msgid "ui.notification_duplicate_entry"
+msgstr "帳簿の項目"
+
+msgid "ui.notification_duplicate_date_amount"
+msgstr "日付、金額、通貨が一致"
+
+msgid "ui.notification_duplicate_amount"
+msgstr "金額と通貨が一致"
+
+msgid "ui.notification_duplicate_day_earlier"
+msgstr "1 日前の日付"
+
+msgid "ui.notification_duplicate_day_later"
+msgstr "1 日後の日付"
+
+msgid "ui.notification_duplicate_account_match"
+msgstr "口座が一致"
+
+msgid "ui.notification_duplicate_time_match"
+msgstr "時刻が一致"
+
+msgid "ui.notification_duplicate_time_difference"
+msgstr "時刻の差"
+
+msgid "ui.notification_duplicate_minutes"
+msgstr "分"
+
+msgid "ui.notification_duplicate_no_time"
+msgstr "帳簿の項目に時刻がありません"
+
+msgid "ui.notification_duplicate_mark_entered"
+msgstr "入力済みとしてマーク"
+
+msgid "ui.notification_duplicate_import_separate"
+msgstr "別の取引としてインポート"
+
+msgid "ui.notification_inbox_posted"
+msgstr "通知の時刻：{time}"
+
+msgid "ui.notification_inbox_title_unavailable"
+msgstr "通知のタイトルを取得できません。"
+
+msgid "ui.notification_inbox_body_unavailable"
+msgstr "通知の本文を取得できません。"
+
+msgid "ui.notification_recent_title"
+msgstr "最近の通知にルールを適用"
+
+msgid "ui.notification_recent_help"
+msgstr "「変更を適用」を選ぶまで何も変わりません。一致しなかった、または無視された最近の通知だけが表示されます。確認待ちの提案や重複の可能性があるものには手を加えません。帳簿には何も保存されません。"
+
+msgid "ui.notification_recent_previous_rule"
+msgstr "以前のルール：{name}"
+
+msgid "ui.notification_recent_confirm"
+msgstr "変更を適用"
+
+msgid "ui.notification_recent_empty"
+msgstr "変わる最近の通知はありません。"
+
+msgid "ui.notification_recent_failed"
+msgstr "変更は適用されませんでした。帳簿、ルール、最近のサンプルを確認してから、もう一度プレビューしてください。"
+
+msgid "ui.notification_recent_applied"
+msgstr "最近の通知を再評価しました。保存する前に、新しい提案を確認してください。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_recent_available"
+msgid_plural "ui.notification_recent_available.plural"
+msgstr[0] "現在のルールでは、最近の通知 {count} 件が別の分類になります。"
+
+msgid "ui.notification_recent_review"
+msgstr "確認"
+
+msgid "ui.notification_recent_not_now"
+msgstr "今はしない"
+
+msgid "ui.notification_recent_change_new"
+msgstr "新しい提案"
+
+msgid "ui.notification_recent_change_instead"
+msgstr "無視ではなく提案に変更"
+
+msgid "ui.notification_recent_change_ignored"
+msgstr "無視されます"
+
+msgid "ui.notification_recent_change_unmatched"
+msgstr "無視されなくなります。一致するルールはありません"
+
+msgid "ui.notification_recent_before"
+msgstr "変更前：{outcome} · {name}"
+
+msgid "ui.notification_recent_before_plain"
+msgstr "変更前：{outcome}"
+
+msgid "ui.notification_recent_rule_only_title"
+msgstr "ルールのみ変更"
+
+msgid "ui.notification_recent_rule_only_help"
+msgstr "これらは引き続き無視されます。適用すると、新しいルールがそれらに記録されます。"
+
+msgid "ui.notification_recent_outcomes"
+msgid_plural "ui.notification_recent_outcomes.plural"
+msgstr[0] "{count} 件の通知が新しい結果になります"
+
+msgid "ui.notification_recent_rule_only"
+msgid_plural "ui.notification_recent_rule_only.plural"
+msgstr[0] "{count} 件の通知は結果が変わらず、新しいルールだけが付きます"
+
+msgid "ui.notification_inbox_status_pending"
+msgstr "確認できます"
+
+msgid "ui.notification_inbox_rule_label"
+msgstr "ルール："
+
+msgid "ui.notification_inbox_status_saving"
+msgstr "保存結果の確認が必要です"
+
+msgid "ui.notification_inbox_status_unmatched"
+msgstr "一致するルールがありません"
+
+msgid "ui.notification_inbox_status_ignored"
+msgstr "ルールで無視"
+
+msgid "ui.notification_inbox_status_uncertain"
+msgstr "重複の可能性"
+
+msgid "ui.notification_inbox_status_imported"
+msgstr "インポート済み"
+
+msgid "ui.notification_inbox_status_skipped"
+msgstr "スキップ済み"
+
+msgid "ui.notification_inbox_status_expired"
+msgstr "期限切れ"
+
+msgid "ui.notification_inbox_status_cleared"
+msgstr "取得した内容を消去済み"
+
+msgid "ui.notification_inbox_review"
+msgstr "取引を確認"
+
+msgid "ui.notification_inbox_marked_processed"
+msgstr "通知を処理済みにしました。"
+
+msgid "ui.notification_inbox_complete"
+msgstr "取引を完成させる"
+
+msgid "ui.notification_discard_title"
+msgstr "この取引を保存しませんか？"
+
+msgid "ui.notification_discard_incomplete"
+msgstr "未入力："
+
+msgid "ui.notification_discard_ready"
+msgstr "取引の準備はできていますが、保存されていません。"
+
+msgid "ui.notification_discard_amount"
+msgstr "{amount} は帳簿に追加されません。"
+
+msgid "ui.notification_discard_no_amount"
+msgstr "帳簿には何も追加されません。"
+
+msgid "ui.notification_discard_erase"
+msgstr "TextMoney は、通知のテキストと下書きのコピーを消去します。Android の通知はそのまま残ります。元に戻せません。"
+
+msgid "ui.notification_discard_confirm"
+msgstr "保存せずにマーク"
+
+msgid "ui.notification_inbox_rule"
+msgstr "ルールを作成"
+
+msgid "ui.notification_edit_matching_rule"
+msgstr "一致したルールを編集"
+
+msgid "ui.notification_inbox_capacity"
+msgstr "確認待ちの提案が多すぎます。もう一度確認する前に、いくつかを確認するかスキップしてください。"
+
+msgid "ui.notification_inbox_access_error"
+msgstr "通知を読み取れませんでした。インポートの設定で、Android のアクセス権とリスナーの状態を確認してください。"
+
+msgid "ui.notification_inbox_check_error"
+msgstr "通知の確認を完了できませんでした。インポートの設定を確認して、もう一度お試しください。"
+
+msgid "ui.notification_inbox_changed"
+msgstr "この通知は変更されました。スキップする前に、もう一度確認してください。"
+
+msgid "ui.notification_inbox_storage_error"
+msgstr "通知のストレージを利用できません。提案はスキップされませんでした。"
+
+msgid "ui.notification_recovery_title"
+msgstr "中断した保存を確認"
+
+msgid "ui.notification_recovery_help"
+msgstr "保存結果が不確かです。まず帳簿の復旧を済ませ、元の帳簿でこの取引を確認してください。選び間違えると、重複したり、未保存の取引が見えなくなったりする場合があります。ここでは取引は書き込まれません。"
+
+msgid "ui.notification_recovery_outcome"
+msgstr "帳簿で何が見つかりましたか？"
+
+msgid "ui.notification_recovery_saved"
+msgstr "取引はすでに保存されています"
+
+msgid "ui.notification_recovery_not_saved"
+msgstr "取引は保存されていません"
+
+msgid "ui.notification_recovery_acknowledge"
+msgstr "元の帳簿を確認し、重複のリスクを理解しました。"
+
+msgid "ui.notification_recovery_confirm"
+msgstr "結果を確定"
+
+msgid "ui.notification_recovery_failed"
+msgstr "この保存を解決できませんでした。元の帳簿を再読み込みして、もう一度確認してください。"
+
+msgid "ui.notification_apply_title"
+msgstr "この通知にルールを適用しますか？"
+
+msgid "ui.notification_apply_help"
+msgstr "確定するまで何も変わりません。再評価されるのはこの通知だけで、帳簿には何も保存されません。"
+
+msgid "ui.notification_apply_rule_section"
+msgstr "一致したルール"
+
+msgid "ui.notification_apply_fields_section"
+msgstr "検出された取引"
+
+msgid "ui.notification_apply_actions_required"
+msgstr "インポートする前に必要"
+
+msgid "ui.notification_apply_outcome"
+msgstr "新しい結果：{outcome}"
+
+msgid "ui.notification_apply_empty"
+msgstr "（空）"
+
+msgid "ui.notification_apply_change"
+msgstr "{field}：{before} → {after}"
+
+msgid "ui.notification_apply_changes_section"
+msgstr "開いている下書きへの変更"
+
+msgid "ui.notification_apply_outcome_change"
+msgstr "結果：{before} → {after}"
+
+msgid "ui.notification_apply_replaces_edit"
+msgstr "あなたの編集を置き換えます"
+
+msgid "ui.notification_apply_edits_replaced"
+msgstr "これらのフィールドへのあなたの編集は置き換えられます：{fields}。"
+
+msgid "ui.notification_apply_edits_discarded"
+msgstr "これらのフィールドへのあなたの編集は破棄されます：{fields}。"
+
+msgid "ui.notification_apply_removes_suggestion"
+msgstr "これにより提案が削除されます。開いている下書きは保存されずに閉じます。"
+
+msgid "ui.notification_apply_no_changes"
+msgstr "開いている下書きに変更はありません。"
+
+msgid "ui.notification_apply_yes"
+msgstr "はい"
+
+msgid "ui.notification_apply_no"
+msgstr "いいえ"
+
+msgid "ui.notification_apply_duplicate_ack"
+msgstr "この通知がすでにインポートされている可能性があることを理解しました。"
+
+msgid "ui.notification_apply_confirm"
+msgstr "この項目に適用"
+
+msgid "ui.notification_apply_failed"
+msgstr "通知またはルールが変更されました。もう一度、変更をプレビューしてください。"
+
+msgid "ui.notification_rule_sample_title"
+msgstr "タイトル"
+
+msgid "ui.notification_rule_sample_body"
+msgstr "テキスト"
+
+msgid "ui.notification_rule_test"
+msgstr "ルールをテスト"
+
+msgid "ui.notification_rule_test_other"
+msgstr "別のルール"
+
+msgid "ui.notification_rule_outcome_suggest"
+msgstr "確認用に取引を提案する"
+
+msgid "ui.notification_rule_outcome_ignore"
+msgstr "通知を無視する"
+
+msgid "ui.notification_rule_outcome_unmatched"
+msgstr "一致するルールがありません"
+
+msgid "ui.notification_rule_test_failed"
+msgstr "このルールをテストできませんでした。フィールドと優先度を確認してください。"
+
+msgid "ui.notification_rule_error_other"
+msgstr "割り当てた値の確認が必要です。"
+
+msgid "ui.notification_rule_error_required"
+msgstr "インポートする前に値を選択してください。"
+
+msgid "ui.notification_rule_error_missing"
+msgstr "割り当てる値がありません。"
+
+msgid "ui.notification_rule_error_kind"
+msgstr "支出、収入、振替のいずれかを選んでください。"
+
+msgid "ui.notification_rule_error_positive"
+msgstr "金額は正の値にしてください。"
+
+msgid "ui.notification_rule_error_currency"
+msgstr "通貨を 3 文字のコードに割り当ててください。"
+
+msgid "ui.notification_rule_error_fee"
+msgstr "手数料はマイナスにできません。"
+
+msgid "ui.notification_rule_error_fee_mode"
+msgstr "手数料を金額に上乗せするか、金額から差し引くかを選んでください。"
+
+msgid "ui.notification_rule_error_date_range"
+msgstr "日付は 1970-01-01 から今日までの間にしてください。"
+
+msgid "ui.notification_rule_error_date_format"
+msgstr "日付が設定された形式と一致しません。"
+
+msgid "ui.notification_rule_error_time"
+msgstr "時刻は、ローカルの HH:MM または HH:MM:SS の値にしてください。"
+
+msgid "ui.notification_rule_error_account"
+msgstr "選択した帳簿に口座がないか、無効です。"
+
+msgid "ui.notification_rule_error_account_currency"
+msgstr "口座の通貨が、抽出された通貨と一致しません。"
+
+msgid "ui.notification_rule_error_account_date"
+msgstr "この日付では、口座は開設されていません。"
+
+msgid "ui.notification_rule_error_transfer"
+msgstr "振替の口座は異なるものにしてください。"
+
+msgid "ui.notification_rule_error_transfer_amount"
+msgstr "同じ通貨の振替は、金額を一致させてください。"
+
+msgid "ui.notification_rule_error_category"
+msgstr "この取引の種類では、そのカテゴリは使えません。"
+
+msgid "ui.notification_rule_error_category_date"
+msgstr "この日付では、カテゴリは使用開始されていません。"
+
+msgid "ui.notification_rule_error_payee"
+msgstr "支払先が無効です。"
+
+msgid "ui.notification_rule_error_description"
+msgstr "説明が無効です。"
+
+msgid "ui.notification_rule_invalid"
+msgstr "ルール名、パターン、割り当て、優先度を確認してください。"
+
+msgid "ui.notification_rule_error_pattern"
+msgstr "パターンを確認してください：テキストで区切った、重複しない {{capture}} の名前を使い、波括弧そのものを使う場合はエスケープしてください。"
+
+msgid "ui.notification_rule_error_name_pattern"
+msgstr "ルール名と、タイトルまたは本文のパターンを 1 つ以上入力してください。"
+
+msgid "ui.notification_rule_error_mapping_config"
+msgstr "各割り当てに値を入力し、参照するすべてのキャプチャをパターンで定義してください。"
+
+msgid "ui.notification_rule_error_priority"
+msgstr "利用可能なルールの順序の範囲内で、整数の優先度を入力してください。"
+
+msgid "ui.notification_rule_error_number_format"
+msgstr "小数点と桁区切りには、異なる記号を選んでください。"
+
+msgid "ui.notification_rule_error_currency_config"
+msgstr "3 文字の通貨コードを使った、重複しない 記号=コード の割り当てを入力してください。"
+
+msgid "ui.notification_rule_conflict"
+msgstr "ルールが変更されました。この下書きを保存する前に、もう一度テストしてください。"
+
+msgid "ui.notification_rule_save_failed"
+msgstr "このルールを保存できませんでした。編集内容はここに残っています。"
+
+msgid "ui.notification_inbox_menu_older"
+msgstr "古い通知を追加"
+
+msgid "ui.notification_inbox_menu_reapply"
+msgstr "ルールをもう一度適用"
+
+msgid "ui.notification_rule_source_origin"
+msgstr "起点にした通知"
+
+msgid "ui.notification_rule_source_saved"
+msgstr "このアプリの保存済みの通知"
+
+msgid "ui.notification_rule_source_own"
+msgstr "通知を入力または貼り付け"
+
+msgid "ui.notification_rule_ai_title"
+msgstr "AI にこのルールを入力させる"
+
+msgid "ui.notification_rule_ai_text"
+msgstr "AI がこの通知を読み取り、パターンとフィールドを提案します。送信前にテキストを、保存前にルールを、ご自身で確認します。"
+
+msgid "ui.notification_rule_ai_button"
+msgstr "AI で入力"
+
+msgid "ui.notification_rule_ai_again"
+msgstr "AI でもう一度入力"
+
+msgid "ui.notification_rule_ai_drafted"
+msgstr "AI が下書きしました。パターンとフィールドを確認してから、ルールをテストしてください。"
+
+msgid "ui.notification_rule_ai_setup_title"
+msgstr "AI によるルールの下書きを設定"
+
+msgid "ui.notification_rule_ai_setup_text"
+msgstr "通知ルールのモデルを選び、AI 設定でその API キーを保存してください。通知のテキストは、確認した後にだけ送信されます。"
+
+msgid "ui.notification_rule_ai_setup_button"
+msgstr "AI 設定"
+
+msgid "ui.notification_rule_test_title"
+msgstr "ルールをテスト"
+
+msgid "ui.notification_rule_test_help"
+msgstr "このルールをサンプルに適用すると何が起きるかを表示します。何もインポートされません。"
+
+msgid "ui.notification_rule_verdict_suggest"
+msgstr "このルールは取引を提案します"
+
+msgid "ui.notification_rule_verdict_suggest_ok"
+msgstr "一致し、優先度が最も高いルールです。"
+
+msgid "ui.notification_rule_verdict_suggest_gaps"
+msgstr "一致しますが、一部のフィールドに注意が必要です。"
+
+msgid "ui.notification_rule_verdict_ignore"
+msgstr "このルールはこの通知を無視します"
+
+msgid "ui.notification_rule_verdict_ignore_help"
+msgstr "「ルールで無視」に保留され、いつでも承認できます。"
+
+msgid "ui.notification_rule_verdict_other"
+msgstr "この通知は「{name}」が処理します"
+
+msgid "ui.notification_rule_verdict_other_also"
+msgstr "このルールも一致しますが、「{name}」が先に適用されます。"
+
+msgid "ui.notification_rule_verdict_other_not"
+msgstr "このルールはこの通知に一致しません。"
+
+msgid "ui.notification_rule_move_priority"
+msgstr "優先度 {n} に移動"
+
+msgid "ui.notification_rule_verdict_none"
+msgstr "このルールはサンプルに一致しません"
+
+msgid "ui.notification_rule_verdict_none_hint"
+msgstr "{{…}} の外側のテキストは、スペースや句読点を含めて完全に一致する必要があります。"
+
+msgid "ui.notification_rule_title_matches"
+msgstr "タイトルのパターンに一致"
+
+msgid "ui.notification_rule_title_differs"
+msgstr "タイトルのパターンに不一致"
+
+msgid "ui.notification_rule_text_matches"
+msgstr "テキストのパターンに一致"
+
+msgid "ui.notification_rule_text_differs"
+msgstr "テキストのパターンに不一致"
+
+msgid "ui.notification_rule_verdict_fix"
+msgstr "ルールをテストするには、マークされたフィールドを修正してください"
+
+msgid "ui.notification_rule_test_now"
+msgstr "現在：{outcome}"
+
+msgid "ui.notification_rule_test_preview"
+msgstr "提案された取引"
+
+msgid "ui.notification_rule_test_values"
+msgstr "テキストから見つかった値（{count}）"
+
+msgid "ui.notification_rule_test_unused"
+msgstr "未使用"
+
+msgid "ui.notification_rule_test_required"
+msgstr "確認時に選択します"
+
+msgid "ui.notification_inbox_short_title"
+msgstr "通知"
+
+msgid "ui.notification_inbox_checking"
+msgstr "通知を確認しています…"
+
+msgid "ui.notification_inbox_checked_today"
+msgstr "本日 {time} に確認"
+
+msgid "ui.notification_inbox_checked_yesterday"
+msgstr "昨日 {time} に確認"
+
+msgid "ui.notification_inbox_checked_on"
+msgstr "{date} {time} に確認"
+
+msgid "ui.notification_inbox_never_checked"
+msgstr "まだ確認していません"
+
+msgid "ui.notification_inbox_check_failed"
+msgstr "前回の確認に失敗しました"
+
+msgid "ui.notification_inbox_not_set_up"
+msgstr "未設定"
+
+msgid "ui.notification_inbox_background_on"
+msgstr "バックグラウンドでの確認はオンです"
+
+msgid "ui.notification_inbox_section_attention"
+msgstr "要確認"
+
+msgid "ui.notification_inbox_section_suggested"
+msgstr "提案された取引"
+
+msgid "ui.notification_inbox_section_ignored"
+msgstr "ルールで無視"
+
+msgid "ui.notification_inbox_accept"
+msgstr "承認"
+
+msgid "ui.notification_inbox_accept_all"
+msgstr "すべて承認（{count}）"
+
+msgid "ui.notification_inbox_skip"
+msgstr "スキップ"
+
+msgid "ui.notification_inbox_review_short"
+msgstr "確認"
+
+msgid "ui.notification_inbox_complete_short"
+msgstr "完成させる"
+
+msgid "ui.notification_inbox_recover_short"
+msgstr "保存を確認"
+
+msgid "ui.notification_inbox_ai_short"
+msgstr "AI でルールを下書き"
+
+msgid "ui.notification_inbox_accepted"
+msgstr "承認しました · 「処理済み」に移動しました。Android の通知はそのまま残ります。"
+
+msgid "ui.notification_inbox_skipped"
+msgstr "スキップしました · 「処理済み」に移動しました。Android の通知はそのまま残ります。"
+
+msgid "ui.notification_inbox_entered"
+msgstr "入力済みでした · 「処理済み」に移動しました。Android の通知はそのまま残ります。"
+
+msgid "ui.notification_inbox_undo"
+msgstr "元に戻す"
+
+msgid "ui.notification_inbox_retry"
+msgstr "再試行"
+
+msgid "ui.notification_inbox_caught_up"
+msgstr "すべて確認済み"
+
+msgid "ui.notification_inbox_setup_title"
+msgstr "インポートが設定されていません"
+
+msgid "ui.notification_inbox_processed_title"
+msgstr "表示できる処理済みの通知はありません"
+
+msgid "ui.notification_inbox_not_selected"
+msgstr "元のアプリがインポート対象に選ばれていません"
+
+msgid "ui.notification_inbox_uncertain"
+msgstr "重複の可能性がある通知"
+
+msgid "ui.notification_inbox_booked"
+msgstr "{date} に計上"
+
+msgid "ui.notification_inbox_today"
+msgstr "今日"
+
+msgid "ui.notification_inbox_yesterday"
+msgstr "昨日"
+
+msgid "ui.notification_inbox_yesterday_at"
+msgstr "昨日 {time}"
+
+msgid "ui.notification_inbox_no_new"
+msgstr "新しい通知はありません。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_accepted_count"
+msgid_plural "ui.notification_inbox_accepted_count.plural"
+msgstr[0] "通知 {count} 件を承認しました。Android の通知はそのまま残ります。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_new_count"
+msgid_plural "ui.notification_inbox_new_count.plural"
+msgstr[0] "新しい通知 {count} 件をインポートしました。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_changed_count"
+msgid_plural "ui.notification_inbox_changed_count.plural"
+msgstr[0] "通知 {count} 件が変更されました。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_capacity_count"
+msgid_plural "ui.notification_inbox_capacity_count.plural"
+msgstr[0] "通知 {count} 件が追加されませんでした：確認待ちのキューがいっぱいです。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_skipped_count"
+msgid_plural "ui.notification_inbox_skipped_count.plural"
+msgstr[0] "通知 {count} 件をスキップしました：テキストが大きすぎます。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_older_count"
+msgid_plural "ui.notification_inbox_older_count.plural"
+msgstr[0] "Android にある古い通知 {count} 件は追加されませんでした。すでに処理済みの可能性があります。"
+
+msgid "ui.notification_inbox_apply_rules"
+msgstr "ルールを適用"
+
+msgid "ui.notification_inbox_posted_again"
+msgstr "{time} に再投稿"
+
+msgid "ui.notification_inbox_posted_again_earlier"
+msgstr "再投稿：{time}"
+
+msgid "ui.notification_inbox_reposted_imported"
+msgstr "インポート済みの通知と同じテキストで再投稿されました（{time}）。"
+
+msgid "ui.notification_inbox_reposted_skipped"
+msgstr "スキップまたは承認した通知と同じテキストで再投稿されました（{time}）。"
+
+msgid "ui.notification_inbox_reposted_expired"
+msgstr "期限切れになった提案と同じテキストで再投稿されました（{time}）。"
+
+msgid "ui.notification_inbox_reposted_cleared"
+msgstr "テキストを消去した通知と同じテキストで再投稿されました（{time}）。"
+
+msgid "ui.notification_inbox_reposted_saving"
+msgstr "保存が未解決の通知と同じテキストで再投稿されました（{time}）。"
+
+msgid "ui.notification_inbox_reposted_unknown"
+msgstr "アプリによって再投稿されました。すでに帳簿に入力済みの可能性があります。"
+
+msgid "ui.notification_inbox_recovered_seen"
+msgstr "古い通知を復元しました。同じ識別情報の通知がすでに確認されています（{time}）。"
+
+msgid "ui.notification_inbox_recovered_note"
+msgstr "古い通知を復元しました。インポートする前に帳簿を確認してください。"
+
+msgid "ui.notification_inbox_replaced"
+msgstr "このアプリの以前の通知を置き換えました（{time}）。"
+
+msgid "ui.notification_inbox_same_text"
+msgstr "以前の通知と同じテキストです（{time}）。"
+
+msgid "ui.notification_split_title"
+msgstr "別の購入として追加しますか？"
+
+msgid "ui.notification_split_help"
+msgstr "アプリが同じテキストでこの通知を再投稿しました。通常は同じ通知です。別の購入である場合にだけ、独立した項目として追加してください。帳簿には何も保存されません。"
+
+msgid "ui.notification_split_confirm"
+msgstr "別に追加"
+
+msgid "ui.notification_apply_duplicate_section"
+msgstr "重複の可能性"
+
+msgid "ui.notification_apply_journal_no_matches"
+msgstr "この日付の前後 1 日以内に、この金額の取引は帳簿にありません。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_posted_again_count"
+msgid_plural "ui.notification_inbox_posted_again_count.plural"
+msgstr[0] "{count} 回再投稿されました。最後は {time}"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_inbox_posted_again_count_earlier"
+msgid_plural "ui.notification_inbox_posted_again_count_earlier.plural"
+msgstr[0] "{count} 回再投稿されました。最後：{time}"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_apply_journal_matches"
+msgid_plural "ui.notification_apply_journal_matches.plural"
+msgstr[0] "この日付の前後 1 日以内に、この金額の取引が帳簿に {count} 件あります。"
+
+msgid "ui.notification_close"
+msgstr "閉じる"
+
+msgid "ui.notification_access_about"
+msgstr "通知へのアクセスについて"
+
+msgid "ui.notification_access_continue"
+msgstr "続ける"
+
+msgid "ui.notification_access_scope"
+msgstr ""
+"Android の通知アクセスを許可すると、TextMoney はすべてのアプリの通知を見られるようになります。TextMoney "
+"でアプリを選んでも、制限されるのは TextMoney が処理・保存する内容だけで、Android が許可する範囲は変わりません。"
+
+msgid "ui.notification_access_kept"
+msgstr "選択したアプリの通知のテキストと提案された取引は、この端末に期間限定で保存されます。"
+
+msgid "ui.notification_access_history"
+msgstr "以前に消去した通知は復元できません。"
+
+msgid "ui.notification_access_processed"
+msgstr ""
+"処理済みの通知は、Android にまだ残っている間だけ表示されます。Android "
+"側で削除するか、スマートフォンを再起動すると、次回の確認でその項目は「処理済み」から消えます。帳簿は変わらず、その通知が再び提示されることもありません。"
+
+msgid "ui.notification_access_untouched"
+msgstr "TextMoney が、他のアプリの通知を消去したり変更したりすることはありません。"
+
+msgid "ui.notification_captured_drafts"
+msgstr "提案された取引：{count}"
+
+msgid "ui.notification_captured_samples"
+msgstr "その他の通知サンプル：{count}"
+
+msgid "ui.notification_captured_saving"
+msgstr "未完了の保存：{count}"
+
+msgid "ui.notification_captured_keep"
+msgstr "保持"
+
+msgid "ui.notification_captured_untouched"
+msgstr "Android の通知と帳簿は変わりません。"
+
+msgid "ui.notification_captured_delete_app_help"
+msgstr ""
+"{name} から取得した通知のテキストと提案された取引を削除します。元に戻せません。ルールと重複防止の履歴は保持されます。Android "
+"の通知と帳簿は変わりません。"
+
+msgid "ui.notification_captured_delete_failed"
+msgstr "取得したデータを削除できませんでした。もう一度お試しください。"
+
+msgid "ui.notification_stopped_monitoring_title"
+msgstr "確認はオフです"
+
+msgid "ui.notification_stopped_monitoring_kept"
+msgstr "今すぐ削除しない場合、提案された取引と未完了の保存のテキストは最大 30 日間、その他のサンプルは最大 7 日間保持されます。"
+
+msgid "ui.notification_stopped_imports_title"
+msgstr "通知のインポートはオフです"
+
+msgid "ui.notification_stopped_imports_kept"
+msgstr "今すぐ削除しない場合、この端末に残ります。インポートがオフの間は何も削除されません。オンにすると、通常の期間制限が再び適用されます。"
+
+msgid "ui.notification_stopped_app_title"
+msgstr "{name} は監視されなくなりました"
+
+msgid "ui.notification_stopped_app_kept"
+msgstr "今すぐ削除しない場合、このアプリの提案された取引と未完了の保存のテキストは最大 30 日間保持されます。"
+
+msgid "ui.notification_stopped_app_removed"
+msgstr "このアプリのその他の通知サンプルは削除されました。"
+
+msgid "ui.notification_duplicate_source_stays"
+msgstr "Android の通知はそのまま残ります。"
+
+#. Stable TextMoney key: ui.notification_journal_label; do not translate this
+#. identifier.
+msgid "ui.notification_journal_label"
+msgstr "フォルダ"
+
+#. Stable TextMoney key: ui.notification_journal_unknown; do not translate this
+#. identifier.
+msgid "ui.notification_journal_unknown"
+msgstr "以前に選択"
+
+#. Stable TextMoney key: ui.notification_journal_not_open; do not translate
+#. this identifier.
+msgid "ui.notification_journal_not_open"
+msgstr "{name} · 開いているフォルダではありません"
+
+#. Stable TextMoney key: ui.notification_review_saves_to; do not translate this
+#. identifier.
+msgid "ui.notification_review_saves_to"
+msgstr "フォルダ {name} に保存"
+
+#. Stable TextMoney key: ui.notification_review_saves_to_open; do not translate
+#. this identifier.
+msgid "ui.notification_review_saves_to_open"
+msgstr "開いている帳簿に保存"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_title; do not
+#. translate this identifier.
+msgid "ui.notification_journal_mismatch_title"
+msgstr "別の帳簿向けの提案"
+
+#. Stable TextMoney key: ui.notification_journal_folder_named; do not translate
+#. this identifier.
+msgid "ui.notification_journal_folder_named"
+msgstr "データフォルダ「{name}」"
+
+#. Stable TextMoney key: ui.notification_journal_folder_unknown; do not
+#. translate this identifier.
+msgid "ui.notification_journal_folder_unknown"
+msgstr "以前に使ったフォルダ"
+
+#. Stable TextMoney key: ui.notification_journal_current_unknown; do not
+#. translate this identifier.
+msgid "ui.notification_journal_current_unknown"
+msgstr "設定で選択したフォルダ"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_body; do not
+#. translate this identifier.
+msgid "ui.notification_journal_mismatch_body"
+msgstr "この提案は {target} の帳簿向けに作成されました。開いている帳簿は {current} にあります。"
+
+#. Stable TextMoney key: ui.notification_journal_same_name; do not translate
+#. this identifier.
+msgid "ui.notification_journal_same_name"
+msgstr "名前は同じですが、別のフォルダです。"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch_help; do not
+#. translate this identifier.
+msgid "ui.notification_journal_mismatch_help"
+msgstr "そこに保存するには、そのフォルダを選んでください。または、開いている帳簿を使ってください。そこにない口座やカテゴリは空欄になり、ご自身で選べます。"
+
+#. Stable TextMoney key: ui.notification_journal_use_open; do not translate
+#. this identifier.
+msgid "ui.notification_journal_use_open"
+msgstr "開いている帳簿を使う"
+
+#. Stable TextMoney key: ui.notification_journal_saving_title; do not translate
+#. this identifier.
+msgid "ui.notification_journal_saving_title"
+msgstr "別の帳簿での未解決の保存"
+
+#. Stable TextMoney key: ui.notification_journal_saving_body; do not translate
+#. this identifier.
+msgid "ui.notification_journal_saving_body"
+msgstr "この保存は {target} の帳簿で開始されました。取引が書き込まれたか確認するには、そのフォルダを選んでください。"
+
+#. Stable TextMoney key: ui.notification_journal_mismatch; do not translate
+#. this identifier.
+msgid "ui.notification_journal_mismatch"
+msgstr "この通知は別の帳簿のものです。受信トレイで開くと、どの帳簿かがわかります。"
+
+#. Stable TextMoney key: ui.notification_inbox_status_accepted; do not
+#. translate this identifier.
+msgid "ui.notification_inbox_status_accepted"
+msgstr "承認済み"
+
+#. Stable TextMoney key: ui.notification_inbox_status_entered; do not translate
+#. this identifier.
+msgid "ui.notification_inbox_status_entered"
+msgstr "入力済み"
+
+#. Stable TextMoney key: ui.notification_processed_undo; do not translate this
+#. identifier.
+msgid "ui.notification_processed_undo"
+msgstr "元に戻す"
+
+#. Stable TextMoney key: ui.notification_processed_undo_import; do not
+#. translate this identifier.
+msgid "ui.notification_processed_undo_import"
+msgstr "インポートを元に戻す"
+
+#. Stable TextMoney key: ui.notification_processed_finish_undo; do not
+#. translate this identifier.
+msgid "ui.notification_processed_finish_undo"
+msgstr "元に戻す操作を完了"
+
+#. Stable TextMoney key: ui.notification_processed_delete; do not translate
+#. this identifier.
+msgid "ui.notification_processed_delete"
+msgstr "項目を削除"
+
+#. Stable TextMoney key: ui.notification_processed_unrecorded; do not translate
+#. this identifier.
+msgid "ui.notification_processed_unrecorded"
+msgstr "TextMoney は、このインポートの取引を記録していません"
+
+#. Stable TextMoney key: ui.notification_processed_changed; do not translate
+#. this identifier.
+msgid "ui.notification_processed_changed"
+msgstr "取引が変更または削除されました"
+
+#. Stable TextMoney key: ui.notification_processed_unfinished; do not translate
+#. this identifier.
+msgid "ui.notification_processed_unfinished"
+msgstr "元に戻す操作が未完了"
+
+#. Stable TextMoney key: ui.notification_delete_title; do not translate this
+#. identifier.
+msgid "ui.notification_delete_title"
+msgstr "項目を削除しますか？"
+
+#. Stable TextMoney key: ui.notification_delete_body; do not translate this
+#. identifier.
+msgid "ui.notification_delete_body"
+msgstr "この通知が再び提示されることはありません。帳簿は変わりません。"
+
+#. Stable TextMoney key: ui.notification_delete_import_body; do not translate
+#. this identifier.
+msgid "ui.notification_delete_import_body"
+msgstr "その後は、このインポートを元に戻せなくなります。"
+
+#. Stable TextMoney key: ui.notification_delete_done; do not translate this
+#. identifier.
+msgid "ui.notification_delete_done"
+msgstr "項目を削除しました。"
+
+#. Stable TextMoney key: ui.notification_undo_title; do not translate this
+#. identifier.
+msgid "ui.notification_undo_title"
+msgstr "元に戻しますか？"
+
+#. Stable TextMoney key: ui.notification_undo_body; do not translate this
+#. identifier.
+msgid "ui.notification_undo_body"
+msgstr "この通知を「未処理」に戻しますか？ 現在のルールで改めて分類されます。"
+
+#. Stable TextMoney key: ui.notification_undo_import_title; do not translate
+#. this identifier.
+msgid "ui.notification_undo_import_title"
+msgstr "インポートを元に戻しますか？"
+
+#. Stable TextMoney key: ui.notification_undo_import_body; do not translate
+#. this identifier.
+msgid "ui.notification_undo_import_body"
+msgstr "この取引を「{name}」から削除し、通知を「未処理」に戻します。"
+
+#. Stable TextMoney key: ui.notification_undo_import_body_unnamed; do not
+#. translate this identifier.
+msgid "ui.notification_undo_import_body_unnamed"
+msgstr "この取引を帳簿から削除し、通知を「未処理」に戻します。"
+
+#. Stable TextMoney key: ui.notification_undo_import_note; do not translate
+#. this identifier.
+msgid "ui.notification_undo_import_note"
+msgstr "現在のルールで改めて分類されます。変更の前にバックアップが作成されます。"
+
+#. Stable TextMoney key: ui.notification_undo_confirm; do not translate this
+#. identifier.
+msgid "ui.notification_undo_confirm"
+msgstr "元に戻す"
+
+#. Stable TextMoney key: ui.notification_undo_returned; do not translate this
+#. identifier.
+msgid "ui.notification_undo_returned"
+msgstr "「未処理」に戻しました。"
+
+#. Stable TextMoney key: ui.notification_undo_returned_import; do not translate
+#. this identifier.
+msgid "ui.notification_undo_returned_import"
+msgstr "取引を削除しました。通知は「未処理」にあります。"
+
+#. Stable TextMoney key: ui.notification_undo_show; do not translate this
+#. identifier.
+msgid "ui.notification_undo_show"
+msgstr "表示"
+
+#. Stable TextMoney key: ui.notification_undo_refused_title; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_title"
+msgstr "元に戻せません"
+
+#. Stable TextMoney key: ui.notification_undo_refused_import_title; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_import_title"
+msgstr "このインポートは元に戻せません"
+
+#. Stable TextMoney key: ui.notification_undo_nothing_changed; do not translate
+#. this identifier.
+msgid "ui.notification_undo_nothing_changed"
+msgstr "何も変更されませんでした。"
+
+#. Stable TextMoney key: ui.notification_undo_by_hand; do not translate this
+#. identifier.
+msgid "ui.notification_undo_by_hand"
+msgstr "手動で元に戻すには、「取引」で取引を削除してから、この項目を削除してください。"
+
+#. Stable TextMoney key: ui.notification_undo_open_operations; do not translate
+#. this identifier.
+msgid "ui.notification_undo_open_operations"
+msgstr "取引を開く"
+
+#. Stable TextMoney key: ui.notification_undo_ok; do not translate this
+#. identifier.
+msgid "ui.notification_undo_ok"
+msgstr "OK"
+
+#. Stable TextMoney key: ui.notification_undo_refused_unselected; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_unselected"
+msgstr "通知の確認がオフか、このアプリが選択されていません。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_access; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_access"
+msgstr "現在、Android の通知を読み取れません。通知へのアクセスを確認してください。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_gone; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_gone"
+msgstr "通知は Android に表示されなくなったため、テキストを再び読み取ることはできません。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_capacity; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_capacity"
+msgstr "「未処理」がいっぱいです。先にいくつかの通知を処理してください。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_changed; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_changed"
+msgstr "この項目は、その間に変更されました。一覧からやり直してください。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_clock; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_clock"
+msgstr "端末の時計が過去に戻りました。日付と時刻を確認してください。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_legacy; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_legacy"
+msgstr "TextMoney は、このインポートで作成された取引を記録していません。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_journal; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_journal"
+msgstr "帳簿の準備ができていません。帳簿を開き、未保存の変更や復旧を済ませてから、もう一度お試しください。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_other_journal; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_other_journal"
+msgstr "これは別の帳簿にインポートされました。先にそのデータフォルダを開いてください。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_missing; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_missing"
+msgstr "インポート後に取引が変更または削除されたため、TextMoney は何を削除すべきか判断できません。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_ambiguous; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_ambiguous"
+msgstr "同一の取引がインポートされたため、TextMoney はどれがこの通知のものか判断できません。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_conflict; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_conflict"
+msgstr "帳簿が、その間に変更されました。もう一度お試しください。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_unfinished; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_unfinished"
+msgstr "この項目の以前の「元に戻す」操作がまだ完了していません。"
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_title; do not
+#. translate this identifier.
+msgid "ui.notification_undo_incomplete_title"
+msgstr "元に戻す操作が未完了"
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_unknown; do not
+#. translate this identifier.
+msgid "ui.notification_undo_incomplete_unknown"
+msgstr "帳簿を安全に更新できませんでした。再読み込みしてください。TextMoney が取引の削除状況を確認します。"
+
+#. Stable TextMoney key: ui.notification_undo_incomplete_removed; do not
+#. translate this identifier.
+msgid "ui.notification_undo_incomplete_removed"
+msgstr "取引は削除されましたが、通知を戻せませんでした。TextMoney が再試行します。"
+
+#. Stable TextMoney key: ui.notification_undo_settled_kept; do not translate
+#. this identifier.
+msgid "ui.notification_undo_settled_kept"
+msgstr "取引は帳簿に残っているため、インポートは元に戻されませんでした。"
+
+#. Stable TextMoney key: ui.notification_undo_settled_closed; do not translate
+#. this identifier.
+msgid "ui.notification_undo_settled_closed"
+msgstr "取引を削除しました。その通知は Android に表示されなくなりました。"
+
+#. Stable TextMoney key: ui.notification_undo_unsettled; do not translate this
+#. identifier.
+msgid "ui.notification_undo_unsettled"
+msgstr "インポート先の帳簿を開き、通知へのアクセスとアプリの選択を確認してから、もう一度お試しください。"
+
+#. Stable TextMoney key: ui.notification_sharing_problem_unreadable; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_problem_unreadable"
+msgstr "一部の共有ファイルを読み取れません。「元に戻す」は一時停止され、インポートの保存前に確認が表示されます。"
+
+#. Stable TextMoney key: ui.notification_sharing_problem_storage; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_problem_storage"
+msgstr "現在、共有データを読み取れません。「元に戻す」は一時停止され、インポートの保存前に確認が表示されます。"
+
+#. Stable TextMoney key: ui.notification_sharing_unpublished; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_unpublished"
+msgstr "一部の変更はまだ共有されていません。"
+
+#. Stable TextMoney key: ui.notification_sharing_not_combined; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_not_combined"
+msgstr ""
+"このデータフォルダには、別の通知ルールがあります。このスマートフォンの TextMoney アプリ間で 1 "
+"つのセットを共有するには、統合してください。"
+
+#. Stable TextMoney key: ui.notification_sharing_refresh; do not translate this
+#. identifier.
+msgid "ui.notification_sharing_refresh"
+msgstr "もう一度確認"
+
+#. Stable TextMoney key: ui.notification_sharing_unmonitored; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_unmonitored"
+msgstr "ここで選択されていないアプリの共有ルール：{apps}"
+
+#. Stable TextMoney key: ui.notification_sharing_conflict_copy; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_conflict_copy"
+msgstr "2 か所で変更されたルールの、もう一方のバージョンです。不要なほうを削除してください。"
+
+#. Stable TextMoney key: ui.notification_sharing_acknowledge; do not translate
+#. this identifier.
+msgid "ui.notification_sharing_acknowledge"
+msgstr "共有履歴が不完全です。インポート済みの可能性があっても保存する"
+
+#. Stable TextMoney key: ui.notification_sharing_save_incomplete; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_save_incomplete"
+msgstr "共有履歴が不完全なため、すでにインポートされている可能性があります。それでも保存するには、フォームのチェックボックスをオンにしてください。"
+
+#. Stable TextMoney key: ui.notification_sharing_processed_elsewhere; do not
+#. translate this identifier.
+msgid "ui.notification_sharing_processed_elsewhere"
+msgstr "このスマートフォンの別の TextMoney アプリがすでにこの通知を処理しました。何も保存されませんでした。"
+
+#. Stable TextMoney key: ui.notification_combine_title; do not translate this
+#. identifier.
+msgid "ui.notification_combine_title"
+msgstr "通知ルールを統合しますか？"
+
+#. Stable TextMoney key: ui.notification_combine_review; do not translate this
+#. identifier.
+msgid "ui.notification_combine_review"
+msgstr "ルールを統合"
+
+#. Stable TextMoney key: ui.notification_combine_confirm; do not translate this
+#. identifier.
+msgid "ui.notification_combine_confirm"
+msgstr "統合"
+
+#. Stable TextMoney key: ui.notification_combine_not_now; do not translate this
+#. identifier.
+msgid "ui.notification_combine_not_now"
+msgstr "今はしない"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_combine_shared"
+msgid_plural "ui.notification_combine_shared.plural"
+msgstr[0] "このデータフォルダには、すでに共有ルールが {count} 件あります。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_combine_added"
+msgid_plural "ui.notification_combine_added.plural"
+msgstr[0] "この端末のルール {count} 件が、共有ルールの後ろに追加されます。"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_combine_duplicates"
+msgid_plural "ui.notification_combine_duplicates.plural"
+msgstr[0] "同一のルール {count} 件は 1 件にまとめられます。"
+
+#. Stable TextMoney key: ui.notification_combine_after; do not translate this
+#. identifier.
+msgid "ui.notification_combine_after"
+msgstr "以降、ルールの変更はこのスマートフォンの TextMoney アプリ間で共有されます。"
+
+#. Stable TextMoney key: ui.notification_combine_history_note; do not translate
+#. this identifier.
+msgid "ui.notification_combine_history_note"
+msgstr "ここで処理された通知の履歴も、テキストを除いて共有されます。"
+
+#. Stable TextMoney key: ui.notification_combine_failed; do not translate this
+#. identifier.
+msgid "ui.notification_combine_failed"
+msgstr "ルールを統合できませんでした。ルールが変更されたか、一部の共有ファイルを読み取れません。閉じて、もう一度お試しください。"
+
+#. Stable TextMoney key: ui.notification_processed_twice; do not translate this
+#. identifier.
+msgid "ui.notification_processed_twice"
+msgstr "複数回インポートされました"
+
+#. Stable TextMoney key: ui.notification_delete_refused_title; do not translate
+#. this identifier.
+msgid "ui.notification_delete_refused_title"
+msgstr "この項目はまだ削除できません"
+
+#. Stable TextMoney key: ui.notification_undo_refused_incomplete; do not
+#. translate this identifier.
+msgid "ui.notification_undo_refused_incomplete"
+msgstr "共有履歴の一部が欠けているか読み取れないため、このスマートフォンの他の TextMoney アプリによる変更がわからない可能性があります。"
+
+#. Stable TextMoney key: ui.notification_undo_refused_combine; do not translate
+#. this identifier.
+msgid "ui.notification_undo_refused_combine"
+msgstr "この判断は、このスマートフォンの別の TextMoney アプリが行いました。両方が同じ状態になるよう、先にルールを統合してください。"
+
+msgid "ui.setup_title_folder"
+msgstr "TextMoney へようこそ"
+
+msgid "ui.setup_title_accounts"
+msgstr "口座"
+
+msgid "ui.setup_title_categories"
+msgstr "カテゴリ"
+
+msgid "ui.setup_title_review"
+msgstr "確認"
+
+msgid "ui.setup_title_extras"
+msgstr "オプションの追加機能"
+
+msgid "ui.setup_title_done"
+msgstr "準備完了"
+
+msgid "ui.setup_step"
+msgstr "ステップ {number}／{total}"
+
+msgid "ui.setup_folder_intro"
+msgstr "記録は、選んだフォルダにある 1 つのプレーンテキストファイルです。どこにもアップロードされません。"
+
+msgid "ui.setup_new_records"
+msgstr "新しい記録を始める"
+
+msgid "ui.setup_new_records_help"
+msgstr "空のフォルダを選ぶか作成してください（例：Documents/TextMoney）。"
+
+msgid "ui.setup_existing_records"
+msgstr "すでに記録がある"
+
+msgid "ui.setup_existing_records_help"
+msgstr "textmoney.beancount があるフォルダを開いてください。"
+
+msgid "ui.setup_folder_rule_android"
+msgstr "このスマートフォンに保存されているフォルダを使ってください。クラウド上にしかないフォルダや、ダウンロードフォルダそのものは使えません。同期は任意です。"
+
+msgid "ui.setup_folder_rule"
+msgstr "このパソコン上の、あとで見つけられるフォルダを、アプリのインストール先の外に用意してください。同期は任意です。"
+
+msgid "ui.setup_folder_new"
+msgstr "フォルダ「{folder}」の準備ができました。完了すると新しい帳簿が作成されます。"
+
+msgid "ui.setup_folder_unexpected"
+msgstr "フォルダ「{folder}」には、まだ記録がありません。ここで新しい記録を始められます。"
+
+msgid "ui.setup_folder_records"
+msgstr "「{folder}」に記録が見つかりました"
+
+msgid "ui.setup_folder_records_body"
+msgstr "そのまま開かれます。何も変更されません。"
+
+msgid "ui.setup_folder_traces"
+msgstr ""
+"このフォルダには、バックアップや設定などの TextMoney "
+"のファイルがありますが、帳簿はありません。同期している場合は、同期が終わるのを待ってから、もう一度確認してください。"
+
+msgid "ui.setup_folder_problem"
+msgstr "TextMoney は、このフォルダの記録を開けません。何も変更されませんでした。"
+
+msgid "ui.setup_folder_unnamed"
+msgstr "選択したフォルダ"
+
+msgid "ui.setup_folder_changed"
+msgstr "フォルダに記録が含まれるようになったため、セットアップは変更しませんでした。選択内容は適用されていません。"
+
+msgid "ui.setup_draft_discarded"
+msgstr "フォルダに記録が含まれるようになったため、未完了のセットアップは適用されませんでした。"
+
+msgid "ui.setup_change_folder"
+msgstr "フォルダを変更"
+
+msgid "ui.setup_check_again"
+msgstr "もう一度確認"
+
+msgid "ui.setup_create_here"
+msgstr "それでもここに新しい記録を作成"
+
+msgid "ui.setup_start_here"
+msgstr "ここで新しい記録を始める"
+
+msgid "ui.setup_open_records"
+msgstr "この記録を開く"
+
+msgid "ui.setup_open_app"
+msgstr "アプリを開いて修正"
+
+msgid "ui.setup_next"
+msgstr "次へ"
+
+msgid "ui.setup_to_review"
+msgstr "確認に戻る"
+
+msgid "ui.setup_back"
+msgstr "戻る"
+
+msgid "ui.setup_skip"
+msgstr "スキップ"
+
+msgid "ui.setup_skip_all"
+msgstr "セットアップをスキップ"
+
+msgid "ui.setup_leave_title"
+msgstr "セットアップを終了しますか？"
+
+msgid "ui.setup_leave_body"
+msgstr "まだ何も保存されていません。セットアップは設定からいつでもやり直せます。"
+
+msgid "ui.setup_leave"
+msgstr "終了"
+
+msgid "ui.setup_stay"
+msgstr "続ける"
+
+msgid "ui.setup_accounts_intro"
+msgstr "お金はどこに置いていますか？ 使っているものにチェックを入れてください。残高は任意です。"
+
+msgid "ui.setup_main_currency"
+msgstr "主要通貨"
+
+msgid "ui.setup_account_no_balance"
+msgstr "残高はまだありません"
+
+msgid "ui.setup_account_owe"
+msgstr "借りているお金"
+
+msgid "ui.setup_account_owes"
+msgstr "{amount} 借入"
+
+msgid "ui.setup_add_account"
+msgstr "口座をもう 1 つ追加"
+
+msgid "ui.setup_edit"
+msgstr "編集"
+
+msgid "ui.setup_edit_named"
+msgstr "{name} を編集"
+
+msgid "ui.setup_account_new"
+msgstr "新しい口座"
+
+msgid "ui.setup_name"
+msgstr "名前"
+
+msgid "ui.setup_account_have"
+msgstr "持っているお金"
+
+msgid "ui.setup_account_owe_choice"
+msgstr "借りているお金"
+
+msgid "ui.setup_account_balance"
+msgstr "現在の残高（任意）"
+
+msgid "ui.setup_account_owed_balance"
+msgstr "借入額（任意）"
+
+msgid "ui.setup_done"
+msgstr "完了"
+
+msgid "ui.setup_issue_name"
+msgstr "名前を入力してください。"
+
+msgid "ui.setup_issue_currency"
+msgstr "UAH など、3 文字の通貨コードを入力してください。"
+
+msgid "ui.setup_issue_balance"
+msgstr "1250.50 のような金額を入力してください。"
+
+msgid "ui.setup_issue_duplicate_account"
+msgstr "同じ名前と通貨の別の口座があります。"
+
+msgid "ui.setup_issue_duplicate_category"
+msgstr "同じ名前の別のカテゴリがあります。"
+
+msgid "ui.setup_invalid"
+msgstr "一部の入力に確認が必要です。修正して、もう一度お試しください。"
+
+msgid "ui.setup_categories_recommended"
+msgstr "おすすめ"
+
+msgid "ui.setup_categories_empty"
+msgstr "空から始める"
+
+msgid "ui.setup_categories_intro"
+msgstr "不要なものはチェックを外してください。名前の変更、入れ子、追加はあとでできます。"
+
+msgid "ui.setup_categories_empty_intro"
+msgstr "おすすめのカテゴリは作成されません。下で自分のカテゴリを追加するか、あとで「カテゴリ」で追加してください。"
+
+msgid "ui.setup_spending_group"
+msgstr "支出 · {total} 件中 {chosen} 件"
+
+msgid "ui.setup_income_group"
+msgstr "収入 · {total} 件中 {chosen} 件"
+
+msgid "ui.setup_tick_all"
+msgstr "すべて選択"
+
+msgid "ui.setup_untick_all"
+msgstr "すべて解除"
+
+msgid "ui.setup_add_spending"
+msgstr "支出カテゴリを追加"
+
+msgid "ui.setup_add_income"
+msgstr "収入カテゴリを追加"
+
+msgid "ui.setup_category_new_spending"
+msgstr "新しい支出カテゴリ"
+
+msgid "ui.setup_category_new_income"
+msgstr "新しい収入カテゴリ"
+
+msgid "ui.setup_review_target"
+msgstr "これにより、「{folder}」に記録が作成されます。"
+
+msgid "ui.setup_review_accounts"
+msgstr "口座（{count}）"
+
+msgid "ui.setup_review_categories"
+msgstr "カテゴリ（{count}）"
+
+msgid "ui.setup_review_categories_summary"
+msgstr "支出 {spending} 件、収入 {income} 件"
+
+msgid "ui.setup_review_none"
+msgstr "なし"
+
+msgid "ui.setup_show"
+msgstr "表示"
+
+msgid "ui.setup_hide"
+msgstr "非表示"
+
+msgid "ui.setup_start_date"
+msgstr "開始日"
+
+msgid "ui.setup_start_help"
+msgstr "口座、カテゴリ、残高は、この日付から始まります。"
+
+msgid "ui.setup_start_date_invalid"
+msgstr "1970 年 1 月 1 日から今日までの開始日を選んでください。"
+
+msgid "ui.setup_review_notice"
+msgstr "「作成」を選ぶまで何も保存されません。すべてあとから変更できます。"
+
+msgid "ui.setup_create"
+msgstr "作成"
+
+msgid "ui.setup_continue_empty"
+msgstr "作成せずに続ける"
+
+msgid "ui.setup_creating"
+msgstr "記録を作成しています…"
+
+msgid "ui.setup_create_failed"
+msgstr "記録が保存されていない可能性があります：{reason}"
+
+msgid "ui.setup_check_continue"
+msgstr "確認して続ける"
+
+msgid "ui.setup_check_failed"
+msgstr "フォルダを読み取れませんでした。アクセス権を確認して、もう一度お試しください。"
+
+msgid "ui.setup_journal_not_empty"
+msgstr "このフォルダにはすでに記録が含まれています。セットアップアシスタントは既存の記録を変更しません。"
+
+msgid "ui.setup_notifications_title"
+msgstr "通知からインポート"
+
+msgid "ui.setup_notifications_experimental"
+msgstr "ベータ版。既定ではオフです。"
+
+msgid "ui.setup_notifications_body"
+msgstr "選んだアプリの通知から、取引を提案します。アプリの選択とアクセスの許可は、あとで設定から行います。"
+
+msgid "ui.setup_ai_title"
+msgstr "AI サポート"
+
+msgid "ui.setup_ai_body"
+msgstr "ご自身のプロバイダーキーを使います。設定からいつでも設定できます。"
+
+msgid "ui.setup_done_created"
+msgstr "{accounts}と{categories}を textmoney.beancount に保存しました。"
+
+msgid "ui.setup_done_records"
+msgstr "記録が開かれました。"
+
+msgid "ui.setup_done_nothing"
+msgstr "何も作成されませんでした。準備ができたら、口座とカテゴリを追加してください。"
+
+msgid "ui.setup_add_first"
+msgstr "最初の取引を追加"
+
+msgid "ui.setup_go_home"
+msgstr "ホームへ"
+
+msgid "ui.setup_go_accounts"
+msgstr "口座へ"
+
+msgid "ui.setup_notifications_setup"
+msgstr "通知のインポートを設定"
+
+msgid "ui.setup_done_hint_compact"
+msgstr "口座とカテゴリは「その他」で管理できます。セットアップは設定からやり直せます。"
+
+msgid "ui.setup_done_hint_wide"
+msgstr "口座とカテゴリはサイドバーで管理できます。セットアップは設定からやり直せます。"
+
+msgid "ui.setup_save_failed"
+msgstr "セットアップの進捗をこの端末に保存できませんでした。セットアップは続行されますが、再起動後は再開できません。"
+
+msgid "ui.setup_run"
+msgstr "セットアップアシスタントを実行"
+
+msgid "ui.setup_settings_help"
+msgstr "セットアップアシスタントは、新しい記録を始めたり、既存の記録を開いたりするのを手伝います。既存の記録は変更しません。"
+
+msgid "ui.setup_home_link"
+msgstr "アシスタントでセットアップ"
+
+msgid "ui.setup_preset_cash"
+msgstr "現金"
+
+msgid "ui.setup_preset_card"
+msgstr "銀行カード"
+
+msgid "ui.setup_preset_credit_card"
+msgstr "クレジットカード"
+
+msgid "ui.setup_preset_groceries"
+msgstr "食料品"
+
+msgid "ui.setup_preset_eating_out"
+msgstr "外食"
+
+msgid "ui.setup_preset_transport"
+msgstr "交通"
+
+msgid "ui.setup_preset_housing"
+msgstr "住居"
+
+msgid "ui.setup_preset_utilities"
+msgstr "光熱費"
+
+msgid "ui.setup_preset_phone_internet"
+msgstr "電話とインターネット"
+
+msgid "ui.setup_preset_health"
+msgstr "健康"
+
+msgid "ui.setup_preset_clothing"
+msgstr "衣類と靴"
+
+msgid "ui.setup_preset_household"
+msgstr "日用品"
+
+msgid "ui.setup_preset_personal_care"
+msgstr "身だしなみ"
+
+msgid "ui.setup_preset_entertainment"
+msgstr "娯楽"
+
+msgid "ui.setup_preset_subscriptions"
+msgstr "サブスクリプション"
+
+msgid "ui.setup_preset_education"
+msgstr "教育"
+
+msgid "ui.setup_preset_gifts_given"
+msgstr "贈り物と寄付"
+
+msgid "ui.setup_preset_bank_fees"
+msgstr "銀行手数料"
+
+msgid "ui.setup_preset_other_spending"
+msgstr "その他の支出"
+
+msgid "ui.setup_preset_car"
+msgstr "車"
+
+msgid "ui.setup_preset_children"
+msgstr "子ども"
+
+msgid "ui.setup_preset_pets"
+msgstr "ペット"
+
+msgid "ui.setup_preset_travel"
+msgstr "旅行"
+
+msgid "ui.setup_preset_salary"
+msgstr "給与"
+
+msgid "ui.setup_preset_side_income"
+msgstr "副収入"
+
+msgid "ui.setup_preset_interest_cashback"
+msgstr "利息とキャッシュバック"
+
+msgid "ui.setup_preset_gifts_received"
+msgstr "もらった贈り物"
+
+msgid "ui.setup_preset_other_income"
+msgstr "その他の収入"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_accounts"
+msgid_plural "ui.setup_count_accounts.plural"
+msgstr[0] "{count} 件の口座"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_categories"
+msgid_plural "ui.setup_count_categories.plural"
+msgstr[0] "{count} 件のカテゴリ"
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.setup_count_transactions"
+msgid_plural "ui.setup_count_transactions.plural"
+msgstr[0] "{count} 件の取引"
+

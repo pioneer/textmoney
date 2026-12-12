@@ -8,6 +8,7 @@ import flet as ft
 from app.domain.ledger import LedgerError
 from app.localization import date_input, parse_date_input, translate
 from app.timekeeping import local_datetime, picker_timestamp, wall_timestamp
+from app.ui.locales import flet_locale
 
 
 class DateTimeFields(ft.Column):
@@ -161,7 +162,7 @@ class DateTimeFields(ft.Column):
                 last_date=datetime.fromisoformat(
                     picker_timestamp(date(2100, 12, 31), "12:00", self.device_zone)
                 ),
-                locale=ft.Locale(language_code=self.language),
+                locale=flet_locale(self.language),
                 on_change=selected,
             )
             self.page.show_dialog(picker)
@@ -198,7 +199,7 @@ class DateTimeFields(ft.Column):
         picker = ft.TimePicker(
             value=value,
             hour_format=ft.TimePickerHourFormat.H24,
-            locale=ft.Locale(language_code=self.language),
+            locale=flet_locale(self.language),
             on_change=selected,
         )
         self.page.show_dialog(picker)

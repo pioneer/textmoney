@@ -531,8 +531,9 @@ quoted journal strings; embedded quotes and backslashes are escaped.
 
 Display dates follow the selected app language, e.g. `Oct 18, 2026`,
 `18 жовт. 2026`, `18 окт. 2026`. Manual date fields use `MM/DD/YYYY` for English
-and `DD.MM.YYYY` for Ukrainian/Russian, with visible format hints. All three
-locales use explicit 24-hour times. Forms show just one date and time, both
+and the catalog's own pattern for every other language (for example `DD.MM.YYYY` for
+Ukrainian, Russian and German, `YYYY/MM/DD` for Japanese), with visible format hints. All
+languages use explicit 24-hour times. Forms show just one date and time, both
 manually editable with calendar/clock pickers. They initially show the timestamp
 in the selected timezone. If untouched, the exact original timestamp and
 accounting date remain intact, including existing differences. Editing either
@@ -720,7 +721,7 @@ checked: `locales` comes from `PlatformDispatcher.instance.locales`.
 
 The user accepted the simplified iteration. Settings now explicitly describes
 the journal as Beancount format in all three languages. Language choices are
-System, English, Ukrainian and Russian. System follows host locale changes
+System followed by every installed language. System follows host locale changes
 (English fallback); explicit choices remain fixed. Both modes persist across
 restarts, and switching back to System uses the latest reported device language.
 Verify selecting System, restarting, changing the device language and switching

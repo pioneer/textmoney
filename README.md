@@ -63,9 +63,12 @@ editing on another device.
   emblem or redraw it.
   See [icons and AI](docs/entity-icons.md).
 
-Available in English, Ukrainian, and Russian.
-Developers are welcome to submit a pull request with translation corrections
-or a new language; see the [translation guide](docs/localization.md).
+Available in English, German, Spanish, French, Japanese, Portuguese, Russian,
+Ukrainian, and Simplified Chinese. Only the English, Ukrainian and Russian texts have been
+proofread by native speakers; the other translations still need review, and
+feedback from native speakers is very welcome. The Portuguese text currently uses
+Brazilian wording. Developers are welcome to submit a pull request with
+translation corrections or a new language; see the [translation guide](docs/localization.md).
 Weblate integration may be added in the future; it is not configured yet.
 
 ## Get started

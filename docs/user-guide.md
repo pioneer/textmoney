@@ -332,7 +332,7 @@ See [reporting](reporting.md) for calculations and report scope.
 ## Adjust appearance and display settings
 
 Settings offers system/light/dark appearance and system or explicit timezones.
-Translations are English, Ukrainian and Russian. Language, theme, motion, clock timezone,
+Translations are English, German, Spanish, French, Japanese, Portuguese, Russian, Ukrainian and Simplified Chinese. Only English, Ukrainian and Russian have been proofread by native speakers; the other translations still need review, and feedback from native speakers is welcome. Language, theme, motion, clock timezone,
 backup cleanup and the Home-budget toggle remain device-local.
 The Settings page labels device settings separately from journal-shared defaults;
 account and category code visibility has its own section before journal-shared defaults.

@@ -2,10 +2,10 @@
 # Stable msgids are translation keys; translate msgstr values only.
 msgid ""
 msgstr ""
-"Project-Id-Version: TextMoney 0.4.32-alpha2\n"
+"Project-Id-Version: TextMoney 0.4.32\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-10 07:22+0200\n"
-"PO-Revision-Date: 2026-12-10 07:22+0200\n"
+"POT-Creation-Date: 2026-12-12 03:39+0200\n"
+"PO-Revision-Date: 2026-12-12 03:39+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -1457,6 +1457,27 @@ msgstr ""
 msgid "ui.time"
 msgstr ""
 
+#. Long date shown in lists and headings. Placeholders: {day}, {month} (the
+#. abbreviated month name from the ui.date_month_NN entries) and {year}.
+#. Reorder or add punctuation as the language writes dates.
+msgid "ui.date_format"
+msgstr ""
+
+#. Numeric date typed into date fields and shown in compact lists. Python
+#. strftime/strptime codes: %d day, %m month, %Y year; the order and separator
+#. must match the hint in ui.date_hint.
+msgid "ui.date_input_format"
+msgstr ""
+
+#. Decimal mark of amounts, for example "." in 1,234.50 or "," in 1.234,50.
+msgid "ui.number_decimal_mark"
+msgstr ""
+
+#. Thousands separator of amounts; a no-break space or narrow no-break space
+#. keeps digits together.
+msgid "ui.number_group_mark"
+msgstr ""
+
 #. Stable TextMoney key: ui.date_hint; do not translate this identifier.
 msgid "ui.date_hint"
 msgstr ""
@@ -2060,18 +2081,6 @@ msgstr ""
 msgid "ui.error_system_language"
 msgstr ""
 
-#. Stable TextMoney key: ui.language_en; do not translate this identifier.
-msgid "ui.language_en"
-msgstr ""
-
-#. Stable TextMoney key: ui.language_uk; do not translate this identifier.
-msgid "ui.language_uk"
-msgstr ""
-
-#. Stable TextMoney key: ui.language_ru; do not translate this identifier.
-msgid "ui.language_ru"
-msgstr ""
-
 #. Stable TextMoney key: ui.language_name; do not translate this identifier.
 msgid "ui.language_name"
 msgstr ""
@@ -2126,7 +2135,8 @@ msgstr ""
 msgid "ui.storage_filename"
 msgstr ""
 
-#. Stable TextMoney key: ui.storage_folder_name; do not translate this identifier.
+#. Stable TextMoney key: ui.storage_folder_name; do not translate this
+#. identifier.
 msgid "ui.storage_folder_name"
 msgstr ""
 
@@ -4814,3 +4824,4 @@ msgid "ui.setup_count_transactions"
 msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] ""
 msgstr[1] ""
+

@@ -200,7 +200,7 @@ def main() -> None:
         assert "beancount_parser/grammar/beancount.lark" in extracted.namelist()
         assert "babel/global.dat" in extracted.namelist()
         assert "babel/locale-data/en.dat" in extracted.namelist()
-        for language in ("en", "uk", "ru"):
+        for language in sorted(path.name for path in (ROOT / "src/app/locale").iterdir()):
             assert f"app/locale/{language}/LC_MESSAGES/textmoney.mo" in app.namelist()
         for package in PACKAGES:
             assert any(n.startswith(f"{package}/") for n in extracted.namelist())

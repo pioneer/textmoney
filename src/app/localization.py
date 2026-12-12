@@ -17,16 +17,25 @@ LOCALE_DIR: Final = Path(__file__).with_name("locale")
 DOMAIN: Final = "textmoney"
 
 
+# English is listed first; every other language follows alphabetically by code.
+_LANGUAGE_ORDER: Final = {"en": 0}
+
+
 def _available_languages() -> tuple[str, ...]:
+    """Languages with a compiled catalog: the only registry of supported languages."""
     if not LOCALE_DIR.is_dir():
         return ()
-    priority = {"en": 0, "uk": 1, "ru": 2}
     languages = {
         path.name
         for path in LOCALE_DIR.iterdir()
         if path.is_dir() and (path / "LC_MESSAGES" / f"{DOMAIN}.mo").is_file()
     }
-    return tuple(sorted(languages, key=lambda language: (priority.get(language, 3), language)))
+    return tuple(
+        sorted(
+            languages,
+            key=lambda language: (_LANGUAGE_ORDER.get(language, len(_LANGUAGE_ORDER)), language),
+        )
+    )
 
 
 LANGUAGES: Final = _available_languages()
@@ -57,6 +66,17 @@ def _locale(language: str) -> str:
         (available for available in LANGUAGES if available.split("_", 1)[0].lower() == base),
         "en",
     )
+
+
+def locale_parts(language: str) -> tuple[str, str | None, str | None]:
+    """Split a catalog code such as ``de``, ``pt_BR`` or ``zh_Hans`` into subtags.
+
+    Returns ``(language, script, region)``; the UI maps them to its own locale type.
+    """
+    language_code, *rest = language.replace("-", "_").split("_")
+    script = next((part for part in rest if len(part) == 4), None)
+    region = next((part for part in rest if len(part) in {2, 3}), None)
+    return language_code.lower(), script, region
 
 
 def _format_translation(value: str, key: str, values: dict[str, object]) -> str:
@@ -221,12 +241,11 @@ def localized_error(language: str, message: str) -> str:
 
 
 def format_amount(value: Decimal, language: str, currency: str = "") -> str:
+    # Separators belong to the language's catalog, like every other display convention.
     raw = f"{abs(value):,.2f}"
-    if language == "en":
-        number = raw
-    else:
-        grouping = "\u202f" if language == "uk" else "\u00a0"
-        number = raw.replace(",", "\0").replace(".", ",").replace("\0", grouping)
+    decimal_mark = translate(language, "number_decimal_mark")
+    group_mark = translate(language, "number_group_mark")
+    number = raw.replace(",", "\0").replace(".", decimal_mark).replace("\0", group_mark)
     sign = "−" if value < 0 else ""
     return f"{sign}{number} {currency}".rstrip()
 
@@ -264,14 +283,21 @@ def format_budget_number(value: Decimal, precision: int = 2, locale: str | None 
 
 
 def format_date(value: date, language: str) -> str:
-    month = translate(language, f"date_month_{value.month:02}")
-    if language not in {"uk", "ru"}:
-        return f"{month} {value.day}, {value.year}"
-    return f"{value.day} {month} {value.year}"
+    return translate(
+        language,
+        "date_format",
+        day=value.day,
+        month=translate(language, f"date_month_{value.month:02}"),
+        year=value.year,
+    )
+
+
+def _numeric_date_pattern(language: str) -> str:
+    return translate(language, "date_input_format")
 
 
 def format_date_compact(value: date, language: str) -> str:
-    return value.strftime("%m/%d/%Y" if language == "en" else "%d.%m.%Y")
+    return value.strftime(_numeric_date_pattern(language))
 
 
 def format_timestamp(value: str, language: str, zone: str = "system") -> str:
@@ -292,16 +318,15 @@ def format_epoch(seconds: int, zone: str = "system") -> str:
 def format_epoch_compact(seconds: int, language: str, zone: str = "system") -> str:
     instant = datetime.fromtimestamp(seconds, UTC)
     value = local_datetime(instant, zone)
-    pattern = "%m/%d/%Y %H:%M" if language == "en" else "%d.%m.%Y %H:%M"
-    return value.strftime(pattern)
+    return value.strftime(f"{_numeric_date_pattern(language)} %H:%M")
 
 
 def date_input(value: date, language: str) -> str:
-    return value.strftime("%m/%d/%Y" if language == "en" else "%d.%m.%Y")
+    return value.strftime(_numeric_date_pattern(language))
 
 
 def parse_date_input(value: str, language: str) -> date:
     try:
-        return datetime.strptime(value, "%m/%d/%Y" if language == "en" else "%d.%m.%Y").date()
+        return datetime.strptime(value, _numeric_date_pattern(language)).date()
     except ValueError as exc:
         raise LedgerError("crud_date_invalid") from exc

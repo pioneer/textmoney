@@ -557,6 +557,7 @@ def test_mobile_groups_follow_the_shared_order_and_navigate_directly(
         view.navigation_back,
         view.navigation_forward,
         view.header_titles,
+        view.header_actions,
     ]
     for item, semantics in zip(
         view.navigation_row.controls, (*view.bottom_semantics, view.more_semantics), strict=True
@@ -650,11 +651,19 @@ def test_management_actions_fill_narrow_content_and_align_right_on_wider_screens
                 assert button.width == action_width and button.height == 48
                 assert button.disabled
         view._navigate("transactions")
-        toggle = view.transactions_screen.controls[0]
-        assert isinstance(toggle, ft.Container) and isinstance(toggle.content, ft.Row)
-        assert toggle.alignment == ft.Alignment.CENTER_RIGHT
-        assert toggle.content.controls == [view.operations.reset, view.operations_filter_toggle]
-        assert toggle.content.alignment == ft.MainAxisAlignment.END
+        assert view.header_actions.visible
+        assert view.header_actions.controls == [
+            view.notification_import_button,
+            view.operations_filter_toggle,
+        ]
+        assert not any(
+            isinstance(control, ft.Container)
+            and isinstance(control.content, ft.Row)
+            and view.operations_filter_toggle in control.content.controls
+            for control in view.transactions_screen.controls
+        )
+        view._navigate("home")
+        assert not view.header_actions.visible
 
 
 @pytest.mark.parametrize("width", [320, 360, 800, 1366])

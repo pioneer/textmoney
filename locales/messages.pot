@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.32\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-12 03:39+0200\n"
-"PO-Revision-Date: 2026-12-12 03:39+0200\n"
+"POT-Creation-Date: 2026-12-12 06:40+0200\n"
+"PO-Revision-Date: 2026-12-12 06:40+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -3120,6 +3120,12 @@ msgstr ""
 
 msgid "ui.notification_pending_count"
 msgstr ""
+
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_banner_pending"
+msgid_plural "ui.notification_banner_pending.plural"
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "ui.notification_inbox_check"
 msgstr ""

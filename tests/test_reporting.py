@@ -810,9 +810,9 @@ def test_report_category_buttons_open_scoped_operations_and_return(
             "excess-reimbursement",
         }
         assert list(view.operations.page.transactions) == expected
-        toolbar = view.transactions_screen.controls[0]
-        assert isinstance(toolbar, ft.Container) and isinstance(toolbar.content, ft.Row)
-        assert toolbar.content.controls == [view.operations.reset, view.operations_filter_toggle]
+        assert view.operations.reset in view.operations.chips.controls
+        assert view.operations.chips.visible and view.operations.reset.visible
+        assert view.operations_filter_toggle in view.header_actions.controls
         search = view.operations.search
         search.value = "PARTIAL"
         cast(Callable[[object], None], search.on_change)(MagicMock())

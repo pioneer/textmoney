@@ -61,8 +61,16 @@ class OperationsView:
             )
             for key in ("account", "category", "start", "end", "currency", "query", "report")
         }
-        self.chips = ft.Row(list(self._filter_chips.values()), wrap=True, spacing=8, run_spacing=4)
-        self.reset = ft.TextButton(icon=ft.Icons.FILTER_ALT_OFF_OUTLINED, on_click=self._reset)
+        self.reset = ft.TextButton(
+            icon=ft.Icons.FILTER_ALT_OFF_OUTLINED, on_click=self._reset, visible=False
+        )
+        self.chips = ft.Row(
+            [*self._filter_chips.values(), self.reset],
+            wrap=True,
+            spacing=8,
+            run_spacing=4,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
         self.summary_help = ft.Text(size=12)
         self.extra_filters = [
             ft.Row([self.start, self.end_date]),
@@ -295,18 +303,20 @@ class OperationsView:
             chip.label.width = min(240, max(80, (host.body.width or 390) - 128))
             chip.tooltip = label
             chip.delete_icon_tooltip = tr("budget_clear_filter")
-        self.chips.visible = any(labels.values())
         self.reset.content = tr("budget_reset_filters")
         self._sync_reset()
         self.summary_help.value = tr("operations_summary_help")
 
     def _sync_reset(self) -> None:
-        self.reset.disabled = not (
+        active = bool(
             any(self._filters())
             or self.scope != OperationScope()
             or self.start.value
             or self.end_date.value
         )
+        self.reset.disabled = not active
+        self.reset.visible = active
+        self.chips.visible = active or any(chip.visible for chip in self._filter_chips.values())
 
     def _dates_changed(self, event: ft.Event[ft.TextField]) -> None:
         try:

@@ -355,7 +355,11 @@ def test_scope_chips_dates_reset_and_entity_handoffs(view: FinanceView, language
         origin="budgets",
     )
     listing = view.operations
-    chips = {chip.data: chip for chip in listing.chips.controls if chip.visible}
+    chips = {
+        chip.data: chip
+        for chip in listing.chips.controls
+        if isinstance(chip, ft.Chip) and chip.visible
+    }
     assert set(chips) == {"category", "start", "end", "currency", "query"}
     listing._clear(MagicMock(control=chips["currency"]))
     assert listing.scope.currency == ""
@@ -418,10 +422,9 @@ def test_clear_all_filters_is_accessible_and_clears_the_complete_scope(
         assert listing.page.newer
         if not expanded:
             view._toggle_operations_filters(MagicMock())
-        toolbar = view.transactions_screen.controls[0]
-        assert isinstance(toolbar, ft.Container) and isinstance(toolbar.content, ft.Row)
-        assert listing.reset in toolbar.content.controls
-        assert listing.reset.visible and not listing.reset.disabled
+        assert listing.chips in view.transactions_screen.controls
+        assert listing.reset in listing.chips.controls
+        assert listing.chips.visible and listing.reset.visible and not listing.reset.disabled
         assert listing.reset.content == label
         assert view.budgets.reset.content == label
         history = view.screen_history
@@ -431,7 +434,7 @@ def test_clear_all_filters_is_accessible_and_clears_the_complete_scope(
         assert not listing.start.value and not listing.end_date.value
         assert not listing.currency.value and not listing.search.value
         assert not listing.chips.visible
-        assert listing.reset.visible and listing.reset.disabled
+        assert not listing.reset.visible and listing.reset.disabled
         assert not listing.page.newer
         assert listing.page.transactions[0].id == "operation-000999"
         assert view.operations_filters.visible == expanded
@@ -447,13 +450,14 @@ def test_clear_all_filters_clears_invalid_date_drafts_without_applied_filters(
     view._refresh()
     view._navigate("transactions")
     listing = view.operations
-    assert listing.reset.visible and listing.reset.disabled
+    assert not listing.reset.visible and listing.reset.disabled
     view._toggle_operations_filters(MagicMock())
     listing.start.value = "not-a-date"
     listing._dates_changed(MagicMock(control=listing.start))
     assert listing.start.error
-    assert listing.scope == OperationScope() and not listing.chips.visible
-    assert not listing.reset.disabled
+    assert listing.scope == OperationScope()
+    assert listing.chips.visible and listing.reset.visible and not listing.reset.disabled
+    assert not any(chip.visible for chip in listing._filter_chips.values())
     if clear_with_button:
         view._toggle_operations_filters(MagicMock())
         click(listing.reset)
@@ -462,7 +466,7 @@ def test_clear_all_filters_clears_invalid_date_drafts_without_applied_filters(
         listing._dates_changed(MagicMock(control=listing.start))
     assert not listing.start.value and not listing.end_date.value
     assert listing.start.error is None and listing.end_date.error is None
-    assert listing.reset.visible and listing.reset.disabled
+    assert not listing.reset.visible and listing.reset.disabled
     assert listing.scope == OperationScope() and not listing.chips.visible
 
 
@@ -509,7 +513,7 @@ def test_remounting_operations_filters_does_not_duplicate_client_chips() -> None
         actual = [
             chip["label"]["value"]
             for chip in client["content"]["controls"]
-            if chip.get("visible", True)
+            if chip.get("visible", True) and "label" in chip
         ]
         expected = [
             chip.label.value

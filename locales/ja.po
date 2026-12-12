@@ -3200,6 +3200,11 @@ msgstr "通知をインポート"
 msgid "ui.notification_pending_count"
 msgstr "インポート待ちの通知 {count} 件"
 
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_banner_pending"
+msgid_plural "ui.notification_banner_pending.plural"
+msgstr[0] "インポート待ちの通知 {count} 件"
+
 msgid "ui.notification_inbox_check"
 msgstr "今すぐ確認"
 

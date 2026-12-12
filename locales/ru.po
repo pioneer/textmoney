@@ -3212,6 +3212,13 @@ msgstr "Импорт из уведомлений"
 msgid "ui.notification_pending_count"
 msgstr "Ожидают импорта уведомлений: {count}"
 
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_banner_pending"
+msgid_plural "ui.notification_banner_pending.plural"
+msgstr[0] "{count} уведомление ожидает"
+msgstr[1] "{count} уведомления ожидают"
+msgstr[2] "{count} уведомлений ожидают"
+
 msgid "ui.notification_inbox_check"
 msgstr "Проверить сейчас"
 

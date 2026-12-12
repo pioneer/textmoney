@@ -1,11 +1,13 @@
 import asyncio
 import hashlib
 import sqlite3
+from collections.abc import Callable
 from contextlib import closing
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 from unittest.mock import call as mock_call
 
@@ -285,7 +287,8 @@ def test_android_notification_composition_navigation_and_badge(
     view._notification_changed()
     transactions = view.bottom_buttons[1]
     assert view.bottom_items[1][1].badge == "1"
-    assert view.notification_import_button.badge == "1"
+    assert view.notification_banner.visible
+    assert view.notification_banner_text.value == "1 notification waiting"
     assert "1" in (view.bottom_semantics[1].label or "")
     rail_label = view.nav_rail.destinations[1].label
     assert isinstance(rail_label, ft.Semantics)
@@ -308,7 +311,14 @@ def test_android_notification_composition_navigation_and_badge(
     assert view._back()
     view._navigate("transactions")
     original = view.operations.location()
-    view._open_notification_inbox(MagicMock())
+    assert view.notification_banner.visible and view.notification_import_button.visible
+    assert view.notification_banner in view.transactions_screen.controls
+    assert view.notification_banner.ink
+    assert view.notification_banner.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
+    assert view.header_actions.visible
+    assert view.screen_header.padding == ft.Padding.only(left=20, right=8, top=8, bottom=8)
+    assert view.notification_banner.on_click is not None
+    cast(Callable[[object], None], view.notification_banner.on_click)(MagicMock())
     assert view.notification_inbox_open
     assert view.current_screen == "transactions"
     assert view.transactions_screen.controls == [view.notification_inbox.control]
@@ -517,13 +527,13 @@ def test_notification_retention_pruned_on_startup_and_resume_without_reading_not
         evaluate=lambda _: Evaluation("pending", draft={"amount": "5"}),
     )
     view._notification_changed()
-    assert view.notification_import_button.badge == "1"
+    assert view.notification_banner.visible
     clock[0] += 31 * 86400
     view.current_screen = "settings"
     view._notification_lifecycle_changed(MagicMock(state=ft.AppLifecycleState.RESUME))
     assert store.count(("pending",)) == 0
     assert store.expired_count() == 2
-    assert view.notification_import_button.badge is None
+    assert not view.notification_banner.visible
     assert view.notification_settings is not None
     resumed = [
         mock_call(view._refresh_notification_ai),
@@ -616,7 +626,8 @@ def test_notification_composition_never_initializes_on_unsupported_platform(
     asyncio.run(view._initialize_notifications())
     bridge.assert_not_called()
     assert view.notification_inbox is None
-    assert view.notification_import_button not in view.transactions_screen.controls
+    assert not view.notification_import_button.visible
+    assert not view.notification_banner.visible
 
 
 class FakeBridge:
@@ -2198,3 +2209,53 @@ def test_a_check_that_fails_part_way_keeps_processed_notifications(
 
         assert _listed(store) == ["first", "second"]
         assert store.last_checked() == 200
+
+
+@pytest.mark.parametrize(
+    ("language", "count", "expected"),
+    [
+        ("en", 1, "1 notification waiting"),
+        ("en", 3, "3 notifications waiting"),
+        ("uk", 1, "1 сповіщення очікує"),
+        ("uk", 3, "3 сповіщення очікують"),
+        ("uk", 5, "5 сповіщень очікують"),
+        ("ja", 4, "インポート待ちの通知 4 件"),
+    ],
+)
+def test_notification_banner_text_follows_the_plural_rules(
+    language: str, count: int, expected: str
+) -> None:
+    view = FinanceView()
+    view.notification_supported = view.notification_opted_in = True
+    view.notification_inbox = MagicMock(pending_count=lambda: count)
+    view.language = language
+    view._build_navigation()
+    assert view.notification_banner.visible
+    assert view.notification_banner_text.value == expected
+    assert view.notification_banner_action.value == view.tr("notification_inbox_review_short")
+
+
+def test_transactions_header_keeps_its_height_and_import_icon_without_pending_items() -> None:
+    view = FinanceView()
+    view.notification_supported = view.notification_opted_in = True
+    view.notification_inbox = MagicMock(pending_count=lambda: 0)
+    view.current_screen = "transactions"
+    view._build_navigation()
+    assert view.header_actions.visible
+    assert view.notification_import_button.visible and not view.notification_banner.visible
+    assert view.notification_import_button.tooltip == view.tr("notification_inbox_title")
+    assert view.screen_header.padding == ft.Padding.only(left=20, right=8, top=8, bottom=8)
+    view.current_screen = "home"
+    view._build_navigation()
+    assert not view.header_actions.visible
+    assert view.screen_header.padding == ft.Padding.symmetric(horizontal=20, vertical=16)
+
+
+def test_transactions_header_shows_only_the_filter_icon_when_import_is_unavailable() -> None:
+    view = FinanceView()
+    view.current_screen = "transactions"
+    view._build_navigation()
+    assert view.header_actions.visible
+    assert not view.notification_import_button.visible
+    assert not view.notification_banner.visible
+    assert view.operations_filter_toggle in view.header_actions.controls

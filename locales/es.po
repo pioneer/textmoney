@@ -3686,6 +3686,12 @@ msgstr "Importar notificaciones"
 msgid "ui.notification_pending_count"
 msgstr "{count} importaciones de notificaciones pendientes"
 
+#. Plural message; keep the named {count} placeholder.
+msgid "ui.notification_banner_pending"
+msgid_plural "ui.notification_banner_pending.plural"
+msgstr[0] "{count} notificación pendiente"
+msgstr[1] "{count} notificaciones pendientes"
+
 msgid "ui.notification_inbox_check"
 msgstr "Comprobar ahora"
 

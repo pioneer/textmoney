@@ -400,7 +400,35 @@ class FinanceView(ft.Row):
         self.notification_inbox_open = False
         self.notification_reviews: dict[int, NotificationReview] = {}
         self.notification_ai_busy = False
-        self.notification_import_button = ft.TextButton(on_click=self._open_notification_inbox)
+        self.notification_import_button = ft.IconButton(
+            icon=ft.Icons.MOVE_TO_INBOX_OUTLINED,
+            on_click=self._open_notification_inbox,
+            visible=False,
+        )
+        banner_color = ft.Colors.ON_TERTIARY_CONTAINER
+        self.notification_banner_text = ft.Text(
+            color=banner_color, weight=ft.FontWeight.W_600, expand=True
+        )
+        self.notification_banner_action = ft.Text(color=banner_color, weight=ft.FontWeight.W_600)
+        self.notification_banner = ft.Container(
+            content=ft.Row(
+                [
+                    ft.Icon(ft.Icons.MOVE_TO_INBOX_OUTLINED, size=22, color=banner_color),
+                    self.notification_banner_text,
+                    self.notification_banner_action,
+                    ft.Icon(ft.Icons.CHEVRON_RIGHT, size=18, color=banner_color),
+                ],
+                spacing=8,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            on_click=self._open_notification_inbox,
+            ink=True,
+            padding=ft.Padding.only(left=14, right=8, top=12, bottom=12),
+            border_radius=12,
+            bgcolor=ft.Colors.TERTIARY_CONTAINER,
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            visible=False,
+        )
         self.worker: Future[None] | None = None
         self.lock = asyncio.Lock()
         self.language = "en"
@@ -871,6 +899,12 @@ class FinanceView(ft.Row):
             wrap=True,
             run_spacing=4,
         )
+        self.header_actions = ft.Row(
+            [self.notification_import_button, self.operations_filter_toggle],
+            spacing=0,
+            tight=True,
+            visible=False,
+        )
         self.nav_rail = ft.NavigationRail(
             min_width=78,
             min_extended_width=224,
@@ -909,7 +943,9 @@ class FinanceView(ft.Row):
                     self.navigation_back,
                     self.navigation_forward,
                     self.header_titles,
+                    self.header_actions,
                 ],
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
         )
         self.body = ft.Column(
@@ -1219,6 +1255,28 @@ class FinanceView(ft.Row):
         if self.current_screen == "budgets":
             self.budgets.request_refresh()
 
+    def _sync_operations_header(self, pending: int) -> None:
+        operations = self.current_screen == "transactions"
+        available = self.notification_available and self.notification_inbox is not None
+        self.header_actions.visible = operations
+        self.notification_import_button.visible = available
+        self.notification_import_button.tooltip = self.tr("notification_inbox_title")
+        self.notification_banner.visible = available and pending > 0
+        if pending:
+            self.notification_banner_text.value = translate_plural(
+                self.language,
+                "notification_banner_pending",
+                "notification_banner_pending.plural",
+                pending,
+            )
+        self.notification_banner_action.value = self.tr("notification_inbox_review_short")
+        # 48 dp icon buttons with 8 dp padding keep the header as tall as the text-only one.
+        self.screen_header.padding = (
+            ft.Padding.only(left=20, right=8, top=8, bottom=8)
+            if operations
+            else ft.Padding.symmetric(horizontal=20, vertical=16)
+        )
+
     def _build_navigation(self) -> None:
         bottom, overflow = mobile_destination_groups()
         pending = (
@@ -1227,10 +1285,7 @@ class FinanceView(ft.Row):
             else 0
         )
         badge = ("99+" if pending > 99 else str(pending)) if pending else None
-        self.notification_import_button.badge = badge
-        self.notification_import_button.tooltip = (
-            self.tr("notification_pending_count", count=pending) if pending else None
-        )
+        self._sync_operations_header(pending)
         destinations = {
             "home": ("nav_home", ft.Icons.HOME_OUTLINED, ft.Icons.HOME),
             "transactions": (
@@ -1534,7 +1589,7 @@ class FinanceView(ft.Row):
         self.fab_label.value = self.tr("add_transaction")
         self._set_fab_ready(ready)
         self.transactions_screen.controls = [
-            action_toolbar(self.operations.reset, self.operations_filter_toggle),
+            self.notification_banner,
             self.operations_filters,
             self.operations.chips,
             self.operations_totals,
@@ -1544,11 +1599,6 @@ class FinanceView(ft.Row):
             self.operations.status,
             ft.Container(content=self.operations.navigation[1], padding=ft.Padding.only(bottom=96)),
         ]
-        if self.notification_available:
-            self.notification_import_button.content = self.tr("notification_inbox_title")
-            self.transactions_screen.controls.insert(
-                0, action_toolbar(self.notification_import_button)
-            )
         inbox = self._open_inbox()
         if inbox is not None:
             inbox.render()

@@ -24,6 +24,7 @@ class PresetCategory:
     key: str
     code: str
     selected: bool = True
+    fee: bool = False
 
     @property
     def income(self) -> bool:
@@ -51,7 +52,7 @@ PRESET_CATEGORIES = (
     PresetCategory("subscriptions", "Expenses:Subscriptions"),
     PresetCategory("education", "Expenses:Education"),
     PresetCategory("gifts_given", "Expenses:Gifts"),
-    PresetCategory("bank_fees", "Expenses:Bank-Fees"),
+    PresetCategory("bank_fees", "Expenses:Bank-Fees", fee=True),
     PresetCategory("other_spending", "Expenses:Other"),
     PresetCategory("car", "Expenses:Car", selected=False),
     PresetCategory("children", "Expenses:Children", selected=False),

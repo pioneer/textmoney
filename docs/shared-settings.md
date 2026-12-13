@@ -12,8 +12,11 @@ shared with the journal.
 In Settings, choose the account (or **No default account**) and Save. Choose
 commission branches and their default and Save separately. Each Save explicitly
 publishes that group. Nothing is published at startup or when selecting a folder.
-Valid old device choices appear only as unsaved drafts when the group has no
-shared history. Invalid old defaults produce an explanation without blocking the
+The setup assistant is the one exception: when you tick fee categories there, it
+publishes the commission group once after the journal is written, and never over
+commission settings already in the folder. If that save fails, setup still
+finishes and asks you to choose fee categories in Settings. Valid old device
+choices appear only as unsaved drafts when the group has no shared history. Invalid old defaults produce an explanation without blocking the
 journal. Old device preferences are not rewritten or used as a hidden fallback.
 Until publication, new transactions have no default account and the usual
 `Expenses:Bank-Fees` commission default.

@@ -4645,6 +4645,21 @@ msgstr "Витрати: {spending}, доходи: {income}"
 msgid "ui.setup_review_none"
 msgstr "Немає"
 
+msgid "ui.setup_fee_title"
+msgstr "Які з них є комісіями?"
+
+msgid "ui.setup_fee_help"
+msgstr "Сюди належать банківські та карткові збори. Останній рядок розділеної витрати вважається комісією, лише якщо її категорію позначено."
+
+msgid "ui.setup_review_fees"
+msgstr "Категорії комісій: {names}"
+
+msgid "ui.setup_review_fees_none"
+msgstr "Категорії комісій: оберіть пізніше в Налаштуваннях"
+
+msgid "ui.setup_fees_not_saved"
+msgstr "Категорії комісій не збережено. Оберіть їх у Налаштування → Значення за замовчуванням."
+
 msgid "ui.setup_show"
 msgstr "Показати"
 

@@ -1,4 +1,5 @@
 import asyncio
+import json
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
@@ -215,6 +216,90 @@ def test_state_round_trips_and_rejects_unreadable_values() -> None:
     for value in ("{", "[]", '{"version": 2}', 7, encode_state(state).replace("review", "x")):
         with pytest.raises(SetupStateInvalid):
             decode_state(value)
+
+
+def test_only_bank_fees_is_a_fee_in_the_default_draft() -> None:
+    assert [preset.key for preset in PRESET_CATEGORIES if preset.fee] == ["bank_fees"]
+    initial = default_draft("UAH")
+    flagged = [item.preset for item in initial.categories if item.fee]
+    assert flagged == ["bank_fees"]
+    assert [initial.categories[i].preset for i in initial.chosen_fee_categories()] == ["bank_fees"]
+
+
+def test_chosen_fee_categories_ignore_unchosen_and_income_categories() -> None:
+    categories = (
+        DraftCategory("groceries"),
+        DraftCategory("bank_fees", fee=True, selected=False),
+        DraftCategory(None, name="Card charges", fee=True),
+        DraftCategory("salary", income=True, fee=True),
+        DraftCategory("transport", fee=True),
+    )
+    chosen = draft(categories=categories)
+    assert chosen.chosen_fee_categories() == (2, 4)
+    # The flag survives unticking, so ticking the category again restores the choice.
+    assert categories[1].fee
+    assert draft(
+        categories=categories[:1] + (replace(categories[1], selected=True),)
+    ).chosen_fee_categories() == (1,)
+    # Preset categories are not offered, so not fees, once the list starts empty.
+    assert replace(chosen, recommended=False).chosen_fee_categories() == (2,)
+
+
+def test_plan_names_fee_categories_and_prefers_bank_fees_as_the_default() -> None:
+    both = build_setup(
+        draft(
+            categories=(
+                DraftCategory(None, name="Card charges", fee=True),
+                DraftCategory("bank_fees", fee=True),
+                DraftCategory("groceries"),
+            )
+        ),
+        label,
+        today=TODAY,
+    )
+    assert both.fee_categories == ("Expenses:Card-Charges", BANK_FEES)
+    assert both.default_fee == BANK_FEES
+    first = build_setup(
+        draft(
+            categories=(
+                DraftCategory("groceries"),
+                DraftCategory("transport", fee=True),
+                DraftCategory(None, name="Card charges", fee=True),
+            )
+        ),
+        label,
+        today=TODAY,
+    )
+    assert first.fee_categories == ("Expenses:Transport", "Expenses:Card-Charges")
+    assert first.default_fee == "Expenses:Transport"
+    none = build_setup(draft(categories=(DraftCategory("groceries"),)), label, today=TODAY)
+    assert none.fee_categories == () and none.default_fee is None
+    assert build_setup(default_draft("UAH"), label, today=TODAY).default_fee == BANK_FEES
+
+
+def test_fee_choice_is_saved_with_the_draft_and_old_drafts_keep_bank_fees() -> None:
+    chosen = draft(
+        categories=(
+            DraftCategory("groceries", fee=True),
+            DraftCategory("bank_fees"),
+            DraftCategory(None, name="Card charges", fee=True),
+        )
+    )
+    state = SetupState(SetupStatus.IN_PROGRESS, SetupStep.CATEGORIES, chosen)
+    assert decode_state(encode_state(state)) == state
+    payload = json.loads(
+        encode_state(
+            SetupState(SetupStatus.IN_PROGRESS, SetupStep.CATEGORIES, default_draft("UAH"))
+        )
+    )
+    for item in payload["draft"]["categories"]:
+        del item["fee"]
+    old = decode_state(json.dumps(payload))
+    assert old is not None and old.draft is not None
+    assert [item.preset for item in old.draft.categories if item.fee] == ["bank_fees"]
+    payload["draft"]["categories"][0]["fee"] = "yes"
+    with pytest.raises(SetupStateInvalid):
+        decode_state(json.dumps(payload))
 
 
 def run_journal(tmp_path: Path, initial: bytes | None = None) -> Journal:

@@ -4623,6 +4623,21 @@ msgstr "{spending} for spending, {income} for income"
 msgid "ui.setup_review_none"
 msgstr "None"
 
+msgid "ui.setup_fee_title"
+msgstr "Which of these are fees?"
+
+msgid "ui.setup_fee_help"
+msgstr "Bank and card charges go here. The last line of a split expense counts as a fee only if its category is ticked."
+
+msgid "ui.setup_review_fees"
+msgstr "Fee categories: {names}"
+
+msgid "ui.setup_review_fees_none"
+msgstr "Fee categories: choose later in Settings"
+
+msgid "ui.setup_fees_not_saved"
+msgstr "Fee categories were not saved. Choose them in Settings → Defaults."
+
 msgid "ui.setup_show"
 msgstr "Show"
 

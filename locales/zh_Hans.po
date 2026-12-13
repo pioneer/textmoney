@@ -4646,6 +4646,21 @@ msgstr "支出 {spending} 个，收入 {income} 个"
 msgid "ui.setup_review_none"
 msgstr "无"
 
+msgid "ui.setup_fee_title"
+msgstr "其中哪些是手续费？"
+
+msgid "ui.setup_fee_help"
+msgstr "银行和银行卡收费归入这里。拆分支出的最后一行只有在其分类被勾选时才算手续费。"
+
+msgid "ui.setup_review_fees"
+msgstr "手续费分类：{names}"
+
+msgid "ui.setup_review_fees_none"
+msgstr "手续费分类：稍后在设置中选择"
+
+msgid "ui.setup_fees_not_saved"
+msgstr "手续费分类未保存。请在 设置 → 默认值 中选择。"
+
 msgid "ui.setup_show"
 msgstr "显示"
 

@@ -544,3 +544,80 @@ def test_startup_migrates_or_restores_fee_policy_without_journal_writes(
         assert (journal_path / FILENAME).read_text(newline="") == SOURCE
 
     asyncio.run(scenario())
+
+
+def test_setup_publishes_chosen_fee_categories_once_and_never_over_existing_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, _, journal = await setup(tmp_path, monkeypatch, restricted=False)
+        source = journal.source
+        assert view.shared_defaults and "commission" not in view.shared_defaults.heads
+        assert await view.setup_publish_fees((CHILD, BANK_FEES), CHILD) is True
+        settings = FeePreferences((CHILD, BANK_FEES), CHILD)
+        assert view.shared_defaults.values["commission"] == settings
+        # Settings and new forms see it at once.
+        assert view.fee_preferences == settings
+        assert view.fee_branches_draft == settings.branches
+        assert view.default_fee.value == CHILD
+        assert journal.ledger.default_fee_category == CHILD
+        assert journal.source == source and not (tmp_path / "backups").exists()
+        records = sorted((tmp_path / "textmoney-settings").iterdir())
+        assert len(records) == 1
+        # A second run, such as a resumed setup, keeps what is already there.
+        assert await view.setup_publish_fees((BANK_FEES,), BANK_FEES) is True
+        assert view.shared_defaults.values["commission"] == settings
+        assert sorted((tmp_path / "textmoney-settings").iterdir()) == records
+
+    asyncio.run(scenario())
+
+
+def test_setup_keeps_fee_settings_already_in_the_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, _, _ = await setup(tmp_path, monkeypatch)
+        existing = view.fee_preferences
+        assert existing == FeePreferences((BRANCH,), CHILD)
+        before = sorted((tmp_path / "textmoney-settings").iterdir())
+        assert await view.setup_publish_fees((BANK_FEES,), BANK_FEES) is True
+        assert view.fee_preferences == existing
+        assert sorted((tmp_path / "textmoney-settings").iterdir()) == before
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("failure", ["write", "read", "unexpected"])
+def test_setup_fee_publishing_failures_are_logged_and_reported_not_raised(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    failure: str,
+) -> None:
+    async def scenario() -> None:
+        view, _, journal = await setup(tmp_path, monkeypatch, restricted=False)
+        source = journal.source
+        assert view.shared_defaults
+        if failure == "write":
+            view.shared_defaults.files.create_record = AsyncMock(
+                side_effect=OSError("Synthetic failure")
+            )
+        elif failure == "read":
+            view.shared_defaults.files.read_records = AsyncMock(
+                side_effect=TimeoutError("Synthetic failure")
+            )
+        else:
+            monkeypatch.setattr(
+                view, "_load_shared_defaults", AsyncMock(side_effect=RuntimeError("Synthetic"))
+            )
+        with caplog.at_level("ERROR"):
+            assert await view.setup_publish_fees((CHILD, BANK_FEES), CHILD) is False
+        assert any(
+            "Setup fee categories were not saved" in record.getMessage()
+            and record.exc_info is not None
+            for record in caplog.records
+        )
+        assert CHILD not in caplog.text.split("Traceback")[0]
+        assert journal.source == source and journal.ready
+
+    asyncio.run(scenario())

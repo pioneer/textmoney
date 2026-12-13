@@ -5445,6 +5445,21 @@ msgstr "{spending} pour les dépenses, {income} pour les revenus"
 msgid "ui.setup_review_none"
 msgstr "Aucune"
 
+msgid "ui.setup_fee_title"
+msgstr "Lesquelles sont des frais ?"
+
+msgid "ui.setup_fee_help"
+msgstr "Les frais bancaires et de carte vont ici. La dernière ligne d’une dépense fractionnée n’est un frais que si sa catégorie est cochée."
+
+msgid "ui.setup_review_fees"
+msgstr "Catégories de frais : {names}"
+
+msgid "ui.setup_review_fees_none"
+msgstr "Catégories de frais : à choisir plus tard dans Paramètres"
+
+msgid "ui.setup_fees_not_saved"
+msgstr "Les catégories de frais n’ont pas été enregistrées. Choisissez-les dans Paramètres → Valeurs par défaut."
+
 msgid "ui.setup_show"
 msgstr "Afficher"
 

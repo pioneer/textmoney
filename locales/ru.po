@@ -4646,6 +4646,21 @@ msgstr "Расходы: {spending}, доходы: {income}"
 msgid "ui.setup_review_none"
 msgstr "Нет"
 
+msgid "ui.setup_fee_title"
+msgstr "Какие из них являются комиссиями?"
+
+msgid "ui.setup_fee_help"
+msgstr "Сюда относятся банковские и карточные сборы. Последняя строка разделённого расхода считается комиссией, только если её категория отмечена."
+
+msgid "ui.setup_review_fees"
+msgstr "Категории комиссий: {names}"
+
+msgid "ui.setup_review_fees_none"
+msgstr "Категории комиссий: выберите позже в Настройках"
+
+msgid "ui.setup_fees_not_saved"
+msgstr "Категории комиссий не сохранены. Выберите их в Настройки → Значения по умолчанию."
+
 msgid "ui.setup_show"
 msgstr "Показать"
 

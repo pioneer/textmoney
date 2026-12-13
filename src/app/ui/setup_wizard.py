@@ -23,6 +23,7 @@ from app.domain.setup import (
     FolderFinding,
     SetupInvalid,
     SetupIssue,
+    SetupPlan,
     SetupState,
     SetupStatus,
     SetupStep,
@@ -73,6 +74,7 @@ class SetupHost(Protocol):
     async def setup_folder_state(self) -> tuple[FolderFinding, str]: ...
     async def setup_reload(self) -> None: ...
     async def setup_create(self, candidate: str, expected_source: str) -> None: ...
+    async def setup_publish_fees(self, branches: tuple[str, ...], default: str) -> bool: ...
     async def setup_save(self, state: SetupState) -> bool: ...
     async def setup_set_notification_import(self, enabled: bool) -> None: ...
     def setup_close(self, destination: str) -> None: ...
@@ -96,6 +98,7 @@ class SetupWizard(ft.Container):
         self.busy = False
         self.records = False
         self.save_failed = False
+        self.fees_failed = False
         self.return_to_review = False
         self.show_categories = False
         self.issues: tuple[SetupIssue, ...] = ()
@@ -113,6 +116,7 @@ class SetupWizard(ft.Container):
         )
         self.start_field: DateTimeFields | None = None
         self.group_counts: dict[bool, ft.Text] = {}
+        self.fee_block = ft.Column(spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
         self.header = ft.Column(spacing=8)
         self.body = ft.Column(spacing=16, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
         self.actions = ft.Row(spacing=8)
@@ -159,11 +163,14 @@ class SetupWizard(ft.Container):
             await self._classify()
         source = journal.source if journal is not None and journal.ready else None
         step, discarded = resume_step(self.state, source)
+        recovered = step == SetupStep.EXTRAS and self.state.step in DRAFT_STEPS
         if discarded:
             self.notice = self.tr("setup_draft_discarded")
             self.draft = default_draft(self.currency)
         if step in DRAFT_STEPS and self.finding not in {FolderFinding.NEW, FolderFinding.TRACES}:
             step = SetupStep.FOLDER
+        if recovered:
+            await self._publish_recovered_fees()
         if step == SetupStep.EXTRAS and not self.host.setup_android():
             step = SetupStep.DONE
         if step in {SetupStep.EXTRAS, SetupStep.DONE}:
@@ -556,6 +563,33 @@ class SetupWizard(ft.Container):
             total=len(items),
         )
 
+    def _refresh_fee_block(self) -> None:
+        """One tick per chosen spending category; hidden while none is chosen."""
+        chosen = [
+            (index, item) for index, item in self.draft.chosen_categories() if not item.income
+        ]
+        self.fee_block.visible = bool(chosen)
+        self.fee_block.controls = (
+            [
+                ft.Text(self.tr("setup_fee_title"), size=16, weight=ft.FontWeight.W_500),
+                ft.Text(self.tr("setup_fee_help"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Column(
+                    [
+                        self._check_row(
+                            ft.Checkbox(value=item.fee, data=index, on_change=self._fee_ticked),
+                            item_name(item, self.label),
+                            None,
+                            None,
+                        )
+                        for index, item in chosen
+                    ],
+                    spacing=0,
+                ),
+            ]
+            if chosen
+            else []
+        )
+
     def _render_categories(self) -> None:
         mode = ft.SegmentedButton(
             segments=[
@@ -635,6 +669,9 @@ class SetupWizard(ft.Container):
                     ]
                 ),
             ]
+            if not income:
+                self._refresh_fee_block()
+                controls.append(self.fee_block)
         self.body.controls = controls
         self._set_actions(
             [self._button("setup_back", self._back_clicked)],
@@ -688,6 +725,16 @@ class SetupWizard(ft.Container):
             if categories
             else [self.tr("setup_review_none")]
         )
+        if categories:
+            fees = [
+                item_name(self.draft.categories[index], self.label)
+                for index in self.draft.chosen_fee_categories()
+            ]
+            category_lines.append(
+                self.tr("setup_review_fees", names=", ".join(fees))
+                if fees
+                else self.tr("setup_review_fees_none")
+            )
         toggle: list[ft.Control] = []
         if categories:
             toggle.append(
@@ -757,9 +804,19 @@ class SetupWizard(ft.Container):
             )
         self._set_actions([self._button("setup_back", self._back_clicked)], [primary])
 
+    def _fees_notice(self) -> list[ft.Control]:
+        if not self.fees_failed:
+            return []
+        return [
+            self._notice(
+                self.tr("setup_fees_not_saved"), icon=ft.Icons.ERROR_OUTLINE, color=ft.Colors.ERROR
+            )
+        ]
+
     def _render_extras(self) -> None:
         switch = ft.Switch(value=self.notifications, on_change=self._notifications_changed)
         self.body.controls = [
+            *self._fees_notice(),
             ft.MergeSemantics(
                 content=ft.ListTile(
                     title=ft.Text(self.tr("setup_notifications_title")),
@@ -837,6 +894,7 @@ class SetupWizard(ft.Container):
         self.body.controls = [
             ft.Icon(ft.Icons.CHECK_CIRCLE_OUTLINE, size=48, color=ft.Colors.PRIMARY),
             ft.Text(summary),
+            *self._fees_notice(),
             ft.Column(buttons, spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
             ft.Text(
                 self.tr("setup_done_hint_compact" if self.compact else "setup_done_hint_wide"),
@@ -971,7 +1029,17 @@ class SetupWizard(ft.Container):
         income = categories[index].income
         if income in self.group_counts:
             self.group_counts[income].value = self._group_title(income)
+        if not income:
+            self._refresh_fee_block()
         self.host.setup_redraw()
+        await self._save()
+
+    async def _fee_ticked(self, event: ft.Event[ft.Checkbox]) -> None:
+        index = event.control.data
+        assert isinstance(index, int)
+        categories = list(self.draft.categories)
+        categories[index] = replace(categories[index], fee=bool(event.control.value))
+        self.draft = replace(self.draft, categories=tuple(categories))
         await self._save()
 
     async def _tick_group_clicked(self, event: ft.Event[ft.TextButton]) -> None:
@@ -1295,6 +1363,7 @@ class SetupWizard(ft.Container):
             self.host.setup_redraw()
             return
         self.error = ""
+        self.fees_failed = False
         try:
             plan = build_setup(self.draft, self.label, today=self.host.setup_today())
         except SetupInvalid as exc:
@@ -1347,7 +1416,27 @@ class SetupWizard(ft.Container):
             return
         self.busy = False
         self.created = (len(plan.accounts), len(plan.categories))
+        await self._publish_fees(plan)
         await self._advance_after_create()
+
+    async def _publish_fees(self, plan: SetupPlan) -> None:
+        """Share the chosen fee categories once the journal is written; never fails setup."""
+        if plan.fee_categories and plan.default_fee is not None:
+            self.fees_failed = not await self.host.setup_publish_fees(
+                plan.fee_categories, plan.default_fee
+            )
+
+    async def _publish_recovered_fees(self) -> None:
+        """The journal was found written after an interruption: its draft is still here."""
+        if self.state.draft is None:
+            return
+        try:
+            plan = build_setup(self.draft, self.label, today=self.host.setup_today())
+        except LedgerError:
+            logger.warning("Fee categories of a recovered setup could not be planned")
+            self.fees_failed = bool(self.draft.chosen_fee_categories())
+            return
+        await self._publish_fees(plan)
 
     async def _advance_after_create(self) -> None:
         self.records = False
@@ -1383,6 +1472,8 @@ class SetupWizard(ft.Container):
         source = journal.source if journal is not None and journal.ready else None
         if source and self.state.candidate and candidate_digest(source) == self.state.candidate:
             self.created = self._journal_counts()
+            self.fees_failed = False
+            await self._publish_recovered_fees()
             await self._advance_after_create()
             return
         if source == "":

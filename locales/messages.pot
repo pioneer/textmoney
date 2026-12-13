@@ -2,10 +2,10 @@
 # Stable msgids are translation keys; translate msgstr values only.
 msgid ""
 msgstr ""
-"Project-Id-Version: TextMoney 0.4.33\n"
+"Project-Id-Version: TextMoney 0.4.34-alpha1\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-13 20:03+0200\n"
-"PO-Revision-Date: 2026-12-13 20:03+0200\n"
+"POT-Creation-Date: 2026-12-14 00:57+0200\n"
+"PO-Revision-Date: 2026-12-14 00:57+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -4619,6 +4619,21 @@ msgid "ui.setup_review_categories_summary"
 msgstr ""
 
 msgid "ui.setup_review_none"
+msgstr ""
+
+msgid "ui.setup_fee_title"
+msgstr ""
+
+msgid "ui.setup_fee_help"
+msgstr ""
+
+msgid "ui.setup_review_fees"
+msgstr ""
+
+msgid "ui.setup_review_fees_none"
+msgstr ""
+
+msgid "ui.setup_fees_not_saved"
 msgstr ""
 
 msgid "ui.setup_show"

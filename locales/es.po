@@ -5388,6 +5388,21 @@ msgstr "{spending} de gastos, {income} de ingresos"
 msgid "ui.setup_review_none"
 msgstr "Ninguna"
 
+msgid "ui.setup_fee_title"
+msgstr "¿Cuáles de estas son comisiones?"
+
+msgid "ui.setup_fee_help"
+msgstr "Aquí van los cargos del banco y de la tarjeta. La última línea de un gasto dividido cuenta como comisión solo si su categoría está marcada."
+
+msgid "ui.setup_review_fees"
+msgstr "Categorías de comisión: {names}"
+
+msgid "ui.setup_review_fees_none"
+msgstr "Categorías de comisión: elígelas más tarde en Ajustes"
+
+msgid "ui.setup_fees_not_saved"
+msgstr "No se guardaron las categorías de comisión. Elígelas en Ajustes → Valores predeterminados."
+
 msgid "ui.setup_show"
 msgstr "Mostrar"
 

@@ -5569,6 +5569,21 @@ msgstr "{spending} für Ausgaben, {income} für Einnahmen"
 msgid "ui.setup_review_none"
 msgstr "Keine"
 
+msgid "ui.setup_fee_title"
+msgstr "Welche davon sind Gebühren?"
+
+msgid "ui.setup_fee_help"
+msgstr "Hier gehören Bank- und Kartengebühren hin. Die letzte Zeile einer aufgeteilten Ausgabe gilt nur dann als Gebühr, wenn ihre Kategorie angehakt ist."
+
+msgid "ui.setup_review_fees"
+msgstr "Gebührenkategorien: {names}"
+
+msgid "ui.setup_review_fees_none"
+msgstr "Gebührenkategorien: später in den Einstellungen wählen"
+
+msgid "ui.setup_fees_not_saved"
+msgstr "Die Gebührenkategorien wurden nicht gespeichert. Wähle sie unter Einstellungen → Standardwerte."
+
 msgid "ui.setup_show"
 msgstr "Anzeigen"
 

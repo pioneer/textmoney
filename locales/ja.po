@@ -4696,6 +4696,21 @@ msgstr "支出 {spending} 件、収入 {income} 件"
 msgid "ui.setup_review_none"
 msgstr "なし"
 
+msgid "ui.setup_fee_title"
+msgstr "このうち手数料はどれですか？"
+
+msgid "ui.setup_fee_help"
+msgstr "銀行やカードの手数料はここに入ります。分割した支出の最後の行は、そのカテゴリにチェックが入っている場合のみ手数料として扱われます。"
+
+msgid "ui.setup_review_fees"
+msgstr "手数料カテゴリ: {names}"
+
+msgid "ui.setup_review_fees_none"
+msgstr "手数料カテゴリ: 後で設定で選択"
+
+msgid "ui.setup_fees_not_saved"
+msgstr "手数料カテゴリは保存されませんでした。設定 → 既定値で選択してください。"
+
 msgid "ui.setup_show"
 msgstr "表示"
 

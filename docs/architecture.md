@@ -130,7 +130,11 @@ commit of standard `option`, `open` and opening-balance directives, rendered by
 the ordinary helpers, and refuses unless the loaded journal is missing or zero
 bytes and still unchanged. A resumed run recognises a completed save by that
 digest instead of writing again; any other non-empty journal discards the draft.
-The assistant writes no sidecar files and no journal metadata beyond `name`.
+The assistant writes no journal metadata beyond `name`. Its only sidecar write is one
+shared-settings `commission` revision, published after the journal commit when fee
+categories were ticked. It is skipped when the folder already has commission
+settings. The two writes are not atomic: a failed publication is logged and reported,
+the journal is not rolled back, and setup still finishes.
 
 Optional [entity icons](entity-icons.md) are stored beside the journal in an
 append-only sidecar directory, never in Beancount metadata. Icon selection uses

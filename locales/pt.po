@@ -5368,6 +5368,21 @@ msgstr "{spending} de despesas, {income} de receitas"
 msgid "ui.setup_review_none"
 msgstr "Nenhuma"
 
+msgid "ui.setup_fee_title"
+msgstr "Quais destas são tarifas?"
+
+msgid "ui.setup_fee_help"
+msgstr "Aqui entram as cobranças do banco e do cartão. A última linha de uma despesa dividida só conta como tarifa se a categoria estiver marcada."
+
+msgid "ui.setup_review_fees"
+msgstr "Categorias de tarifa: {names}"
+
+msgid "ui.setup_review_fees_none"
+msgstr "Categorias de tarifa: escolha depois em Configurações"
+
+msgid "ui.setup_fees_not_saved"
+msgstr "As categorias de tarifa não foram salvas. Escolha-as em Configurações → Padrões."
+
 msgid "ui.setup_show"
 msgstr "Mostrar"
 

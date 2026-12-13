@@ -1,5 +1,5 @@
 import asyncio
-from dataclasses import fields
+from dataclasses import fields, replace
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,9 +14,11 @@ from app.domain.setup import (
     SetupState,
     SetupStatus,
     SetupStep,
+    build_setup,
     candidate_digest,
     classify_folder,
 )
+from app.domain.setup_presets import preset_label_key
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.journal import FILENAME, Journal
 from app.localization import translate
@@ -41,6 +43,9 @@ class Host:
         self.closed: list[str] = []
         self.saved_before_write: SetupState | None = None
         self.writes = 0
+        self.fees: list[tuple[tuple[str, ...], str]] = []
+        self.fees_saved = True
+        self.create_error: Exception | None = None
 
     def tr(self, key: str, **values: object) -> str:
         return translate(self.language, key, **values)
@@ -91,7 +96,13 @@ class Host:
         assert self.journal is not None
         self.saved_before_write = self.saved[-1]
         self.writes += 1
+        if self.create_error is not None:
+            raise self.create_error
         await self.journal.create_setup(candidate, expected_source)
+
+    async def setup_publish_fees(self, branches: tuple[str, ...], default: str) -> bool:
+        self.fees.append((branches, default))
+        return self.fees_saved
 
     async def setup_save(self, state: SetupState) -> bool:
         self.saved.append(state)
@@ -211,6 +222,8 @@ def test_new_records_flow_writes_once_and_hands_over_to_first_transaction(
         assert wizard.step == SetupStep.DONE
         assert host.saved[-1].candidate is None
         assert "Assets:Cash:UAH" in written and "Expenses:Groceries" in written
+        assert host.fees == [(("Expenses:Bank-Fees",), "Expenses:Bank-Fees")]
+        assert tr("setup_fees_not_saved") not in texts(wizard)
         await click(button(wizard, tr("setup_add_first")))
         assert host.closed == ["transaction"]
         assert host.saved[-1].status == SetupStatus.DONE
@@ -466,3 +479,238 @@ def test_existing_users_never_see_the_assistant_automatically(
     assert view.setup is not None and view.setup.state.manual
     assert view.controls == [view.setup]
     assert view.setup.finding == FolderFinding.NEW
+
+
+def categories_step(wizard: SetupWizard) -> None:
+    async def go() -> None:
+        await click(tile(wizard))
+        await click(button(wizard, tr("setup_next")))
+        await click(button(wizard, tr("setup_next")))
+
+    asyncio.run(go())
+    assert wizard.step == SetupStep.CATEGORIES
+
+
+def preset_index(wizard: SetupWizard, preset: str) -> int:
+    return next(i for i, item in enumerate(wizard.draft.categories) if item.preset == preset)
+
+
+def tick(wizard: SetupWizard, handler: Any, index: int, value: bool) -> None:
+    box = ft.Checkbox(value=value, data=index)
+    asyncio.run(handler(SimpleNamespace(control=box)))
+
+
+def fee_rows(wizard: SetupWizard) -> dict[int, bool]:
+    return {
+        int(box.data): bool(box.value)
+        for box in walk(wizard.fee_block)
+        if isinstance(box, ft.Checkbox)
+    }
+
+
+def test_fee_block_offers_only_chosen_spending_categories_with_bank_fees_ticked(
+    tmp_path: Path,
+) -> None:
+    host = Host(tmp_path)
+    wizard = start(host)
+    categories_step(wizard)
+    assert tr("setup_fee_title") in texts(wizard)
+    rows = fee_rows(wizard)
+    chosen = {index for index, item in wizard.draft.chosen_categories() if not item.income}
+    assert set(rows) == chosen and len(rows) > 5
+    assert [wizard.draft.categories[i].preset for i, ticked in rows.items() if ticked] == [
+        "bank_fees"
+    ]
+    assert all(
+        isinstance(row.leading, ft.Checkbox) and row.toggle_inputs
+        for row in walk(wizard.fee_block)
+        if isinstance(row, ft.ListTile)
+    )
+    # The fee block sits between the spending and income groups.
+    controls = wizard.body.controls
+    assert controls.index(wizard.fee_block) < next(
+        i
+        for i, control in enumerate(controls)
+        if isinstance(control, ft.Row)
+        and any(
+            isinstance(c, ft.Text) and c.value == wizard._group_title(True)
+            for c in control.controls
+        )
+    )
+
+
+def test_fee_block_follows_the_chosen_spending_categories(tmp_path: Path) -> None:
+    host = Host(tmp_path)
+    wizard = start(host)
+    categories_step(wizard)
+    cars = preset_index(wizard, "car")
+    groceries = preset_index(wizard, "groceries")
+    assert cars not in fee_rows(wizard)
+    tick(wizard, wizard._category_ticked, cars, True)
+    assert fee_rows(wizard)[cars] is False
+    tick(wizard, wizard._category_ticked, groceries, False)
+    assert groceries not in fee_rows(wizard)
+    salary = preset_index(wizard, "salary")
+    tick(wizard, wizard._category_ticked, salary, False)
+    assert salary not in fee_rows(wizard)
+    group = next(
+        control
+        for control in walk(wizard)
+        if isinstance(control, ft.TextButton) and control.data == (False, True)
+    )
+    asyncio.run(click(group))
+    assert groceries in fee_rows(wizard) and salary not in fee_rows(wizard)
+    group = next(
+        control
+        for control in walk(wizard)
+        if isinstance(control, ft.TextButton) and control.data == (False, False)
+    )
+    asyncio.run(click(group))
+    assert fee_rows(wizard) == {}
+    assert wizard.fee_block.visible is False
+
+
+def test_ticking_a_fee_category_is_kept_in_the_saved_draft(tmp_path: Path) -> None:
+    host = Host(tmp_path)
+    wizard = start(host)
+    categories_step(wizard)
+    transport = preset_index(wizard, "transport")
+    saves = len(host.saved)
+    tick(wizard, wizard._fee_ticked, transport, True)
+    assert len(host.saved) == saves + 1
+    saved = host.saved[-1].draft
+    assert saved is not None and saved.categories[transport].fee
+    assert wizard.draft.chosen_fee_categories() == (
+        transport,
+        preset_index(wizard, "bank_fees"),
+    )
+    tick(wizard, wizard._fee_ticked, preset_index(wizard, "bank_fees"), False)
+    assert wizard.draft.chosen_fee_categories() == (transport,)
+
+
+def test_review_lists_fee_categories_or_says_to_choose_later(tmp_path: Path) -> None:
+    host = Host(tmp_path)
+    wizard = start(host)
+    categories_step(wizard)
+    transport = preset_index(wizard, "transport")
+    tick(wizard, wizard._fee_ticked, transport, True)
+    asyncio.run(click(button(wizard, tr("setup_next"))))
+    names = f"{tr('setup_preset_transport')}, {tr('setup_preset_bank_fees')}"
+    assert tr("setup_review_fees", names=names) in texts(wizard)
+    tick(wizard, wizard._fee_ticked, transport, False)
+    tick(wizard, wizard._fee_ticked, preset_index(wizard, "bank_fees"), False)
+    wizard.render()
+    assert tr("setup_review_fees_none") in texts(wizard)
+
+
+def review_step(wizard: SetupWizard) -> None:
+    categories_step(wizard)
+    asyncio.run(click(button(wizard, tr("setup_next"))))
+    assert wizard.step == SetupStep.REVIEW
+
+
+@pytest.mark.parametrize("android", [True, False])
+def test_failed_fee_publishing_does_not_fail_setup_and_is_explained(
+    tmp_path: Path, android: bool
+) -> None:
+    host = Host(tmp_path, android=android)
+    host.fees_saved = False
+    wizard = start(host)
+    review_step(wizard)
+    asyncio.run(click(button(wizard, tr("setup_create"))))
+    assert host.writes == 1 and len(host.fees) == 1
+    assert (tmp_path / FILENAME).exists()
+    assert wizard.step == (SetupStep.EXTRAS if android else SetupStep.DONE)
+    assert tr("setup_fees_not_saved") in texts(wizard)
+    if android:
+        asyncio.run(click(button(wizard, tr("setup_next"))))
+        assert wizard.step == SetupStep.DONE
+        assert tr("setup_fees_not_saved") in texts(wizard)
+
+
+def test_fees_are_not_published_without_fee_categories_or_a_written_journal(
+    tmp_path: Path,
+) -> None:
+    none = Host(tmp_path / "none")
+    none.folder.mkdir()
+    wizard = start(none)
+    categories_step(wizard)
+    tick(wizard, wizard._fee_ticked, preset_index(wizard, "bank_fees"), False)
+    asyncio.run(click(button(wizard, tr("setup_next"))))
+    asyncio.run(click(button(wizard, tr("setup_create"))))
+    assert none.writes == 1 and none.fees == []
+    assert tr("setup_fees_not_saved") not in texts(wizard)
+
+    empty = Host(tmp_path / "empty")
+    empty.folder.mkdir()
+    wizard = start(empty)
+    asyncio.run(click(tile(wizard)))
+    asyncio.run(click(button(wizard, tr("setup_next"))))
+    asyncio.run(click(button(wizard, tr("setup_skip"))))
+    asyncio.run(click(button(wizard, tr("setup_skip"))))
+    asyncio.run(click(button(wizard, tr("setup_continue_empty"))))
+    assert empty.writes == 0 and empty.fees == []
+
+    failing = Host(tmp_path / "failing")
+    failing.folder.mkdir()
+    failing.create_error = OSError("Synthetic failure")
+    wizard = start(failing)
+    review_step(wizard)
+    asyncio.run(click(button(wizard, tr("setup_create"))))
+    assert failing.writes == 1 and failing.fees == []
+    assert wizard.uncertain and wizard.step == SetupStep.REVIEW
+
+
+def test_fees_are_published_when_an_interrupted_save_turns_out_to_be_written(
+    tmp_path: Path,
+) -> None:
+    host = Host(tmp_path)
+    wizard = start(host)
+    review_step(wizard)
+    host.create_error = OSError("Synthetic failure")
+    asyncio.run(click(button(wizard, tr("setup_create"))))
+    assert wizard.uncertain and host.fees == []
+    assert host.journal is not None and host.saved_before_write is not None
+    # The write did land after all: the folder now holds the candidate.
+    host.create_error = None
+    plan = build_setup(wizard.draft, wizard.label, today=TODAY)
+    text = host.journal.setup_text(plan, host.setup_timestamp())
+    assert wizard.state.candidate == candidate_digest(text)
+    asyncio.run(host.journal.create_setup(text, host.journal.source))
+    asyncio.run(click(button(wizard, tr("setup_check_continue"))))
+    assert host.fees == [(("Expenses:Bank-Fees",), "Expenses:Bank-Fees")]
+    assert wizard.step == SetupStep.DONE
+
+
+def test_resume_publishes_the_saved_fee_choice_only_with_a_saved_draft(tmp_path: Path) -> None:
+    first = Host(tmp_path / "a")
+    first.folder.mkdir()
+    chosen = start(first).draft
+    transport = next(i for i, item in enumerate(chosen.categories) if item.preset == "transport")
+    chosen = replace(
+        chosen,
+        categories=tuple(
+            replace(item, fee=True) if i == transport else item
+            for i, item in enumerate(chosen.categories)
+        ),
+    )
+    plan = build_setup(chosen, lambda key: translate("en", preset_label_key(key)), today=TODAY)
+    host = Host(tmp_path / "b")
+    host.folder.mkdir()
+    asyncio.run(host.setup_open_folder(str(host.folder)))
+    assert host.journal is not None
+    text = host.journal.setup_text(plan, host.setup_timestamp())
+    (host.folder / FILENAME).write_bytes(text.encode("utf-8"))
+    asyncio.run(host.setup_open_folder(str(host.folder)))
+    state = SetupState(SetupStatus.IN_PROGRESS, SetupStep.REVIEW, chosen, candidate_digest(text))
+    wizard = start(host, state)
+    assert wizard.step == SetupStep.DONE
+    assert host.fees == [(("Expenses:Transport", "Expenses:Bank-Fees"), "Expenses:Bank-Fees")]
+    assert host.writes == 0
+
+    bare = Host(tmp_path / "c")
+    bare.folder.mkdir()
+    (bare.folder / FILENAME).write_bytes(text.encode("utf-8"))
+    asyncio.run(bare.setup_open_folder(str(bare.folder)))
+    start(bare, SetupState(SetupStatus.IN_PROGRESS, SetupStep.REVIEW, None, candidate_digest(text)))
+    assert bare.fees == []

@@ -9817,6 +9817,28 @@ class FinanceView(ft.Row):
                 self._refresh()
             self._saved(backup)
 
+    async def setup_publish_fees(self, branches: tuple[str, ...], default: str) -> bool:
+        """Share the fee categories chosen in setup, once and never over existing ones.
+
+        The journal is already written and cannot be rolled back, so a failure is
+        logged and reported to the assistant instead of being raised.
+        """
+        try:
+            async with self.lock:
+                await self._load_shared_defaults()
+                store = self._require_shared_defaults()
+                if "commission" in store.heads:
+                    return True
+                await self._save_shared_default("commission", FeePreferences(branches, default), ())
+                self._refresh()
+                return True
+        except (PreferencesError, StorageError, ConflictError, TimeoutError):
+            logger.exception("Setup fee categories were not saved")
+        except Exception:
+            # Setup must still finish after its journal was written.
+            logger.exception("Setup fee categories were not saved unexpectedly")
+        return False
+
     async def setup_save(self, state: SetupState) -> bool:
         if self.preferences is None:
             return False

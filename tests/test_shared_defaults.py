@@ -540,3 +540,24 @@ def test_conflicting_show_codes_stay_hidden_until_the_user_chooses(
         assert view.shared_defaults is not None and not view.shared_defaults.conflicts
 
     asyncio.run(scenario())
+
+
+def test_a_commission_without_a_default_fee_category_is_shared_and_readable(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> None:
+        a, b = store_at(tmp_path), store_at(tmp_path)
+        none = FeePreferences(("Expenses:Fees",), None)
+        await a.save("commission", none, ())
+        data = next((tmp_path / "textmoney-settings").glob("*.json")).read_bytes()
+        assert json.loads(data)["changes"]["commission"]["value"] == {
+            "branches": ["Expenses:Fees"],
+            "default": None,
+        }
+        await b.load()
+        assert b.values["commission"] == none
+        await b.save("commission", FEES, b.heads["commission"])
+        await a.load()
+        assert a.values["commission"] == FEES
+
+    asyncio.run(scenario())

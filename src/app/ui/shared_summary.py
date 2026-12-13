@@ -62,7 +62,11 @@ def summary_content(
         identifier: category_label(identifier)
         for identifier in (
             *(item for item in categories if item.startswith("Expenses:")),
-            *(item for fee in fees for item in (fee.default, *fee.branches)),
+            *(
+                item
+                for fee in fees
+                for item in (*([fee.default] if fee.default else []), *fee.branches)
+            ),
         )
     }
 
@@ -131,7 +135,9 @@ def summary_content(
         assert isinstance(value, FeePreferences)
         default = value.default
         controls = [
-            entity(
+            line(tr("default_fee_none"))
+            if default is None
+            else entity(
                 default,
                 category_labels[default],
                 category_suffixes.get(default),

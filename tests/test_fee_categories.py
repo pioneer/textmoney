@@ -120,12 +120,13 @@ def test_every_fee_selector_shows_hierarchy_and_only_configured_branches(
         view.language, page.width = language, width
         view._refresh()
         expected = [BRANCH, CHILD, LEAF, BRANCH + ":Card"]
-        assert [o.key for o in view.default_fee.options] == expected
+        assert [o.key for o in view.default_fee.options] == ["", *expected]
         choices, options = view.fee_category_choices.controls, view.default_fee.options
         view._refresh()
         assert view.fee_category_choices.controls is choices
         assert view.default_fee.options is options
         assert [o.text for o in view.default_fee.options] == [
+            view.tr("default_fee_none"),
             "Fees",
             "  Bank",
             "    Monthly",
@@ -142,7 +143,7 @@ def test_every_fee_selector_shows_hierarchy_and_only_configured_branches(
         form.fee_enabled.value = True
         change(form.fee_enabled)
         assert [(o.key, o.text) for o in form.fee_category.options] == [
-            (o.key, o.text) for o in view.default_fee.options
+            (o.key, o.text) for o in view.default_fee.options[1:]
         ]
         assert form.fee_category.value == CHILD and not form.fee_category.disabled
         assert journal.source == SOURCE
@@ -317,6 +318,7 @@ def test_branch_settings_save_atomically_and_future_descendants_are_included(
         assert checkbox(view, "Expenses").value
         assert checkbox(view, BRANCH).disabled
         assert [o.key for o in view.default_fee.options] == [
+            "",
             BANK_FEES,
             BRANCH,
             CHILD,
@@ -329,7 +331,7 @@ def test_branch_settings_save_atomically_and_future_descendants_are_included(
             container.content.data
             for container in view.fee_category_choices.controls
             if isinstance(container, ft.Container) and isinstance(container.content, ft.Checkbox)
-        ] == ["Expenses", *(o.key for o in view.default_fee.options)]
+        ] == ["Expenses", *(o.key for o in view.default_fee.options[1:])]
         select(view, "Expenses", False)
         select(view, BRANCH, True)
         select(view, BANK_FEES, True)
@@ -619,5 +621,75 @@ def test_setup_fee_publishing_failures_are_logged_and_reported_not_raised(
         )
         assert CHILD not in caplog.text.split("Traceback")[0]
         assert journal.source == source and journal.ready
+
+    asyncio.run(scenario())
+
+
+def test_the_default_fee_category_is_optional() -> None:
+    setting = FeePreferences((BRANCH,), None)
+    assert setting.serialize() == json.dumps({"branches": (BRANCH,), "default": None})
+    assert FeePreferences.parse(setting.serialize()) == setting
+    assert setting.rule().default is None and setting.rule().is_fee(CHILD)
+    # While the branches are not narrowed, no default means no fee line at all.
+    assert not FeePreferences(("Expenses",), None).rule().is_fee(BANK_FEES)
+    assert setting.migrate(BRANCH, "Expenses:Charges") == FeePreferences(
+        ("Expenses:Charges",), None
+    )
+    with pytest.raises(PreferencesError, match="fee_categories_invalid"):
+        FeePreferences((), None)
+    with pytest.raises(PreferencesError, match="fee_categories_invalid"):
+        FeePreferences(("Expenses:bad",), None)
+    # A default that is given must still belong to the branches.
+    with pytest.raises(PreferencesError, match="fee_categories_invalid"):
+        FeePreferences((BRANCH,), "Expenses:Food")
+    # Only the built-in fee default is replaced by nothing when the field is omitted.
+    with pytest.raises(PreferencesError, match="fee_categories_invalid"):
+        FeePreferences.parse('{"branches": ["Expenses"]}')
+
+
+def test_settings_offer_and_save_no_default_fee_category(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, _, journal = await setup(tmp_path, monkeypatch)
+        assert view.default_fee.options[0].key == ""
+        assert view.default_fee.options[0].text == view.tr("default_fee_none")
+        assert view.default_fee.value == CHILD
+        view.default_fee.value = ""
+        await view._save_default_fee(MagicMock())
+        assert view.error_message is None
+        none = FeePreferences((BRANCH,), None)
+        assert view.fee_preferences == none
+        assert view.shared_defaults and view.shared_defaults.values["commission"] == none
+        assert view.default_fee.value == "" and view.default_fee_original == ""
+        assert journal.ledger.default_fee_category == ""
+        assert view.default_fee_category is None
+        assert not view.default_fee_notice.visible
+        # Reloading shows the saved choice instead of an unselected field.
+        await view._load_shared_defaults(reset=("commission",))
+        assert view.default_fee.value == ""
+        # Changing the branches keeps "no default" instead of blanking the field.
+        select(view, "Expenses:Food", True)
+        assert view.default_fee.value == ""
+        # A blank selector (as after a conflict) must be chosen before it can be saved.
+        view.default_fee.value = None
+        await view._save_default_fee(MagicMock())
+        assert view.error_message and view.fee_preferences == none
+
+    asyncio.run(scenario())
+
+
+def test_a_chosen_default_is_dropped_from_the_selector_when_its_branch_is_removed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, _, _ = await setup(tmp_path, monkeypatch, restricted=False)
+        select(view, "Expenses", False)
+        select(view, BRANCH, True)
+        view.default_fee.value = CHILD
+        select(view, "Expenses:Food", True)
+        assert view.default_fee.value == CHILD
+        select(view, BRANCH, False)
+        assert view.default_fee.value is None
 
     asyncio.run(scenario())

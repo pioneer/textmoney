@@ -701,6 +701,9 @@ msgstr "Default account"
 msgid "ui.default_account_none"
 msgstr "No default account"
 
+msgid "ui.default_fee_none"
+msgstr "No default fee category"
+
 msgid "ui.default_account_help"
 msgstr "Optional, shared with devices synchronizing this journal folder, not stored in the journal. Preselects the account for new expenses and receipts, or the source account for transfers. Open forms and saved transactions are unchanged."
 

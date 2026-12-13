@@ -256,3 +256,17 @@ def test_summary_values_wrap_in_every_language(
             stack.extend(getattr(control, "controls", None) or ())
 
     asyncio.run(scenario())
+
+
+def test_summary_says_when_no_default_fee_category_is_chosen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, _ = await view_of(
+            tmp_path, monkeypatch, fees=FeePreferences(("Expenses:Services",), None)
+        )
+        shown = summary_lines(view)
+        assert view.tr("default_fee_none") in shown
+        assert "Banking services" in shown
+
+    asyncio.run(scenario())

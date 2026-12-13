@@ -842,6 +842,9 @@ msgstr "Conta padrão"
 msgid "ui.default_account_none"
 msgstr "Sem conta padrão"
 
+msgid "ui.default_fee_none"
+msgstr "Sem categoria de tarifa padrão"
+
 msgid "ui.default_account_help"
 msgstr ""
 "Opcional, compartilhada com os dispositivos que sincronizam esta pasta do"

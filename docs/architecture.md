@@ -954,8 +954,9 @@ Ordinary expense/income commissions reuse the Advanced fee controls and a shared
 Flet-free Decimal calculation for previews and posting construction. Fees use the
 selected account's currency only. Per-kind fee drafts survive mode switches but
 never leak into another kind or a special receipt. Every fee category is selectable,
-within journal-scoped configured branches, using the shared default or the initial
-`Expenses:Bank-Fees` default before publication. Unavailable/conflicting defaults
+within journal-scoped configured branches, using the shared default (which may be
+none, leaving new forms unselected) or the initial `Expenses:Bank-Fees` default
+before publication. Unavailable/conflicting defaults
 leave new forms unselected. Settings uses a hierarchical branch multi-select
 with inherited descendants and a separate default. One immutable settings
 revision stores both; earlier local/default-only settings are draft seeds only.

@@ -2037,11 +2037,7 @@ class FinanceView(ft.Row):
             self.default_fee.value == self.default_fee_original
             and self.fee_branches_draft == self.fee_branches_original
         ):
-            self.default_fee.value = (
-                None
-                if self.shared_defaults and "commission" in self.shared_defaults.conflicts
-                else self.fee_preferences.default
-            )
+            self.default_fee.value = self._default_fee_choice()
             self.default_fee_original = self.default_fee.value
             self.default_fee_journal = self.journal
             self.default_fee_source = self.journal.source
@@ -3220,8 +3216,9 @@ class FinanceView(ft.Row):
             raise SharedDefaultsError("shared_settings_not_ready")
         account_clean = (self.default_account.value or None) == self.default_account_original
         fee_clean = (
-            self.default_fee.value or None
-        ) == self.default_fee_original and self.fee_branches_draft == self.fee_branches_original
+            self.default_fee.value == self.default_fee_original
+            and self.fee_branches_draft == self.fee_branches_original
+        )
         try:
             if read_records:
                 await store.load()
@@ -3253,9 +3250,7 @@ class FinanceView(ft.Row):
             if seed and "account" not in store.heads:
                 self.default_account.value = self.legacy_default_account or ""
         if fee_clean or "commission" in reset:
-            self.default_fee.value = (
-                None if "commission" in store.conflicts else self.fee_preferences.default
-            )
+            self.default_fee.value = self._default_fee_choice()
             self.default_fee_original = self.default_fee.value
             self.fee_branches_draft = self.fee_preferences.branches
             self.fee_branches_original = self.fee_preferences.branches
@@ -9143,13 +9138,20 @@ class FinanceView(ft.Row):
             journal = self._require_journal()
             if journal is not self.default_fee_journal:
                 raise ConflictError("crud_stale")
-            selected = self.default_fee.value or ""
+            if self.default_fee.value is None:
+                raise PreferencesError("fee_categories_invalid")
+            selected = self.default_fee.value or None
             settings = FeePreferences(self.fee_branches_draft, selected)
             if journal.source != self.default_fee_source:
                 raise ConflictError("crud_stale")
             if (
-                selected != BANK_FEES or any(c.id == BANK_FEES for c in journal.ledger.categories)
-            ) and not journal.ledger.category_active(selected):
+                selected is not None
+                and (
+                    selected != BANK_FEES
+                    or any(c.id == BANK_FEES for c in journal.ledger.categories)
+                )
+                and not journal.ledger.category_active(selected)
+            ):
                 raise LedgerError("incoming_category")
             await self._save_shared_default("commission", settings, self.default_fee_heads)
             self.default_fee_notice.visible = False
@@ -9158,8 +9160,14 @@ class FinanceView(ft.Row):
         await self._action(save)
 
     @property
-    def default_fee_category(self) -> str:
+    def default_fee_category(self) -> str | None:
         return self.fee_preferences.default
+
+    def _default_fee_choice(self) -> str | None:
+        """The selector value for the published default: blank in a conflict, "" for none."""
+        if self.shared_defaults and "commission" in self.shared_defaults.conflicts:
+            return None
+        return self.fee_preferences.default or ""
 
     def _fee_category_options(
         self, journal: Journal, branches: tuple[str, ...], *, retained: str | None = None
@@ -9304,6 +9312,7 @@ class FinanceView(ft.Row):
                     text=self.tr("default_account_unavailable_choice", identifier=label),
                 )
             )
+        options.insert(0, ft.DropdownOption(key="", text=self.tr("default_fee_none")))
         self.default_fee.leading_icon = self._entity_dropdown_icon(self.default_fee.value or "")
         if [
             (o.key, o.text, o.leading_icon.src if isinstance(o.leading_icon, ft.Image) else None)
@@ -9323,7 +9332,9 @@ class FinanceView(ft.Row):
         else:
             branches.discard(identifier)
         self.fee_branches_draft = tuple(sorted(branches))
-        if not fee_category_in_branches(self.default_fee.value or "", self.fee_branches_draft):
+        if self.default_fee.value and not fee_category_in_branches(
+            self.default_fee.value, self.fee_branches_draft
+        ):
             self.default_fee.value = None
         self._render_fee_settings()
         self.page.update()

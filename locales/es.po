@@ -841,6 +841,9 @@ msgstr "Cuenta predeterminada"
 msgid "ui.default_account_none"
 msgstr "Sin cuenta predeterminada"
 
+msgid "ui.default_fee_none"
+msgstr "Sin categoría de comisión predeterminada"
+
 msgid "ui.default_account_help"
 msgstr ""
 "Opcional, compartida con los dispositivos que sincronizan esta carpeta de"

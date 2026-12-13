@@ -2282,7 +2282,8 @@ def test_budget_and_default_selected_icons_keep_shared_dropdown_proportions(
             assert isinstance(icon.content, ft.Image)
             assert icon.content.width == icon.content.height == 16
             if dropdown is not view.default_account:
-                for option in dropdown.options:
+                # The "none" choice is plain text, like the account selector's.
+                for option in (o for o in dropdown.options if o.key):
                     for label in walk(category_content(option)):
                         if isinstance(label, ft.Text):
                             assert label.size is None and label.weight is None

@@ -46,11 +46,11 @@ def migrated_fee_branches(branches: tuple[str, ...], original: str, target: str)
 @dataclass(frozen=True)
 class FeePreferences:
     branches: tuple[str, ...] = ("Expenses",)
-    default: str = BANK_FEES
+    default: str | None = BANK_FEES
 
     def __post_init__(self) -> None:
         try:
-            for identifier in (*self.branches, self.default):
+            for identifier in (*self.branches, *(() if self.default is None else (self.default,))):
                 if identifier != "Expenses" and (
                     not identifier.startswith("Expenses:")
                     or account_path(identifier, "Expenses") != identifier
@@ -58,10 +58,12 @@ class FeePreferences:
                     raise PreferencesError("fee_categories_invalid")
         except LedgerError as exc:
             raise PreferencesError("fee_categories_invalid") from exc
-        if (
-            not self.branches
-            or self.default == "Expenses"
-            or not fee_category_in_branches(self.default, self.branches)
+        if not self.branches or (
+            self.default is not None
+            and (
+                self.default == "Expenses"
+                or not fee_category_in_branches(self.default, self.branches)
+            )
         ):
             raise PreferencesError("fee_categories_invalid")
 
@@ -74,7 +76,7 @@ class FeePreferences:
     def migrate(self, original: str, target: str) -> "FeePreferences":
         return FeePreferences(
             migrated_fee_branches(self.branches, original, target),
-            migrated_category(self.default, original, target),
+            None if self.default is None else migrated_category(self.default, original, target),
         )
 
     @classmethod
@@ -88,7 +90,7 @@ class FeePreferences:
             or set(settings) != {"branches", "default"}
             or not isinstance(settings["branches"], list)
             or any(not isinstance(branch, str) for branch in settings["branches"])
-            or not isinstance(settings["default"], str)
+            or not (settings["default"] is None or isinstance(settings["default"], str))
         ):
             raise PreferencesError("fee_categories_invalid")
         return cls(tuple(dict.fromkeys(settings["branches"])), settings["default"])

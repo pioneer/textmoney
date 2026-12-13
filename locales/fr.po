@@ -852,6 +852,9 @@ msgstr "Compte par défaut"
 msgid "ui.default_account_none"
 msgstr "Aucun compte par défaut"
 
+msgid "ui.default_fee_none"
+msgstr "Aucune catégorie de frais par défaut"
+
 msgid "ui.default_account_help"
 msgstr ""
 "Facultatif, partagé avec les appareils qui synchronisent ce dossier de "

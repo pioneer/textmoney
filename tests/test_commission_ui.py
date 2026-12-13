@@ -214,3 +214,40 @@ def test_commission_save_failure_keeps_every_draft_field(
         page.pop_dialog.assert_not_called()
 
     asyncio.run(scenario())
+
+
+def test_without_a_default_fee_category_a_new_fee_must_choose_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, page, journal = await setup(tmp_path, monkeypatch)
+        view.fee_preferences = FeePreferences((BANK_FEES, "Expenses:Other-Fees"), None)
+        await view._apply_default_fee()
+        assert journal.ledger.default_fee_category == ""
+        view._new_transaction(MagicMock())
+        dialog = page.show_dialog.call_args.args[0]
+        form = transaction_form(dialog)
+        form.sign.selected = ["-"]
+        change(form.sign)
+        form.account.value, form.category.value = "Assets:Cash", "Expenses:Food"
+        form.amount.value = "100"
+        form.when.occurred.value = date_input(date(2026, 1, 10), "en")
+        form.description.value = "Synthetic no default fee"
+        form.fee_enabled.value = True
+        form.fee.value = "5"
+        change(form.fee_enabled)
+        assert form.fee.visible and form.fee_category.value is None
+        before = journal.source
+        await click_async(dialog.actions[-1])
+        error = page.show_dialog.call_args.args[0]
+        assert isinstance(error.content, ft.Text) and error.content.value
+        assert journal.source == before and form.fee.value == "5"
+        form.fee_category.value = "Expenses:Other-Fees"
+        await click_async(dialog.actions[-1])
+        assert view.error_message is None
+        details = journal.ledger.cashflow_details(
+            journal.ledger.transactions[-1], view.fee_preferences.rule()
+        )
+        assert details.fee == 5 and details.fee_category == "Expenses:Other-Fees"
+
+    asyncio.run(scenario())

@@ -706,6 +706,9 @@ msgstr "默认账户"
 msgid "ui.default_account_none"
 msgstr "无默认账户"
 
+msgid "ui.default_fee_none"
+msgstr "无默认手续费分类"
+
 msgid "ui.default_account_help"
 msgstr "可选，会与同步此账本文件夹的设备共享，不存储在账本中。为新的支出和收款预先选择账户，或为转账预先选择转出账户。已打开的表单和已保存的交易不变。"
 

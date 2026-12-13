@@ -715,6 +715,9 @@ msgstr "既定の口座"
 msgid "ui.default_account_none"
 msgstr "既定の口座なし"
 
+msgid "ui.default_fee_none"
+msgstr "既定の手数料カテゴリなし"
+
 msgid "ui.default_account_help"
 msgstr "任意。この帳簿フォルダを同期している端末と共有され、帳簿には保存されません。新しい支出や入金では口座を、振替では振替元の口座をあらかじめ選択します。開いているフォームや保存済みの取引は変わりません。"
 

@@ -872,6 +872,9 @@ msgstr "Standardkonto"
 msgid "ui.default_account_none"
 msgstr "Kein Standardkonto"
 
+msgid "ui.default_fee_none"
+msgstr "Keine Standard-Gebührenkategorie"
+
 msgid "ui.default_account_help"
 msgstr ""
 "Optional, wird mit Geräten geteilt, die diesen Journal-Ordner "

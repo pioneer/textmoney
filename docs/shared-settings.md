@@ -120,7 +120,10 @@ Files are SHA-256-addressed UTF-8 JSON revisions:
 ```
 
 An account clear writes `null`. A commission value is
-`{"branches": ["Expenses"], "default": "Expenses:Bank-Fees"}`. `show_codes` is
+`{"branches": ["Expenses"], "default": "Expenses:Bank-Fees"}`; `default` is `null`
+for **No default fee category**, which new forms treat as an unselected fee
+category. App versions before this option reject a `null` default, and with it
+the whole `textmoney-settings/` folder, until they are updated. `show_codes` is
 `true` or `false`.
 Parents are the prior filenames for that same group. Codes are private journal
 references: sidecars are not encrypted, and values are never logged.

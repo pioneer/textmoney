@@ -260,7 +260,11 @@ account's currency; percentage fees are not supported.
 Any active expense category can be a fee category; `Expenses:Bank-Fees` is only
 the initial default. Select commission branches (including descendants) and a
 separate default in Settings. Fee selectors show hierarchy, with all expense
-categories available until the list is narrowed.
+categories available until the list is narrowed. Choose **No default fee category**
+to start a new fee with no category selected; you then pick one for each fee.
+Older app versions cannot read fee settings saved without a default and report
+the shared settings as invalid until they are updated, so update every device
+before using this.
 
 **Save** publishes commission branches/default together for the selected journal,
 independently of the default transaction account. New forms use shared defaults;

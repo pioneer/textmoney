@@ -1690,9 +1690,20 @@ def test_check_order_and_failure(monkeypatch: pytest.MonkeyPatch) -> None:
         f"{sys.executable} tools/locales.py compile",
         "ruff format --check .",
         "ruff check .",
-        "pyright",
+        "pyright --pythonplatform Linux",
+        "pyright --pythonplatform Windows",
+        "pyright --pythonplatform Darwin",
         f"{sys.executable} tools/locales.py compile",
         "pytest -n 8 --dist worksteal",
+    ]
+
+
+def test_typecheck_all_runs_each_platform(monkeypatch: pytest.MonkeyPatch) -> None:
+    execute = MagicMock()
+    monkeypatch.setattr(tasks, "execute", execute)
+    tasks.typecheck(Context(), platform="All")
+    assert [call.args for call in execute.call_args_list] == [
+        ("pyright", "--pythonplatform", name) for name in ("Linux", "Windows", "Darwin")
     ]
 
 

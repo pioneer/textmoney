@@ -10,6 +10,7 @@ import shutil
 import signal
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 import urllib.error
@@ -545,6 +546,8 @@ def _wait_for_window_class(
 
 def _stop_process_group(process: subprocess.Popen[bytes]) -> None:
     # The AppImage runtime runs the app as a child; stop the whole session.
+    if sys.platform == "win32":  # AppImage smoke tests are Linux-only; this also narrows types.
+        raise RuntimeError("Process groups are not available on Windows.")
     for sig in (signal.SIGTERM, signal.SIGKILL):
         try:
             os.killpg(process.pid, sig)

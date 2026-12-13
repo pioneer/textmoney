@@ -22,7 +22,7 @@ Other useful commands:
 uv run inv run --mobile   # Preview phone-width UI in a desktop window
 uv run inv build-web-client  # Build extension-enabled browser preview client
 uv run inv run-web        # Local browser UI preview
-uv run inv check          # Format check, lint, Pyright, catalogs and tests
+uv run inv check          # Format check, lint, Pyright (Linux, Windows, macOS), catalogs, tests
 uv run inv build-android-dev  # Standalone TextMoney Dev APK for phone UX testing
 uv run inv build-android-dev --upload-telegram  # Also send the APK to Saved Messages
 uv run inv upload-telegram  # Upload the existing dev APK; --apk=PATH selects another APK
@@ -700,7 +700,8 @@ executables. Windows may show unknown-publisher/SmartScreen warnings; trusted
 Windows signing requires a separate certificate/signing service and CI setup.
 Users do not need Python, uv, Flutter or Visual Studio to run the installed app.
 For local cross-platform static analysis, use
-`uv run inv typecheck --platform Windows`; it does not emulate a Windows build.
+`uv run inv typecheck --platform Windows` (or `All`); it does not emulate a Windows build.
+`uv run inv check` already type-checks Linux, Windows and macOS.
 
 ### One-time setup helper
 

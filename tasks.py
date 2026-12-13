@@ -1223,10 +1223,14 @@ def format_check(context: Context) -> None:
 
 @task
 def typecheck(context: Context, platform: str = "") -> None:
-    """Run Pyright."""
+    """Run Pyright for the host, one platform, or --platform=All (Windows, Linux, Darwin)."""
     if platform and platform not in {"Windows", "Linux", "Darwin", "All"}:
         raise Exit("Pyright platform must be Windows, Linux, Darwin, or All.", code=1)
-    execute("pyright", *(["--pythonplatform", platform] if platform else []))
+    if platform == "All":
+        for each in ("Linux", "Windows", "Darwin"):
+            execute("pyright", "--pythonplatform", each)
+    else:
+        execute("pyright", *(["--pythonplatform", platform] if platform else []))
 
 
 @task
@@ -1240,11 +1244,13 @@ def test_popup_keyboard(context: Context, flutter: str = "flutter") -> None:
 
 @task(help={"workers": WORKERS_HELP})
 def check(context: Context, workers: str = "") -> None:
-    """Run format-check, lint, typecheck, test in order; stop on failure."""
+    """Run format-check, lint, typecheck (all platforms), test in order; stop on failure."""
     translations_validate(context)
     compile_translations()
-    for operation in (format_check, lint, typecheck):
+    for operation in (format_check, lint):
         operation(context)
+    # CI type-checks on Windows and macOS too; POSIX-only calls must not slip past the release.
+    typecheck(context, platform="All")
     test(context, workers=workers)
 
 

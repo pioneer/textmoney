@@ -8,6 +8,7 @@ import sys
 import time
 import tomllib
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from typing import NamedTuple, NotRequired, TypedDict
 
@@ -71,6 +72,20 @@ class CandidateRun(TypedDict):
     displayTitle: str
     status: str
     conclusion: str
+
+
+def announce(message: str) -> None:
+    """Print a timestamped release stage so slow operations can be timed."""
+    print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] {message}", flush=True)
+
+
+def format_elapsed(seconds: float) -> str:
+    whole = max(0, int(seconds))
+    hours, remainder = divmod(whole, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    if hours:
+        return f"{hours}h {minutes:02d}m {seconds:02d}s"
+    return f"{minutes}m {seconds:02d}s" if minutes else f"{seconds}s"
 
 
 def run(root: Path, *args: str) -> str:
@@ -437,10 +452,11 @@ def wait_for_release(
             f"No release workflow appeared for {tag}. Inspect Actions, then use --resume."
         )
     run_id = str(workflow["databaseId"])
-    print(f"Release workflow: https://github.com/{repo}/actions/runs/{run_id}", flush=True)
+    announce(f"Release workflow: https://github.com/{repo}/actions/runs/{run_id}")
     if resume and workflow["status"] == "completed" and workflow["conclusion"] != "success":
         run(root, "gh", "run", "rerun", run_id, "--failed", "--repo", repo)
     run(root, "gh", "run", "watch", run_id, "--repo", repo, "--exit-status", "--interval", "15")
+    announce("Release workflow finished; verifying the published release...")
     verify_publication(root, repo, tag, sha, platforms)
 
 
@@ -473,10 +489,7 @@ def verify_publication(
             f"{describe_platforms(platforms)}."
         )
     kind = " as a prerelease" if result["isPrerelease"] else ""
-    print(
-        f"Published {describe_platforms(platforms)}{kind}: {result['url']}",
-        flush=True,
-    )
+    announce(f"Published {describe_platforms(platforms)}{kind}: {result['url']}")
 
 
 def start_release(
@@ -495,6 +508,11 @@ def start_release(
             "--with-screenshots cannot be combined with --resume; "
             "resume uses the existing candidate's screenshots."
         )
+    started = time.monotonic()
+    announce(
+        f"Starting {describe_platforms(selected)} release; "
+        "checking the worktree and GitHub state..."
+    )
     if version:
         version_numbers(version)
     if run(root, "git", "status", "--porcelain", "--untracked-files=all"):
@@ -532,7 +550,9 @@ def start_release(
         if parse_version(project["project"]["version"]) != requested:
             raise RuntimeError("Resume requires the matching release version checked out on main.")
         if any(item["tagName"] == tag and not item["isDraft"] for item in latest):
+            announce(f"{tag} is already published; verifying it...")
             verify_publication(root, repo, tag, sha, selected)
+            announce(f"Release {tag} finished in {format_elapsed(time.monotonic() - started)}.")
             return
         if not any(
             item["displayTitle"] == candidate_title(tag, sha, selected)
@@ -542,7 +562,9 @@ def start_release(
                 "No candidate run matches the current commit and platform selection. After "
                 "committing fixes, run release with the same version without --resume."
             )
+        announce(f"Resuming {tag} from its existing candidate...")
         wait_for_release(root, repo, tag, sha, resume=True, platforms=selected)
+        announce(f"Release {tag} finished in {format_elapsed(time.monotonic() - started)}.")
         return
     current = parse_version(project["project"]["version"])
     if requested < current:
@@ -586,21 +608,24 @@ def start_release(
         raise RuntimeError("The candidate build number must exceed the prior published release.")
     if next_build > 2100000000:
         raise RuntimeError("The Android build number would exceed its supported maximum.")
-    print(
+    announce(
         f"Preparing {tag} for {describe_platforms(selected)}, Android build {next_build}."
         + (
             " Refreshing documentation screenshots."
             if capture_screenshots is not None
             else " No platform SDK is needed locally."
-        ),
-        flush=True,
+        )
     )
     if requested > current:
+        announce(f"Updating version metadata to {version} and refreshing uv.lock...")
         source = replace_setting(source, "project", "version", json.dumps(version))
         source = replace_setting(source, "tool.flet", "build_number", str(next_build))
         project_path.write_text(source, encoding="utf-8")
         run(root, "uv", "lock")
+    if capture_screenshots is not None:
+        announce("Refreshing documentation screenshots...")
     generated = set(capture_screenshots(version)) if capture_screenshots is not None else set()
+    announce("Running release checks...")
     check()
     changed = set(run(root, "git", "diff", "--name-only").splitlines())
     required = {"pyproject.toml", "uv.lock"} if requested > current else set()
@@ -613,10 +638,12 @@ def start_release(
     run(root, "git", "diff", "--cached", "--exit-code")
     run(root, "git", "diff", "--check")
     if changed:
+        announce("Committing release metadata and pushing main...")
         run(root, "git", "add", "--", *sorted(changed))
         run(root, "git", "commit", "-m", f"Release v{version}", "-m", TRAILER)
         run(root, "git", "push", "origin", "HEAD:refs/heads/main")
     sha = run(root, "git", "rev-parse", "HEAD")
+    announce(f"Dispatching the release candidate for {tag}...")
     run(
         root,
         "gh",
@@ -634,7 +661,9 @@ def start_release(
         "-f",
         f"platforms={','.join(selected)}",
     )
+    announce(f"Waiting for the release candidate of {tag} to finish...")
     wait_for_release(root, repo, tag, sha, resume=False, platforms=selected)
+    announce(f"Release {tag} finished in {format_elapsed(time.monotonic() - started)}.")
 
 
 def ensure_release_tag(root: Path, repo: str, tag: str, sha: str) -> None:

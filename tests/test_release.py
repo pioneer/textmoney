@@ -465,6 +465,37 @@ def test_release_prepares_version_files_and_dispatches_candidate_without_tag(
     )
 
 
+def test_release_prints_timestamped_start_progress_and_finish(
+    workspace: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = commands(
+        workspace,
+        **{
+            RELEASES_COMMAND: (
+                '[[{"tag_name":"v0.3.5","draft":false,"prerelease":false}],'
+                '[{"tag_name":"v0.3.6","draft":false,"prerelease":false}]]'
+            ),
+        },
+    )
+    monkeypatch.setattr(release, "run", run)
+    monkeypatch.setattr(release, "wait_for_release", MagicMock())
+    release.start_release(
+        workspace,
+        "0.3.7",
+        resume=False,
+        check=MagicMock(),
+        previous_build=MagicMock(return_value=31),
+    )
+    lines = [line for line in capsys.readouterr().out.splitlines() if line]
+    stamp = re.compile(r"^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] ")
+    assert lines
+    assert all(stamp.match(line) for line in lines)
+    assert any("Starting Android, Linux, Windows release" in line for line in lines)
+    assert any("Release v0.3.7 finished in" in line for line in lines)
+
+
 def test_prerelease_prepares_its_version_and_build_number_and_dispatches_that_tag(
     workspace: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

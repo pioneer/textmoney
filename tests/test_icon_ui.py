@@ -1006,7 +1006,15 @@ def test_leading_cashflow_icon_uses_principal_category_not_commission(
         options = {"fee": "5", "fee_category": "Expenses:Fees", "fee_mode": fee_mode}
         if kind == "expense":
             await journal.add_expense(
-                "Assets:Bank", category, "100", "", "2026-01-01", "Synthetic", **options
+                "Assets:Bank",
+                category,
+                "100",
+                "",
+                "2026-01-01",
+                "Synthetic",
+                fee="5",
+                fee_category="Expenses:Fees",
+                fee_mode=fee_mode,
             )
         else:
             await journal.add_incoming(

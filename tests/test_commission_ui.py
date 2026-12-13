@@ -10,6 +10,7 @@ from form_controls import change, click_async, transaction_form
 
 from app.domain.ledger import BANK_FEES
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.preferences import FeePreferences
 from app.journal import FILENAME, Journal
 from app.localization import date_input, format_amount
 from app.storage import StorageError
@@ -40,6 +41,9 @@ async def setup(
     monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
     view = FinanceView()
     view.journal, view.language = journal, language
+    view.fee_preferences = FeePreferences(
+        (BANK_FEES, "Expenses:Food", "Expenses:Other-Fees"), "Expenses:Other-Fees"
+    )
     view._refresh()
     return view, page, journal
 
@@ -91,7 +95,7 @@ def test_commission_form_creates_reopens_edits_and_deletes(
         await click_async(dialog.actions[-1])
         assert view.error_message is None
         saved = journal.ledger.transactions[-1]
-        details = journal.ledger.cashflow_details(saved)
+        details = journal.ledger.cashflow_details(saved, view.fee_preferences.rule())
         assert details.fee == 5 and details.fee_category == fee_category
         assert details.account.amount == (-movement if kind == "expense" else movement)
         view._edit_transaction(MagicMock(control=ft.IconButton(data=saved.id)))
@@ -110,7 +114,7 @@ def test_commission_form_creates_reopens_edits_and_deletes(
         await click_async(dialog.actions[-1])
         assert view.error_message is None
         saved = journal.ledger.transactions[-1]
-        details = journal.ledger.cashflow_details(saved)
+        details = journal.ledger.cashflow_details(saved, view.fee_preferences.rule())
         assert details.fee == 7 and details.amount == 200
         assert details.fee_category == "Expenses:Food" and details.fee_currency == "EUR"
         view._edit_transaction(MagicMock(control=ft.IconButton(data=saved.id)))

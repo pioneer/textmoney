@@ -1,7 +1,7 @@
 """Single-file journal operations through the tested backup/conflict policy."""
 
 import asyncio
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, MutableSequence, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal
@@ -16,11 +16,14 @@ from app.domain.category_migration import CategoryMigration, migrated_category
 from app.domain.ledger import (
     ADJUSTMENTS,
     BANK_FEES,
+    DEFAULT_FEE_RULE,
     EPOCH,
     EQUITY,
     ZERO,
     Account,
     Category,
+    ExpenseLine,
+    FeeRule,
     Ledger,
     LedgerError,
     OrdinaryBatchRowError,
@@ -33,7 +36,9 @@ from app.domain.ledger import (
     currency_code,
     description_text,
     display_name,
+    lines_remaining,
     money,
+    reconcile_lines,
 )
 from app.domain.setup import SetupPlan
 from app.domain.storage import ConflictError
@@ -62,6 +67,75 @@ from app.storage import (
 )
 
 FILENAME = "textmoney.beancount"
+
+
+def _assign(node: models.Posting, posting: Posting) -> None:
+    """Update only what differs so hand-written number formatting survives."""
+    if node.account != posting.account:
+        node.account = posting.account
+    if node.number != posting.amount:
+        node.number = posting.amount
+    if node.currency != posting.currency:
+        node.currency = posting.currency
+
+
+_Node = models.Posting | models.BlockComment
+
+
+def _arranged_lines(
+    current: Sequence[_Node],
+    visible: list[models.Posting],
+    new_lines: Sequence[Posting],
+    currency: str,
+    dropped: models.Posting | None,
+) -> list[_Node]:
+    """Posting nodes after an edit: category lines in form order, the rest untouched.
+
+    The slots that visible category lines occupy receive the form's lines in order,
+    extra new lines follow the last slot, and a removed line that carries metadata or a
+    comment stays at zero instead of disappearing.
+    """
+    plan = reconcile_lines([n.account for n in visible], [line.account for line in new_lines])
+    final: list[models.Posting] = []
+    for line, taken in zip(new_lines, plan.reuse, strict=True):
+        if taken is None:
+            final.append(models.Posting.from_value(line.account, line.amount, currency))
+        else:
+            _assign(visible[taken], line)
+            final.append(visible[taken])
+    for index in plan.removed:
+        node = visible[index]
+        if node.meta or node.inline_comment:
+            node.number, node.currency = ZERO, currency
+            final.append(node)
+    slots = {id(node) for node in visible}
+    last = max(i for i, node in enumerate(current) if id(node) in slots)
+    filler = iter(final)
+    desired: list[_Node] = []
+    for index, node in enumerate(current):
+        if id(node) in slots:
+            item = next(filler, None)
+            if item is not None:
+                desired.append(item)
+            if index == last:
+                desired.extend(filler)
+        elif node is not dropped:
+            desired.append(node)
+    return desired
+
+
+def _arrange(postings: MutableSequence[_Node], desired: Sequence[_Node]) -> None:
+    """Make the entry hold exactly ``desired`` in order, moving nodes with their annotations."""
+    for index, node in enumerate(desired):
+        current = list(postings)
+        if index < len(current) and current[index] is node:
+            continue
+        position = next((i for i, item in enumerate(current) if item is node), None)
+        if position is not None:
+            postings.pop(position)
+        postings.insert(index, node)
+    while len(postings) > len(desired):
+        postings.pop(len(desired))
 
 
 class JournalSnapshotState(StrEnum):
@@ -657,10 +731,18 @@ class Journal:
         fee_category: str | None = None,
         fee_mode: str = "added",
         default_fee_name: str = "Bank fees",
+        lines: Sequence[tuple[str, str]] | None = None,
+        fees: FeeRule = DEFAULT_FEE_RULE,
     ) -> str | None:
+        """Edit an expense or income; ``lines`` splits an expense, ``amount`` being its total.
+
+        ``fees`` must be the rule the editing form used to open the transaction.
+        """
         if expected_source != self.source:
             raise ConflictError("crud_stale")
         original = self.transaction_for_edit(identifier)
+        if lines is not None and original.kind != "expense":
+            raise LedgerError("crud_transaction_readonly")
         try:
             day = date.fromisoformat(occurred)
             stamp = datetime.fromisoformat(timestamp)
@@ -672,7 +754,7 @@ class Journal:
             transactions=tuple(t for t in self.ledger.transactions if t.id != identifier),
         )
         original_details = (
-            self.ledger.cashflow_details(original)
+            self.ledger.cashflow_details(original, fees)
             if original.kind in {"expense", "income"}
             else None
         )
@@ -685,8 +767,23 @@ class Journal:
         ledger, addition = self._with_fee_category(
             ledger, fee_amount, fee_category, day, default_fee_name
         )
-        updated = (
-            ledger.expense(
+        if lines is not None:
+            expense_lines = [ExpenseLine(name, money(value)) for name, value in lines]
+            if lines_remaining(money(amount), fee_amount, (line.amount for line in expense_lines)):
+                raise LedgerError("split_unassigned")
+            updated = ledger.expense_lines(
+                account,
+                expense_lines,
+                payee,
+                day,
+                stamp,
+                identifier,
+                today=self.today(),
+                fee=fee_amount,
+                fee_category=fee_category,
+            )
+        elif original.kind == "expense":
+            updated = ledger.expense(
                 account,
                 category,
                 money(amount),
@@ -699,8 +796,8 @@ class Journal:
                 fee_category=fee_category,
                 fee_mode=fee_mode,
             )
-            if original.kind == "expense"
-            else ledger.incoming(
+        else:
+            updated = ledger.incoming(
                 account,
                 category,
                 money(amount),
@@ -714,7 +811,6 @@ class Journal:
                 fee_category=fee_category,
                 fee_mode=fee_mode,
             )
-        )
 
         def edit(document: models.File) -> str:
             entry = self._transaction(document, original.id)
@@ -723,18 +819,32 @@ class Journal:
                 p for p in old_postings if p.account in {a.id for a in self.ledger.accounts}
             )
             # Roles follow posting order even when both expense accounts are identical.
+            pairs = list(zip(original.postings, old_postings, strict=True))
             old_fee = next(
                 (
                     node
-                    for posting, node in zip(original.postings, old_postings, strict=True)
+                    for posting, node in pairs
                     if original_details and posting is original_details.commission
                 ),
                 None,
             )
-            primary = next(p for p in old_postings if p is not asset and p is not old_fee)
             new_asset = next(p for p in updated.postings if p.account == account)
-            new_primary = next(p for p in updated.postings if p.account == category)
-            roles = [(asset, new_asset), (primary, new_primary)]
+            if original_details and original.kind == "expense":
+                new_lines = updated.postings[: len(updated.postings) - 1 - (1 if fee_amount else 0)]
+                line_nodes = [
+                    node
+                    for posting, node in pairs
+                    if any(posting is line for line in original_details.lines)
+                ]
+                roles = [(asset, new_asset)]
+            else:
+                new_lines = ()
+                line_nodes = []
+                primary = next(p for p in old_postings if p is not asset and p is not old_fee)
+                roles = [
+                    (asset, new_asset),
+                    (primary, next(p for p in updated.postings if p.account == category)),
+                ]
 
             def update() -> None:
                 entry.date = updated.date
@@ -743,15 +853,13 @@ class Journal:
                 if updated.timestamp != original.timestamp or updated.date != original.date:
                     entry.meta["time"] = transaction_time(updated.timestamp)
                 for node, posting in roles:
-                    node.account, node.number, node.currency = (
-                        posting.account,
-                        posting.amount,
-                        posting.currency,
-                    )
+                    _assign(node, posting)
+                drop_fee = False
+                new_fee: models.Posting | None = None
                 if fee_amount:
                     if old_fee is None:
-                        entry.postings.append(
-                            models.Posting.from_value(fee_category, fee_amount, new_asset.currency)
+                        new_fee = models.Posting.from_value(
+                            fee_category, fee_amount, new_asset.currency
                         )
                     else:
                         old_fee.account, old_fee.number, old_fee.currency = (
@@ -763,7 +871,23 @@ class Journal:
                     if old_fee.meta or old_fee.inline_comment:
                         old_fee.number, old_fee.currency = ZERO, new_asset.currency
                     else:
+                        drop_fee = True
+                if not line_nodes:
+                    if new_fee is not None:
+                        entry.postings.append(new_fee)
+                    elif drop_fee and old_fee is not None:
                         entry.postings.remove(old_fee)
+                    return
+                desired = _arranged_lines(
+                    list(entry.postings),
+                    [node for node in line_nodes if node.number != ZERO],
+                    new_lines,
+                    new_asset.currency,
+                    old_fee if drop_fee else None,
+                )
+                if new_fee is not None:
+                    desired.append(new_fee)
+                _arrange(entry.postings, desired)
 
             result = replace_directive(self.source, entry, update)
             return append(result, addition) if addition else result
@@ -1238,12 +1362,12 @@ class Journal:
             if kind != "reimbursement":
                 raise LedgerError("incoming_reference")
             original = self.expense_for_edit(related_expense)
-            original_category = self.ledger.cashflow_details(original).category
+            original_lines = self.ledger.cashflow_details(original).visible_lines
             receiving = next((a for a in self.ledger.accounts if a.id == account), None)
             if (
-                original_category.account != category
+                not any(line.account == category for line in original_lines)
                 or receiving is None
-                or original_category.currency != receiving.currency
+                or original_lines[0].currency != receiving.currency
                 or day < original.date
             ):
                 raise LedgerError("incoming_reference")
@@ -1465,7 +1589,9 @@ class Journal:
         fee_category: str = BANK_FEES,
         fee_mode: str = "added",
         default_fee_name: str = "Bank fees",
+        lines: Sequence[tuple[str, str]] | None = None,
     ) -> str | None:
+        """Add an expense; ``lines`` splits it by category, ``amount`` being the total."""
         self._require_ready()
         try:
             day = date.fromisoformat(occurred)
@@ -1480,19 +1606,35 @@ class Journal:
         ledger, addition = self._with_fee_category(
             self.ledger, fee_amount, fee_category, day, default_fee_name
         )
-        transaction = ledger.expense(
-            account,
-            category,
-            money(amount),
-            payee,
-            day,
-            stamp,
-            str(uuid4()),
-            today=self.today(),
-            fee=fee_amount,
-            fee_category=fee_category,
-            fee_mode=fee_mode,
-        )
+        if lines is None:
+            transaction = ledger.expense(
+                account,
+                category,
+                money(amount),
+                payee,
+                day,
+                stamp,
+                str(uuid4()),
+                today=self.today(),
+                fee=fee_amount,
+                fee_category=fee_category,
+                fee_mode=fee_mode,
+            )
+        else:
+            expense_lines = [ExpenseLine(name, money(value)) for name, value in lines]
+            if lines_remaining(money(amount), fee_amount, (item.amount for item in expense_lines)):
+                raise LedgerError("split_unassigned")
+            transaction = ledger.expense_lines(
+                account,
+                expense_lines,
+                payee,
+                day,
+                stamp,
+                str(uuid4()),
+                today=self.today(),
+                fee=fee_amount,
+                fee_category=fee_category,
+            )
         description = description_text(description)
         return await self._save(
             (addition + "\n" if addition else "")

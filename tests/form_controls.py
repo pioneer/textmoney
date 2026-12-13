@@ -74,6 +74,25 @@ class TransactionForm:
     fee_category_create: ft.IconButton
     preview: ft.Text
     when: DateTimeFields
+    split_button: ft.TextButton
+    split_lines: ft.Container
+    fee_included: ft.Text
+
+    def split_rows(self) -> list[tuple[ft.Dropdown, ft.TextField, ft.IconButton]]:
+        """Category dropdown, amount and remove button of every line, in display order."""
+        assert isinstance(self.split_lines.content, ft.Column)
+        listing = next(
+            item for item in self.split_lines.content.controls if isinstance(item, ft.ListView)
+        )
+        rows = []
+        for item in listing.controls:
+            assert isinstance(item, ft.Container) and isinstance(item.content, ft.Row)
+            _, anchor, amount, remove = item.content.controls
+            dropdown = dropdown_field(anchor)
+            assert isinstance(dropdown, ft.Dropdown)
+            assert isinstance(amount, ft.TextField) and isinstance(remove, ft.IconButton)
+            rows.append((dropdown, amount, remove))
+        return rows
 
     def choose(self, kind: str) -> None:
         """Exercise sign/advanced controls, not a hidden operation selector."""
@@ -135,4 +154,7 @@ def transaction_form(dialog: ft.AlertDialog) -> TransactionForm:
         fee_category_create=get("fee_category_create", ft.IconButton),
         preview=get("preview", ft.Text),
         when=when,
+        split_button=get("split_start", ft.TextButton),
+        split_lines=get("split_lines", ft.Container),
+        fee_included=get("fee_included", ft.Text),
     )

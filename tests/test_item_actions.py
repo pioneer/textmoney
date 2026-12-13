@@ -267,14 +267,14 @@ def test_mobile_readonly_preview_and_unsupported_transaction_remain_safe(
         preview = host._transaction_card(transaction, {}, read_only=True)
         assert not menus(preview)
         assert not any(isinstance(child, ft.IconButton) for child in walk(preview))
-        # Three expense postings exceed the purchase-plus-fee editing subset.
+        # A negative expense line is outside the editable category-line subset.
         path = tmp_path / FILENAME
         path.write_text(
             SOURCE
             + '2026-01-06 * "External split"\n'
-            + "    Expenses:Food 1 USD\n"
+            + "    Expenses:Food 4 USD\n"
             + "    Expenses:Food:Meals 1 USD\n"
-            + "    Expenses:Food 1 USD\n"
+            + "    Expenses:Food -2 USD\n"
             + "    Assets:Cash -3 USD\n",
             encoding="utf-8",
         )
@@ -350,8 +350,8 @@ def test_desktop_recent_activity_protects_special_entries(
         if entry == "split":
             source += (
                 '2026-01-06 * "External split"\n'
-                "    Expenses:Food 1 USD\n    Expenses:Food:Meals 1 USD\n"
-                "    Expenses:Food 1 USD\n    Assets:Cash -3 USD\n"
+                "    Expenses:Food 4 USD\n    Expenses:Food:Meals 1 USD\n"
+                "    Expenses:Food -2 USD\n    Assets:Cash -3 USD\n"
             )
         else:
             source += (

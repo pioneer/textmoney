@@ -4888,3 +4888,55 @@ msgid "ui.setup_count_transactions"
 msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] "{count} 件の取引"
 
+
+#. Stable TextMoney key: ui.split_between_categories; do not translate this identifier.
+msgid "ui.split_between_categories"
+msgstr "カテゴリに分割"
+
+#. Stable TextMoney key: ui.split_categories; do not translate this identifier.
+msgid "ui.split_categories"
+msgstr "カテゴリ"
+
+#. Stable TextMoney key: ui.split_add_category; do not translate this identifier.
+msgid "ui.split_add_category"
+msgstr "カテゴリを追加"
+
+#. Stable TextMoney key: ui.split_remove_line; do not translate this identifier.
+msgid "ui.split_remove_line"
+msgstr "行を削除"
+
+#. Stable TextMoney key: ui.split_drag; do not translate this identifier.
+msgid "ui.split_drag"
+msgstr "ドラッグして並べ替え"
+
+#. Stable TextMoney key: ui.split_total; do not translate this identifier.
+msgid "ui.split_total"
+msgstr "合計"
+
+#. Stable TextMoney key: ui.split_left; do not translate this identifier.
+msgid "ui.split_left"
+msgstr "あと {amount} を割り当て"
+
+#. Stable TextMoney key: ui.split_over; do not translate this identifier.
+msgid "ui.split_over"
+msgstr "{amount} 超過"
+
+#. Stable TextMoney key: ui.split_assigned; do not translate this identifier.
+msgid "ui.split_assigned"
+msgstr "すべて割り当て済み"
+
+#. Stable TextMoney key: ui.split_assigned_fee; do not translate this identifier.
+msgid "ui.split_assigned_fee"
+msgstr "すべて割り当て済み（手数料 {fee} を含む）"
+
+#. Stable TextMoney key: ui.split_fee_included; do not translate this identifier.
+msgid "ui.split_fee_included"
+msgstr "合計 {total} に含まれます"
+
+#. Stable TextMoney key: ui.split_duplicate; do not translate this identifier.
+msgid "ui.split_duplicate"
+msgstr "別の行で使用済みです"
+
+#. Stable TextMoney key: ui.split_unassigned; do not translate this identifier.
+msgid "ui.split_unassigned"
+msgstr "カテゴリ行と手数料の合計が総額と一致する必要があります。"

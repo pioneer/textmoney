@@ -145,8 +145,10 @@ and deletions into linked records.
 Transaction kind is inferred from postings, not an app metadata flag. Recognized
 hand-written transactions can be edited without an app-generated ID. Source
 positions identify entries only within the captured unchanged journal.
-Unrecognized/split transactions can remain readable if they satisfy the supported
+Unrecognized transactions can remain readable if they satisfy the supported
 accounting validation, but their transaction editor/deleter is unavailable.
+An expense split between several categories is recognized and editable; see
+[Purchase and income commissions](#purchase-and-income-commissions).
 Opening balances use their separate guarded editor. Editing keeps the transaction
 kind fixed; it does not turn an expense into income.
 
@@ -251,20 +253,44 @@ saves the category immediately and selects it without submitting the parent draf
 A missing `Expenses:Bank-Fees`
 is declared only on first nonzero use, in the same guarded save.
 
-Recognition requires one ordinary account, one primary category, and optionally
-one nonnegative fee posting, balanced in one currency without price annotations.
-The maintainer-approved metadata-free convention identifies the **first expense
-posting as the purchase and the second as its commission**, even if both use the
-same category. Generated purchases place the account posting between them.
-The locally configured category list filters selectors only; it does not change
-posting recognition, reports or budgets, nor rewrite existing transactions.
-Matching hand-written two-category splits are intentionally interpreted this way;
-larger or unsupported splits remain read-only. Keep expense posting order intact
-when editing externally if these UI roles should be preserved. Income and transfer
-fees have distinct accounting roots and do not need this convention. Reopening
-uses canonical Added presentation (purchase principal or net income); the original
-mode cannot be recovered from native postings. Removing an annotated fee retains
-its posting at zero, preserving its role and annotations.
+Recognition requires one ordinary account and, for an expense, one or more
+`Expenses:` postings with nonnegative amounts, balanced in one currency without
+price annotations. Every expense posting is a **category line**, except that the
+**last** expense posting is the **fee** when its category is a fee category in the
+shared fee settings and at least one other expense posting has a positive amount.
+A plain bank charge (account −5, `Expenses:Bank-Fees` 5) is therefore an ordinary
+one-category expense. While the fee branches are not narrowed (the initial setting
+lists every expense category), only the default fee category counts as a fee, and
+with no default no posting is a fee. Once the branches are narrowed, any category
+inside them counts. Posting order carries the roles and no app metadata is written.
+
+The app writes the category lines in form order, then the account, then the fee.
+A one-category purchase is written exactly as before:
+
+```beancount
+2026-12-10 * "Supermarket"
+  time: "18:42"
+  Expenses:Food:Cafes        12.50 EUR
+  Expenses:Food:Groceries   320.00 EUR
+  Expenses:Household        167.50 EUR
+  Assets:Bank:Everyday     -502.00 EUR
+  Expenses:Bank-Fees          2.00 EUR
+```
+
+In a split the amount is the total the bank shows, with the fee inside it. Editing
+keeps per-posting metadata and comments on the line they belong to, leaves the
+account where it is when the order is unchanged, and places a new line after the
+last existing one. A removed line that carries metadata or a comment is retained at
+zero, hidden from the form and preserved by later saves; other removed lines are
+deleted. Changing the fee settings only changes how an existing entry **opens**
+(fee field or category line); balances, reports and budgets sum the postings and
+are unaffected. A form keeps the settings it opened with until it closes.
+Income keeps one `Income:` line and an optional `Expenses:` fee; splitting income
+is not supported. Income and transfer fees have distinct accounting roots and do
+not need this convention. Reopening a one-category purchase uses canonical Added
+presentation (purchase principal or net income); the original mode cannot be
+recovered from native postings. Removing an annotated fee retains its posting at
+zero, preserving its role and annotations.
 Reimbursements and balance adjustments do not support commissions.
 
 ### Transfers and exchange precision

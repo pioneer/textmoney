@@ -4843,3 +4843,55 @@ msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] "{count} операция"
 msgstr[1] "{count} операции"
 msgstr[2] "{count} операций"
+
+#. Stable TextMoney key: ui.split_between_categories; do not translate this identifier.
+msgid "ui.split_between_categories"
+msgstr "Разделить между категориями"
+
+#. Stable TextMoney key: ui.split_categories; do not translate this identifier.
+msgid "ui.split_categories"
+msgstr "Категории"
+
+#. Stable TextMoney key: ui.split_add_category; do not translate this identifier.
+msgid "ui.split_add_category"
+msgstr "Добавить категорию"
+
+#. Stable TextMoney key: ui.split_remove_line; do not translate this identifier.
+msgid "ui.split_remove_line"
+msgstr "Удалить строку"
+
+#. Stable TextMoney key: ui.split_drag; do not translate this identifier.
+msgid "ui.split_drag"
+msgstr "Перетащите, чтобы изменить порядок"
+
+#. Stable TextMoney key: ui.split_total; do not translate this identifier.
+msgid "ui.split_total"
+msgstr "Итого"
+
+#. Stable TextMoney key: ui.split_left; do not translate this identifier.
+msgid "ui.split_left"
+msgstr "Осталось распределить {amount}"
+
+#. Stable TextMoney key: ui.split_over; do not translate this identifier.
+msgid "ui.split_over"
+msgstr "Превышено на {amount}"
+
+#. Stable TextMoney key: ui.split_assigned; do not translate this identifier.
+msgid "ui.split_assigned"
+msgstr "Всё распределено"
+
+#. Stable TextMoney key: ui.split_assigned_fee; do not translate this identifier.
+msgid "ui.split_assigned_fee"
+msgstr "Всё распределено, включая комиссию {fee}"
+
+#. Stable TextMoney key: ui.split_fee_included; do not translate this identifier.
+msgid "ui.split_fee_included"
+msgstr "Входит в сумму {total}"
+
+#. Stable TextMoney key: ui.split_duplicate; do not translate this identifier.
+msgid "ui.split_duplicate"
+msgstr "Уже используется в другой строке"
+
+#. Stable TextMoney key: ui.split_unassigned; do not translate this identifier.
+msgid "ui.split_unassigned"
+msgstr "Строки категорий и комиссия вместе должны равняться итоговой сумме."

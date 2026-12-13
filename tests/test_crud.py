@@ -613,7 +613,7 @@ def test_referenced_unused_account_cannot_be_deleted(tmp_path: Path) -> None:
     asyncio.run(scenario())
 
 
-def test_larger_splits_and_opening_entries_are_readonly_in_expense_editor(tmp_path: Path) -> None:
+def test_larger_splits_are_editable_and_opening_entries_stay_readonly(tmp_path: Path) -> None:
     async def scenario() -> None:
         journal = await seeded(tmp_path)
         with pytest.raises(LedgerError, match="crud_transaction_readonly"):
@@ -625,9 +625,10 @@ def test_larger_splits_and_opening_entries_are_readonly_in_expense_editor(tmp_pa
         assert source != journal.source
         (tmp_path / FILENAME).write_text(source, newline="")
         await review_external_fixture(journal)
-        with pytest.raises(LedgerError, match="crud_transaction_readonly"):
-            await journal.delete_expense(journal.ledger.transactions[-1].id, source)
-        assert journal.source == source
+        split = journal.ledger.transactions[-1]
+        assert journal.expense_for_edit(split.id) == split
+        await journal.delete_expense(split.id, source)
+        assert journal.ledger.transactions[-1].id != split.id
 
     asyncio.run(scenario())
 

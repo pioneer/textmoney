@@ -140,6 +140,7 @@ from app.ui.entity_labels import (
     entity_display_name,
     ledger_names,
 )
+from app.ui.expense_lines import ExpenseLines
 from app.ui.home_budgets import HomeBudgets, home_heading
 from app.ui.icon_samples import IconReference
 from app.ui.icons import (
@@ -3693,7 +3694,9 @@ class FinanceView(ft.Row):
         transfer = None
         cashflow = None
         if transaction.kind in {"expense", "income"} and self.journal is not None:
-            cashflow = self.journal.ledger.cashflow_details(transaction)
+            cashflow = self.journal.ledger.cashflow_details(
+                transaction, self.fee_preferences.rule()
+            )
             outgoing, incoming = (
                 ([cashflow.account], [cashflow.category])
                 if cashflow.kind == "expense"
@@ -5445,7 +5448,8 @@ class FinanceView(ft.Row):
         after_save: Callable[[], Awaitable[None]] | None = None,
         on_cancel: Callable[[], None] | None = None,
         precheck: Callable[[], bool] | None = None,
-    ) -> None:
+        save_blocked: Callable[[], bool] | None = None,
+    ) -> ft.TextButton:
         def cancel_edit() -> None:
             if cancel.disabled:
                 return
@@ -5454,7 +5458,10 @@ class FinanceView(ft.Row):
             self.page.pop_dialog()
 
         cancel = ft.TextButton(self.tr("crud_cancel"), on_click=lambda _: cancel_edit())
-        submit = ft.TextButton(self.tr("crud_delete" if deleting else "crud_save"))
+        submit = ft.TextButton(
+            self.tr("crud_delete" if deleting else "crud_save"),
+            disabled=save_blocked is not None and save_blocked(),
+        )
 
         async def commit(event: ft.Event[ft.TextButton]) -> None:
             if precheck is not None and not precheck():
@@ -5483,7 +5490,8 @@ class FinanceView(ft.Row):
             try:
                 await self._action(action)
             finally:
-                submit.disabled = cancel.disabled = False
+                submit.disabled = save_blocked is not None and save_blocked()
+                cancel.disabled = False
                 for control, disabled in disabled_states:
                     control.disabled = disabled
                 self.page.update()
@@ -5515,6 +5523,7 @@ class FinanceView(ft.Row):
                 actions=[cancel, submit],
             )
         show_dialog(self.page, dialog)
+        return submit
 
     def _transaction_code(self, transaction: Transaction) -> ft.Text:
         return ft.Text(
@@ -6581,12 +6590,19 @@ class FinanceView(ft.Row):
             if transaction and transaction.kind == "transfer"
             else None
         )
+        # Fixed while the form is open: later settings changes must not reinterpret it.
+        fee_rule = self.fee_preferences.rule()
         cashflow = (
-            journal.ledger.cashflow_details(transaction)
+            journal.ledger.cashflow_details(transaction, fee_rule)
             if transaction and transaction.kind in {"expense", "income"}
             else None
         )
         saved_fee = transfer or cashflow
+        original_lines = (
+            tuple(line.account for line in cashflow.visible_lines)
+            if cashflow and cashflow.kind == "expense"
+            else ()
+        )
         initial_fee_category = journal.ledger.default_fee_category or None
         fee_branches = self.fee_preferences.branches
         inactive_categories = tuple(
@@ -6739,6 +6755,8 @@ class FinanceView(ft.Row):
                 if transfer.exchange or transfer.mode == "deducted"
                 else transfer.target.amount
             )
+        elif cashflow and len(original_lines) > 1:
+            amount.value = str(-cashflow.account.amount)
         elif cashflow:
             amount.value = str(cashflow.amount)
         received = ft.TextField(
@@ -6752,6 +6770,7 @@ class FinanceView(ft.Row):
             value=transfer.fee_currency if transfer and transfer.exchange else None,
         )
         preview = ft.Text(data="preview", size=12, selectable=True)
+        fee_included = ft.Text(data="fee_included", size=12, visible=False)
         fee_fields = ft.Column(
             [
                 fee_enabled,
@@ -6759,6 +6778,7 @@ class FinanceView(ft.Row):
                 aligned_dropdown(fee_mode),
                 aligned_dropdown(fee_currency),
                 aligned_dropdown(self._category_menu_anchor(fee_category), fee_category_create),
+                fee_included,
                 fee_category_restriction,
             ],
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -6872,11 +6892,11 @@ class FinanceView(ft.Row):
         references_filled = False
 
         def expense_label(item: Transaction) -> str:
-            posting = journal.ledger.cashflow_details(item).category
+            details = journal.ledger.cashflow_details(item, fee_rule)
             return (
                 f"{format_date(item.date, self.language)} · "
                 f"{item.narration or self.tr('kind_expense')} · "
-                f"{format_amount(posting.amount, self.language, posting.currency)}"
+                f"{format_amount(details.amount, self.language, details.account.currency)}"
             )
 
         def fill_references() -> None:
@@ -6971,9 +6991,110 @@ class FinanceView(ft.Row):
             operation() if review is not None else transaction.kind if transaction else "expense"
         )
 
+        lines_mode = False
+        save_button: ft.TextButton | None = None
+        split_button = ft.TextButton(
+            self.tr("split_between_categories"),
+            icon=ft.Icons.CALL_SPLIT,
+            data="split_start",
+            visible=False,
+        )
+
+        def lines_active() -> bool:
+            return lines_mode and operation() == "expense"
+
+        def split_totals() -> tuple[Decimal | None, Decimal | None]:
+            try:
+                total = money(amount.value or "")
+            except LedgerError:
+                total = None
+            try:
+                commission = money(fee.value or "0") if fee_enabled.value else Decimal("0")
+            except LedgerError:
+                commission = None
+            return total, commission
+
+        def save_blocked() -> bool:
+            return lines_active() and not split.balanced()
+
+        def sync_split() -> None:
+            active = lines_active()
+            split.control.visible = active
+            split_button.visible = review is None and operation() == "expense" and not lines_mode
+            if active:
+                split.refresh()
+                total = split_totals()[0]
+                fee_included.visible = bool(fee_enabled.value) and total is not None
+                if fee_included.visible and total is not None:
+                    fee_included.value = self.tr(
+                        "split_fee_included",
+                        total=format_amount(
+                            total, self.language, currencies.get(account.value or "", "")
+                        ),
+                    )
+            else:
+                fee_included.visible = False
+            if save_button is not None:
+                save_button.disabled = save_blocked()
+
+        def lines_changed() -> None:
+            sync_split()
+            self.page.update()
+
+        def collapse_lines(remaining: str | None) -> None:
+            """Back to one category: the fee stays inside the unchanged total."""
+            nonlocal lines_mode
+            lines_mode = False
+            if remaining is not None:
+                category.value = remaining
+                category.leading_icon = self._entity_dropdown_icon(remaining)
+            if fee_enabled.value:
+                fee_mode.value = "deducted"
+            configure()
+            self.page.update()
+
+        split = ExpenseLines(
+            tr=self.tr,
+            language=lambda: self.language,
+            currency=lambda: currencies.get(account.value or "", ""),
+            totals=split_totals,
+            options=lambda: main_category_options("expense"),
+            anchor=self._category_menu_anchor,
+            icon=self._entity_dropdown_icon,
+            changed=lines_changed,
+            collapsed=collapse_lines,
+        )
+
+        async def start_split(event: ft.Event[ft.TextButton]) -> None:
+            nonlocal lines_mode
+            if review is not None or operation() != "expense" or lines_mode:
+                return
+            try:
+                commission = money(fee.value or "0") if fee_enabled.value else Decimal("0")
+                principal, movement = cashflow_amounts(
+                    money(amount.value or ""), commission, fee_mode.value or "added", "expense"
+                )
+            except LedgerError:
+                principal = movement = None
+            if movement is not None:
+                amount.value = str(movement)
+            lines_mode = True
+            split.set_lines(
+                [
+                    (category.value, str(principal) if principal is not None else ""),
+                    (None, ""),
+                ]
+            )
+            configure()
+            self.page.update()
+            await split.rows[1].category.focus()
+
+        split_button.on_click = start_split
+
         def batch_supported() -> bool:
             return (
                 review is None
+                and not lines_mode
                 and operation() in {"expense", "income"}
                 and not fee_enabled.value
                 and fee.value in {"", "0"}
@@ -7064,7 +7185,9 @@ class FinanceView(ft.Row):
                     source_id,
                     money(amount.value or ""),
                     fee=money(fee.value or "0")
-                    if fee_enabled.value and kind in {"expense", "income", "transfer"}
+                    if fee_enabled.value
+                    and kind in {"expense", "income", "transfer"}
+                    and not lines_active()
                     else Decimal("0"),
                     fee_mode=fee_mode.value or "added",
                     destination=target_id,
@@ -7146,7 +7269,9 @@ class FinanceView(ft.Row):
                     else "commission_gross"
                 )
             amount.label = (
-                f"{primary_label} ({primary_currency})"
+                f"{self.tr('split_total')} ({primary_currency})"
+                if lines_active() and primary_currency
+                else f"{primary_label} ({primary_currency})"
                 if exchange
                 else f"{transfer_label} ({primary_currency})"
                 if (transferring and fee_enabled.value or ordinary_fee) and primary_currency
@@ -7157,7 +7282,10 @@ class FinanceView(ft.Row):
             received.label = f"{second_label} ({second_currency})"
             received.visible = exchange
             fee_mode.visible = (
-                (transferring or ordinary_fee) and bool(fee_enabled.value) and not exchange
+                (transferring or ordinary_fee)
+                and bool(fee_enabled.value)
+                and not exchange
+                and not lines_active()
             )
             fee_currency.visible = transferring and bool(fee_enabled.value) and exchange
             fee_currency.options = [
@@ -7172,7 +7300,7 @@ class FinanceView(ft.Row):
                 if exchange
                 else self.tr("transfer_fee")
             )
-            preview.visible = transferring or ordinary_fee
+            preview.visible = transferring or (ordinary_fee and not lines_active())
             if preview.visible:
                 sender, receiver = account.value, destination.value
                 movement = (
@@ -7245,6 +7373,7 @@ class FinanceView(ft.Row):
                         )
                 except LedgerError as exc:
                     preview.value = movement + "\n" + localized_error(self.language, str(exc))
+            sync_split()
             mark_gaps()
 
         def main_category_options(kind: str) -> list[ft.DropdownOption]:
@@ -7258,7 +7387,9 @@ class FinanceView(ft.Row):
                         )
                         if item.id.startswith(root)
                         and (
-                            journal.ledger.category_active(item.id) or item.id == original_category
+                            journal.ledger.category_active(item.id)
+                            or item.id == original_category
+                            or item.id in original_lines
                         )
                     ]
                 )
@@ -7329,7 +7460,7 @@ class FinanceView(ft.Row):
                 destination.error_text = None
             refresh_main_category(kind)
             category.visible = kind not in {"adjustment", "transfer"}
-            category_row.visible = category.visible
+            category_row.visible = category.visible and not lines_active()
             fee_fields.visible = kind in {"expense", "income", "transfer"}
             fee.visible = fee_category.visible = fee_fields.visible and bool(fee_enabled.value)
             fee_category_create.visible = fee_category.visible and bool(creatable_fee_branches)
@@ -7370,7 +7501,7 @@ class FinanceView(ft.Row):
                     raise ConflictError("crud_stale")
                 if reference.value:
                     original = journal.expense_for_edit(reference.value)
-                    posting = journal.ledger.cashflow_details(original).category
+                    posting = journal.ledger.cashflow_details(original, fee_rule).category
                     category.value = posting.account
                     category.leading_icon = self._entity_dropdown_icon(posting.account)
                     amount.value = str(posting.amount)
@@ -7530,6 +7661,8 @@ class FinanceView(ft.Row):
                     fee_category=fee_category.value or "",
                     fee_mode=fee_mode.value or "added",
                     default_fee_name=self.tr("transfer_bank_fees"),
+                    lines=split.values() if lines_active() else None,
+                    fees=fee_rule,
                 )
             if journal.source != source:
                 raise ConflictError("crud_stale")
@@ -7546,6 +7679,7 @@ class FinanceView(ft.Row):
                     fee_category=fee_category.value or "",
                     fee_mode=fee_mode.value or "added",
                     default_fee_name=self.tr("transfer_bank_fees"),
+                    lines=split.values() if lines_active() else None,
                 )
             return await journal.add_incoming(
                 account.value or "",
@@ -7881,6 +8015,8 @@ class FinanceView(ft.Row):
             sign_hint,
             aligned_dropdown(account),
             category_row,
+            split_button,
+            split.control,
             aligned_dropdown(destination),
             received,
             preview,
@@ -7890,6 +8026,9 @@ class FinanceView(ft.Row):
             batch_button,
             batch_help,
         ]
+        if cashflow is not None and len(original_lines) > 1:
+            lines_mode = True
+            split.set_lines([(line.account, str(line.amount)) for line in cashflow.visible_lines])
         configure()
         open_filled_advanced()
         # Taken once, so reopening after Back still tells the earlier edits apart.
@@ -7975,7 +8114,7 @@ class FinanceView(ft.Row):
                                 review.item, review.snapshot = bound, bound.review_snapshot
                 raise
 
-        self._edit_dialog(
+        save_button = self._edit_dialog(
             self.tr("crud_edit" if transaction else "add_transaction"),
             controls,
             journal,
@@ -7984,6 +8123,7 @@ class FinanceView(ft.Row):
             after_save=after_review,
             on_cancel=remember_review if review is not None else None,
             precheck=ready_to_save,
+            save_blocked=save_blocked,
         )
 
     def _edit_entity(self, event: ft.Event[ft.IconButton]) -> None:

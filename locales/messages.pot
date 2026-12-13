@@ -2,10 +2,10 @@
 # Stable msgids are translation keys; translate msgstr values only.
 msgid ""
 msgstr ""
-"Project-Id-Version: TextMoney 0.4.32\n"
+"Project-Id-Version: TextMoney 0.4.33\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-12 06:40+0200\n"
-"PO-Revision-Date: 2026-12-12 06:40+0200\n"
+"POT-Creation-Date: 2026-12-13 20:03+0200\n"
+"PO-Revision-Date: 2026-12-13 20:03+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -4815,4 +4815,61 @@ msgid "ui.setup_count_transactions"
 msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] ""
 msgstr[1] ""
+
+#. Stable TextMoney key: ui.split_between_categories; do not translate this
+#. identifier.
+msgid "ui.split_between_categories"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_categories; do not translate this identifier.
+msgid "ui.split_categories"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_add_category; do not translate this
+#. identifier.
+msgid "ui.split_add_category"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_remove_line; do not translate this
+#. identifier.
+msgid "ui.split_remove_line"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_drag; do not translate this identifier.
+msgid "ui.split_drag"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_total; do not translate this identifier.
+msgid "ui.split_total"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_left; do not translate this identifier.
+msgid "ui.split_left"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_over; do not translate this identifier.
+msgid "ui.split_over"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_assigned; do not translate this identifier.
+msgid "ui.split_assigned"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_assigned_fee; do not translate this
+#. identifier.
+msgid "ui.split_assigned_fee"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_fee_included; do not translate this
+#. identifier.
+msgid "ui.split_fee_included"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_duplicate; do not translate this identifier.
+msgid "ui.split_duplicate"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_unassigned; do not translate this identifier.
+msgid "ui.split_unassigned"
+msgstr ""
 

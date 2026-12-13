@@ -636,10 +636,9 @@ def test_switching_modes_preserves_common_draft_and_each_category(
     ("kind", "postings", "expected"),
     [
         (
-            "expense",
-            "  Assets:Bank -8 UAH\n  Expenses:Food 4 UAH\n"
-            "  Expenses:Food 3 UAH\n  Expenses:Food 1 UAH\n",
-            ["Bank: −8.00 UAH", "Food: 4.00 UAH", "Food: 3.00 UAH", "Food: 1.00 UAH"],
+            "external",
+            "  Assets:Bank -8 UAH\n  Expenses:Food 10 UAH\n  Expenses:Food -2 UAH\n",
+            ["Bank: −8.00 UAH", "Food: 10.00 UAH", "Food: −2.00 UAH"],
         ),
         (
             "external",

@@ -400,7 +400,7 @@ class JournalCodec:
                     if expense.date <= transaction.date
                     and any(
                         debit.account == credit.account and debit.currency == credit.currency
-                        for debit in (ledger.cashflow_details(expense).category,)
+                        for debit in ledger.cashflow_details(expense).visible_lines
                         for credit in transaction.postings
                     )
                 }

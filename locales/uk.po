@@ -4842,3 +4842,55 @@ msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] "{count} операція"
 msgstr[1] "{count} операції"
 msgstr[2] "{count} операцій"
+
+#. Stable TextMoney key: ui.split_between_categories; do not translate this identifier.
+msgid "ui.split_between_categories"
+msgstr "Розділити між категоріями"
+
+#. Stable TextMoney key: ui.split_categories; do not translate this identifier.
+msgid "ui.split_categories"
+msgstr "Категорії"
+
+#. Stable TextMoney key: ui.split_add_category; do not translate this identifier.
+msgid "ui.split_add_category"
+msgstr "Додати категорію"
+
+#. Stable TextMoney key: ui.split_remove_line; do not translate this identifier.
+msgid "ui.split_remove_line"
+msgstr "Видалити рядок"
+
+#. Stable TextMoney key: ui.split_drag; do not translate this identifier.
+msgid "ui.split_drag"
+msgstr "Перетягніть, щоб змінити порядок"
+
+#. Stable TextMoney key: ui.split_total; do not translate this identifier.
+msgid "ui.split_total"
+msgstr "Разом"
+
+#. Stable TextMoney key: ui.split_left; do not translate this identifier.
+msgid "ui.split_left"
+msgstr "Залишилось розподілити {amount}"
+
+#. Stable TextMoney key: ui.split_over; do not translate this identifier.
+msgid "ui.split_over"
+msgstr "Перевищено на {amount}"
+
+#. Stable TextMoney key: ui.split_assigned; do not translate this identifier.
+msgid "ui.split_assigned"
+msgstr "Усе розподілено"
+
+#. Stable TextMoney key: ui.split_assigned_fee; do not translate this identifier.
+msgid "ui.split_assigned_fee"
+msgstr "Усе розподілено, включно з комісією {fee}"
+
+#. Stable TextMoney key: ui.split_fee_included; do not translate this identifier.
+msgid "ui.split_fee_included"
+msgstr "Входить до суми {total}"
+
+#. Stable TextMoney key: ui.split_duplicate; do not translate this identifier.
+msgid "ui.split_duplicate"
+msgstr "Уже використано в іншому рядку"
+
+#. Stable TextMoney key: ui.split_unassigned; do not translate this identifier.
+msgid "ui.split_unassigned"
+msgstr "Рядки категорій і комісія разом мають дорівнювати загальній сумі."

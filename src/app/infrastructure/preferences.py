@@ -6,7 +6,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.domain.category_migration import migrated_category
-from app.domain.ledger import BANK_FEES, LedgerError, account_path
+from app.domain.ledger import (
+    BANK_FEES,
+    FeeRule,
+    LedgerError,
+    account_path,
+    fee_category_in_branches,
+)
 
 
 class PreferencesError(RuntimeError):
@@ -24,10 +30,6 @@ def parse_default_account(value: object) -> str | None:
     except LedgerError as exc:
         raise PreferencesError("default_account_invalid") from exc
     return value
-
-
-def fee_category_in_branches(identifier: str, branches: tuple[str, ...]) -> bool:
-    return any(identifier == branch or identifier.startswith(branch + ":") for branch in branches)
 
 
 def migrated_fee_branches(branches: tuple[str, ...], original: str, target: str) -> tuple[str, ...]:
@@ -62,6 +64,9 @@ class FeePreferences:
             or not fee_category_in_branches(self.default, self.branches)
         ):
             raise PreferencesError("fee_categories_invalid")
+
+    def rule(self) -> FeeRule:
+        return FeeRule(self.branches, self.default)
 
     def serialize(self) -> str:
         return json.dumps({"branches": self.branches, "default": self.default})

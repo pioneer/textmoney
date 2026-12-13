@@ -783,8 +783,12 @@ def test_sign_second_account_and_hidden_controls_preserve_draft_and_infer_only_v
         row = dialog.content.controls[1]
         assert isinstance(row, ft.Row) and row.controls == [form.sign, form.amount]
         assert dialog.content.controls[2] is form.sign_hint
+        # The split button and the (hidden) category lines follow the category row.
+        assert isinstance(dialog.content.controls[5], ft.TextButton)
+        assert dialog.content.controls[5].data == "split_start"
+        assert dialog.content.controls[6].data == "split_lines"
         for row, dropdown in zip(
-            dialog.content.controls[3:6],
+            [*dialog.content.controls[3:5], dialog.content.controls[7]],
             (form.account, form.category, form.second_account),
             strict=True,
         ):

@@ -958,11 +958,17 @@ revision stores both; earlier local/default-only settings are draft seeds only.
 SAF publication is not atomic.
 Settings and transaction fee choices reuse category indentation and path sorting.
 Excluded saved fees remain available to their editor, without changing accounting
-recognition or adding journal metadata. The approved metadata-free
-purchase convention uses the first expense posting as principal and the second as
-commission, including matching externally authored two-category splits. The codec
-keeps larger or unsupported splits read-only. Reimbursement references identify the
-purchase category, not its fee. Reports and budgets sum each native posting once.
+recognition or adding journal metadata. An expense is read as one or more category
+lines plus an optional fee, all native postings: every `Expenses:` posting is a
+category line, and the last one is the fee only when its category is a fee category
+(`FeeRule`: the default alone while the branches are not narrowed, otherwise the
+branches) and another line pays. The Flet-free `Ledger.cashflow_details` takes the
+rule, `Ledger.expense_lines` writes lines, account, fee in that order, and
+`reconcile_lines` pairs form lines with existing nodes (same category first, then by
+position) so editing keeps metadata, comments and unchanged order. A dialog captures
+its rule at open, so a settings reload cannot reinterpret an open form. Reimbursement
+references identify any non-zero line of the purchase, never its fee. Reports and
+budgets sum each native posting once.
 
 Special receipts (reimbursement and balance adjustment) are explicit contextual
 choices under collapsed Advanced for positive, non-transfer transactions. They
@@ -978,9 +984,13 @@ baseline, including new expenses. As explicitly approved, editing keeps the
 accounting kind fixed: the mode selector is disabled, and saved-kind checks also
 protect submission. Transfers can change both accounts and amounts to reverse
 direction; this does not turn them into another kind.
-Opening balances still use their guarded account-opening editor. Split and
-unrecognized externally authored entries retain full read-only posting details; no new
-two-posting restriction is imposed on loading. Same-currency transfers extend
+Opening balances still use their guarded account-opening editor. Unrecognized
+externally authored entries retain full read-only posting details; no new
+two-posting restriction is imposed on loading. **Split between categories** turns an
+expense's category into reorderable lines: the amount becomes the total the bank
+shows, lines plus the fee must equal it before saving, and the fee stays in its
+own field under Advanced. Removing lines down to one returns to the single form.
+Notification review and the batch dialog do not offer it. Same-currency transfers extend
 this form and use two account postings plus an optional expense-fee posting.
 Standard `Liabilities:` accounts use the existing account model, with credit
 (negative) debt balances and positive repayment postings. Opening amount owed
@@ -1022,8 +1032,8 @@ The default fee category is a shared sidecar setting.
 Before publication, `Expenses:Bank-Fees` is the default and is declared only when first
 used with a nonzero fee, within the same validated save. Editing derives amounts
 from postings with canonical added-fee presentation, preserving unrelated
-annotations rather than persisting a fee-presentation mode. A removed fee posting
-with metadata or an inline comment is retained at zero to preserve annotations.
+annotations rather than persisting a fee-presentation mode. A removed fee or category
+line with metadata or an inline comment is retained at zero to preserve annotations.
 
 The compact UI keeps one movement amount in ordinary transaction rows and
 opens details/editors through icon actions. The shared date/time control

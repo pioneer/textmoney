@@ -139,6 +139,24 @@ or accounting still block saving.
 
 <img src="screenshots/expense-mobile.png" alt="Editing an expense with account and category icons" width="360">
 
+### Split a purchase between categories
+
+One payment can cover several categories. Under the category, choose **Split
+between categories**. The amount becomes the **Total** the bank shows, and the
+first line takes the category and amount you had entered. Pick a category and
+amount for each further line, or choose **Add category** to add a line filled with
+what is left. The counter shows what is **left to assign** or the amount you are
+**over by**; **Save** stays disabled until the lines plus any fee equal the total.
+A fee you enter under **Advanced** is included in the total. Drag a line by its
+handle to reorder; reopening shows the same order. Remove lines with ×; with one
+line left you are back to the usual form. A category can be used on one line only.
+Splitting is for expenses and is not offered when reviewing a notification or
+adding several transactions.
+
+Existing purchases whose entry has several expense categories also open as lines.
+Which category counts as a fee comes from the fee categories in Settings, so
+changing them changes only how an entry opens, never its amounts, reports or budgets.
+
 ## Add several similar transactions
 
 In **Add transaction**, choose an ordinary expense or income without a fee,
@@ -252,7 +270,7 @@ The same form opens for editing, with its operation type fixed to preserve the
 accounting treatment; transfer direction can still be reversed. Advanced starts
 collapsed with a summary of saved fees, payee and time. Opening balances can be
 edited from the account or its opening transaction. Some readable, externally
-authored or split transactions have no editor/deleter; see [format limits](journal-format.md).
+authored transactions have no editor/deleter; see [format limits](journal-format.md).
 
 Accounts/categories with history can be deactivated and reactivated without
 losing records. Deleting one with history, or a category with children, opens an
@@ -502,8 +520,8 @@ If your journal already holds a transaction with the same amount and currency,
 dated the same day or one day earlier or later, the suggestion shows **May
 already be entered**. Money spent is compared with money that left an account,
 and money received with money that arrived. For a transfer, either side counts,
-and the sending side matches with or without its fee; entries split across
-categories are not compared. **Review** and **Skip** open the **Similar journal
+and the sending side matches with or without its fee; an expense split across
+categories is compared by its total, without the fee. **Review** and **Skip** open the **Similar journal
 entries** sheet too.
 
 The sheet lists each match with its date, time and account, and says what
@@ -765,5 +783,4 @@ multi-device editing. Backups are not automatic undo or a substitute for an
 independent copy.
 Published version history is in [GitHub Releases](https://github.com/pioneer/textmoney/releases).
 
-Split-expense editing remains a planned area, not a supported editing workflow.
 Priorities and scope may change during beta, with no release dates promised.

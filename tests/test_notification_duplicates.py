@@ -238,16 +238,17 @@ def test_transfer_matching_on_both_sides_is_listed_once_for_the_suggested_accoun
     assert match.account == account and match.account_matches is True
 
 
-def test_entry_split_across_categories_does_not_match() -> None:
+def test_entry_split_across_categories_matches_its_total() -> None:
     split = _entry(
         "split",
-        Posting("Assets:Cash", Decimal("-5"), "EUR"),
         Posting("Expenses:Food", Decimal("3"), "EUR"),
         Posting("Expenses:Home", Decimal("2"), "EUR"),
-        kind="external",
+        Posting("Assets:Cash", Decimal("-5"), "EUR"),
+        kind="expense",
     )
 
-    assert _matched_ids((split,), _draft("5")) == []
+    assert _matched_ids((split,), _draft("5")) == ["split"]
+    assert _matched_ids((split,), _draft("3")) == []
 
 
 @pytest.mark.parametrize(

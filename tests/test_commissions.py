@@ -10,12 +10,13 @@ from fava.core import FavaLedger
 from journal_fixtures import review_external_fixture
 
 from app.domain.budgets import rows
-from app.domain.ledger import BANK_FEES, EPOCH, LedgerError, cashflow_amounts
+from app.domain.ledger import BANK_FEES, EPOCH, FeeRule, LedgerError, cashflow_amounts
 from app.domain.storage import ConflictError
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.journal import FILENAME, Journal
 from app.storage import StorageError
 
+RULE = FeeRule((BANK_FEES, "Expenses:Other-Fees", "Expenses:Food"), BANK_FEES)
 DAY = "2026-01-10"
 STAMP = "2026-01-10T12:34:56"
 
@@ -86,7 +87,7 @@ def test_commission_accounting_roundtrip_beancount_fava_and_reports(
         backup = await save(journal, kind, mode=mode)
         transaction = journal.ledger.transactions[-1]
         assert transaction.kind == kind
-        details = journal.ledger.cashflow_details(transaction)
+        details = journal.ledger.cashflow_details(transaction, RULE)
         assert details.category.amount == Decimal(principal)
         assert details.account.amount == Decimal(movement)
         assert details.fee == 5 and details.fee_category == BANK_FEES
@@ -113,7 +114,7 @@ def test_commission_accounting_roundtrip_beancount_fava_and_reports(
         }
         await journal.load()
         assert journal.transaction_for_edit(journal.ledger.transactions[-1].id) == transaction
-        assert journal.ledger.cashflow_details(transaction) == details
+        assert journal.ledger.cashflow_details(transaction, RULE) == details
 
     asyncio.run(scenario())
 
@@ -155,10 +156,11 @@ def test_commission_edit_remove_restore_and_delete_preserve_user_annotations(
                 journal.source,
                 fee=fee,
                 fee_category=fee_category,
+                fees=RULE,
             )
             assert backup and (tmp_path / backup).read_text(newline="") == before
             original = journal.ledger.transactions[-1]
-            details = journal.ledger.cashflow_details(original)
+            details = journal.ledger.cashflow_details(original, RULE)
             assert details.fee == Decimal(fee) and details.fee_currency == "EUR"
             assert original.kind == kind
             assert 'receipt: "synthetic" ; keep' in journal.source
@@ -222,7 +224,7 @@ def test_invalid_commission_never_changes_journal(
     asyncio.run(scenario())
 
 
-def test_custom_commissions_follow_posting_order_and_larger_splits_stay_readonly(
+def test_custom_commissions_follow_posting_order_and_larger_splits_are_editable(
     tmp_path: Path,
 ) -> None:
     async def scenario() -> None:
@@ -232,7 +234,8 @@ def test_custom_commissions_follow_posting_order_and_larger_splits_stay_readonly
             transaction = journal.ledger.transactions[-1]
             assert journal.transaction_for_edit(transaction.id) == transaction
             assert (
-                journal.ledger.cashflow_details(transaction).fee_category == "Expenses:Other-Fees"
+                journal.ledger.cashflow_details(transaction, RULE).fee_category
+                == "Expenses:Other-Fees"
             )
         assert BANK_FEES not in {c.id for c in journal.ledger.categories}
         text = journal.source + (
@@ -245,9 +248,19 @@ def test_custom_commissions_follow_posting_order_and_larger_splits_stay_readonly
         await review_external_fixture(journal)
         transaction = journal.ledger.transactions[-1]
         assert transaction.kind == "expense"
-        details = journal.ledger.cashflow_details(transaction)
-        assert details.category.account == "Expenses:Other-Fees" and details.amount == 20
+        # Food is a fee category under RULE, so the last line is the fee ...
+        details = journal.ledger.cashflow_details(transaction, RULE)
+        assert [line.account for line in details.lines] == ["Expenses:Other-Fees"]
         assert details.fee_category == "Expenses:Food" and details.fee == 5
+        # ... and an ordinary category line when it is not.
+        details = journal.ledger.cashflow_details(
+            transaction, FeeRule((BANK_FEES, "Expenses:Other-Fees"), BANK_FEES)
+        )
+        assert [line.account for line in details.lines] == [
+            "Expenses:Other-Fees",
+            "Expenses:Food",
+        ]
+        assert details.commission is None and details.amount == 25
         await journal.create_category("Bank-Fees", "Synthetic fees", opened=EPOCH)
         text = journal.source + (
             f'\n{DAY} * "Larger split"\n'
@@ -259,9 +272,14 @@ def test_custom_commissions_follow_posting_order_and_larger_splits_stay_readonly
         (tmp_path / FILENAME).write_text(text, newline="")
         await review_external_fixture(journal)
         split = journal.ledger.transactions[-1]
-        assert split.kind == "external"
-        with pytest.raises(LedgerError, match="crud_transaction_readonly"):
-            journal.transaction_for_edit(split.id)
+        assert split.kind == "expense"
+        assert journal.transaction_for_edit(split.id) == split
+        details = journal.ledger.cashflow_details(split)
+        assert [(line.account, line.amount) for line in details.lines] == [
+            ("Expenses:Food", 90),
+            ("Expenses:Other-Fees", 10),
+        ]
+        assert details.fee_category == BANK_FEES and details.fee == 5 and details.amount == 100
         assert not loader.load_string(text)[1]
 
     asyncio.run(scenario())
@@ -318,7 +336,7 @@ def test_legacy_edit_call_preserves_existing_commission(tmp_path: Path, kind: st
             "Legacy caller",
             journal.source,
         )
-        details = journal.ledger.cashflow_details(journal.ledger.transactions[-1])
+        details = journal.ledger.cashflow_details(journal.ledger.transactions[-1], RULE)
         assert details.fee == 5 and details.amount == 200
         assert not loader.load_string(journal.source)[1]
 
@@ -369,9 +387,10 @@ def test_same_category_and_equal_postings_keep_distinct_roles_and_annotations(
                 journal.source,
                 fee=fee,
                 fee_category="Expenses:Food",
+                fees=RULE,
             )
             original = journal.ledger.transactions[-1]
-            details = journal.ledger.cashflow_details(original)
+            details = journal.ledger.cashflow_details(original, RULE)
             assert details.amount == 6 and details.fee == Decimal(fee)
             assert details.category.account == details.fee_category == "Expenses:Food"
             assert len(original.postings) == 3 and details.fee_currency == "EUR"

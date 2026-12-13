@@ -48,8 +48,8 @@ def _sides(ledger: Ledger, transaction: Transaction) -> tuple[_Side, ...]:
 
     A transfer's sending side matches what left the account with or without a fee
     taken from that account, as either can be the amount the transfer was entered
-    with. No other side counts a fee. Entries of any other shape, such as those
-    split across categories, have no sides.
+    with. No other side counts a fee. A purchase split across categories has its total
+    as the one side. Entries of any other shape have no sides.
     """
     try:
         if transaction.kind == "transfer":

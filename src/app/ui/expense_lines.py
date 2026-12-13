@@ -1,0 +1,261 @@
+"""Category lines of one split expense: reorderable rows plus the remaining-amount counter."""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+
+import flet as ft
+
+from app.domain.ledger import ZERO, LedgerError, lines_remaining, money
+from app.localization import format_amount
+
+ROW_HEIGHT = 64
+
+
+@dataclass
+class LineRow:
+    category: ft.Dropdown
+    amount: ft.TextField
+    remove: ft.IconButton
+    control: ft.Container
+
+
+class ExpenseLines:
+    """Imperative editor for the category lines; the dialog owns total, fee and saving."""
+
+    def __init__(
+        self,
+        *,
+        tr: Callable[..., str],
+        language: Callable[[], str],
+        currency: Callable[[], str],
+        totals: Callable[[], tuple[Decimal | None, Decimal | None]],
+        options: Callable[[], list[ft.DropdownOption]],
+        anchor: Callable[[ft.Dropdown], ft.Control],
+        icon: Callable[[str], ft.Control | None],
+        changed: Callable[[], None],
+        collapsed: Callable[[str | None], None],
+    ) -> None:
+        self.tr = tr
+        self.language = language
+        self.currency = currency
+        self.totals = totals
+        self.options = options
+        self.anchor = anchor
+        self.icon = icon
+        self.changed = changed
+        self.collapsed = collapsed
+        self.rows: list[LineRow] = []
+        self.listing = ft.ReorderableListView(
+            show_default_drag_handles=False,
+            item_extent=ROW_HEIGHT,
+            spacing=0,
+            height=0,
+            on_reorder=self._reorder,
+        )
+        self.add = ft.TextButton(
+            self.tr("split_add_category"),
+            icon=ft.Icons.ADD,
+            data="split_add",
+            on_click=lambda _: self.append(None, self._prefill()),
+        )
+        self.counter = ft.Text(size=12, text_align=ft.TextAlign.END)
+        self.control = ft.Container(
+            ft.Column(
+                [
+                    ft.Text(self.tr("split_categories"), size=12, color=ft.Colors.OUTLINE),
+                    self.listing,
+                    ft.Row(
+                        [
+                            self.add,
+                            ft.Container(
+                                self.counter, expand=True, alignment=ft.Alignment.CENTER_RIGHT
+                            ),
+                        ],
+                        spacing=0,
+                    ),
+                ],
+                spacing=4,
+                tight=True,
+            ),
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=8,
+            padding=ft.Padding.only(left=4, top=8, right=8, bottom=4),
+            visible=False,
+            data="split_lines",
+        )
+
+    # -- content ---------------------------------------------------------------------------
+
+    def set_lines(self, lines: Sequence[tuple[str | None, str]]) -> None:
+        self.rows.clear()
+        for category, amount in lines:
+            self.rows.append(self._make_row(category, amount))
+        self._layout()
+
+    def append(self, category: str | None, amount: str) -> None:
+        self.rows.append(self._make_row(category, amount))
+        self._layout()
+        self.changed()
+
+    def values(self) -> list[tuple[str, str]]:
+        return [(row.category.value or "", row.amount.value or "") for row in self.rows]
+
+    def refresh_options(self) -> None:
+        for row in self.rows:
+            row.category.options = self.options()
+
+    def _make_row(self, category: str | None, amount: str) -> LineRow:
+        dropdown = ft.Dropdown(
+            data="split_category",
+            expand=True,
+            label=self.tr("expense_category"),
+            value=category,
+            options=self.options(),
+            leading_icon=self.icon(category or ""),
+            on_select=self._category_selected,
+        )
+        field = ft.TextField(
+            data="split_amount",
+            width=112,
+            label=self.currency(),
+            value=amount,
+            text_align=ft.TextAlign.END,
+            on_change=lambda _: self.changed(),
+        )
+        remove = ft.IconButton(
+            ft.Icons.CLOSE,
+            data="split_remove",
+            tooltip=self.tr("split_remove_line"),
+            on_click=self._remove,
+        )
+        handle = ft.ReorderableDragHandle(
+            ft.Container(
+                ft.Icon(ft.Icons.DRAG_INDICATOR, semantics_label=self.tr("split_drag")),
+                width=32,
+                height=48,
+                alignment=ft.Alignment.CENTER,
+            )
+        )
+        row = LineRow(
+            dropdown,
+            field,
+            remove,
+            ft.Container(
+                ft.Row(
+                    [handle, self.anchor(dropdown), field, remove],
+                    spacing=4,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+                height=ROW_HEIGHT,
+                alignment=ft.Alignment.CENTER_LEFT,
+            ),
+        )
+        return row
+
+    def _layout(self) -> None:
+        self.listing.controls = [row.control for row in self.rows]
+        self.listing.height = ROW_HEIGHT * len(self.rows)
+
+    # -- events ----------------------------------------------------------------------------
+
+    def _category_selected(self, event: ft.Event[ft.Dropdown]) -> None:
+        event.control.leading_icon = self.icon(event.control.value or "")
+        self.changed()
+
+    def _remove(self, event: ft.Event[ft.IconButton]) -> None:
+        row = next((item for item in self.rows if item.remove is event.control), None)
+        if row is None:
+            return
+        self.rows.remove(row)
+        self._layout()
+        if len(self.rows) <= 1:
+            self.collapsed(self.rows[0].category.value if self.rows else None)
+            return
+        self.changed()
+
+    def _reorder(self, event: ft.OnReorderEvent) -> None:
+        old, new = event.old_index, event.new_index
+        if (
+            old is None
+            or new is None
+            or not (0 <= old < len(self.rows) and 0 <= new < len(self.rows))
+        ):
+            return
+        self.rows.insert(new, self.rows.pop(old))
+        self._layout()
+        self.changed()
+
+    # -- balance ---------------------------------------------------------------------------
+
+    def _amounts(self) -> list[Decimal | None]:
+        parsed: list[Decimal | None] = []
+        for row in self.rows:
+            text = (row.amount.value or "").strip()
+            try:
+                parsed.append(money(text) if text else None)
+            except LedgerError:
+                parsed.append(None)
+        return parsed
+
+    def _prefill(self) -> str:
+        total, fee = self.totals()
+        if total is None or fee is None:
+            return ""
+        left = lines_remaining(total, fee, (a for a in self._amounts() if a is not None))
+        return str(left) if left > ZERO else ""
+
+    def duplicated(self) -> set[int]:
+        """Indexes of lines whose category an earlier line already uses."""
+        seen: set[str] = set()
+        duplicates: set[int] = set()
+        for index, row in enumerate(self.rows):
+            if row.category.value in seen:
+                duplicates.add(index)
+            if row.category.value:
+                seen.add(row.category.value)
+        return duplicates
+
+    def balanced(self) -> bool:
+        total, fee = self.totals()
+        amounts = self._amounts()
+        if total is None or fee is None or total <= ZERO or len(self.rows) < 2:
+            return False
+        return (
+            all(row.category.value for row in self.rows)
+            and all(a is not None and a > ZERO for a in amounts)
+            and not self.duplicated()
+            and lines_remaining(total, fee, (a for a in amounts if a is not None)) == ZERO
+        )
+
+    def refresh(self) -> None:
+        """Update the counter and the error marks from the current values."""
+        duplicates = self.duplicated()
+        for index, row in enumerate(self.rows):
+            row.category.border_color = ft.Colors.ERROR if index in duplicates else None
+        total, fee = self.totals()
+        language, currency = self.language(), self.currency()
+        if duplicates:
+            self.counter.value = self.tr("split_duplicate")
+            self.counter.color = ft.Colors.ERROR
+        elif total is None or fee is None:
+            self.counter.value = ""
+        else:
+            left = lines_remaining(total, fee, (a for a in self._amounts() if a is not None))
+            if left > ZERO:
+                self.counter.value = self.tr(
+                    "split_left", amount=format_amount(left, language, currency)
+                )
+                self.counter.color = ft.Colors.ERROR
+            elif left < ZERO:
+                self.counter.value = self.tr(
+                    "split_over", amount=format_amount(-left, language, currency)
+                )
+                self.counter.color = ft.Colors.ERROR
+            else:
+                self.counter.value = (
+                    self.tr("split_assigned_fee", fee=format_amount(fee, language, currency))
+                    if fee
+                    else self.tr("split_assigned")
+                )
+                self.counter.color = ft.Colors.PRIMARY

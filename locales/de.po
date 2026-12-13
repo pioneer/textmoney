@@ -5786,3 +5786,55 @@ msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] "{count} Buchung"
 msgstr[1] "{count} Buchungen"
 
+
+#. Stable TextMoney key: ui.split_between_categories; do not translate this identifier.
+msgid "ui.split_between_categories"
+msgstr "Auf Kategorien aufteilen"
+
+#. Stable TextMoney key: ui.split_categories; do not translate this identifier.
+msgid "ui.split_categories"
+msgstr "Kategorien"
+
+#. Stable TextMoney key: ui.split_add_category; do not translate this identifier.
+msgid "ui.split_add_category"
+msgstr "Kategorie hinzufügen"
+
+#. Stable TextMoney key: ui.split_remove_line; do not translate this identifier.
+msgid "ui.split_remove_line"
+msgstr "Zeile entfernen"
+
+#. Stable TextMoney key: ui.split_drag; do not translate this identifier.
+msgid "ui.split_drag"
+msgstr "Zum Sortieren ziehen"
+
+#. Stable TextMoney key: ui.split_total; do not translate this identifier.
+msgid "ui.split_total"
+msgstr "Gesamt"
+
+#. Stable TextMoney key: ui.split_left; do not translate this identifier.
+msgid "ui.split_left"
+msgstr "{amount} noch zuzuweisen"
+
+#. Stable TextMoney key: ui.split_over; do not translate this identifier.
+msgid "ui.split_over"
+msgstr "Überschritten um {amount}"
+
+#. Stable TextMoney key: ui.split_assigned; do not translate this identifier.
+msgid "ui.split_assigned"
+msgstr "Vollständig zugewiesen"
+
+#. Stable TextMoney key: ui.split_assigned_fee; do not translate this identifier.
+msgid "ui.split_assigned_fee"
+msgstr "Vollständig zugewiesen, inkl. {fee} Gebühr"
+
+#. Stable TextMoney key: ui.split_fee_included; do not translate this identifier.
+msgid "ui.split_fee_included"
+msgstr "Enthalten in der Gesamtsumme von {total}"
+
+#. Stable TextMoney key: ui.split_duplicate; do not translate this identifier.
+msgid "ui.split_duplicate"
+msgstr "Bereits in einer anderen Zeile verwendet"
+
+#. Stable TextMoney key: ui.split_unassigned; do not translate this identifier.
+msgid "ui.split_unassigned"
+msgstr "Die Kategoriezeilen und die Gebühr müssen zusammen die Gesamtsumme ergeben."

@@ -203,7 +203,7 @@ def test_inline_fee_category_enforces_branches_and_preserves_transaction(
         await click_async(parent.actions[-1])
         assert view.error_message is None
         transaction = journal.ledger.transactions[-1]
-        details = journal.ledger.cashflow_details(transaction)
+        details = journal.ledger.cashflow_details(transaction, default.rule())
         assert details.account.account == "Assets:Cash"
         assert details.category.account == "Expenses:Food"
         assert details.fee_category == proposed
@@ -417,7 +417,8 @@ def test_unsaved_branches_survive_poll_resize_and_language_changes_without_rebas
     asyncio.run(scenario())
 
 
-@pytest.mark.parametrize("kind", ["expense", "income", "transfer"])
+# An excluded fee category on an expense opens as a category line instead: see test_split_expense.
+@pytest.mark.parametrize("kind", ["income", "transfer"])
 @pytest.mark.parametrize("inactive", [False, True])
 def test_saved_excluded_fee_is_still_editable_and_retains_hierarchy(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, inactive: bool

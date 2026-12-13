@@ -4817,3 +4817,55 @@ msgid "ui.setup_count_transactions"
 msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] "{count} transaction"
 msgstr[1] "{count} transactions"
+
+#. Stable TextMoney key: ui.split_between_categories; do not translate this identifier.
+msgid "ui.split_between_categories"
+msgstr "Split between categories"
+
+#. Stable TextMoney key: ui.split_categories; do not translate this identifier.
+msgid "ui.split_categories"
+msgstr "Categories"
+
+#. Stable TextMoney key: ui.split_add_category; do not translate this identifier.
+msgid "ui.split_add_category"
+msgstr "Add category"
+
+#. Stable TextMoney key: ui.split_remove_line; do not translate this identifier.
+msgid "ui.split_remove_line"
+msgstr "Remove line"
+
+#. Stable TextMoney key: ui.split_drag; do not translate this identifier.
+msgid "ui.split_drag"
+msgstr "Drag to reorder"
+
+#. Stable TextMoney key: ui.split_total; do not translate this identifier.
+msgid "ui.split_total"
+msgstr "Total"
+
+#. Stable TextMoney key: ui.split_left; do not translate this identifier.
+msgid "ui.split_left"
+msgstr "{amount} left to assign"
+
+#. Stable TextMoney key: ui.split_over; do not translate this identifier.
+msgid "ui.split_over"
+msgstr "Over by {amount}"
+
+#. Stable TextMoney key: ui.split_assigned; do not translate this identifier.
+msgid "ui.split_assigned"
+msgstr "Fully assigned"
+
+#. Stable TextMoney key: ui.split_assigned_fee; do not translate this identifier.
+msgid "ui.split_assigned_fee"
+msgstr "Fully assigned, incl. {fee} fee"
+
+#. Stable TextMoney key: ui.split_fee_included; do not translate this identifier.
+msgid "ui.split_fee_included"
+msgstr "Included in the total of {total}"
+
+#. Stable TextMoney key: ui.split_duplicate; do not translate this identifier.
+msgid "ui.split_duplicate"
+msgstr "Already used in another line"
+
+#. Stable TextMoney key: ui.split_unassigned; do not translate this identifier.
+msgid "ui.split_unassigned"
+msgstr "The category lines and the fee must add up to the total."

@@ -5,6 +5,7 @@ import os
 import re
 import signal
 import subprocess
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -329,6 +330,8 @@ def _run_smoke(
     reported: str = XPROP_WM_CLASS,
     exit_code: int | None = None,
 ) -> tuple[_FakeApp, MagicMock]:
+    if sys.platform == "win32":
+        pytest.skip("The AppImage smoke test stops process groups, which Windows lacks.")
     app_dir = _valid_appdir(tmp_path / "AppDir", startup_wm_class=declared)
     app = _FakeApp(exit_code)
     popen = MagicMock(return_value=app)

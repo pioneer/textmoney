@@ -525,24 +525,41 @@ class NotificationInbox:
     def _processed(self, context: CardContext) -> list[ft.Control]:
         return self.cards.processed_rows(self._visible(_TAB_STATUSES["processed"]), context)
 
-    def _import_lines(self, journal: Journal | None) -> dict[int, ImportLine]:
-        """Name each import's transaction, once the open journal has been indexed."""
+    def _imported_here(self, journal: Journal | None) -> tuple[QueueItem, ...]:
+        """The imports whose transactions the open, ready journal can name."""
         identity = open_identity(journal)
         if journal is None or not journal.ready or identity is None:
-            return {}
-        imported = tuple(
+            return ()
+        return tuple(
             item
             for item in self.store.items(("imported",))
             if item.journal_id == identity and item.transaction_fingerprint is not None
         )
-        if not imported:
+
+    def _start_indexing(self, journal: Journal) -> None:
+        # Indexing reads the whole journal, so it runs off the interface thread.
+        if self._indexing != (journal, journal.source):
+            self._indexing = (journal, journal.source)
+            self.page.run_task(self._index_journal, journal)
+
+    def warm_index(self) -> None:
+        """Index the journal ahead of Processed, so its transaction lines are already there."""
+        journal = self.journal()
+        if (
+            journal is not None
+            and journal.known_fingerprints() is None
+            and self._imported_here(journal)
+        ):
+            self._start_indexing(journal)
+
+    def _import_lines(self, journal: Journal | None) -> dict[int, ImportLine]:
+        """Name each import's transaction, once the open journal has been indexed."""
+        imported = self._imported_here(journal)
+        if journal is None or not imported:
             return {}
         index = journal.known_fingerprints()
         if index is None:
-            # Indexing reads the whole journal, so it runs off the interface thread.
-            if self._indexing != (journal, journal.source):
-                self._indexing = (journal, journal.source)
-                self.page.run_task(self._index_journal, journal)
+            self._start_indexing(journal)
             return {}
         transactions = {entry.id: entry for entry in journal.ledger.transactions}
         lines: dict[int, ImportLine] = {}

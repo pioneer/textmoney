@@ -4356,6 +4356,7 @@ class FinanceView(ft.Row):
         if self.notification_store is not None:
             await self._sync_notification_sharing()
             await self._refresh_notification_ai()
+        self._warm_notification_index()
         if self.notification_available and self.notification_settings is not None:
             # Read access and the source apps now, so the inbox shows their names and
             # icons when first opened instead of filling them in late.
@@ -4363,6 +4364,11 @@ class FinanceView(ft.Row):
                 await self.notification_settings.load()
             else:
                 await self.notification_settings.load_status()
+
+    def _warm_notification_index(self) -> None:
+        """Index the open journal for Processed before the inbox is first opened."""
+        if self.notification_inbox is not None and self.journal is not None:
+            self.notification_inbox.warm_index()
 
     def _attach_notification_sharing(self) -> None:
         """Share through the open data folder; only Android has the feature."""
@@ -5010,6 +5016,7 @@ class FinanceView(ft.Row):
         await self._scan_conflict_copies()
         self._attach_notification_sharing()
         await self._sync_notification_sharing()
+        self._warm_notification_index()
         self.folder_label.value = self._folder_text()
         self._set_message("journal_loaded" if self.journal.existed else "journal_new")
 

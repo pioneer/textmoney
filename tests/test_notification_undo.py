@@ -34,6 +34,7 @@ from app.infrastructure.notifications_android import (
 )
 from app.journal import FILENAME, Journal
 from app.storage import WriteError
+from app.ui.notification_inbox import NotificationInbox
 
 NOW = 1_000
 TODAY = date(2026, 11, 23)
@@ -316,5 +317,53 @@ def test_unfinished_undo_is_settled_after_its_notification_leaves_android(
         assert [entry.result for entry in settled] == ["closed"]
         # With the undo finished, the absent entry leaves the list like any other.
         assert not store.pending_undos() and store.count(("imported", "cleared")) == 0
+
+    asyncio.run(scenario())
+
+
+def test_inbox_indexes_the_journal_before_processed_is_opened(
+    store: NotificationStore, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After a restart the amount and category line must not wait for the first visit."""
+    monkeypatch.setattr("app.ui.notification_inbox.open_identity", lambda journal: "a" * 64)
+
+    async def scenario() -> None:
+        journal, _ = await _imported(store, tmp_path)
+        # A fresh start: the journal is loaded but nothing has indexed it yet.
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), today=lambda: TODAY)
+        await journal.load()
+        assert journal.known_fingerprints() is None
+        page = MagicMock()
+        page.run_task = lambda task, *args: asyncio.ensure_future(task(*args))
+        inbox = NotificationInbox(
+            lambda key, **values: key,
+            _bridge(),
+            store,
+            page=page,
+            journal=lambda: journal,
+            on_review=MagicMock(),
+            on_rules=MagicMock(),
+            on_recovery=MagicMock(),
+            on_apply_rules=MagicMock(),
+            on_split=MagicMock(),
+            on_settings=MagicMock(),
+            on_changed=MagicMock(),
+            minimum_check_seconds=0,
+            now=_now,
+            today=lambda: TODAY,
+        )
+        inbox.warm_index()
+        for _ in range(100):
+            if journal.known_fingerprints() is not None:
+                break
+            await asyncio.sleep(0.01)
+        assert journal.known_fingerprints() is not None
+        # Processed now names the transaction at once, without starting another index.
+        page.run_task = MagicMock()
+        lines = inbox._import_lines(journal)
+        assert [(line.found, line.text) for line in lines.values()] == [
+            (True, "−5.00 EUR · Expense")
+        ]
+        page.run_task.assert_not_called()
 
     asyncio.run(scenario())

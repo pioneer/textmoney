@@ -198,8 +198,8 @@ from app.ui.tree_style import (
     TREE_ROW_HEIGHT,
     CategoryConnectorRow,
     CategoryMenuAnchor,
+    CompactTree,
     compact_tree_leaf,
-    compact_tree_theme,
     compact_tree_tile,
 )
 from app.version import release_identity
@@ -780,10 +780,7 @@ class FinanceView(ft.Row):
         self.accounts_panel = ft.Container(
             content=self.accounts_panel_content,
         )
-        self.categories_panel = ft.Container(
-            theme=compact_tree_theme(),
-            content=self.categories_panel_content,
-        )
+        self.categories_panel = CompactTree(self.categories_panel_content)
         self.account_save = ft.Button(
             icon=ft.Icons.ADD, width=240, height=48, on_click=self._create_account
         )
@@ -2412,8 +2409,7 @@ class FinanceView(ft.Row):
             )
 
         self.report_summary.controls = [
-            ft.Container(
-                theme=compact_tree_theme(),
+            CompactTree(
                 padding=16,
                 border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
                 border_radius=12,
@@ -3638,8 +3634,7 @@ class FinanceView(ft.Row):
                         else format_date(day, self.language),
                     ),
                     scrollable=True,
-                    content=ft.Container(
-                        theme=compact_tree_theme(),
+                    content=CompactTree(
                         content=ft.Column(
                             [
                                 self._daily_totals(report.currencies),

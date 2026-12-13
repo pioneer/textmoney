@@ -35,7 +35,7 @@ from app.ui.datetime_fields import DateTimeFields
 from app.ui.dialogs import show_dialog
 from app.ui.layout import action_toolbar, month_navigation
 from app.ui.theme import action_gradient
-from app.ui.tree_style import compact_tree_theme
+from app.ui.tree_style import CompactTree
 
 if TYPE_CHECKING:
     from app.ui.finance import FinanceView
@@ -160,7 +160,7 @@ class BudgetView(ft.Column):
             self.order_notice,
             self.error,
             self.loading,
-            ft.Container(self.results, theme=compact_tree_theme()),
+            CompactTree(self.results),
         ]
 
     def update_category_menu_layout(self) -> None:

@@ -10,7 +10,7 @@ from app.icons import DISPLAY_SIZE, IconAsset
 from app.localization import translate
 from app.ui.dialogs import EditorDialog
 from app.ui.entity_labels import entity_display_name
-from app.ui.tree_style import compact_tree_leaf, compact_tree_theme, compact_tree_tile
+from app.ui.tree_style import CompactTree, compact_tree_leaf, compact_tree_tile
 
 NO_SAMPLE = "none"
 OWN_PICTURE = "picture"
@@ -158,14 +158,14 @@ class IconSampleDialog(EditorDialog):
         )
         self.listing = ft.Column(spacing=0, tight=True)
         controls: list[ft.Control] = [
-            ft.Container(self.fixed, theme=compact_tree_theme()),
+            CompactTree(self.fixed),
         ]
         if catalogue.samples:
             controls = [
                 self.search,
                 *controls,
                 self.tabs,
-                ft.Container(self.listing, theme=compact_tree_theme()),
+                CompactTree(self.listing),
             ]
         body = ft.Column(
             controls,

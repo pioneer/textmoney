@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import replace
+from typing import Any
 
 import flet as ft
 import flet.canvas as fc
@@ -156,6 +157,23 @@ def compact_tree_theme() -> ft.Theme:
             min_vertical_padding=0,
         ),
     )
+
+
+class CompactTree(ft.Container):
+    """Applies the compact tree theme in light and dark mode.
+
+    Flet resolves a container's `theme` only in light mode and `dark_theme` in dark
+    mode, so setting one alone leaves expansion headers at Flutter's default height
+    and spacing in the other.
+    """
+
+    def __init__(self, content: ft.Control | None = None, **options: Any) -> None:
+        super().__init__(
+            content=content,
+            theme=compact_tree_theme(),
+            dark_theme=compact_tree_theme(),
+            **options,
+        )
 
 
 def compact_tree_leaf(title: ft.Control, *, data: str | None = None) -> ft.ListTile:

@@ -20,7 +20,7 @@ from app.journal import FILENAME, Journal
 from app.localization import translate
 from app.ui.finance import FinanceView
 from app.ui.layout import HoverRow
-from app.ui.tree_style import CategoryConnectorRow, CategoryMenuAnchor
+from app.ui.tree_style import CategoryConnectorRow, CategoryMenuAnchor, CompactTree
 
 
 def tree_item(control: ft.Control) -> ft.Control:
@@ -359,6 +359,22 @@ def test_transaction_categories_are_indented_and_menu_height_is_bounded(
     asyncio.run(scenario())
 
 
+def test_compact_tree_theme_applies_in_light_and_dark_mode() -> None:
+    # Flet resolves `dark_theme` in dark mode and ignores `theme`, so a tree styled
+    # in light mode only gets taller, wider-spaced expansion headers than its leaves.
+    view = FinanceView()
+    panel = view.categories_panel
+    assert isinstance(panel, CompactTree)
+    assert panel.theme is not None
+    assert panel.dark_theme is not None
+    assert panel.dark_theme == panel.theme
+    assert panel.dark_theme.list_tile_theme == ft.ListTileTheme(
+        horizontal_spacing=12, min_leading_width=DISPLAY_SIZE, min_vertical_padding=0
+    )
+    assert panel.dark_theme.icon_theme == ft.IconTheme(size=DISPLAY_SIZE)
+    assert panel.dark_theme is not panel.theme
+
+
 @pytest.mark.parametrize("language", ["uk", "en", "ru"])
 def test_income_expense_sections_have_equal_layout_and_nested_actions(language: str) -> None:
     view = FinanceView()
@@ -610,3 +626,14 @@ def test_parent_selectors_follow_the_code_setting_when_modifying_categories(
             assert transaction.description.value == "Unsaved transaction"
 
     asyncio.run(scenario())
+
+
+def test_compact_tree_theme_is_only_applied_through_compact_tree() -> None:
+    # A bare `theme=compact_tree_theme()` would skip dark mode again.
+    sources = (Path(__file__).parents[1] / "src/app/ui").glob("*.py")
+    offenders = [
+        path.name
+        for path in sources
+        if path.name != "tree_style.py" and "compact_tree_theme" in path.read_text("utf-8")
+    ]
+    assert offenders == []

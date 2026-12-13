@@ -224,12 +224,11 @@ option "operating_currency" "UAH"
     )
 
 
-def serve(scene: Scene, release: str, port: int) -> None:
+def serve(scene: Scene, port: int) -> None:
     import flet as ft
 
     from app.application import main as app_main
     from app.ui.finance import FinanceView
-    from app.version import release_identity
 
     async def main(page: ft.Page) -> None:
         try:
@@ -267,7 +266,6 @@ def serve(scene: Scene, release: str, port: int) -> None:
                     raise RuntimeError("Demo budget report failed.")
             elif scene.filename == "reports-desktop.png":
                 view._navigate("reports")
-            view.release_label.value = f"v{release} ({release_identity()[1]})"
             page.title = READY
             page.update()
         except Exception:
@@ -288,7 +286,7 @@ def validate_png(path: Path, scene: Scene) -> None:
             raise RuntimeError(f"Screenshot appears blank: {scene.filename}")
 
 
-def prepare_page(page: Page, scene: Scene, release: str) -> None:
+def prepare_page(page: Page, scene: Scene) -> None:
     page.wait_for_function(
         "() => document.title.startsWith('TextMoney screenshot ')", timeout=60000
     )
@@ -299,7 +297,6 @@ def prepare_page(page: Page, scene: Scene, release: str) -> None:
         page.get_by_role("button", name="Save changes", exact=True).wait_for()
         page.get_by_role("textbox", name="Description").wait_for()
     else:
-        page.get_by_text(re.compile(rf"^v{re.escape(release)} \(\d+\)$")).wait_for()
         if scene.filename == "budgets-desktop.png":
             page.get_by_role("button", name="Create budget", exact=True).wait_for()
             page.get_by_role("group", name=re.compile(r"\bGroceries\b.*Consumed:")).wait_for()
@@ -371,7 +368,7 @@ def capture_scene(
             ) as context:
                 page = context.new_page()
                 page.goto(f"http://127.0.0.1:{port}/", wait_until="domcontentloaded")
-                prepare_page(page, scene, release)
+                prepare_page(page, scene)
                 page.screenshot(path=str(state / scene.filename))
         except Exception as exc:
             raise RuntimeError(
@@ -442,7 +439,6 @@ if __name__ == "__main__":
     if arguments.serve:
         serve(
             next(scene for scene in SCENES if scene.filename == arguments.serve),
-            arguments.release,
             arguments.port,
         )
     elif arguments.client:

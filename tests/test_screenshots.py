@@ -107,11 +107,13 @@ def test_home_capture_waits_for_merged_balances_button() -> None:
         return MagicMock()
 
     page.get_by_text.side_effect = text_locator
-    screenshots.prepare_page(page, screenshots.SCENES[0], "0.4.12")
+    screenshots.prepare_page(page, screenshots.SCENES[0])
     role = page.get_by_role.call_args
     assert role.args == ("button",)
     assert role.kwargs["name"].search("Your balances Open accounts")
     page.get_by_role.return_value.wait_for.assert_called_once()
+    # The version label is visible in Settings only, so no scene may wait for it.
+    assert all(isinstance(call.args[0], str) for call in page.get_by_text.call_args_list)
 
 
 @pytest.mark.parametrize("filename", ["budgets-desktop.png", "reports-desktop.png"])
@@ -127,7 +129,7 @@ def test_guide_capture_waits_for_its_report_instead_of_home(filename: str) -> No
 
     page.get_by_role.side_effect = role_locator
     scene = next(scene for scene in screenshots.SCENES if scene.filename == filename)
-    screenshots.prepare_page(page, scene, "0.4.18")
+    screenshots.prepare_page(page, scene)
     if filename == "budgets-desktop.png":
         page.get_by_role.assert_any_call("button", name="Create budget", exact=True)
         role = page.get_by_role.call_args

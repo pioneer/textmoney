@@ -32,10 +32,12 @@ from app.journal import FILENAME, Journal
 from app.ui.finance import FinanceView
 from app.ui.operation_summary import (
     STACK_TILE_SIZE,
+    STACK_TINTS,
     amount_text,
     operation_row,
     stack_tiles,
 )
+from app.ui.theme import dark_theme, light_theme
 
 OPENED = date(2000, 1, 1)
 CATEGORIES = ("Food", "Home", "Fun", "Misc")
@@ -230,6 +232,28 @@ def test_stack_draws_the_first_category_last_so_it_is_in_front(
     lefts = [float(tile.left or 0) for tile in tiles]
     assert lefts == sorted(lefts, reverse=True)
     assert tiles[-1].left == 0 and tiles[0].top == 0
+
+
+@pytest.mark.parametrize("theme", [light_theme(), dark_theme()], ids=["light", "dark"])
+def test_stack_tiles_stand_apart_from_the_page_and_each_other(theme: ft.Theme) -> None:
+    scheme = theme.color_scheme
+    assert scheme is not None
+    shades = [getattr(scheme, tint.name.lower()) for tint in STACK_TINTS]
+    assert all(shades), "every tint must be set by the theme, not derived from a seed"
+    assert scheme.surface not in shades
+    assert theme.scaffold_bgcolor not in shades
+    assert len(set(shades)) == len(shades)
+
+
+def test_stack_tiles_use_the_theme_tints() -> None:
+    stack = stack_tiles(("Expenses:Food", "Expenses:Home", "Expenses:Fun"), artwork)
+    assert stack is not None
+    tiles = [
+        item
+        for item in walk(stack)
+        if isinstance(item, ft.Container) and item.width == STACK_TILE_SIZE
+    ]
+    assert [tile.bgcolor for tile in reversed(tiles)] == list(STACK_TINTS)
 
 
 def test_stack_skips_categories_without_artwork_and_needs_two() -> None:

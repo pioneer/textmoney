@@ -19,10 +19,11 @@ STACK_ICON_SIZE = 20
 MAX_STACKED = 3
 BADGE_SIZE = 16
 BADGED_HEIGHT = 32
-# Front tile first; the tiles behind it take progressively stronger tints.
-_STACK_TINTS = (
+# Front tile first. Each is a tint, never the page surface, which both themes
+# keep white or near-black: a tile in that colour would show only its icon.
+STACK_TINTS = (
     ft.Colors.SECONDARY_CONTAINER,
-    ft.Colors.SURFACE_CONTAINER_HIGHEST,
+    ft.Colors.PRIMARY_CONTAINER,
     ft.Colors.OUTLINE_VARIANT,
 )
 
@@ -258,7 +259,7 @@ def stack_tiles(
             height=STACK_TILE_SIZE,
             left=step * depth,
             top=TILE_SIZE - STACK_TILE_SIZE - step * depth,
-            bgcolor=_STACK_TINTS[depth],
+            bgcolor=STACK_TINTS[depth],
             border=ft.Border.all(1.5, ft.Colors.SURFACE),
             border_radius=7,
             alignment=ft.Alignment.CENTER,

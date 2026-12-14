@@ -413,3 +413,16 @@ def test_budget_preview_and_daily_popup_show_the_matching_part(view: FinanceView
     popup = [text.replace("\u00a0", " ") for text in texts(page.show_dialog.call_args.args[0])]
     assert any("220.00" in text for text in popup)
     assert not any("502" in text or "643" in text for text in popup)
+
+
+def test_split_badge_stays_inside_the_tile_beside_the_icon() -> None:
+    row = build(leading="Expenses:Food", split_badge="Part of a split payment")
+    stack = next(item for item in walk(row) if isinstance(item, ft.Stack))
+    badge = next(
+        item
+        for item in stack.controls
+        if isinstance(item, ft.Container) and item.width == item.height == 16
+    )
+    # A tile clips what overhangs it, so no offset may be negative.
+    assert (badge.right or 0) >= 0 and (badge.bottom or 0) >= 0
+    assert stack.width == 40 and stack.height is not None and stack.height < 40

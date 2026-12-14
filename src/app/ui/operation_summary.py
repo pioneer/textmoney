@@ -18,6 +18,7 @@ STACK_TILE_SIZE = 30
 STACK_ICON_SIZE = 20
 MAX_STACKED = 3
 BADGE_SIZE = 16
+BADGED_HEIGHT = 32
 # Front tile first; the tiles behind it take progressively stronger tints.
 _STACK_TINTS = (
     ft.Colors.SECONDARY_CONTAINER,
@@ -276,7 +277,11 @@ def stack_tiles(
 
 
 def _badged(image: ft.Control, label: str) -> ft.Control:
-    """The tile's artwork with a small split mark on its bottom-right corner."""
+    """The tile's artwork with a small split mark on the icon's bottom-right corner.
+
+    The mark stays inside the tile: the tile clips whatever overhangs it, and a tall
+    tile's own corner is far from its centred icon.
+    """
     badge = ft.Container(
         content=ft.Semantics(
             label=label,
@@ -285,8 +290,8 @@ def _badged(image: ft.Control, label: str) -> ft.Control:
         ),
         width=BADGE_SIZE,
         height=BADGE_SIZE,
-        right=-4,
-        bottom=-4,
+        right=2,
+        bottom=0,
         bgcolor=ft.Colors.PRIMARY,
         border=ft.Border.all(2, ft.Colors.SURFACE),
         border_radius=BADGE_SIZE / 2,
@@ -297,5 +302,6 @@ def _badged(image: ft.Control, label: str) -> ft.Control:
             ft.Container(image, left=0, top=0, right=0, bottom=0, alignment=ft.Alignment.CENTER),
             badge,
         ],
-        clip_behavior=ft.ClipBehavior.NONE,
+        width=TILE_SIZE,
+        height=BADGED_HEIGHT,
     )

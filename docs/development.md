@@ -445,6 +445,8 @@ the input, runs the agent, validates the result and publishes it.
   release that raises the minor or major version also starts with a
   `### Highlights` paragraph drawn from the previous line's stable notes. Without
   a published base the tooling stops; write the notes by hand and use `--notes`.
+- **Length.** A prerelease's notes are only a short list of what changed: at most
+  six one-sentence bullets, with no testing instructions.
 - **Notes are required.** `uv run inv release` stops before changing anything
   unless you choose one of these:
   - `--auto-notes` drafts the notes, prints them and asks

@@ -9,8 +9,7 @@ from tools import release, release_notes
 REPO = "pioneer/textmoney"
 HEAD = "c" * 40
 GOOD_ALPHA = (
-    "### New\n- Pin a category to the top of the picker.\n\n"
-    "### What to try on the phone\n- Pin a category and reopen the picker."
+    "### New\n- Pin a category to the top of the picker.\n\n### Fixed\n- The total is correct."
 )
 GOOD_STABLE = (
     "### Highlights\nCategories are easier to reach.\n\n"
@@ -203,7 +202,9 @@ def test_validate_accepts_good_notes(prerelease: bool) -> None:
         ("### New\nNothing here.", True, "bullet"),
         ("### Changes\n- Something.", True, "heading"),
         ("# New\n- Something.", True, "heading"),
-        (GOOD_ALPHA, False, "What to try"),
+        ("### What to try on the phone\n- Check it.", True, "heading"),
+        ("### What to try on the phone\n- Check it.", False, "heading"),
+        ("### New\n" + "- A change.\n" * 7, True, "7 bullets"),
         (GOOD_STABLE, True, "Highlights"),
         ("### Fixed\n- Fixes #12", True, "closing keyword"),
         ("### Fixed\n- Closes: #3", True, "closing keyword"),
@@ -211,7 +212,7 @@ def test_validate_accepts_good_notes(prerelease: bool) -> None:
         ("### New\n- A thing.\n\nGenerated with a tool", True, "generated"),
         ("### New\n- A thing.\n\nCo-Authored-By: Someone", True, "generated"),
         ("```\n### New\n- A thing.\n```", True, "code block"),
-        ("### New\n- " + "x" * 2000, True, "limit"),
+        ("### New\n- " + "x" * 800, True, "limit"),
         ("### New\n- " + "x" * 8000, False, "limit"),
     ],
 )

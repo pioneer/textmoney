@@ -14,9 +14,10 @@ from tools import release
 from tools.release import ReleaseSummary
 
 NOTES_DIR = Path("build/release-notes")
-HEADINGS = ("Highlights", "New", "Improved", "Fixed", "What to try on the phone")
+HEADINGS = ("Highlights", "New", "Improved", "Fixed")
 AGENT_TIMEOUT_SECONDS = 900
-PRERELEASE_LIMIT = 2000
+PRERELEASE_LIMIT = 800
+PRERELEASE_BULLETS = 6
 STABLE_LIMIT = 8000
 SETTING = "[tool.textmoney.release_notes] agent"
 OUTPUT_PLACEHOLDER = "{output}"
@@ -254,11 +255,7 @@ def validate_notes(text: str, *, prerelease: bool) -> str:
         raise RuntimeError("The release notes must be plain Markdown, not a code block.")
     if not any(line.startswith("- ") for line in notes.splitlines()):
         raise RuntimeError("The release notes need at least one '- ' bullet.")
-    allowed = [
-        heading
-        for heading in HEADINGS
-        if heading != ("Highlights" if prerelease else "What to try on the phone")
-    ]
+    allowed = [heading for heading in HEADINGS if not (prerelease and heading == "Highlights")]
     for line in notes.splitlines():
         if line.startswith("#") and line not in {f"### {heading}" for heading in allowed}:
             raise RuntimeError(
@@ -270,6 +267,11 @@ def validate_notes(text: str, *, prerelease: bool) -> str:
         raise RuntimeError("The release notes must not put a closing keyword before an issue.")
     if PROVENANCE.search(notes):
         raise RuntimeError("The release notes must not contain generated-with or co-author lines.")
+    bullets = sum(line.startswith("- ") for line in notes.splitlines())
+    if prerelease and bullets > PRERELEASE_BULLETS:
+        raise RuntimeError(
+            f"The release notes have {bullets} bullets; a prerelease allows {PRERELEASE_BULLETS}."
+        )
     limit = PRERELEASE_LIMIT if prerelease else STABLE_LIMIT
     if len(notes) > limit:
         raise RuntimeError(f"The release notes are {len(notes)} characters; the limit is {limit}.")

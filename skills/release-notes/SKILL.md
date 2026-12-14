@@ -5,7 +5,7 @@ description: "Write the user-facing release notes of a TextMoney release from it
 
 # Release Notes
 
-Write the notes a user reads on the release page. Final-state, short, no tooling.
+Write the notes a user reads on the release page. Final-state, short, no tooling. An alpha is only a short list of what changed.
 
 1. Get the context with `uv run inv release-notes --version X --context-only`. Skip
    this when `inv release --auto-notes` already gave you the context path.
@@ -17,8 +17,8 @@ Write the notes a user reads on the release page. Final-state, short, no tooling
    thing, write one bullet for the result; drop what was added and removed within
    the range. For a stable release the alpha notes are input, not text to join.
 5. Format: `### New`, `### Improved`, `### Fixed`; omit empty ones.
-   - Prerelease: at most 6 bullets, then `### What to try on the phone` with 1-3
-     concrete checks.
+   - Prerelease: only the list of changes, at most 6 bullets of one short sentence
+     each (under 25 words), under 800 characters in all. No testing instructions.
    - Stable: group bullets by screen or area, with no alpha-by-alpha history. When
      the context says `Highlights: yes`, start with `### Highlights`: 2-4 sentences.
 6. Style: English, one line per bullet, everyday words, screen and button labels
@@ -40,7 +40,4 @@ Example (made-up features):
 
 ### Fixed
 - The total on the Reports screen no longer drops the last day of the month.
-
-### What to try on the phone
-- Pin a category, reopen the picker and check it is listed first.
 ```

@@ -432,6 +432,45 @@ increases the Android build number beyond both the current and prior published
 release's code, including prereleases; corrected candidates retain the same
 version and build number.
 
+### Release notes
+
+Every release page opens with a short summary in user words, replacing GitHub's
+list of commits. An AI coding agent drafts it by following
+[release-notes](../skills/release-notes/SKILL.md); the release tooling only gathers
+the input, runs the agent, validates the result and publishes it.
+
+- **Range.** A prerelease is described since the newest published release of any
+  kind. A stable release is described since the newest published stable release,
+  with the alpha notes as input, so only the final behaviour appears. A stable
+  release that raises the minor or major version also starts with a
+  `### Highlights` paragraph drawn from the previous line's stable notes. Without
+  a published base the tooling stops; write the notes by hand and use `--notes`.
+- **Notes are required.** `uv run inv release` stops before changing anything
+  unless you choose one of these:
+  - `--auto-notes` drafts the notes, prints them and asks
+    `Publish vX.Y.Z with these notes? [y/N]`. Add `--yes` to continue without
+    asking; without a terminal it stops so you can review the file and rerun.
+  - `--notes PATH` uses a file you wrote.
+  - `--no-notes` publishes with GitHub's default body.
+  - With none of them, an existing `build/release-notes/vX.Y.Z.md` is used if its
+    context was gathered at the current commit.
+  The three flags exclude each other; `--yes` needs `--auto-notes`.
+- **Standalone.** `uv run inv release-notes [--version X] [--prerelease alpha]`
+  gathers the context and drafts the notes without releasing. With
+  `--context-only` it writes only the context, which is what an agent in an
+  interactive session starts from.
+- **Agent.** `[tool.textmoney.release_notes] agent` in `pyproject.toml` is the
+  headless command; the prompt arrives on stdin and `{output}` is replaced with the
+  file receiving the agent's final message. No API keys live in the repository.
+- **Files.** `build/release-notes/` (git-ignored) holds `vX.Y.Z-context.md`,
+  `vX.Y.Z.md` (the notes) and `vX.Y.Z-body.md` (the exact published body: notes
+  plus a **Full Changelog** compare link).
+- **Publication.** CI still creates and publishes the release with its default
+  body. Once the coordinator has verified the publication it replaces the body with
+  `gh release edit`. If that fails, the message names the command to retry. With
+  `--resume` the notes are applied after verification, so a release published
+  without notes can get them later.
+
 ### Temporary selective releases
 
 A release normally publishes Android, Linux and Windows together. To publish a

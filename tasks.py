@@ -24,7 +24,7 @@ from invoke.exceptions import Exit
 from invoke.tasks import task
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-from tools import linux_appimage, windows_installer
+from tools import linux_appimage, release_notes, windows_installer
 from tools import release as release_tools
 
 ROOT = Path(__file__).resolve().parent
@@ -1254,7 +1254,28 @@ def check(context: Context, workers: str = "") -> None:
     test(context, workers=workers)
 
 
-@task
+RELEASE_NOTES_HELP = {
+    "auto_notes": "Draft the notes with the configured agent, then ask before publishing.",
+    "notes": "Use this Markdown file as the release notes.",
+    "no_notes": "Publish with GitHub's default body instead of release notes.",
+    "yes": "With --auto-notes, publish without asking to approve the drafted notes.",
+}
+
+
+def notes_mode(auto_notes: bool, notes: str, no_notes: bool, yes: bool) -> str:
+    """Return the release-notes mode named by the flags, rejecting contradictions."""
+    if auto_notes + bool(notes) + no_notes > 1:
+        raise Exit("Choose only one of --auto-notes, --notes and --no-notes.", code=1)
+    if yes and not auto_notes:
+        raise Exit("--yes only applies to --auto-notes.", code=1)
+    if auto_notes:
+        return "auto"
+    if notes:
+        return "path"
+    return "none" if no_notes else "default"
+
+
+@task(help=RELEASE_NOTES_HELP)
 def release(
     context: Context,
     version: str = "",
@@ -1262,8 +1283,13 @@ def release(
     with_screenshots: bool = False,
     prerelease: str = "",
     platforms: str = "",
+    auto_notes: bool = False,
+    notes: str = "",
+    no_notes: bool = False,
+    yes: bool = False,
 ) -> None:
     """Release all platforms, or a temporary subset, at the next patch or a chosen version."""
+    mode = notes_mode(auto_notes, notes, no_notes, yes)
     try:
         if prerelease:
             version = release_tools.staged_release_version(
@@ -1283,6 +1309,21 @@ def release(
             "docs/user-guide.md",
         )
 
+    def prepare(
+        repo: str, selected_version: str, releases: list[release_tools.ReleaseSummary], resume: bool
+    ) -> Path | None:
+        return release_notes.prepare_notes(
+            ROOT,
+            repo,
+            selected_version,
+            releases,
+            mode=mode,
+            path=Path(notes).expanduser().resolve() if notes else None,
+            assume_yes=yes,
+            interactive=sys.stdin.isatty(),
+            check_head=not resume,
+        )
+
     try:
         release_tools.start_release(
             ROOT,
@@ -1292,7 +1333,41 @@ def release(
             previous_build=lambda tag: previous_release_build_number(tag, platforms=selected),
             capture_screenshots=capture if with_screenshots else None,
             platforms=selected,
+            notes=prepare,
         )
+    except RuntimeError as exc:
+        raise Exit(str(exc), code=1) from exc
+
+
+@task(
+    name="release-notes",
+    help={
+        "version": "Release version, or the base of a prerelease. Default: the next release.",
+        "prerelease": "Describe the next alpha, beta or rc of the version.",
+        "context_only": "Only write the context file; do not run the agent.",
+    },
+)
+def release_notes_task(
+    context: Context, version: str = "", prerelease: str = "", context_only: bool = False
+) -> None:
+    """Prepare the release-notes context, and draft the notes with the configured agent."""
+    try:
+        root_release = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        repo = release_tools.repository(ROOT)
+        release_tools.run(ROOT, "git", "fetch", "origin", "main", "--tags")
+        releases = release_tools.release_summaries(ROOT, repo)
+        if prerelease:
+            version = release_tools.staged_release_version(ROOT, prerelease, base=version)
+        elif not version:
+            version = release_tools.automatic_release_version(
+                root_release["project"]["version"], releases
+            )
+        else:
+            release_tools.version_numbers(version)
+        path = release_notes.gather_context(ROOT, repo, version, releases)
+        print(f"Context for v{version}: {path}")
+        if not context_only:
+            print(f"Notes for v{version}: {release_notes.draft_notes(ROOT, version, path)}")
     except RuntimeError as exc:
         raise Exit(str(exc), code=1) from exc
 

@@ -67,6 +67,11 @@ class ReleaseSummary(TypedDict):
     isPrerelease: bool
 
 
+# Called as notes(repo, version, releases, resume); returns the file holding the exact
+# release body to publish, or None to keep the body CI created.
+NotesProvider = Callable[[str, str, list[ReleaseSummary], bool], Path | None]
+
+
 class CandidateRun(TypedDict):
     databaseId: int
     displayTitle: str
@@ -492,6 +497,18 @@ def verify_publication(
     announce(f"Published {describe_platforms(platforms)}{kind}: {result['url']}")
 
 
+def apply_notes(root: Path, repo: str, tag: str, body: Path) -> None:
+    """Replace the body CI gave a verified release with the prepared release notes."""
+    announce(f"Setting the release notes of {tag}...")
+    try:
+        run(root, "gh", "release", "edit", tag, "--repo", repo, "--notes-file", str(body))
+    except RuntimeError as exc:
+        raise RuntimeError(
+            f"{tag} is published, but its notes were not set. "
+            f"Retry: gh release edit {tag} --notes-file {body}"
+        ) from exc
+
+
 def start_release(
     root: Path,
     version: str,
@@ -501,6 +518,7 @@ def start_release(
     previous_build: Callable[[str], int],
     capture_screenshots: Callable[[str], tuple[str, ...]] | None = None,
     platforms: str | tuple[str, ...] | None = None,
+    notes: NotesProvider | None = None,
 ) -> None:
     selected = selected_platforms(platforms)
     if resume and capture_screenshots is not None:
@@ -549,9 +567,12 @@ def start_release(
     if resume:
         if parse_version(project["project"]["version"]) != requested:
             raise RuntimeError("Resume requires the matching release version checked out on main.")
+        body = notes(repo, version, latest, True) if notes is not None else None
         if any(item["tagName"] == tag and not item["isDraft"] for item in latest):
             announce(f"{tag} is already published; verifying it...")
             verify_publication(root, repo, tag, sha, selected)
+            if body is not None:
+                apply_notes(root, repo, tag, body)
             announce(f"Release {tag} finished in {format_elapsed(time.monotonic() - started)}.")
             return
         if not any(
@@ -564,6 +585,8 @@ def start_release(
             )
         announce(f"Resuming {tag} from its existing candidate...")
         wait_for_release(root, repo, tag, sha, resume=True, platforms=selected)
+        if body is not None:
+            apply_notes(root, repo, tag, body)
         announce(f"Release {tag} finished in {format_elapsed(time.monotonic() - started)}.")
         return
     current = parse_version(project["project"]["version"])
@@ -608,6 +631,9 @@ def start_release(
         raise RuntimeError("The candidate build number must exceed the prior published release.")
     if next_build > 2100000000:
         raise RuntimeError("The Android build number would exceed its supported maximum.")
+    # Draft the notes before anything is written, committed or pushed, so a refused or
+    # failed draft leaves the repository untouched.
+    body = notes(repo, version, latest, False) if notes is not None else None
     announce(
         f"Preparing {tag} for {describe_platforms(selected)}, Android build {next_build}."
         + (
@@ -663,6 +689,8 @@ def start_release(
     )
     announce(f"Waiting for the release candidate of {tag} to finish...")
     wait_for_release(root, repo, tag, sha, resume=False, platforms=selected)
+    if body is not None:
+        apply_notes(root, repo, tag, body)
     announce(f"Release {tag} finished in {format_elapsed(time.monotonic() - started)}.")
 
 

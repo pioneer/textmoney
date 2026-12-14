@@ -61,9 +61,10 @@
   duplicate icon sets or mandatory splash artwork. Never ship the template icon.
 - Read the relevant local skill before working: [initialize-app](skills/initialize-app/SKILL.md),
   [implement-feature](skills/implement-feature/SKILL.md), [fix-bug](skills/fix-bug/SKILL.md),
-  [debug](skills/debug/SKILL.md), [review](skills/review/SKILL.md), or
-  [flet](skills/flet/SKILL.md). These root skills are explicitly routed here;
-  agents need not assume their editor auto-discovers this directory.
+  [debug](skills/debug/SKILL.md), [review](skills/review/SKILL.md),
+  [release-notes](skills/release-notes/SKILL.md), or [flet](skills/flet/SKILL.md).
+  These root skills are explicitly routed here; agents need not assume their
+  editor auto-discovers this directory.
 - Never commit secrets, generated output, signing keys, or local environments.
   Do not commit or push unless explicitly requested. Preserve unrelated work.
 

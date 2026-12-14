@@ -227,6 +227,106 @@ def test_release_cli_requires_a_known_prerelease_stage(
     start.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    "arguments,message",
+    [
+        (["--auto-notes", "--no-notes"], "only one of"),
+        (["--auto-notes", "--notes", "x.md"], "only one of"),
+        (["--notes", "x.md", "--no-notes"], "only one of"),
+        (["--yes"], "--yes only applies"),
+        (["--yes", "--no-notes"], "--yes only applies"),
+    ],
+)
+def test_release_cli_rejects_contradictory_notes_flags_before_anything_else(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    arguments: list[str],
+    message: str,
+) -> None:
+    staged = MagicMock()
+    start = MagicMock()
+    monkeypatch.setattr(tasks.release_tools, "staged_release_version", staged)
+    monkeypatch.setattr(tasks.release_tools, "start_release", start)
+    Program(namespace=Collection(tasks.release)).run(
+        ["inv", "release", "--prerelease", "alpha", *arguments], exit=False
+    )
+    assert message in capsys.readouterr().err
+    staged.assert_not_called()
+    start.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "arguments,mode,path,assume_yes",
+    [
+        ([], "default", None, False),
+        (["--auto-notes"], "auto", None, False),
+        (["--auto-notes", "--yes"], "auto", None, True),
+        (["--no-notes"], "none", None, False),
+        (["--notes", "notes.md"], "path", Path("notes.md").resolve(), False),
+    ],
+)
+def test_release_cli_passes_the_notes_choice_to_the_release(
+    monkeypatch: pytest.MonkeyPatch,
+    arguments: list[str],
+    mode: str,
+    path: Path | None,
+    assume_yes: bool,
+) -> None:
+    start = MagicMock()
+    prepare = MagicMock(return_value=None)
+    monkeypatch.setattr(tasks.release_tools, "start_release", start)
+    monkeypatch.setattr(tasks.release_notes, "prepare_notes", prepare)
+    monkeypatch.setattr(tasks.sys.stdin, "isatty", lambda: True)
+    Program(namespace=Collection(tasks.release)).run(["inv", "release", *arguments], exit=False)
+    provider = start.call_args.kwargs["notes"]
+    assert provider("owner/repo", "0.5.0", [], True) is None
+    prepare.assert_called_once_with(
+        tasks.ROOT,
+        "owner/repo",
+        "0.5.0",
+        [],
+        mode=mode,
+        path=path,
+        assume_yes=assume_yes,
+        interactive=True,
+        check_head=False,
+    )
+
+
+def test_release_notes_task_gathers_context_and_optionally_drafts(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    gather = MagicMock(return_value=Path("context.md"))
+    draft = MagicMock(return_value=Path("notes.md"))
+    staged = MagicMock(return_value="0.5.0-alpha2")
+    fetch = MagicMock()
+    monkeypatch.setattr(tasks.release_tools, "run", fetch)
+    monkeypatch.setattr(tasks.release_tools, "repository", lambda root: "owner/repo")
+    monkeypatch.setattr(tasks.release_tools, "release_summaries", lambda root, repo: [])
+    monkeypatch.setattr(tasks.release_tools, "staged_release_version", staged)
+    monkeypatch.setattr(tasks.release_notes, "gather_context", gather)
+    monkeypatch.setattr(tasks.release_notes, "draft_notes", draft)
+    tasks.release_notes_task(Context(), version="0.5.0", prerelease="alpha", context_only=True)
+    fetch.assert_called_with(tasks.ROOT, "git", "fetch", "origin", "main", "--tags")
+    staged.assert_called_once_with(tasks.ROOT, "alpha", base="0.5.0")
+    gather.assert_called_once_with(tasks.ROOT, "owner/repo", "0.5.0-alpha2", [])
+    draft.assert_not_called()
+    tasks.release_notes_task(Context(), version="0.5.0", prerelease="alpha")
+    draft.assert_called_once_with(tasks.ROOT, "0.5.0-alpha2", Path("context.md"))
+    assert "notes.md" in capsys.readouterr().out
+
+
+def test_release_notes_task_reports_failures_as_exit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tasks.release_tools, "run", MagicMock())
+    monkeypatch.setattr(tasks.release_tools, "repository", lambda root: "owner/repo")
+    monkeypatch.setattr(tasks.release_tools, "release_summaries", lambda root, repo: [])
+    monkeypatch.setattr(
+        tasks.release_notes, "gather_context", MagicMock(side_effect=RuntimeError("No base"))
+    )
+    with pytest.raises(Exit, match="No base"):
+        tasks.release_notes_task(Context(), version="0.5.0")
+
+
 def test_release_screenshots_rebuilds_client_and_uses_resolved_version(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -1929,3 +1929,216 @@ def test_selective_publication_verification_accepts_the_selected_platform_set(
     release.verify_publication(Path("/tmp"), REPO, "v0.3.7", SHA, ("linux",))
     with pytest.raises(RuntimeError, match="complete published release of Android, Linux"):
         release.verify_publication(Path("/tmp"), REPO, "v0.3.7", SHA, release.PLATFORMS)
+
+
+def published_view(version: str) -> dict[str, str]:
+    return {
+        RELEASES_COMMAND: f'[[{{"tag_name":"v{version}","draft":false,"prerelease":false}}]]',
+        (
+            f"gh release view v{version} --repo {REPO} "
+            "--json tagName,isDraft,isPrerelease,assets,url"
+        ): json.dumps(
+            {
+                "tagName": f"v{version}",
+                "isDraft": False,
+                "isPrerelease": False,
+                "assets": [
+                    {"name": name} for name in (*release.artifact_names(version), "SHA256SUMS")
+                ],
+                "url": "https://example.invalid/release",
+            }
+        ),
+        f"git ls-remote origin refs/tags/v{version} refs/tags/v{version}^{{}}": (
+            f"{SHA}\trefs/tags/v{version}^{{}}"
+        ),
+    }
+
+
+def notes_edits(run: MagicMock) -> list[tuple[str, ...]]:
+    return [
+        call.args[1:] for call in run.call_args_list if call.args[1:4] == ("gh", "release", "edit")
+    ]
+
+
+def test_notes_are_prepared_before_any_file_or_git_change(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = commands(workspace)
+    monkeypatch.setattr(release, "run", run)
+    monkeypatch.setattr(release, "wait_for_release", MagicMock())
+    before = (workspace / "pyproject.toml").read_bytes()
+    seen: list[tuple[bytes, list[tuple[str, ...]]]] = []
+    body = workspace / "build/release-notes/v0.3.7-body.md"
+
+    def notes(
+        repo: str, version: str, releases: list[release.ReleaseSummary], resume: bool
+    ) -> Path:
+        assert (repo, version, releases, resume) == (REPO, "0.3.7", [], False)
+        seen.append(
+            (
+                (workspace / "pyproject.toml").read_bytes(),
+                [call.args[1:3] for call in run.call_args_list],
+            )
+        )
+        return body
+
+    release.start_release(
+        workspace,
+        "0.3.7",
+        resume=False,
+        check=MagicMock(),
+        previous_build=lambda tag: 29,
+        notes=notes,
+    )
+    [(source, earlier)] = seen
+    assert source == before
+    assert not {("uv", "lock"), ("git", "add"), ("git", "commit"), ("git", "push")} & set(earlier)
+    assert ("git", "commit") in [call.args[1:3] for call in run.call_args_list]
+
+
+def test_refused_notes_leave_the_repository_untouched(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = commands(workspace)
+    monkeypatch.setattr(release, "run", run)
+    wait = MagicMock()
+    monkeypatch.setattr(release, "wait_for_release", wait)
+    before = (workspace / "pyproject.toml").read_bytes()
+    failure = RuntimeError("There are no release notes for v0.3.7.")
+    check = MagicMock()
+    with pytest.raises(RuntimeError, match="no release notes") as error:
+        release.start_release(
+            workspace,
+            "0.3.7",
+            resume=False,
+            check=check,
+            previous_build=lambda tag: 29,
+            notes=MagicMock(side_effect=failure),
+        )
+    assert error.value is failure
+    assert (workspace / "pyproject.toml").read_bytes() == before
+    assert (workspace / "uv.lock").read_text() == "old lock\n"
+    check.assert_not_called()
+    wait.assert_not_called()
+    forbidden = {("git", "add"), ("git", "commit"), ("git", "push"), ("gh", "workflow")}
+    assert not forbidden & {call.args[1:3] for call in run.call_args_list}
+    assert not any(call.args[1:3] == ("uv", "lock") for call in run.call_args_list)
+
+
+def test_notes_are_applied_once_after_verification(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = commands(workspace)
+    monkeypatch.setattr(release, "run", run)
+    events: list[str] = []
+    monkeypatch.setattr(release, "wait_for_release", lambda *a, **k: events.append("verified"))
+    monkeypatch.setattr(
+        release,
+        "apply_notes",
+        lambda root, repo, tag, body: events.append(f"apply {tag} {body.name}"),
+    )
+    release.start_release(
+        workspace,
+        "0.3.7",
+        resume=False,
+        check=MagicMock(),
+        previous_build=lambda tag: 29,
+        notes=lambda *args: workspace / "body.md",
+    )
+    assert events == ["verified", "apply v0.3.7 body.md"]
+
+
+def test_apply_runs_gh_release_edit_after_the_candidate_is_verified(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = commands(workspace)
+    monkeypatch.setattr(release, "run", run)
+    wait = MagicMock()
+    monkeypatch.setattr(release, "wait_for_release", wait)
+    body = workspace / "body.md"
+    release.start_release(
+        workspace,
+        "0.3.7",
+        resume=False,
+        check=MagicMock(),
+        previous_build=lambda tag: 29,
+        notes=lambda *args: body,
+    )
+    wait.assert_called_once()
+    assert notes_edits(run) == [
+        ("gh", "release", "edit", "v0.3.7", "--repo", REPO, "--notes-file", str(body))
+    ]
+    commands_run = [call.args[1:3] for call in run.call_args_list]
+    assert commands_run.index(("gh", "release")) > commands_run.index(("gh", "workflow"))
+
+
+def test_without_a_notes_callback_no_release_edit_runs(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = commands(workspace)
+    monkeypatch.setattr(release, "run", run)
+    monkeypatch.setattr(release, "wait_for_release", MagicMock())
+    release.start_release(
+        workspace, "0.3.7", resume=False, check=MagicMock(), previous_build=lambda tag: 29
+    )
+    assert notes_edits(run) == []
+
+
+def test_resume_applies_notes_after_waiting_for_the_candidate(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = commands(
+        workspace,
+        **{
+            RUNS_COMMAND: json.dumps(
+                [
+                    {
+                        "databaseId": 123,
+                        "displayTitle": release.candidate_title("v0.3.6", SHA),
+                        "status": "completed",
+                        "conclusion": "failure",
+                    }
+                ]
+            ),
+        },
+    )
+    monkeypatch.setattr(release, "run", run)
+    monkeypatch.setattr(release, "wait_for_release", MagicMock())
+    notes = MagicMock(return_value=workspace / "body.md")
+    release.start_release(
+        workspace, "", resume=True, check=MagicMock(), previous_build=MagicMock(), notes=notes
+    )
+    notes.assert_called_once_with(REPO, "0.3.6", [], True)
+    assert [edit[3] for edit in notes_edits(run)] == ["v0.3.6"]
+
+
+@pytest.mark.parametrize("with_notes", [True, False])
+def test_resume_of_an_already_published_release_can_add_notes(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch, with_notes: bool
+) -> None:
+    run = commands(workspace, **published_view("0.3.6"))
+    monkeypatch.setattr(release, "run", run)
+    body = workspace / "body.md"
+    release.start_release(
+        workspace,
+        "",
+        resume=True,
+        check=MagicMock(),
+        previous_build=MagicMock(),
+        notes=(lambda *args: body) if with_notes else None,
+    )
+    assert notes_edits(run) == (
+        [("gh", "release", "edit", "v0.3.6", "--repo", REPO, "--notes-file", str(body))]
+        if with_notes
+        else []
+    )
+
+
+def test_notes_files_are_git_ignored_so_the_release_guards_ignore_them() -> None:
+    result = subprocess.run(
+        ["git", "check-ignore", "build/release-notes/v0.4.34-alpha1-body.md"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0

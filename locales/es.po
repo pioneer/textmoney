@@ -5701,3 +5701,90 @@ msgstr "Remitente"
 
 msgid "ui.advanced_counterparty"
 msgstr "Contraparte"
+
+msgid "ui.update_check_label"
+msgstr "Buscar versiones nuevas"
+
+msgid "ui.update_check_help"
+msgstr "Una vez al día, TextMoney pregunta a GitHub cuál es la versión más reciente. No se envía nada sobre usted ni sobre sus registros."
+
+msgid "ui.update_test_label"
+msgstr "Incluir versiones de prueba"
+
+msgid "ui.update_test_help"
+msgstr "Compilaciones alfa, beta y candidatas a versión final. Pueden tener más errores."
+
+msgid "ui.update_status_newest"
+msgstr "Tiene la versión más reciente"
+
+msgid "ui.update_status_checking"
+msgstr "Comprobando…"
+
+msgid "ui.update_status_checked"
+msgstr "Comprobado {when}"
+
+msgid "ui.update_status_last_success"
+msgstr "Última comprobación correcta: {when}"
+
+msgid "ui.update_status_failed"
+msgstr "No se pudo comprobar: {reason}"
+
+msgid "ui.update_when_today"
+msgstr "hoy a las {time}"
+
+msgid "ui.update_failure_offline"
+msgstr "no hay conexión a internet"
+
+msgid "ui.update_failure_timeout"
+msgstr "GitHub tardó demasiado en responder"
+
+msgid "ui.update_failure_rate_limited"
+msgstr "GitHub rechazó demasiadas solicitudes; inténtelo más tarde"
+
+msgid "ui.update_failure_invalid"
+msgstr "GitHub envió una respuesta inesperada"
+
+msgid "ui.update_check_now"
+msgstr "Comprobar ahora"
+
+msgid "ui.update_newest_snackbar"
+msgstr "Tiene la versión más reciente."
+
+msgid "ui.update_available_title"
+msgstr "La versión {version} está disponible"
+
+msgid "ui.update_available_snackbar"
+msgstr "La versión {version} está disponible."
+
+msgid "ui.update_view"
+msgstr "Ver"
+
+msgid "ui.update_dialog_summary"
+msgstr "Tiene {installed}. Publicada el {date}."
+
+msgid "ui.update_released"
+msgstr "Publicada el {date}"
+
+msgid "ui.update_download"
+msgstr "Descargar"
+
+msgid "ui.update_whats_new"
+msgstr "Novedades"
+
+msgid "ui.update_later"
+msgstr "Más tarde"
+
+msgid "ui.update_skip"
+msgstr "Omitir esta versión"
+
+msgid "ui.update_android_note"
+msgstr "Instálela sobre esta aplicación; no desinstale TextMoney antes. Sus registros y ajustes se conservan."
+
+msgid "ui.update_label_available"
+msgstr "{label}, nueva versión disponible"
+
+msgid "ui.update_setting_failed"
+msgstr "No se pudo guardar este ajuste."
+
+msgid "ui.update_open_failed"
+msgstr "No se pudo abrir el enlace."

@@ -4949,3 +4949,90 @@ msgstr "Відправник"
 
 msgid "ui.advanced_counterparty"
 msgstr "Контрагент"
+
+msgid "ui.update_check_label"
+msgstr "Перевіряти нові версії"
+
+msgid "ui.update_check_help"
+msgstr "Раз на добу TextMoney запитує в GitHub, яка версія найновіша. Нічого про вас чи ваші записи не надсилається."
+
+msgid "ui.update_test_label"
+msgstr "Враховувати тестові версії"
+
+msgid "ui.update_test_help"
+msgstr "Збірки alpha, beta та кандидати на випуск. Вони можуть мати більше помилок."
+
+msgid "ui.update_status_newest"
+msgstr "У вас найновіша версія"
+
+msgid "ui.update_status_checking"
+msgstr "Перевірка…"
+
+msgid "ui.update_status_checked"
+msgstr "Перевірено {when}"
+
+msgid "ui.update_status_last_success"
+msgstr "Остання успішна перевірка: {when}"
+
+msgid "ui.update_status_failed"
+msgstr "Не вдалося перевірити: {reason}"
+
+msgid "ui.update_when_today"
+msgstr "сьогодні о {time}"
+
+msgid "ui.update_failure_offline"
+msgstr "немає підключення до інтернету"
+
+msgid "ui.update_failure_timeout"
+msgstr "GitHub відповідає надто довго"
+
+msgid "ui.update_failure_rate_limited"
+msgstr "GitHub відхилив забагато запитів; спробуйте пізніше"
+
+msgid "ui.update_failure_invalid"
+msgstr "GitHub надіслав несподівану відповідь"
+
+msgid "ui.update_check_now"
+msgstr "Перевірити зараз"
+
+msgid "ui.update_newest_snackbar"
+msgstr "У вас найновіша версія."
+
+msgid "ui.update_available_title"
+msgstr "Доступна версія {version}"
+
+msgid "ui.update_available_snackbar"
+msgstr "Доступна версія {version}."
+
+msgid "ui.update_view"
+msgstr "Переглянути"
+
+msgid "ui.update_dialog_summary"
+msgstr "У вас {installed}. Випущено {date}."
+
+msgid "ui.update_released"
+msgstr "Випущено {date}"
+
+msgid "ui.update_download"
+msgstr "Завантажити"
+
+msgid "ui.update_whats_new"
+msgstr "Що нового"
+
+msgid "ui.update_later"
+msgstr "Пізніше"
+
+msgid "ui.update_skip"
+msgstr "Пропустити цю версію"
+
+msgid "ui.update_android_note"
+msgstr "Встановіть її поверх цього застосунку; не видаляйте TextMoney заздалегідь. Ваші записи й налаштування залишаться."
+
+msgid "ui.update_label_available"
+msgstr "{label}, є нова версія"
+
+msgid "ui.update_setting_failed"
+msgstr "Не вдалося зберегти це налаштування."
+
+msgid "ui.update_open_failed"
+msgstr "Не вдалося відкрити посилання."

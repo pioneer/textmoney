@@ -1,7 +1,8 @@
 # Quickstart
 
 This guide gets you started with TextMoney on Android or a desktop computer.
-No TextMoney sign-up or internet connection is needed to record your finances.
+No TextMoney sign-up or internet connection is needed to record your finances;
+the check for new versions in Settings is optional and off by default.
 
 ## On a phone (Android)
 

@@ -4920,3 +4920,90 @@ msgstr "Sender"
 
 msgid "ui.advanced_counterparty"
 msgstr "Counterparty"
+
+msgid "ui.update_check_label"
+msgstr "Check for new versions"
+
+msgid "ui.update_check_help"
+msgstr "Once a day, TextMoney asks GitHub which version is newest. Nothing about you or your records is sent."
+
+msgid "ui.update_test_label"
+msgstr "Include test versions"
+
+msgid "ui.update_test_help"
+msgstr "Alpha, beta and release-candidate builds. They may have more bugs."
+
+msgid "ui.update_status_newest"
+msgstr "You have the newest version"
+
+msgid "ui.update_status_checking"
+msgstr "Checking…"
+
+msgid "ui.update_status_checked"
+msgstr "Checked {when}"
+
+msgid "ui.update_status_last_success"
+msgstr "Last successful check: {when}"
+
+msgid "ui.update_status_failed"
+msgstr "Couldn't check: {reason}"
+
+msgid "ui.update_when_today"
+msgstr "today {time}"
+
+msgid "ui.update_failure_offline"
+msgstr "no internet connection"
+
+msgid "ui.update_failure_timeout"
+msgstr "GitHub took too long to answer"
+
+msgid "ui.update_failure_rate_limited"
+msgstr "GitHub refused too many requests; try again later"
+
+msgid "ui.update_failure_invalid"
+msgstr "GitHub sent an unexpected answer"
+
+msgid "ui.update_check_now"
+msgstr "Check now"
+
+msgid "ui.update_newest_snackbar"
+msgstr "You have the newest version."
+
+msgid "ui.update_available_title"
+msgstr "Version {version} is available"
+
+msgid "ui.update_available_snackbar"
+msgstr "Version {version} is available."
+
+msgid "ui.update_view"
+msgstr "View"
+
+msgid "ui.update_dialog_summary"
+msgstr "You have {installed}. Released {date}."
+
+msgid "ui.update_released"
+msgstr "Released {date}"
+
+msgid "ui.update_download"
+msgstr "Download"
+
+msgid "ui.update_whats_new"
+msgstr "What's new"
+
+msgid "ui.update_later"
+msgstr "Later"
+
+msgid "ui.update_skip"
+msgstr "Skip this version"
+
+msgid "ui.update_android_note"
+msgstr "Install it over this app; don't uninstall TextMoney first. Your records and settings stay as they are."
+
+msgid "ui.update_label_available"
+msgstr "{label}, new version available"
+
+msgid "ui.update_setting_failed"
+msgstr "Could not save this setting."
+
+msgid "ui.update_open_failed"
+msgstr "Could not open the link."

@@ -38,7 +38,9 @@ application ID `com.pioneer.textmoney`. Install a newer matching APK over the
 existing app to update in place; do not uninstall first. Updates must retain
 the folder grant and external journal. Verify both after updating.
 
-You can track this repository with
+**Settings → About → Check for new versions** (off by default) can tell you in
+the app when a newer APK exists and opens it in the browser; it neither downloads
+nor installs it. You can instead track this repository with
 [Obtainium](https://github.com/ImranR98/Obtainium). Enable **Attempt to filter
 APKs by CPU architecture if possible** to select the matching APK.
 Compilation, signing checks and host-payload tests do not certify physical-phone

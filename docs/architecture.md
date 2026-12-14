@@ -26,6 +26,9 @@ src/app/domain/setup.py     first-run draft, single-commit setup plan, folder cl
 src/app/domain/setup_presets.py fixed codes of suggested first accounts and categories
 src/app/ui/setup_wizard.py  first-run setup assistant screens and their host protocol
 src/app/ui/ai_settings.py   local AI credentials and independent capability selectors
+src/app/domain/updates.py   release versions, which release suits a device, due checks and stored state
+src/app/infrastructure/updates.py GitHub release list over HTTPX with explicit failure reasons
+src/app/ui/updates.py       Settings → About controls, announcement, dot source and update dialog
 src/app/infrastructure/ai.py provider configuration and asynchronous AI calls
 src/app/icons.py            validated icon assets and immutable sidecar assignment policy
 src/app/icon_pictures.py    local candidates and emblem crops from a user's own picture
@@ -153,6 +156,21 @@ validity; missing keys and retired entries in the app's catalogue are flagged
 locally. Provider errors are reported when a caller explicitly runs an AI
 operation. The catalogue lists documented compatible models rather than
 treating provider model-list responses as proof of input/output capability.
+
+The optional version check is device-local and off by default. `domain/updates.py`
+parses `vX.Y.Z[-alpha|beta|rcN]` tags (alpha < beta < rc < final), picks the highest
+newer release that has a file for the device (Android: the first of `supported_abis`
+with an APK; Windows setup EXE; Linux AppImage) and decides when a check is due.
+`infrastructure/updates.py` makes one unauthenticated request for the public release
+list and sends no data beyond a `TextMoney/<version>` user agent. `ui/updates.py` owns
+the controls; `FinanceView` only builds them, runs the existing 5-second loop that
+starts at most one check per 24 hours of the last attempt (successful or not) while
+the app is visible, and shows the dot. State is one JSON preference
+(`textmoney.update-check.v1`), never the journal or sidecars. Checks exist only in
+packaged release builds (`version.packaged_release`), on Android, Windows and Linux,
+not on web, and on Android only for `com.pioneer.textmoney`, since the Dev build is
+another app. The user can also check manually. A failed automatic check changes only
+the status line; nothing is downloaded or installed by the app.
 
 The [AI service](../src/app/infrastructure/ai.py) uses HTTPX with explicit
 credentials and the providers' HTTPS APIs. PydanticAI was considered, but its

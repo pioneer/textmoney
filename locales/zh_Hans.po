@@ -4945,3 +4945,90 @@ msgstr "付款人"
 
 msgid "ui.advanced_counterparty"
 msgstr "交易对方"
+
+msgid "ui.update_check_label"
+msgstr "检查新版本"
+
+msgid "ui.update_check_help"
+msgstr "TextMoney 每天向 GitHub 询问一次最新版本。不会发送任何关于您或您的记录的信息。"
+
+msgid "ui.update_test_label"
+msgstr "包含测试版"
+
+msgid "ui.update_test_help"
+msgstr "Alpha、Beta 和候选发布版本。它们可能有更多问题。"
+
+msgid "ui.update_status_newest"
+msgstr "您使用的已是最新版本"
+
+msgid "ui.update_status_checking"
+msgstr "正在检查…"
+
+msgid "ui.update_status_checked"
+msgstr "已于{when}检查"
+
+msgid "ui.update_status_last_success"
+msgstr "上次成功检查：{when}"
+
+msgid "ui.update_status_failed"
+msgstr "无法检查：{reason}"
+
+msgid "ui.update_when_today"
+msgstr "今天 {time}"
+
+msgid "ui.update_failure_offline"
+msgstr "没有网络连接"
+
+msgid "ui.update_failure_timeout"
+msgstr "GitHub 响应时间过长"
+
+msgid "ui.update_failure_rate_limited"
+msgstr "GitHub 拒绝了过多请求；请稍后再试"
+
+msgid "ui.update_failure_invalid"
+msgstr "GitHub 返回了意外的响应"
+
+msgid "ui.update_check_now"
+msgstr "立即检查"
+
+msgid "ui.update_newest_snackbar"
+msgstr "您使用的已是最新版本。"
+
+msgid "ui.update_available_title"
+msgstr "版本 {version} 可用"
+
+msgid "ui.update_available_snackbar"
+msgstr "版本 {version} 可用。"
+
+msgid "ui.update_view"
+msgstr "查看"
+
+msgid "ui.update_dialog_summary"
+msgstr "您当前为 {installed}。发布于 {date}。"
+
+msgid "ui.update_released"
+msgstr "发布于 {date}"
+
+msgid "ui.update_download"
+msgstr "下载"
+
+msgid "ui.update_whats_new"
+msgstr "更新内容"
+
+msgid "ui.update_later"
+msgstr "稍后"
+
+msgid "ui.update_skip"
+msgstr "跳过此版本"
+
+msgid "ui.update_android_note"
+msgstr "请直接覆盖安装；不要先卸载 TextMoney。您的记录和设置会保持不变。"
+
+msgid "ui.update_label_available"
+msgstr "{label}，有新版本"
+
+msgid "ui.update_setting_failed"
+msgstr "无法保存此设置。"
+
+msgid "ui.update_open_failed"
+msgstr "无法打开链接。"

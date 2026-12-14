@@ -14,7 +14,9 @@ like groceries and eating out.
 
 Core tracking works offline with no app sign-up. Optional
 [AI icon generation](docs/features.md#optional-ai-features) requires internet
-access and your own provider API key and may incur charges.
+access and your own provider API key and may incur charges. An optional,
+off-by-default daily [version check](docs/user-guide.md#updating) asks GitHub
+which release is newest and sends nothing about you or your records.
 Your records are stored in a plain-text
 [Beancount](https://beancount.github.io/) file in a folder you choose.
 You can [sync the whole folder between Android, Windows and Linux](docs/synchronization.md)

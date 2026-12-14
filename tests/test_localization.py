@@ -121,6 +121,10 @@ def test_all_locales_have_a_nonempty_translation_for_each_ui_key() -> None:
                 reason="synthetic reason",
                 month="Jan",
                 year=2026,
+                version="0.4.34",
+                installed="0.4.33",
+                when="today 12:00",
+                label="Settings",
             )
             # A thousands separator is a space in some languages, but never empty.
             assert text if key == "number_group_mark" else text.strip(), (language, key)

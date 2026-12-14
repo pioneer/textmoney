@@ -4995,3 +4995,90 @@ msgstr "送り主"
 
 msgid "ui.advanced_counterparty"
 msgstr "取引相手"
+
+msgid "ui.update_check_label"
+msgstr "新しいバージョンを確認"
+
+msgid "ui.update_check_help"
+msgstr "1日に1回、TextMoney が GitHub に最新バージョンを問い合わせます。あなたや記録に関する情報は送信されません。"
+
+msgid "ui.update_test_label"
+msgstr "テスト版を含める"
+
+msgid "ui.update_test_help"
+msgstr "アルファ版、ベータ版、リリース候補版です。不具合が多い場合があります。"
+
+msgid "ui.update_status_newest"
+msgstr "最新バージョンです"
+
+msgid "ui.update_status_checking"
+msgstr "確認中…"
+
+msgid "ui.update_status_checked"
+msgstr "{when}に確認"
+
+msgid "ui.update_status_last_success"
+msgstr "最後に確認できた日時: {when}"
+
+msgid "ui.update_status_failed"
+msgstr "確認できませんでした: {reason}"
+
+msgid "ui.update_when_today"
+msgstr "今日 {time}"
+
+msgid "ui.update_failure_offline"
+msgstr "インターネットに接続されていません"
+
+msgid "ui.update_failure_timeout"
+msgstr "GitHub の応答に時間がかかりすぎました"
+
+msgid "ui.update_failure_rate_limited"
+msgstr "GitHub がリクエストが多すぎるため拒否しました。しばらくしてからもう一度お試しください"
+
+msgid "ui.update_failure_invalid"
+msgstr "GitHub から予期しない応答がありました"
+
+msgid "ui.update_check_now"
+msgstr "今すぐ確認"
+
+msgid "ui.update_newest_snackbar"
+msgstr "最新バージョンです。"
+
+msgid "ui.update_available_title"
+msgstr "バージョン {version} が利用できます"
+
+msgid "ui.update_available_snackbar"
+msgstr "バージョン {version} が利用できます。"
+
+msgid "ui.update_view"
+msgstr "表示"
+
+msgid "ui.update_dialog_summary"
+msgstr "現在のバージョンは {installed} です。公開日: {date}。"
+
+msgid "ui.update_released"
+msgstr "公開日: {date}"
+
+msgid "ui.update_download"
+msgstr "ダウンロード"
+
+msgid "ui.update_whats_new"
+msgstr "新機能"
+
+msgid "ui.update_later"
+msgstr "後で"
+
+msgid "ui.update_skip"
+msgstr "このバージョンをスキップ"
+
+msgid "ui.update_android_note"
+msgstr "このアプリに上書きインストールしてください。先に TextMoney をアンインストールしないでください。記録と設定はそのまま残ります。"
+
+msgid "ui.update_label_available"
+msgstr "{label}、新しいバージョンがあります"
+
+msgid "ui.update_setting_failed"
+msgstr "この設定を保存できませんでした。"
+
+msgid "ui.update_open_failed"
+msgstr "リンクを開けませんでした。"

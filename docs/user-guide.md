@@ -3,8 +3,9 @@
 TextMoney records everyday finances in a single local `textmoney.beancount`
 journal. Core tracking works offline, without sign-up, a backend service or
 app-managed cloud storage. Icon search uses the bundled catalogue and does not
-make network requests. Optional AI icon generation requires internet access
-and your own provider API key. Before opening an existing Beancount book, check the
+make network requests. The app makes no network requests unless you turn on
+**Check for new versions** or use the optional AI features, which require
+internet access and your own provider API key. Before opening an existing Beancount book, check the
 [supported journal format](journal-format.md); not every valid book is supported.
 
 TextMoney is in beta. Keep an independent backup and follow
@@ -401,6 +402,29 @@ not replace the displayed snapshot.
 
 The app version/build appear in the Settings header and in **About**.
 Translation maintenance is documented in [localization](localization.md).
+
+### Updating
+
+TextMoney is installed from GitHub, so nothing updates it for you. In a release
+build for Android, Windows or Linux, **Settings → About** has **Check for new
+versions**, off by default. Turned on, TextMoney asks GitHub once a day (at
+start-up or when you return to the app) which version is newest. The request is
+the one any browser makes to read the public release list: GitHub sees your
+connection's address and the app version, and nothing else. No account, device
+identifier or data from your records is sent, and there is no background service
+or system notification. **Check now** asks once, even with the switch off.
+**Include test versions** adds alpha, beta and release-candidate builds, which
+may have more bugs; it starts on only when you already run one.
+
+When a newer version has a file for your device, a snackbar announces it once, a
+small dot appears on **More** and **Settings**, and **About** shows **Download**
+and **What's new**. **View** in the snackbar lists the release notes. **Download**
+opens that file in your browser (the APK for your phone's processor, the Windows
+installer or the Linux AppImage); install it over the app and do not uninstall
+TextMoney first, so your records and settings stay as they are. **Skip this
+version** hides the dot until a newer version appears. A failed automatic check
+only shows in **About**; the dot also disappears once you update. Source runs,
+the development build and the browser preview do not check.
 
 ## Configure optional AI features
 

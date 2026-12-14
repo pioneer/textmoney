@@ -19,3 +19,8 @@ def release_identity() -> tuple[str, int]:
     if not isinstance(version, str) or not version or type(build) is not int or build < 1:
         raise ValueError("Invalid application version metadata.")
     return version, build
+
+
+def packaged_release() -> bool:
+    """Whether the version comes from packaged release metadata rather than a source checkout."""
+    return not (Path(__file__).resolve().parents[2] / "pyproject.toml").is_file()

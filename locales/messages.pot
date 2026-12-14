@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.34-alpha6\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-14 06:26+0200\n"
-"PO-Revision-Date: 2026-12-14 06:26+0200\n"
+"POT-Creation-Date: 2026-12-14 06:49+0200\n"
+"PO-Revision-Date: 2026-12-14 06:49+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -4922,5 +4922,92 @@ msgid "ui.advanced_sender"
 msgstr ""
 
 msgid "ui.advanced_counterparty"
+msgstr ""
+
+msgid "ui.update_check_label"
+msgstr ""
+
+msgid "ui.update_check_help"
+msgstr ""
+
+msgid "ui.update_test_label"
+msgstr ""
+
+msgid "ui.update_test_help"
+msgstr ""
+
+msgid "ui.update_status_newest"
+msgstr ""
+
+msgid "ui.update_status_checking"
+msgstr ""
+
+msgid "ui.update_status_checked"
+msgstr ""
+
+msgid "ui.update_status_last_success"
+msgstr ""
+
+msgid "ui.update_status_failed"
+msgstr ""
+
+msgid "ui.update_when_today"
+msgstr ""
+
+msgid "ui.update_failure_offline"
+msgstr ""
+
+msgid "ui.update_failure_timeout"
+msgstr ""
+
+msgid "ui.update_failure_rate_limited"
+msgstr ""
+
+msgid "ui.update_failure_invalid"
+msgstr ""
+
+msgid "ui.update_check_now"
+msgstr ""
+
+msgid "ui.update_newest_snackbar"
+msgstr ""
+
+msgid "ui.update_available_title"
+msgstr ""
+
+msgid "ui.update_available_snackbar"
+msgstr ""
+
+msgid "ui.update_view"
+msgstr ""
+
+msgid "ui.update_dialog_summary"
+msgstr ""
+
+msgid "ui.update_released"
+msgstr ""
+
+msgid "ui.update_download"
+msgstr ""
+
+msgid "ui.update_whats_new"
+msgstr ""
+
+msgid "ui.update_later"
+msgstr ""
+
+msgid "ui.update_skip"
+msgstr ""
+
+msgid "ui.update_android_note"
+msgstr ""
+
+msgid "ui.update_label_available"
+msgstr ""
+
+msgid "ui.update_setting_failed"
+msgstr ""
+
+msgid "ui.update_open_failed"
 msgstr ""
 

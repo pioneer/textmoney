@@ -78,6 +78,7 @@ from app.domain.setup import (
     should_start,
 )
 from app.domain.storage import ConflictError
+from app.domain.updates import Platform
 from app.icons import DISPLAY_SIZE, IconAsset, IconError, IconStore
 from app.infrastructure.ai import AIError, AIService, AISettings, Capability
 from app.infrastructure.android_storage import AndroidFolder, folder_path, unwrap
@@ -203,9 +204,12 @@ from app.ui.tree_style import (
     compact_tree_leaf,
     compact_tree_tile,
 )
-from app.version import release_identity
+from app.ui.updates import UpdatePanel
+from app.version import packaged_release, release_identity
 
 logger = logging.getLogger(__name__)
+# The release package; the Dev build is a different app and must not be updated from a release.
+RELEASE_PACKAGE = "com.pioneer.textmoney"
 FOLDER_KEY = "textmoney.folder.v1"
 LANGUAGE_KEY = "textmoney.language.v1"
 THEME_KEY = "textmoney.theme.v1"
@@ -396,6 +400,11 @@ class FinanceView(ft.Row):
         self.notification_section.key = ft.ScrollKey("notification-settings-section")
         self.notification_section.on_size_change = self._reveal_notification_settings
         self.notification_settings_reveal = False
+        self.updates: UpdatePanel | None = None
+        self.updates_reveal = False
+        self.updates_revealed = False
+        self.update_check: Future[None] | None = None
+        self.supported_abis: tuple[str, ...] = ()
         self.notification_initializing = False
         self.notification_failed = False
         self.notification_retry = ft.TextButton(on_click=self._retry_notification_setup)
@@ -1064,6 +1073,8 @@ class FinanceView(ft.Row):
         self.home_budgets.cancel()
         if self.worker is not None:
             self.worker.cancel()
+        if self.update_check is not None:
+            self.update_check.cancel()
 
     def tr(self, key: str, **values: object) -> str:
         return translate(self.language, key, **values)
@@ -1315,6 +1326,12 @@ class FinanceView(ft.Row):
             else 0
         )
         badge = ("99+" if pending > 99 else str(pending)) if pending else None
+        # A quiet dot, not the count badge: a newer version is news, not a task.
+        update_dot = (
+            ft.Badge(small_size=8, bgcolor=ft.Colors.PRIMARY)
+            if self.updates is not None and self.updates.available_update() is not None
+            else None
+        )
         self._sync_operations_header(pending)
         destinations = {
             "home": ("nav_home", ft.Icons.HOME_OUTLINED, ft.Icons.HOME),
@@ -1391,14 +1408,28 @@ class FinanceView(ft.Row):
                         exclude_semantics=True,
                     )
                     if screen == "transactions" and pending
+                    else ft.Semantics(
+                        content=ft.Text(self.tr(label)),
+                        label=self.tr("update_label_available", label=self.tr(label)),
+                        exclude_semantics=True,
+                    )
+                    if screen == "settings" and update_dot
                     else self.tr(label)
                 ),
-                icon=ft.Icon(icon, badge=badge) if screen == "transactions" and badge else icon,
+                icon=ft.Icon(icon, badge=badge)
+                if screen == "transactions" and badge
+                else ft.Icon(icon, badge=update_dot)
+                if screen == "settings" and update_dot
+                else icon,
                 selected_icon=ft.Container(
                     content=ft.Icon(
                         selected_icon,
                         color=ft.Colors.ON_SECONDARY_CONTAINER,
-                        badge=badge if screen == "transactions" else None,
+                        badge=badge
+                        if screen == "transactions"
+                        else update_dot
+                        if screen == "settings"
+                        else None,
                     ),
                     width=56,
                     height=32,
@@ -1447,6 +1478,7 @@ class FinanceView(ft.Row):
                 indicator = ft.Container(
                     content=ft.Icon(
                         selected_icon if is_selected else icon,
+                        badge=update_dot if screen == "settings" else None,
                         size=24,
                         color=(
                             ft.Colors.ON_SECONDARY_CONTAINER
@@ -1490,6 +1522,11 @@ class FinanceView(ft.Row):
                 button.height = 48 if expanded else 68
                 button.tooltip = ft.Tooltip(self.tr(label), exclude_from_semantics=True)
                 semantics.selected = is_selected
+                semantics.label = (
+                    self.tr("update_label_available", label=self.tr(label))
+                    if screen == "settings" and update_dot
+                    else None
+                )
         compact = self.screen_class == ScreenClass.COMPACT
         if tuple(item.data for item in self.overflow_menu.items if item.data) != overflow:
             items: list[ft.PopupMenuItem] = []
@@ -1501,11 +1538,20 @@ class FinanceView(ft.Row):
         for item in self.overflow_menu.items:
             if isinstance(item.data, str):
                 label, icon, _selected_icon = destinations[item.data]
-                item.content = self.tr(label)
-                item.icon = icon
+                with_dot = item.data == "settings" and update_dot is not None
+                item.content = (
+                    ft.Semantics(
+                        content=ft.Text(self.tr(label)),
+                        label=self.tr("update_label_available", label=self.tr(label)),
+                        exclude_semantics=True,
+                    )
+                    if with_dot
+                    else self.tr(label)
+                )
+                item.icon = ft.Icon(icon, badge=update_dot) if with_dot else icon
         self.overflow_menu.tooltip = ft.Tooltip(self.tr("nav_more"), exclude_from_semantics=True)
         more_content = self._bottom_content(
-            self.tr("nav_more"), ft.Icons.MORE_HORIZ, selected == len(bottom)
+            self.tr("nav_more"), ft.Icons.MORE_HORIZ, selected == len(bottom), badge=update_dot
         )
         self.overflow_menu.content = (
             ft.GestureDetector(content=more_content, mouse_cursor=ft.MouseCursor.CLICK)
@@ -1513,6 +1559,9 @@ class FinanceView(ft.Row):
             else more_content
         )
         self.more_semantics.selected = selected == len(bottom)
+        self.more_semantics.label = (
+            self.tr("update_label_available", label=self.tr("nav_more")) if update_dot else None
+        )
         self.overflow_menu.visible = compact and bool(overflow)
         desktop = self.desktop_navigation
         self.navigation_back.visible = desktop
@@ -1523,12 +1572,15 @@ class FinanceView(ft.Row):
         self.navigation_forward.tooltip = self.tr("nav_forward")
 
     @staticmethod
-    def _bottom_content(label: str, icon: ft.IconData, selected: bool) -> ft.Column:
+    def _bottom_content(
+        label: str, icon: ft.IconData, selected: bool, *, badge: ft.Badge | None = None
+    ) -> ft.Column:
         return ft.Column(
             [
                 ft.Container(
                     content=ft.Icon(
                         icon,
+                        badge=badge,
                         size=24,
                         color=(
                             ft.Colors.ON_SECONDARY_CONTAINER
@@ -1662,10 +1714,13 @@ class FinanceView(ft.Row):
                     ft.Text(self.tr("about"), size=18),
                     ft.Text(self.tr("about_body")),
                     ft.Text(f"{self.tr('app_version')}: {version} ({build})"),
+                    *self._update_controls(),
                 ],
                 spacing=12,
             ),
         )
+        about_section.key = ft.ScrollKey("about-section")
+        about_section.on_size_change = self._reveal_about
         self.settings_screen.controls = [
             settings_section(
                 ft.Column(
@@ -3915,6 +3970,7 @@ class FinanceView(ft.Row):
                 raise LedgerError("error_system_language")
             if isinstance(device, ft.AndroidDeviceInfo):
                 self.phone_key = phone_key(device.manufacturer, device.model, device.name)
+                self.supported_abis = tuple(device.supported_abis)
             self.system_language_name = system_language(
                 [locale.language_tag for locale in device.locales]
             )
@@ -3989,6 +4045,7 @@ class FinanceView(ft.Row):
             except Exception:
                 logger.exception("Could not read the notification import preference")
                 self.notification_preference_failed = True
+        await self._init_updates()
         await self._resume_setup(has_folder)
         self._refresh()
         self.startup_complete = True
@@ -3999,6 +4056,7 @@ class FinanceView(ft.Row):
             self.page.run_task(self._initialize_notifications)
         while True:
             await asyncio.sleep(5)
+            await self._updates_tick()
             if self.lock.locked():
                 continue
             if self.page.app_visible and self.page.session.expires_at is None:
@@ -4021,6 +4079,81 @@ class FinanceView(ft.Row):
                     self._set_error(exc)
                     self._refresh()
                 self.page.update()
+
+    async def _init_updates(self) -> None:
+        """Offer version checks only in a release build of a platform that ships downloads."""
+        platforms: dict[ft.PagePlatform, Platform] = {
+            ft.PagePlatform.ANDROID: "android",
+            ft.PagePlatform.WINDOWS: "windows",
+            ft.PagePlatform.LINUX: "linux",
+        }
+        platform = platforms.get(self.page.platform) if self.page.platform else None
+        if platform is None or self.page.web or self.preferences is None or not packaged_release():
+            return
+        try:
+            if platform == "android" and (
+                (await self.page.get_package_info()).package_name != RELEASE_PACKAGE
+            ):
+                return
+            panel = UpdatePanel(
+                self.page,
+                self.tr,
+                self.preferences,
+                platform=platform,
+                abis=self.supported_abis,
+                installed=release_identity()[0],
+                language=lambda: self.language,
+                timezone=lambda: self.timezone_name,
+                on_changed=self._updates_changed,
+                report_error=lambda exc: self._error(exc, notify=True),
+            )
+            await panel.load()
+        except Exception:
+            logger.exception("Update checks are unavailable")
+            return
+        self.updates = panel
+
+    def _update_controls(self) -> list[ft.Control]:
+        if self.updates is None:
+            return []
+        self.updates.render()
+        return [self.updates.control]
+
+    async def _reveal_about(self, event: ft.LayoutSizeChangeEvent[ft.LayoutControl]) -> None:
+        if not self.updates_reveal or self.current_screen != "settings":
+            return
+        self.updates_reveal = False
+        try:
+            await self.body.scroll_to(scroll_key=event.control.key, duration=0)
+        except Exception as exc:
+            self._error(exc, notify=True)
+            self.page.update()
+
+    def _updates_changed(self) -> None:
+        self._build_navigation()
+        self.page.update()
+
+    def _dialog_open(self) -> bool:
+        return any(
+            not isinstance(dialog, ft.SnackBar) and getattr(dialog, "open", False)
+            for dialog in self.page._dialogs.controls
+        )
+
+    async def _updates_tick(self) -> None:
+        """Start the daily check and announce a newer version, never over something in use."""
+        panel = self.updates
+        if panel is None or not self.page.app_visible:
+            return
+        if panel.due():
+            self.update_check = self.page.run_task(panel.maybe_check)
+        if (
+            panel.pending_announcement() is not None
+            and self.startup_complete
+            and self.setup is None
+            and not self._inbox_shown()
+            and not self._dialog_open()
+        ):
+            await panel.announce()
 
     async def _poll_journal(self) -> None:
         journal = self._require_journal()
@@ -9576,6 +9709,14 @@ class FinanceView(ft.Row):
             # A fresh boundary prevents Flet from applying stale offscreen child diffs
             # after it has already serialized the remounted screen.
             self.body.controls[-1] = self._screen_frame()
+            if (
+                screen == "settings"
+                and not self.updates_revealed
+                and not self.notification_settings_reveal
+                and self.updates is not None
+                and self.updates.available_update() is not None
+            ):
+                self.updates_reveal = self.updates_revealed = True
             if (
                 screen == "settings"
                 and self.notification_available

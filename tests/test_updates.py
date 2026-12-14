@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from app.domain.updates import (
+    MAX_NOTES_LENGTH,
     Release,
     UpdateState,
     asset_names,
@@ -148,7 +149,23 @@ def test_release_notes_drop_the_changelog_line_and_are_bounded() -> None:
     assert (
         release_notes("  Fixed things.\n\n**Full Changelog**: https://x.test\n") == "Fixed things."
     )
-    assert len(release_notes("x" * 5000)) == 2000
+    assert release_notes("- a\n- b\n") == "- a\n- b"
+
+
+def test_long_release_notes_are_cut_after_a_whole_line() -> None:
+    bullets = [
+        f"- Change number {number} that is described in a sentence." for number in range(400)
+    ]
+    notes = release_notes("\n".join(bullets) + "\n\n**Full Changelog**: https://example.test")
+    assert len(notes) <= MAX_NOTES_LENGTH
+    assert notes.endswith("\n\n…")
+    kept = notes.removesuffix("\n\n…").splitlines()
+    assert kept == bullets[: len(kept)] and 0 < len(kept) < len(bullets)
+    # One endless line has no boundary to cut at.
+    single = release_notes("x" * 20000)
+    assert len(single) == MAX_NOTES_LENGTH and single.endswith("x\n\n…")
+    assert len(release_notes("x" * MAX_NOTES_LENGTH)) == MAX_NOTES_LENGTH
+    assert not release_notes("x" * MAX_NOTES_LENGTH).endswith("…")
     assert release_notes("Keep **Full Changelog** inside a line") == (
         "Keep **Full Changelog** inside a line"
     )

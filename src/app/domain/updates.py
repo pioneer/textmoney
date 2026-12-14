@@ -12,7 +12,8 @@ Platform = Literal["android", "windows", "linux"]
 STAGES = {"alpha": 0, "beta": 1, "rc": 2}
 FINAL_STAGE = len(STAGES)
 CHECK_INTERVAL = timedelta(hours=24)
-MAX_NOTES_LENGTH = 2000
+# The release tooling allows 8,000 characters in a stable release body.
+MAX_NOTES_LENGTH = 8000
 FAILURES = frozenset({"offline", "timeout", "rate_limited", "invalid"})
 _VERSION = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(alpha|beta|rc)(0|[1-9]\d*))?")
 
@@ -67,11 +68,19 @@ class Release:
 
 
 def release_notes(body: str) -> str:
-    """Release text a person can read: no changelog link line, trimmed and bounded."""
+    """Release text a person can read: no changelog link line, trimmed and bounded.
+
+    Text over the bound is cut after its last whole line and ends in an ellipsis.
+    """
     lines = [
         line for line in body.splitlines() if not line.strip().startswith("**Full Changelog**")
     ]
-    return "\n".join(lines).strip()[:MAX_NOTES_LENGTH].rstrip()
+    text = "\n".join(lines).strip()
+    if len(text) <= MAX_NOTES_LENGTH:
+        return text
+    room = MAX_NOTES_LENGTH - len("\n\n…")
+    cut = text.rfind("\n", 0, room + 1)
+    return text[: cut if cut > 0 else room].rstrip() + "\n\n…"
 
 
 def asset_names(

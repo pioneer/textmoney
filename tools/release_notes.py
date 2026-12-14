@@ -215,7 +215,7 @@ def draft_notes(root: Path, version: str, context: Path) -> Path:
     prompt = (
         f"Draft the release notes for TextMoney v{version}. "
         "Follow skills/release-notes/SKILL.md exactly. "
-        f"The prepared context is in {context.relative_to(root)}. "
+        f"The prepared context is in {context.relative_to(root).as_posix()}. "
         "Do not modify any file. Reply with only the notes in Markdown."
     )
     release.announce(f"Drafting the release notes of v{version} with {command[0]}...")

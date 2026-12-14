@@ -147,8 +147,8 @@ hand-written transactions can be edited without an app-generated ID. Source
 positions identify entries only within the captured unchanged journal.
 Unrecognized transactions can remain readable if they satisfy the supported
 accounting validation, but their transaction editor/deleter is unavailable.
-An expense split between several categories is recognized and editable; see
-[Purchase and income commissions](#purchase-and-income-commissions).
+An expense or income split between several categories is recognized and editable;
+see [Purchase and income commissions](#purchase-and-income-commissions).
 Opening balances use their separate guarded editor. Editing keeps the transaction
 kind fixed; it does not turn an expense into income.
 
@@ -285,13 +285,35 @@ zero, hidden from the form and preserved by later saves; other removed lines are
 deleted. Changing the fee settings only changes how an existing entry **opens**
 (fee field or category line); balances, reports and budgets sum the postings and
 are unaffected. A form keeps the settings it opened with until it closes.
-Income keeps one `Income:` line and an optional `Expenses:` fee; splitting income
-is not supported. Income and transfer fees have distinct accounting roots and do
-not need this convention. Reopening a one-category purchase uses canonical Added
+Income and transfer fees have distinct accounting roots and do not need the fee
+convention. Reopening a one-category purchase uses canonical Added
 presentation (purchase principal or net income); the original mode cannot be
 recovered from native postings. Removing an annotated fee retains its posting at
 zero, preserving its role and annotations.
 Reimbursements and balance adjustments do not support commissions.
+
+An income is split the same way, with native postings only. Recognition requires one
+ordinary account that receives money, and `Income:` postings that are each zero or
+negative with at least one negative, plus at most one `Expenses:` posting that is zero
+or positive. That posting is the fee wherever it stands, so no fee setting applies.
+Several expense postings, a negative one (a refund), or any other posting leaves the
+entry read-only, as hand-written entries of those shapes already were. The app writes
+the account first, then the income lines in form order, then the fee. The amount of a
+split income is what arrives in the account, and the lines add up to that amount
+**plus** the fee, because the fee is taken off before the money arrives. A one-line
+income is written exactly as before. Editing keeps metadata, comments and unchanged
+order and retains an annotated removed line at zero, as for expenses.
+
+```beancount
+2026-12-01 * "Employer" "December pay"
+  Assets:Bank:Everyday        2950.00 EUR
+  Income:Salary              -2500.00 EUR
+  Income:Bonus                -500.00 EUR
+  Expenses:Bank-Fees            50.00 EUR
+```
+
+Splitting a refund (**Expense reimbursement**) and receipts that combine income with
+a refund are not supported.
 
 ### Transfers and exchange precision
 

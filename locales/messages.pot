@@ -2,10 +2,10 @@
 # Stable msgids are translation keys; translate msgstr values only.
 msgid ""
 msgstr ""
-"Project-Id-Version: TextMoney 0.4.34-alpha6\n"
+"Project-Id-Version: TextMoney 0.4.34-alpha7\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-14 06:49+0200\n"
-"PO-Revision-Date: 2026-12-14 06:49+0200\n"
+"POT-Creation-Date: 2026-12-14 20:28+0200\n"
+"PO-Revision-Date: 2026-12-14 20:28+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -4887,6 +4887,16 @@ msgstr ""
 #. Stable TextMoney key: ui.split_fee_included; do not translate this
 #. identifier.
 msgid "ui.split_fee_included"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_assigned_after_fee; do not translate this
+#. identifier.
+msgid "ui.split_assigned_after_fee"
+msgstr ""
+
+#. Stable TextMoney key: ui.split_fee_taken_off; do not translate this
+#. identifier.
+msgid "ui.split_fee_taken_off"
 msgstr ""
 
 #. Stable TextMoney key: ui.split_duplicate; do not translate this identifier.

@@ -1,4 +1,4 @@
-"""Category lines of one split expense: reorderable rows plus the remaining-amount counter."""
+"""Category lines of one split expense or income: reorderable rows plus the counter."""
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -21,7 +21,11 @@ class LineRow:
 
 
 class ExpenseLines:
-    """Imperative editor for the category lines; the dialog owns total, fee and saving."""
+    """Imperative editor for the category lines; the dialog owns total, fee and saving.
+
+    ``kind`` is ``"expense"`` or ``"income"``. It decides how the lines add up to the
+    total (an income total arrives after its fee was taken off) and the wording.
+    """
 
     def __init__(
         self,
@@ -45,6 +49,7 @@ class ExpenseLines:
         self.icon = icon
         self.changed = changed
         self.collapsed = collapsed
+        self.kind = "expense"
         self.rows: list[LineRow] = []
         self.listing = ft.ReorderableListView(
             show_default_drag_handles=False,
@@ -105,11 +110,14 @@ class ExpenseLines:
         for row in self.rows:
             row.category.options = self.options()
 
+    def remaining(self, total: Decimal, fee: Decimal, amounts: Sequence[Decimal]) -> Decimal:
+        return lines_remaining(total, fee, amounts, self.kind)
+
     def _make_row(self, category: str | None, amount: str) -> LineRow:
         dropdown = ft.Dropdown(
             data="split_category",
             expand=True,
-            label=self.tr("expense_category"),
+            label=self.tr(f"{self.kind}_category"),
             value=category,
             options=self.options(),
             leading_icon=self.icon(category or ""),
@@ -202,7 +210,7 @@ class ExpenseLines:
         total, fee = self.totals()
         if total is None or fee is None:
             return ""
-        left = lines_remaining(total, fee, (a for a in self._amounts() if a is not None))
+        left = self.remaining(total, fee, [a for a in self._amounts() if a is not None])
         return str(left) if left > ZERO else ""
 
     def duplicated(self) -> set[int]:
@@ -225,7 +233,7 @@ class ExpenseLines:
             all(row.category.value for row in self.rows)
             and all(a is not None and a > ZERO for a in amounts)
             and not self.duplicated()
-            and lines_remaining(total, fee, (a for a in amounts if a is not None)) == ZERO
+            and self.remaining(total, fee, [a for a in amounts if a is not None]) == ZERO
         )
 
     def refresh(self) -> None:
@@ -241,7 +249,7 @@ class ExpenseLines:
         elif total is None or fee is None:
             self.counter.value = ""
         else:
-            left = lines_remaining(total, fee, (a for a in self._amounts() if a is not None))
+            left = self.remaining(total, fee, [a for a in self._amounts() if a is not None])
             if left > ZERO:
                 self.counter.value = self.tr(
                     "split_left", amount=format_amount(left, language, currency)
@@ -254,7 +262,12 @@ class ExpenseLines:
                 self.counter.color = ft.Colors.ERROR
             else:
                 self.counter.value = (
-                    self.tr("split_assigned_fee", fee=format_amount(fee, language, currency))
+                    self.tr(
+                        "split_assigned_after_fee"
+                        if self.kind == "income"
+                        else "split_assigned_fee",
+                        fee=format_amount(fee, language, currency),
+                    )
                     if fee
                     else self.tr("split_assigned")
                 )

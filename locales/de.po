@@ -5849,6 +5849,14 @@ msgstr "Vollständig zugewiesen, inkl. {fee} Gebühr"
 msgid "ui.split_fee_included"
 msgstr "Enthalten in der Gesamtsumme von {total}"
 
+#. Stable TextMoney key: ui.split_assigned_after_fee; do not translate this identifier.
+msgid "ui.split_assigned_after_fee"
+msgstr "Vollständig zugewiesen, nach {fee} Gebühr"
+
+#. Stable TextMoney key: ui.split_fee_taken_off; do not translate this identifier.
+msgid "ui.split_fee_taken_off"
+msgstr "Abgezogen, bevor {total} eingingen"
+
 #. Stable TextMoney key: ui.split_duplicate; do not translate this identifier.
 msgid "ui.split_duplicate"
 msgstr "Bereits in einer anderen Zeile verwendet"

@@ -534,6 +534,17 @@ def test_ordinary_new_transaction_is_not_marked(
     _review(tmp_path, monkeypatch, check)
 
 
+@pytest.mark.parametrize("kind", ["expense", "income"])
+def test_review_form_offers_no_category_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    async def check(opened: Opened) -> None:
+        assert not opened.form.split_button.visible
+        assert not opened.form.split_lines.visible
+
+    _review(tmp_path, monkeypatch, check, kind=kind)
+
+
 def test_category_field_grows_to_fit_its_error_text() -> None:
     dropdown = ft.Dropdown(options=[ft.DropdownOption(key="a")], expand=True)
     anchor = CategoryMenuAnchor(dropdown)

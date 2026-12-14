@@ -5724,6 +5724,14 @@ msgstr "Entièrement réparti, frais de {fee} inclus"
 msgid "ui.split_fee_included"
 msgstr "Inclus dans le total de {total}"
 
+#. Stable TextMoney key: ui.split_assigned_after_fee; do not translate this identifier.
+msgid "ui.split_assigned_after_fee"
+msgstr "Entièrement réparti, après frais de {fee}"
+
+#. Stable TextMoney key: ui.split_fee_taken_off; do not translate this identifier.
+msgid "ui.split_fee_taken_off"
+msgstr "Déduits avant l’arrivée de {total}"
+
 #. Stable TextMoney key: ui.split_duplicate; do not translate this identifier.
 msgid "ui.split_duplicate"
 msgstr "Déjà utilisée dans une autre ligne"

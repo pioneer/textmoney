@@ -4957,6 +4957,14 @@ msgstr "すべて割り当て済み（手数料 {fee} を含む）"
 msgid "ui.split_fee_included"
 msgstr "合計 {total} に含まれます"
 
+#. Stable TextMoney key: ui.split_assigned_after_fee; do not translate this identifier.
+msgid "ui.split_assigned_after_fee"
+msgstr "すべて割り当て済み（手数料 {fee} を差し引き後）"
+
+#. Stable TextMoney key: ui.split_fee_taken_off; do not translate this identifier.
+msgid "ui.split_fee_taken_off"
+msgstr "{total} が入金される前に差し引かれます"
+
 #. Stable TextMoney key: ui.split_duplicate; do not translate this identifier.
 msgid "ui.split_duplicate"
 msgstr "別の行で使用済みです"

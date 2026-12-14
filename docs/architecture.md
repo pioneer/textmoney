@@ -995,7 +995,13 @@ rule, `Ledger.expense_lines` writes lines, account, fee in that order, and
 position) so editing keeps metadata, comments and unchanged order. A dialog captures
 its rule at open, so a settings reload cannot reinterpret an open form. Reimbursement
 references identify any non-zero line of the purchase, never its fee. Reports and
-budgets sum each native posting once.
+budgets sum each native posting once. An income is read the same way with no fee rule:
+its lines are the `Income:` postings (zero or negative, one at least negative) and the
+single `Expenses:` posting of zero or more is the fee, wherever it stands; anything
+else, including a negative expense, stays read-only. `Ledger.income_lines` writes the
+account, the lines, then the fee; `Ledger.incoming` builds a one-line income through
+it with unchanged output. The account amount of an income is what arrives, so its
+lines add up to that amount plus the fee (`lines_remaining(..., kind)`).
 
 Special receipts (reimbursement and balance adjustment) are explicit contextual
 choices under collapsed Advanced for positive, non-transfer transactions. They
@@ -1017,7 +1023,11 @@ two-posting restriction is imposed on loading. **Split between categories** turn
 expense's category into reorderable lines: the amount becomes the total the bank
 shows, lines plus the fee must equal it before saving, and the fee stays in its
 own field under Advanced. Removing lines down to one returns to the single form.
-Notification review and the batch dialog do not offer it. Same-currency transfers extend
+The same button splits a plain income, whose total is what arrives in the account;
+its lines add up to that total plus the fee, which is taken off before. Expense and
+income keep separate line drafts while the form's direction changes, and reimbursement
+and balance adjustment never offer it. Notification review and the batch dialog do not
+offer it. Same-currency transfers extend
 this form and use two account postings plus an optional expense-fee posting.
 Standard `Liabilities:` accounts use the existing account model, with credit
 (negative) debt balances and positive repayment postings. Opening amount owed

@@ -108,7 +108,7 @@ async def start_split(form: TransactionForm) -> None:
     await click_async(form.split_button)
 
 
-def test_split_button_is_offered_for_expenses_only(
+def test_split_button_is_offered_for_expenses_and_income_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def scenario() -> None:
@@ -117,10 +117,12 @@ def test_split_button_is_offered_for_expenses_only(
         assert form.split_button.visible and form.split_button.icon == ft.Icons.CALL_SPLIT
         assert form.split_button.content == view.tr("split_between_categories")
         assert not form.split_lines.visible
-        for sign in (["+"], ["transfer"]):
-            form.sign.selected = sign
-            change(form.sign)
-            assert not form.split_button.visible and not form.split_lines.visible
+        form.sign.selected = ["+"]
+        change(form.sign)
+        assert form.split_button.visible and not form.split_lines.visible
+        form.sign.selected = ["transfer"]
+        change(form.sign)
+        assert not form.split_button.visible and not form.split_lines.visible
         form.sign.selected = ["-"]
         change(form.sign)
         assert form.split_button.visible
@@ -334,7 +336,10 @@ def test_lines_survive_sign_changes_and_come_back(
         form.sign.selected = ["+"]
         change(form.sign)
         assert not form.split_lines.visible and not save_of(dialog).disabled
-        assert not form.split_button.visible
+        assert form.split_button.visible
+        form.sign.selected = ["transfer"]
+        change(form.sign)
+        assert not form.split_lines.visible and not form.split_button.visible
         form.sign.selected = ["-"]
         change(form.sign)
         assert form.split_lines.visible

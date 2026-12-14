@@ -3824,18 +3824,39 @@ class FinanceView(ft.Row):
         stack: tuple[str, ...] = ()
         badge = ""
         total: str | None = None
-        if split is not None:
+        if split is not None and cashflow is not None:
+            # An income is read from its category to the account, an expense the other way.
+            income = cashflow.kind == "income"
             if focus is None:
                 if split.is_split:
                     stack = split.categories
-                    target = self.tr("split_more", category=target, count=len(stack) - 1)
+                    if income:
+                        source = self.tr("split_more", category=source, count=len(stack) - 1)
+                    else:
+                        target = self.tr("split_more", category=target, count=len(stack) - 1)
             elif split.matched:
-                leading_identifier = target_identifier = split.matched[0]
-                target = self._entity_display_name(
-                    leading_identifier, names.get(leading_identifier, self.tr("kind_external"))
-                )
-                if len(split.matched) > 1:
-                    target = self.tr("split_more", category=target, count=len(split.matched) - 1)
+                if (
+                    income
+                    and cashflow.commission
+                    and split.matched == (cashflow.commission.account,)
+                ):
+                    # The fee part of an income is spending: the account pays the fee.
+                    source_identifier, source = target_identifier, target
+                    target_identifier = leading_identifier = split.matched[0]
+                    target = self._entity_display_name(
+                        target_identifier, names.get(target_identifier, self.tr("kind_external"))
+                    )
+                else:
+                    leading_identifier = split.matched[0]
+                    part = self._entity_display_name(
+                        leading_identifier, names.get(leading_identifier, self.tr("kind_external"))
+                    )
+                    if len(split.matched) > 1:
+                        part = self.tr("split_more", category=part, count=len(split.matched) - 1)
+                    if income:
+                        source_identifier, source = leading_identifier, part
+                    else:
+                        target_identifier, target = leading_identifier, part
                 if split.is_split:
                     badge = self.tr("split_badge")
         exchange_amounts = (
@@ -6774,11 +6795,7 @@ class FinanceView(ft.Row):
             else None
         )
         saved_fee = transfer or cashflow
-        original_lines = (
-            tuple(line.account for line in cashflow.visible_lines)
-            if cashflow and cashflow.kind == "expense"
-            else ()
-        )
+        original_lines = tuple(line.account for line in cashflow.visible_lines) if cashflow else ()
         initial_fee_category = journal.ledger.default_fee_category or None
         fee_branches = self.fee_preferences.branches
         inactive_categories = tuple(
@@ -6932,7 +6949,7 @@ class FinanceView(ft.Row):
                 else transfer.target.amount
             )
         elif cashflow and len(original_lines) > 1:
-            amount.value = str(-cashflow.account.amount)
+            amount.value = str(abs(cashflow.account.amount))
         elif cashflow:
             amount.value = str(cashflow.amount)
         received = ft.TextField(
@@ -7176,7 +7193,9 @@ class FinanceView(ft.Row):
             operation() if review is not None else transaction.kind if transaction else "expense"
         )
 
-        lines_mode = False
+        # Directions with category lines open, and the lines each keeps while hidden.
+        lines_on: set[str] = set()
+        line_drafts: dict[str, list[tuple[str | None, str]]] = {}
         save_button: ft.TextButton | None = None
         split_button = ft.TextButton(
             self.tr("split_between_categories"),
@@ -7186,7 +7205,7 @@ class FinanceView(ft.Row):
         )
 
         def lines_active() -> bool:
-            return lines_mode and operation() == "expense"
+            return operation() in lines_on
 
         def split_totals() -> tuple[Decimal | None, Decimal | None]:
             try:
@@ -7205,14 +7224,16 @@ class FinanceView(ft.Row):
         def sync_split() -> None:
             active = lines_active()
             split.control.visible = active
-            split_button.visible = review is None and operation() == "expense" and not lines_mode
+            split_button.visible = (
+                review is None and operation() in {"expense", "income"} and not lines_active()
+            )
             if active:
                 split.refresh()
                 total = split_totals()[0]
                 fee_included.visible = bool(fee_enabled.value) and total is not None
                 if fee_included.visible and total is not None:
                     fee_included.value = self.tr(
-                        "split_fee_included",
+                        "split_fee_taken_off" if split.kind == "income" else "split_fee_included",
                         total=format_amount(
                             total, self.language, currencies.get(account.value or "", "")
                         ),
@@ -7228,13 +7249,14 @@ class FinanceView(ft.Row):
 
         def collapse_lines(remaining: str | None) -> None:
             """Back to one category: the fee stays inside the unchanged total."""
-            nonlocal lines_mode
-            lines_mode = False
+            kind = operation()
+            lines_on.discard(kind)
+            line_drafts.pop(kind, None)
             if remaining is not None:
                 category.value = remaining
                 category.leading_icon = self._entity_dropdown_icon(remaining)
             if fee_enabled.value:
-                fee_mode.value = "deducted"
+                fee_mode.value = "added" if kind == "income" else "deducted"
             configure()
             self.page.update()
 
@@ -7243,7 +7265,7 @@ class FinanceView(ft.Row):
             language=lambda: self.language,
             currency=lambda: currencies.get(account.value or "", ""),
             totals=split_totals,
-            options=lambda: main_category_options("expense"),
+            options=lambda: main_category_options(split.kind),
             anchor=self._category_menu_anchor,
             icon=self._entity_dropdown_icon,
             changed=lines_changed,
@@ -7251,19 +7273,20 @@ class FinanceView(ft.Row):
         )
 
         async def start_split(event: ft.Event[ft.TextButton]) -> None:
-            nonlocal lines_mode
-            if review is not None or operation() != "expense" or lines_mode:
+            kind = operation()
+            if review is not None or kind not in {"expense", "income"} or lines_active():
                 return
             try:
                 commission = money(fee.value or "0") if fee_enabled.value else Decimal("0")
                 principal, movement = cashflow_amounts(
-                    money(amount.value or ""), commission, fee_mode.value or "added", "expense"
+                    money(amount.value or ""), commission, fee_mode.value or "added", kind
                 )
             except LedgerError:
                 principal = movement = None
             if movement is not None:
                 amount.value = str(movement)
-            lines_mode = True
+            lines_on.add(kind)
+            split.kind = kind
             split.set_lines(
                 [
                     (category.value, str(principal) if principal is not None else ""),
@@ -7279,7 +7302,7 @@ class FinanceView(ft.Row):
         def batch_supported() -> bool:
             return (
                 review is None
-                and not lines_mode
+                and not lines_on
                 and operation() in {"expense", "income"}
                 and not fee_enabled.value
                 and fee.value in {"", "0"}
@@ -7641,6 +7664,14 @@ class FinanceView(ft.Row):
             kind = operation()
             changed = previous_kind != kind
             if changed:
+                if previous_kind in lines_on:
+                    line_drafts[previous_kind] = [
+                        (name or None, value) for name, value in split.values()
+                    ]
+                if kind in {"expense", "income"}:
+                    split.kind = kind
+                if kind in lines_on:
+                    split.set_lines(line_drafts.get(kind, []))
                 category_values[previous_kind] = category.value
                 category.value = category_values.get(kind)
                 fee_drafts[previous_kind] = (
@@ -7925,6 +7956,7 @@ class FinanceView(ft.Row):
                 fee_category=fee_category.value or "",
                 fee_mode=fee_mode.value or "added",
                 default_fee_name=self.tr("transfer_bank_fees"),
+                lines=split.values() if lines_active() else None,
             )
 
         def form_fields() -> dict[str, str | None]:
@@ -8254,8 +8286,11 @@ class FinanceView(ft.Row):
             batch_help,
         ]
         if cashflow is not None and len(original_lines) > 1:
-            lines_mode = True
-            split.set_lines([(line.account, str(line.amount)) for line in cashflow.visible_lines])
+            lines_on.add(cashflow.kind)
+            split.kind = cashflow.kind
+            split.set_lines(
+                [(line.account, str(abs(line.amount))) for line in cashflow.visible_lines]
+            )
         configure()
         open_filled_advanced()
         # Taken once, so reopening after Back still tells the earlier edits apart.

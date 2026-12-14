@@ -1022,7 +1022,16 @@ def test_leading_cashflow_icon_uses_principal_category_not_commission(
             )
         else:
             await journal.add_incoming(
-                "Assets:Bank", category, "100", "", "2026-01-01", kind, "Synthetic", **options
+                "Assets:Bank",
+                category,
+                "100",
+                "",
+                "2026-01-01",
+                kind,
+                "Synthetic",
+                fee=options["fee"],
+                fee_category=options["fee_category"],
+                fee_mode=options["fee_mode"],
             )
         source = journal.source
         view._refresh()

@@ -734,14 +734,14 @@ class Journal:
         lines: Sequence[tuple[str, str]] | None = None,
         fees: FeeRule = DEFAULT_FEE_RULE,
     ) -> str | None:
-        """Edit an expense or income; ``lines`` splits an expense, ``amount`` being its total.
+        """Edit an expense or income; ``lines`` splits it, ``amount`` being what the account moves.
 
         ``fees`` must be the rule the editing form used to open the transaction.
         """
         if expected_source != self.source:
             raise ConflictError("crud_stale")
         original = self.transaction_for_edit(identifier)
-        if lines is not None and original.kind != "expense":
+        if lines is not None and original.kind not in {"expense", "income"}:
             raise LedgerError("crud_transaction_readonly")
         try:
             day = date.fromisoformat(occurred)
@@ -768,12 +768,15 @@ class Journal:
             ledger, fee_amount, fee_category, day, default_fee_name
         )
         if lines is not None:
-            expense_lines = [ExpenseLine(name, money(value)) for name, value in lines]
-            if lines_remaining(money(amount), fee_amount, (line.amount for line in expense_lines)):
+            split_lines = [ExpenseLine(name, money(value)) for name, value in lines]
+            if lines_remaining(
+                money(amount), fee_amount, (line.amount for line in split_lines), original.kind
+            ):
                 raise LedgerError("split_unassigned")
-            updated = ledger.expense_lines(
+            build = ledger.expense_lines if original.kind == "expense" else ledger.income_lines
+            updated = build(
                 account,
-                expense_lines,
+                split_lines,
                 payee,
                 day,
                 stamp,
@@ -829,8 +832,9 @@ class Journal:
                 None,
             )
             new_asset = next(p for p in updated.postings if p.account == account)
-            if original_details and original.kind == "expense":
-                new_lines = updated.postings[: len(updated.postings) - 1 - (1 if fee_amount else 0)]
+            if original_details:
+                body = updated.postings[: len(updated.postings) - (1 if fee_amount else 0)]
+                new_lines = [p for p in body if p is not new_asset]
                 line_nodes = [
                     node
                     for posting, node in pairs
@@ -1345,10 +1349,14 @@ class Journal:
         fee_category: str = BANK_FEES,
         fee_mode: str = "added",
         default_fee_name: str = "Bank fees",
+        lines: Sequence[tuple[str, str]] | None = None,
     ) -> str | None:
+        """Add an income or special receipt; ``lines`` splits an income, ``amount`` arriving."""
         self._require_ready()
         if expected_source is not None and expected_source != self.source:
             raise ConflictError("crud_stale")
+        if lines is not None and (kind != "income" or related_expense is not None):
+            raise LedgerError("incoming_category" if kind != "income" else "incoming_reference")
         try:
             day = date.fromisoformat(occurred)
             stamp = (
@@ -1388,20 +1396,38 @@ class Journal:
         ):
             source = self._move_open_date(source, ADJUSTMENTS, day)
             ledger = replace(ledger, adjustments_opened=day)
-        transaction = ledger.incoming(
-            account,
-            category,
-            money(amount),
-            payee,
-            day,
-            stamp,
-            str(uuid4()),
-            kind,
-            today=self.today(),
-            fee=fee_amount,
-            fee_category=fee_category,
-            fee_mode=fee_mode,
-        )
+        if lines is None:
+            transaction = ledger.incoming(
+                account,
+                category,
+                money(amount),
+                payee,
+                day,
+                stamp,
+                str(uuid4()),
+                kind,
+                today=self.today(),
+                fee=fee_amount,
+                fee_category=fee_category,
+                fee_mode=fee_mode,
+            )
+        else:
+            split_lines = [ExpenseLine(name, money(value)) for name, value in lines]
+            if lines_remaining(
+                money(amount), fee_amount, (item.amount for item in split_lines), "income"
+            ):
+                raise LedgerError("split_unassigned")
+            transaction = ledger.income_lines(
+                account,
+                split_lines,
+                payee,
+                day,
+                stamp,
+                str(uuid4()),
+                today=self.today(),
+                fee=fee_amount,
+                fee_category=fee_category,
+            )
         transaction = replace(
             transaction, narration=description_text(description), related_expense=related_expense
         )

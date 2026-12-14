@@ -4907,6 +4907,14 @@ msgstr "已全部分配，含 {fee} 手续费"
 msgid "ui.split_fee_included"
 msgstr "已包含在总额 {total} 中"
 
+#. Stable TextMoney key: ui.split_assigned_after_fee; do not translate this identifier.
+msgid "ui.split_assigned_after_fee"
+msgstr "已全部分配，扣除 {fee} 手续费后"
+
+#. Stable TextMoney key: ui.split_fee_taken_off; do not translate this identifier.
+msgid "ui.split_fee_taken_off"
+msgstr "在 {total} 到账前扣除"
+
 #. Stable TextMoney key: ui.split_duplicate; do not translate this identifier.
 msgid "ui.split_duplicate"
 msgstr "已在另一行中使用"

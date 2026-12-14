@@ -158,6 +158,8 @@ DEFAULT_FEE_RULE = FeeRule()
 
 @dataclass(frozen=True)
 class ExpenseLine:
+    """One category line of a split entry, as an unsigned amount; also used for income."""
+
     category: str
     amount: Decimal
 
@@ -199,11 +201,17 @@ class CashflowDetails:
         return self.account.currency
 
 
-def lines_remaining(total: Decimal, fee: Decimal, amounts: Iterable[Decimal]) -> Decimal:
-    """Part of an expense total (fee included) that no category line covers yet."""
+def lines_remaining(
+    total: Decimal, fee: Decimal, amounts: Iterable[Decimal], kind: str = "expense"
+) -> Decimal:
+    """Part of what the category lines must cover that none covers yet.
+
+    An expense total includes its fee, so the lines add up to ``total - fee``. An income
+    total is what arrives after the fee was taken off, so they add up to ``total + fee``.
+    """
     with localcontext() as context:
         context.prec = 50
-        return total - fee - sum(amounts, ZERO)
+        return (total + fee if kind == "income" else total - fee) - sum(amounts, ZERO)
 
 
 @dataclass(frozen=True)
@@ -562,20 +570,26 @@ class Ledger:
         others = [p for p in postings if p is not account]
         if account.amount < ZERO:
             return self._expense_details(account, others, fees)
-        fee_postings = [p for p in others if p.account.startswith("Expenses:") and p.amount >= ZERO]
-        categories = [p for p in others if all(p is not fee for fee in fee_postings)]
+        return self._income_details(account, others)
+
+    @staticmethod
+    def _income_details(account: Posting, others: list[Posting]) -> CashflowDetails:
+        """Income lines are the ``Income:`` postings; the one ``Expenses:`` posting is the fee.
+
+        Zero lines only retain annotations. Anything else, such as a negative expense
+        (a refund), is not an income.
+        """
+        fees = [p for p in others if p.account.startswith("Expenses:")]
+        lines = [p for p in others if p.account.startswith("Income:")]
         if (
-            len(postings) > 3
-            or len(fee_postings) > 1
-            or any(p.amount < ZERO for p in fee_postings)
-            or len(categories) != 1
-            or not categories[0].account.startswith("Income:")
-            or -categories[0].amount <= ZERO
+            len(fees) > 1
+            or any(p.amount < ZERO for p in fees)
+            or len(fees) + len(lines) != len(others)
+            or any(p.amount > ZERO for p in lines)
+            or not any(p.amount < ZERO for p in lines)
         ):
             raise LedgerError("crud_transaction_readonly")
-        return CashflowDetails(
-            account, (categories[0],), fee_postings[0] if fee_postings else None, "income"
-        )
+        return CashflowDetails(account, tuple(lines), fees[0] if fees else None, "income")
 
     @staticmethod
     def _expense_details(account: Posting, others: list[Posting], fees: FeeRule) -> CashflowDetails:
@@ -928,6 +942,18 @@ class Ledger:
             not fee_category.startswith("Expenses:") or not self.category_active(fee_category)
         ):
             raise LedgerError("incoming_category")
+        if kind == "income":
+            return self.income_lines(
+                account_id,
+                (ExpenseLine(category_id, principal),),
+                payee,
+                occurred,
+                timestamp,
+                transaction_id,
+                today=today,
+                fee=fee,
+                fee_category=fee_category,
+            )
         transaction = Transaction(
             transaction_id,
             occurred,
@@ -939,9 +965,75 @@ class Ledger:
             (
                 Posting(account_id, credit, account.currency),
                 Posting(category_id, -principal, account.currency),
-                *((Posting(fee_category, fee, account.currency),) if fee else ()),
             ),
             kind,
+        )
+        replace(self, transactions=(*self.transactions, transaction)).balances(today=today)
+        return transaction
+
+    def income_lines(
+        self,
+        account_id: str,
+        lines: Sequence[ExpenseLine],
+        payee: str,
+        occurred: date,
+        timestamp: datetime,
+        transaction_id: str,
+        *,
+        today: date | None = None,
+        fee: Decimal = ZERO,
+        fee_category: str = BANK_FEES,
+    ) -> Transaction:
+        """One payment into one account, split into explicit income category lines.
+
+        Postings are the account, the income lines in the given order, then the fee. The
+        account receives the lines minus the fee, which is taken off before it arrives.
+        """
+        account = next((a for a in self.accounts if a.id == account_id), None)
+        if account is None:
+            raise LedgerError("incoming_choose_account")
+        if not account.active:
+            raise LedgerError("crud_inactive")
+        if not lines or any(
+            not line.category.startswith("Income:") or not self.category_active(line.category)
+            for line in lines
+        ):
+            raise LedgerError("incoming_category")
+        for line in lines:
+            checked_amount(line.amount)
+            if line.amount <= ZERO:
+                raise LedgerError("incoming_amount")
+        if len({line.category for line in lines}) != len(lines):
+            raise LedgerError("split_duplicate")
+        if not EPOCH <= occurred <= (today or date.today()):
+            raise LedgerError("incoming_date")
+        checked_amount(fee)
+        if fee < ZERO:
+            raise LedgerError("commission_amount")
+        with localcontext() as context:
+            context.prec = 50
+            credit = sum((line.amount for line in lines), ZERO) - fee
+        if credit <= ZERO:
+            raise LedgerError("commission_amount")
+        checked_amount(credit)
+        if fee and (
+            not fee_category.startswith("Expenses:") or not self.category_active(fee_category)
+        ):
+            raise LedgerError("incoming_category")
+        transaction = Transaction(
+            transaction_id,
+            occurred,
+            datetime.combine(
+                occurred, timestamp.time().replace(tzinfo=None, microsecond=0)
+            ).isoformat(),
+            display_name(payee) if payee.strip() else "",
+            "",
+            (
+                Posting(account_id, credit, account.currency),
+                *(Posting(line.category, -line.amount, account.currency) for line in lines),
+                *((Posting(fee_category, fee, account.currency),) if fee else ()),
+            ),
+            "income",
         )
         replace(self, transactions=(*self.transactions, transaction)).balances(today=today)
         return transaction

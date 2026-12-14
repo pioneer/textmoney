@@ -4912,6 +4912,14 @@ msgstr "Всё распределено, включая комиссию {fee}"
 msgid "ui.split_fee_included"
 msgstr "Входит в сумму {total}"
 
+#. Stable TextMoney key: ui.split_assigned_after_fee; do not translate this identifier.
+msgid "ui.split_assigned_after_fee"
+msgstr "Всё распределено, после комиссии {fee}"
+
+#. Stable TextMoney key: ui.split_fee_taken_off; do not translate this identifier.
+msgid "ui.split_fee_taken_off"
+msgstr "Удерживается до поступления {total}"
+
 #. Stable TextMoney key: ui.split_duplicate; do not translate this identifier.
 msgid "ui.split_duplicate"
 msgstr "Уже используется в другой строке"

@@ -164,21 +164,6 @@ def test_two_currencies_and_prices_stay_readonly() -> None:
         ledger().cashflow_details(priced)
 
 
-def test_income_keeps_one_category_and_an_optional_fee() -> None:
-    details = ledger().cashflow_details(
-        entry(usd("Assets:Cash", "5"), usd("Income:Salary", "-6"), usd(BANK_FEES, "1"))
-    )
-    assert details.kind == "income" and len(details.lines) == 1 and details.fee == 1
-    with pytest.raises(LedgerError, match="crud_transaction_readonly"):
-        ledger().cashflow_details(
-            entry(
-                usd("Assets:Cash", "5"),
-                usd("Income:Salary", "-3"),
-                usd("Income:Other", "-2"),
-            )
-        )
-
-
 # -- building ----------------------------------------------------------------------------
 
 

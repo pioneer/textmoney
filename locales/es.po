@@ -5663,6 +5663,14 @@ msgstr "Totalmente asignado, incl. comisión de {fee}"
 msgid "ui.split_fee_included"
 msgstr "Incluida en el total de {total}"
 
+#. Stable TextMoney key: ui.split_assigned_after_fee; do not translate this identifier.
+msgid "ui.split_assigned_after_fee"
+msgstr "Totalmente asignado, tras la comisión de {fee}"
+
+#. Stable TextMoney key: ui.split_fee_taken_off; do not translate this identifier.
+msgid "ui.split_fee_taken_off"
+msgstr "Descontada antes de que llegaran {total}"
+
 #. Stable TextMoney key: ui.split_duplicate; do not translate this identifier.
 msgid "ui.split_duplicate"
 msgstr "Ya se usa en otra línea"

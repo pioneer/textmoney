@@ -211,6 +211,8 @@ LANGUAGE_KEY = "textmoney.language.v1"
 THEME_KEY = "textmoney.theme.v1"
 MOTION_KEY = "textmoney.motion.v1"
 TIMEZONE_KEY = "textmoney.timezone.v1"
+# Logical pixels of form body before a wide-layout transaction editor scrolls.
+TRANSACTION_BODY_HEIGHT = 760
 BACKUP_CLEANUP_KEY = "textmoney.backup-cleanup.v1"
 HOME_BUDGETS_KEY = "textmoney.home-budgets.v1"
 JOURNAL_VIEWER_KEY = "textmoney.journal-viewer.v1"
@@ -5484,6 +5486,7 @@ class FinanceView(ft.Row):
         *,
         deleting: bool = False,
         stretch: bool = False,
+        body_height: float = 560,
         after_save: Callable[[], Awaitable[None]] | None = None,
         on_cancel: Callable[[], None] | None = None,
         precheck: Callable[[], bool] | None = None,
@@ -5552,6 +5555,7 @@ class FinanceView(ft.Row):
                 [cancel, submit],
                 compact=lambda: self.screen_class == ScreenClass.COMPACT,
                 cancel_on_back=cancel_edit if on_cancel is not None else None,
+                body_height=body_height,
             )
         else:
             dialog = ft.AlertDialog(
@@ -7474,6 +7478,14 @@ class FinanceView(ft.Row):
                     )
                 else:
                     parts.append(self.tr("transfer_fee"))
+            if not surface_time and (clock := (when.clock.value or "").strip()):
+                for pattern in ("%H:%M:%S", "%H:%M"):
+                    try:
+                        clock = datetime.strptime(clock, pattern).strftime("%H:%M")
+                        break
+                    except ValueError:
+                        continue
+                parts.append(self.tr("advanced_time_value", time=clock))
             parts.append(
                 (payee.value or "").strip()
                 or self.tr(
@@ -7484,14 +7496,6 @@ class FinanceView(ft.Row):
                     else "advanced_sender"
                 )
             )
-            if not surface_time and (clock := (when.clock.value or "").strip()):
-                for pattern in ("%H:%M:%S", "%H:%M"):
-                    try:
-                        clock = datetime.strptime(clock, pattern).strftime("%H:%M")
-                        break
-                    except ValueError:
-                        continue
-                parts.append(self.tr("advanced_time_value", time=clock))
             advanced_summary.value = " · ".join(parts)
 
         def configure(
@@ -8210,6 +8214,8 @@ class FinanceView(ft.Row):
             journal,
             submit,
             stretch=True,
+            # Tall enough that a split's categories do not push Advanced out of view.
+            body_height=TRANSACTION_BODY_HEIGHT,
             after_save=after_review,
             on_cancel=remember_review if review is not None else None,
             precheck=ready_to_save,

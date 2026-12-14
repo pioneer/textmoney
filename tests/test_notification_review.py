@@ -417,10 +417,10 @@ def test_an_extracted_time_leaves_advanced_closed(
         assert not opened.time_in_view and not form.advanced.expanded
         assert opened.summary is None
         assert isinstance(form.advanced.subtitle, ft.Text)
-        assert str(form.advanced.subtitle.value).endswith("10:00")
+        assert "10:00" in str(form.advanced.subtitle.value)
         form.when.clock.value = "11:30"
         change(form.when.clock)
-        assert str(form.advanced.subtitle.value).endswith("11:30")
+        assert "11:30" in str(form.advanced.subtitle.value)
         form.when.clock.value = "10:00"
         change(form.when.clock)
         # Clearing it inside Advanced opens that section when Save refuses.

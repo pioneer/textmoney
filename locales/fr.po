@@ -5755,7 +5755,7 @@ msgid "ui.advanced_time_value"
 msgstr "Heure {time}"
 
 msgid "ui.advanced_payee"
-msgstr "Commerce / bénéficiaire"
+msgstr "Commerce"
 
 msgid "ui.advanced_sender"
 msgstr "Expéditeur"

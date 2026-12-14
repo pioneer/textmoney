@@ -5694,7 +5694,7 @@ msgid "ui.advanced_time_value"
 msgstr "Hora {time}"
 
 msgid "ui.advanced_payee"
-msgstr "Tienda / destinatario"
+msgstr "Tienda"
 
 msgid "ui.advanced_sender"
 msgstr "Remitente"

@@ -4942,7 +4942,7 @@ msgid "ui.advanced_time_value"
 msgstr "Час {time}"
 
 msgid "ui.advanced_payee"
-msgstr "Магазин / отримувач"
+msgstr "Магазин"
 
 msgid "ui.advanced_sender"
 msgstr "Відправник"

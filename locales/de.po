@@ -5880,7 +5880,7 @@ msgid "ui.advanced_time_value"
 msgstr "Uhrzeit {time}"
 
 msgid "ui.advanced_payee"
-msgstr "Geschäft / Empfänger"
+msgstr "Geschäft"
 
 msgid "ui.advanced_sender"
 msgstr "Absender"

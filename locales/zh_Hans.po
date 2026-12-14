@@ -4938,7 +4938,7 @@ msgid "ui.advanced_time_value"
 msgstr "时间 {time}"
 
 msgid "ui.advanced_payee"
-msgstr "商店 / 收款方"
+msgstr "商店"
 
 msgid "ui.advanced_sender"
 msgstr "付款人"

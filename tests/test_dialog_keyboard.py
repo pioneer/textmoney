@@ -580,7 +580,9 @@ def test_main_editors_adapt_to_width_not_platform(
             assert isinstance(editor.content, PopupMenuBackScope)
         assert editor.form.scroll == ft.ScrollMode.AUTO
         assert editor.form.height == (float("inf") if width == 599 else None)
-        assert editor.form.max_height == (float("inf") if width == 599 else 560)
+        # The transaction editor's body is taller so its Advanced summary stays in view.
+        wide_height = 760 if kind == "transaction" else 560
+        assert editor.form.max_height == (float("inf") if width == 599 else wide_height)
         assert editor.form.width == (width if width == 599 else 360)
         assert editor.inset_padding == (0 if width == 599 else None)
         assert editor.shape == (ft.RoundedRectangleBorder(radius=0) if width == 599 else None)

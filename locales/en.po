@@ -4913,7 +4913,7 @@ msgid "ui.advanced_time_value"
 msgstr "Time {time}"
 
 msgid "ui.advanced_payee"
-msgstr "Shop / recipient"
+msgstr "Shop"
 
 msgid "ui.advanced_sender"
 msgstr "Sender"

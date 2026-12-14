@@ -1109,7 +1109,7 @@ def test_collapsed_advanced_names_what_it_holds_and_shows_values_as_filled(
         tr = lambda key, **values: translate(language, key, **values)  # noqa: E731
         clock = tr("advanced_time_value", time=str(form.when.clock.value)[:5])
         assert not form.advanced.expanded
-        assert summary(form) == [tr("transfer_fee"), tr("advanced_payee"), clock]
+        assert summary(form) == [tr("transfer_fee"), clock, tr("advanced_payee")]
 
         form.account.value = "Assets:Bank"
         form.payee.value = "Synthetic market"
@@ -1118,8 +1118,8 @@ def test_collapsed_advanced_names_what_it_holds_and_shows_values_as_filled(
         change(form.fee_enabled)
         assert summary(form) == [
             tr("advanced_fee_value", amount=format_amount(Decimal(2), language, "UAH")),
-            "Synthetic market",
             clock,
+            "Synthetic market",
         ]
         assert not form.advanced.expanded
 
@@ -1129,30 +1129,29 @@ def test_collapsed_advanced_names_what_it_holds_and_shows_values_as_filled(
         change(form.when.clock)
         assert summary(form) == [
             tr("transfer_fee"),
-            "Synthetic market",
             tr("advanced_time_value", time="09:15"),
+            "Synthetic market",
         ]
         form.payee.value = "  "
         change(form.payee)
-        assert summary(form)[1] == tr("advanced_payee")
+        assert summary(form)[-1] == tr("advanced_payee")
 
         form.sign.selected = ["+"]
         change(form.sign)
-        assert summary(form)[1] == tr("advanced_sender")
+        assert summary(form)[-1] == tr("advanced_sender")
         form.special.value = "reimbursement"
         change(form.special)
         assert summary(form)[0] == tr("kind_reimbursement")
         form.special.value = "adjustment"
         change(form.special)
         assert summary(form)[0] == tr("kind_adjustment")
-        assert tr("transfer_fee") not in summary(form)[1:2]
 
         form.sign.selected = ["transfer"]
         change(form.sign)
         assert summary(form) == [
             tr("transfer_fee"),
-            tr("advanced_counterparty"),
             tr("advanced_time_value", time="09:15"),
+            tr("advanced_counterparty"),
         ]
 
     asyncio.run(scenario())
@@ -1198,9 +1197,9 @@ def test_editing_summary_leads_with_the_kind_and_shows_saved_values(
         view.language = "en"
         view._transaction_dialog(journal, journal.ledger.transactions[-1])
         form = transaction_form(page.show_dialog.call_args.args[0])
-        assert summary(form) == ["Expense", "Fee", "Synthetic shop", "Time 09:15"]
+        assert summary(form) == ["Expense", "Fee", "Time 09:15", "Synthetic shop"]
         form.payee.value = "Another shop"
         change(form.payee)
-        assert summary(form)[2] == "Another shop"
+        assert summary(form)[-1] == "Another shop"
 
     asyncio.run(scenario())

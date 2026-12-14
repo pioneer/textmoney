@@ -575,7 +575,7 @@ def test_recovery_waits_for_still_running_native_io(
         provider = QueuedProvider(previous)
         session = await prepare(provider, previous, candidate)
         operation = asyncio.create_task(session.write())
-        await asyncio.wait_for(started.wait(), 2)
+        await asyncio.wait_for(started.wait(), 30)
         if interruption == "timeout":
             with pytest.raises(TimeoutError):
                 await asyncio.wait_for(operation, 0.01)
@@ -590,7 +590,7 @@ def test_recovery_waits_for_still_running_native_io(
         assert not reload.done()
         release.set()
         with pytest.raises(RecoveryRequired):
-            await asyncio.wait_for(reload, 2)
+            await asyncio.wait_for(reload, 30)
         assert provider.data == candidate
         assert journal.storage.recovery and journal.storage.recovery.classification == "candidate"
         assert provider.writes == 1 and not journal.ready

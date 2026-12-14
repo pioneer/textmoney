@@ -6958,9 +6958,18 @@ class FinanceView(ft.Row):
             if transaction and transaction.related_expense
             else None
         )
+        # Names what is under Advanced for the selected type, without expanding it.
+        advanced_summary = ft.Text(
+            data="advanced_summary",
+            size=14,
+            color=ft.Colors.ON_SURFACE_VARIANT,
+            max_lines=1,
+            overflow=ft.TextOverflow.ELLIPSIS,
+        )
         advanced = ft.ExpansionTile(
             data="advanced",
             title=self.tr("transaction_advanced"),
+            subtitle=advanced_summary,
             controls=[
                 ft.Column(
                     [
@@ -7440,6 +7449,51 @@ class FinanceView(ft.Row):
                 self.tr("category_none_available") if not category.options else None
             )
 
+        def update_advanced_summary() -> None:
+            """List what Advanced holds for the selected type, with values once filled."""
+            kind = operation()
+            parts: list[str] = []
+            if transaction:
+                parts.append(self.tr(f"kind_{transaction.kind}"))
+            elif special.visible and special.value != "income":
+                parts.append(self.tr(f"kind_{special.value}"))
+            if fee_fields.visible:
+                try:
+                    charged = money(fee.value or "0") if fee_enabled.value else Decimal("0")
+                except LedgerError:
+                    charged = Decimal("0")
+                if charged > 0:
+                    currency = (fee_currency.value if is_exchange() else None) or currencies.get(
+                        account.value or "", ""
+                    )
+                    parts.append(
+                        self.tr(
+                            "advanced_fee_value",
+                            amount=format_amount(charged, self.language, currency),
+                        )
+                    )
+                else:
+                    parts.append(self.tr("transfer_fee"))
+            parts.append(
+                (payee.value or "").strip()
+                or self.tr(
+                    "advanced_counterparty"
+                    if kind == "transfer"
+                    else "advanced_payee"
+                    if kind == "expense"
+                    else "advanced_sender"
+                )
+            )
+            if not surface_time and (clock := (when.clock.value or "").strip()):
+                for pattern in ("%H:%M:%S", "%H:%M"):
+                    try:
+                        clock = datetime.strptime(clock, pattern).strftime("%H:%M")
+                        break
+                    except ValueError:
+                        continue
+                parts.append(self.tr("advanced_time_value", time=clock))
+            advanced_summary.value = " · ".join(parts)
+
         def configure(
             event: ft.Event[ft.Dropdown]
             | ft.Event[ft.Checkbox]
@@ -7515,18 +7569,7 @@ class FinanceView(ft.Row):
             if reference.visible:
                 fill_references()
             special.visible = sign.selected == ["+"]
-            details = []
-            if transaction:
-                details.append(self.tr(f"kind_{transaction.kind}"))
-                if transaction.payee:
-                    details.append(transaction.payee)
-                if saved_fee and saved_fee.fee:
-                    details.append(
-                        f"{self.tr('transfer_fee')}: "
-                        f"{format_amount(saved_fee.fee, self.language, saved_fee.fee_currency)}"
-                    )
-                details.append(when.clock.value or "")
-            advanced.subtitle = " · ".join(details) or None
+            update_advanced_summary()
             for row in dropdown_rows:
                 row.visible = dropdown_row_field(row).visible
             for selector in (account, category, destination, fee_category):
@@ -7606,10 +7649,16 @@ class FinanceView(ft.Row):
             update_exchange()
             batch_button.disabled = not batch_supported()
             batch_help.visible = transaction is None and review is None and batch_button.disabled
+            update_advanced_summary()
             for row in dropdown_rows:
                 row.visible = dropdown_row_field(row).visible
             self.page.update()
 
+        def summary_changed(event: ft.Event[ft.TextField]) -> None:
+            update_advanced_summary()
+            self.page.update()
+
+        payee.on_change = summary_changed
         amount.on_change = received.on_change = fee.on_change = recalculate
         fee_currency.on_select = recalculate
         fee_mode.on_select = recalculate
@@ -7619,13 +7668,8 @@ class FinanceView(ft.Row):
                 mark_gaps()
                 self._transaction_entity_dropdown_selected(event)
 
-            def date_edited() -> None:
-                mark_gaps()
-                self.page.update()
-
             category.on_select = fee_category.on_select = entity_selected
             notification_currency.on_change = recalculate
-            when.watch(date_edited)
 
         def start_batch(event: ft.Event[ft.TextButton]) -> None:
             kind = operation()
@@ -7647,6 +7691,13 @@ class FinanceView(ft.Row):
             )
 
         batch_button.on_click = start_batch
+
+        def date_edited() -> None:
+            mark_gaps()
+            update_advanced_summary()
+            self.page.update()
+
+        when.watch(date_edited)
 
         async def save() -> str | None:
             occurred, timestamp = when.values()

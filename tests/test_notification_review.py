@@ -338,6 +338,9 @@ def test_missing_fields_are_marked_and_clear_as_they_are_filled(
             form.when.clock.label
         )
         assert opened.time_in_view and not form.advanced.expanded
+        # The time stays in view, so the collapsed Advanced line leaves it out.
+        assert isinstance(form.advanced.subtitle, ft.Text)
+        assert "Time" not in str(form.advanced.subtitle.value)
 
         form.account.value = "Assets:Cash"
         change(form.account)
@@ -413,6 +416,13 @@ def test_an_extracted_time_leaves_advanced_closed(
         assert form.when.clock.value == "10:00" and form.when.clock.helper is None
         assert not opened.time_in_view and not form.advanced.expanded
         assert opened.summary is None
+        assert isinstance(form.advanced.subtitle, ft.Text)
+        assert str(form.advanced.subtitle.value).endswith("10:00")
+        form.when.clock.value = "11:30"
+        change(form.when.clock)
+        assert str(form.advanced.subtitle.value).endswith("11:30")
+        form.when.clock.value = "10:00"
+        change(form.when.clock)
         # Clearing it inside Advanced opens that section when Save refuses.
         form.when.clock.value = ""
         change(form.when.clock)

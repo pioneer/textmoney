@@ -556,8 +556,8 @@ def test_unified_form_creates_edits_and_deletes_each_supported_movement(
             form.amount,
         )
         assert form.sign.disabled and form.second_account.disabled
-        assert isinstance(form.advanced.subtitle, str)
-        assert translate(language, f"kind_{kind}") in form.advanced.subtitle
+        assert isinstance(form.advanced.subtitle, ft.Text)
+        assert translate(language, f"kind_{kind}") in str(form.advanced.subtitle.value)
         assert not reference.visible
         assert amount.value == "5"
         assert account.value == "Assets:Bank"

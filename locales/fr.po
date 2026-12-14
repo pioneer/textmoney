@@ -5747,3 +5747,18 @@ msgstr "Catégories : {names}"
 #. Stable TextMoney key: ui.split_badge; do not translate this identifier.
 msgid "ui.split_badge"
 msgstr "Fait partie d'un paiement fractionné"
+
+msgid "ui.advanced_fee_value"
+msgstr "Frais {amount}"
+
+msgid "ui.advanced_time_value"
+msgstr "Heure {time}"
+
+msgid "ui.advanced_payee"
+msgstr "Commerce / bénéficiaire"
+
+msgid "ui.advanced_sender"
+msgstr "Expéditeur"
+
+msgid "ui.advanced_counterparty"
+msgstr "Contrepartie"

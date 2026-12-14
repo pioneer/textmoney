@@ -19,7 +19,7 @@ from form_controls import (
 from app.domain.ledger import ADJUSTMENTS, BANK_FEES, EPOCH, LedgerError
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.journal import FILENAME, Journal
-from app.localization import localized_error, translate
+from app.localization import format_amount, localized_error, translate
 from app.storage import StorageError
 from app.ui.finance import FinanceView
 
@@ -887,7 +887,7 @@ def test_saved_kind_protection_is_visible_and_enforced(
         assert form.sign.disabled and form.second_account.disabled and form.special.disabled
         assert form.special.value == (kind if kind != "expense" else "income")
         assert not form.advanced.expanded
-        assert form.advanced.subtitle
+        assert isinstance(form.advanced.subtitle, ft.Text) and form.advanced.subtitle.value
         form.second_account.value = "Assets:Cash"
         form.sign.selected = ["transfer"]
         change(form.sign)
@@ -1084,5 +1084,123 @@ def test_transfer_requires_destination_and_retains_saved_kind_protection(
         await dialog.actions[-1].on_click(MagicMock())
         assert_validation_error(view, page, "crud_transaction_readonly")
         assert journal.source == original
+
+    asyncio.run(scenario())
+
+
+def summary(form: object) -> list[str]:
+    subtitle = form.advanced.subtitle  # type: ignore[attr-defined]
+    assert isinstance(subtitle, ft.Text) and subtitle.max_lines == 1
+    assert subtitle.overflow == ft.TextOverflow.ELLIPSIS
+    assert subtitle.color == ft.Colors.ON_SURFACE_VARIANT
+    return str(subtitle.value).split(" · ")
+
+
+@pytest.mark.parametrize("language", ["en", "uk", "ru"])
+def test_collapsed_advanced_names_what_it_holds_and_shows_values_as_filled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, language: str
+) -> None:
+    async def scenario() -> None:
+        journal = await seeded(tmp_path)
+        view, page = ui(journal, monkeypatch)
+        view.language = language
+        view._new_transaction(MagicMock())
+        form = transaction_form(page.show_dialog.call_args.args[0])
+        tr = lambda key, **values: translate(language, key, **values)  # noqa: E731
+        clock = tr("advanced_time_value", time=str(form.when.clock.value)[:5])
+        assert not form.advanced.expanded
+        assert summary(form) == [tr("transfer_fee"), tr("advanced_payee"), clock]
+
+        form.account.value = "Assets:Bank"
+        form.payee.value = "Synthetic market"
+        change(form.payee)
+        form.fee_enabled.value, form.fee.value = True, "2"
+        change(form.fee_enabled)
+        assert summary(form) == [
+            tr("advanced_fee_value", amount=format_amount(Decimal(2), language, "UAH")),
+            "Synthetic market",
+            clock,
+        ]
+        assert not form.advanced.expanded
+
+        form.fee.value = "oops"
+        change(form.fee)
+        form.when.clock.value = "09:15"
+        change(form.when.clock)
+        assert summary(form) == [
+            tr("transfer_fee"),
+            "Synthetic market",
+            tr("advanced_time_value", time="09:15"),
+        ]
+        form.payee.value = "  "
+        change(form.payee)
+        assert summary(form)[1] == tr("advanced_payee")
+
+        form.sign.selected = ["+"]
+        change(form.sign)
+        assert summary(form)[1] == tr("advanced_sender")
+        form.special.value = "reimbursement"
+        change(form.special)
+        assert summary(form)[0] == tr("kind_reimbursement")
+        form.special.value = "adjustment"
+        change(form.special)
+        assert summary(form)[0] == tr("kind_adjustment")
+        assert tr("transfer_fee") not in summary(form)[1:2]
+
+        form.sign.selected = ["transfer"]
+        change(form.sign)
+        assert summary(form) == [
+            tr("transfer_fee"),
+            tr("advanced_counterparty"),
+            tr("advanced_time_value", time="09:15"),
+        ]
+
+    asyncio.run(scenario())
+
+
+def test_advanced_summary_uses_the_fee_currency_of_an_exchange(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        journal = await seeded(tmp_path)
+        view, page = ui(journal, monkeypatch)
+        view.language = "en"
+        view._new_transaction(MagicMock())
+        form = transaction_form(page.show_dialog.call_args.args[0])
+        form.sign.selected = ["transfer"]
+        form.account.value, form.second_account.value = "Assets:Bank", "Assets:Dollar"
+        change(form.sign)
+        form.fee_enabled.value, form.fee.value = True, "3"
+        change(form.fee_enabled)
+        assert summary(form)[0] == "Fee 3.00 UAH"
+        form.fee_currency.value = "USD"
+        change(form.fee_currency)
+        assert summary(form)[0] == "Fee 3.00 USD"
+
+    asyncio.run(scenario())
+
+
+def test_editing_summary_leads_with_the_kind_and_shows_saved_values(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        journal = await seeded(tmp_path)
+        await journal.add_expense(
+            "Assets:Bank",
+            "Expenses:Food",
+            "10",
+            "Synthetic shop",
+            "2026-10-18",
+            "Synthetic description",
+            "2026-10-18T09:15:42",
+        )
+        view, page = ui(journal, monkeypatch)
+        view.language = "en"
+        view._transaction_dialog(journal, journal.ledger.transactions[-1])
+        form = transaction_form(page.show_dialog.call_args.args[0])
+        assert summary(form) == ["Expense", "Fee", "Synthetic shop", "Time 09:15"]
+        form.payee.value = "Another shop"
+        change(form.payee)
+        assert summary(form)[2] == "Another shop"
 
     asyncio.run(scenario())

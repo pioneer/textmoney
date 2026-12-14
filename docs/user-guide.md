@@ -138,6 +138,8 @@ debt, use the [debt workflow](#track-and-repay-debt) below.
 
 The default **−** records spending; the hint explains money leaving the account.
 Date stays visible. Time and optional shop/recipient are under **Advanced**.
+The collapsed **Advanced** line lists what it holds (fee, shop/recipient, time) and
+shows each value once you fill it in.
 Changing modes never changes the numeric amounts you entered.
 
 Negative cash/bank balances, including historical overdrafts, show a warning

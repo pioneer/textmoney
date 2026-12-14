@@ -4980,3 +4980,18 @@ msgstr "カテゴリ: {names}"
 #. Stable TextMoney key: ui.split_badge; do not translate this identifier.
 msgid "ui.split_badge"
 msgstr "分割された支払いの一部"
+
+msgid "ui.advanced_fee_value"
+msgstr "手数料 {amount}"
+
+msgid "ui.advanced_time_value"
+msgstr "時刻 {time}"
+
+msgid "ui.advanced_payee"
+msgstr "店／受取人"
+
+msgid "ui.advanced_sender"
+msgstr "送り主"
+
+msgid "ui.advanced_counterparty"
+msgstr "取引相手"

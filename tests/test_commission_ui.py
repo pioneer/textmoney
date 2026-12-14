@@ -105,7 +105,10 @@ def test_commission_form_creates_reopens_edits_and_deletes(
         assert form.fee_mode.value == "added"
         assert Decimal(form.amount.value) == details.amount
         assert not form.advanced.expanded
-        assert view.tr("transfer_fee") in str(form.advanced.subtitle)
+        assert isinstance(form.advanced.subtitle, ft.Text)
+        assert form.advanced.subtitle.value.split(" · ")[1] == view.tr(
+            "advanced_fee_value", amount=format_amount(Decimal(5), language, "USD")
+        )
         form.amount.value, form.fee.value = "200", "7"
         form.account.value, form.fee_category.value = "Assets:Euro", "Expenses:Food"
         change(form.account)

@@ -4930,3 +4930,18 @@ msgstr "分类: {names}"
 #. Stable TextMoney key: ui.split_badge; do not translate this identifier.
 msgid "ui.split_badge"
 msgstr "拆分付款的一部分"
+
+msgid "ui.advanced_fee_value"
+msgstr "手续费 {amount}"
+
+msgid "ui.advanced_time_value"
+msgstr "时间 {time}"
+
+msgid "ui.advanced_payee"
+msgstr "商店 / 收款方"
+
+msgid "ui.advanced_sender"
+msgstr "付款人"
+
+msgid "ui.advanced_counterparty"
+msgstr "交易对方"

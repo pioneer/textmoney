@@ -4905,3 +4905,18 @@ msgstr "Categories: {names}"
 
 msgid "ui.split_badge"
 msgstr "Part of a split payment"
+
+msgid "ui.advanced_fee_value"
+msgstr "Fee {amount}"
+
+msgid "ui.advanced_time_value"
+msgstr "Time {time}"
+
+msgid "ui.advanced_payee"
+msgstr "Shop / recipient"
+
+msgid "ui.advanced_sender"
+msgstr "Sender"
+
+msgid "ui.advanced_counterparty"
+msgstr "Counterparty"

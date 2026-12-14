@@ -4934,3 +4934,18 @@ msgstr "Категорії: {names}"
 #. Stable TextMoney key: ui.split_badge; do not translate this identifier.
 msgid "ui.split_badge"
 msgstr "Частина розділеного платежу"
+
+msgid "ui.advanced_fee_value"
+msgstr "Комісія {amount}"
+
+msgid "ui.advanced_time_value"
+msgstr "Час {time}"
+
+msgid "ui.advanced_payee"
+msgstr "Магазин / отримувач"
+
+msgid "ui.advanced_sender"
+msgstr "Відправник"
+
+msgid "ui.advanced_counterparty"
+msgstr "Контрагент"

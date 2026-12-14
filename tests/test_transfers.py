@@ -366,8 +366,8 @@ def test_unified_transfer_form_fee_edit_and_complete_deletion(
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
         assert form.sign.disabled and form.sign.selected == ["transfer"]
-        assert isinstance(form.advanced.subtitle, str)
-        assert translate(language, "kind_transfer") in form.advanced.subtitle
+        assert isinstance(form.advanced.subtitle, ft.Text)
+        assert translate(language, "kind_transfer") in str(form.advanced.subtitle.value)
         destination, enabled, fee, deduction, fee_category = (
             form.second_account,
             form.fee_enabled,

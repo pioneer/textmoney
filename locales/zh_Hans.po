@@ -1163,7 +1163,7 @@ msgstr "手续费分类"
 #. Stable TextMoney key: ui.fee_categories_help; do not translate this
 #. identifier.
 msgid "ui.fee_categories_help"
-msgstr "选择用于手续费选择器的分支；其子分类会自动包含在内。取消勾选“所有支出分类”可缩小列表。请在下方选择默认值并保存。分支和默认值会随此账本文件夹一起同步；已打开的表单和已保存的交易不变。"
+msgstr "选择用于手续费选择器的分支；其子分类会自动包含在内。取消勾选“所有支出分类”可缩小列表。请在下方选择默认值并保存。分支和默认值会随此账本文件夹一起同步；已打开的表单和已保存的交易不变。拆分支出的最后一行只有在其分类属于这里所选分类，或在允许所有支出分类时属于默认分类时，才会作为手续费打开。"
 
 msgid "ui.device_settings"
 msgstr "设备设置"
@@ -4650,16 +4650,22 @@ msgid "ui.setup_review_none"
 msgstr "无"
 
 msgid "ui.setup_fee_title"
-msgstr "其中哪些是手续费？"
+msgstr "手续费"
+
+msgid "ui.setup_fee_label"
+msgstr "手续费分类"
 
 msgid "ui.setup_fee_help"
-msgstr "银行和银行卡收费归入这里。拆分支出的最后一行只有在其分类被勾选时才算手续费。"
+msgstr "银行和银行卡收费会记录在这里。可在设置中添加更多分类。"
+
+msgid "ui.setup_fee_none"
+msgstr "暂不选择"
 
 msgid "ui.setup_review_fees"
-msgstr "手续费分类：{names}"
+msgstr "手续费：{name}"
 
 msgid "ui.setup_review_fees_none"
-msgstr "手续费分类：稍后在设置中选择"
+msgstr "手续费：稍后在设置中选择"
 
 msgid "ui.setup_fees_not_saved"
 msgstr "手续费分类未保存。请在 设置 → 默认值 中选择。"

@@ -1,5 +1,5 @@
 import asyncio
-from dataclasses import fields, replace
+from dataclasses import fields
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,11 +17,13 @@ from app.domain.setup import (
     build_setup,
     candidate_digest,
     classify_folder,
+    item_name,
 )
 from app.domain.setup_presets import preset_label_key
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.journal import FILENAME, Journal
 from app.localization import translate
+from app.ui.setup_wizard import NO_FEE_CATEGORY as NO_FEE
 from app.ui.setup_wizard import SetupWizard
 
 if TYPE_CHECKING:
@@ -500,32 +502,45 @@ def tick(wizard: SetupWizard, handler: Any, index: int, value: bool) -> None:
     asyncio.run(handler(SimpleNamespace(control=box)))
 
 
-def fee_rows(wizard: SetupWizard) -> dict[int, bool]:
-    return {
-        int(box.data): bool(box.value)
-        for box in walk(wizard.fee_block)
-        if isinstance(box, ft.Checkbox)
-    }
+def fee_picker(wizard: SetupWizard) -> ft.Dropdown | None:
+    return next((c for c in walk(wizard.fee_block) if isinstance(c, ft.Dropdown)), None)
 
 
-def test_fee_block_offers_only_chosen_spending_categories_with_bank_fees_ticked(
-    tmp_path: Path,
-) -> None:
+def fee_options(wizard: SetupWizard) -> list[str]:
+    picker = fee_picker(wizard)
+    return [] if picker is None else [str(option.text) for option in picker.options]
+
+
+def pick_fee(wizard: SetupWizard, key: str | None) -> None:
+    picker = fee_picker(wizard)
+    assert picker is not None
+    picker.value = key
+    asyncio.run(wizard._fee_selected(SimpleNamespace(control=picker)))  # type: ignore[arg-type]
+
+
+def key_of(wizard: SetupWizard, preset: str) -> str:
+    return str(preset_index(wizard, preset))
+
+
+def test_fee_picker_offers_only_chosen_spending_categories_then_not_now(tmp_path: Path) -> None:
     host = Host(tmp_path)
     wizard = start(host)
     categories_step(wizard)
     assert tr("setup_fee_title") in texts(wizard)
-    rows = fee_rows(wizard)
-    chosen = {index for index, item in wizard.draft.chosen_categories() if not item.income}
-    assert set(rows) == chosen and len(rows) > 5
-    assert [wizard.draft.categories[i].preset for i, ticked in rows.items() if ticked] == [
-        "bank_fees"
+    assert tr("setup_fee_help") in texts(wizard)
+    picker = fee_picker(wizard)
+    assert picker is not None and picker.label == tr("setup_fee_label")
+    assert picker.expand is True and picker.on_select is not None
+    chosen = [(index, item) for index, item in wizard.draft.chosen_categories() if not item.income]
+    assert [option.key for option in picker.options[:-1]] == [str(i) for i, _ in chosen]
+    assert [option.text for option in picker.options[:-1]] == [
+        item_name(item, wizard.label) for _, item in chosen
     ]
-    assert all(
-        isinstance(row.leading, ft.Checkbox) and row.toggle_inputs
-        for row in walk(wizard.fee_block)
-        if isinstance(row, ft.ListTile)
-    )
+    assert picker.options[-1].text == tr("setup_fee_none")
+    assert len(chosen) > 5
+    assert picker.value == key_of(wizard, "bank_fees")
+    # No checklist of fee rows any more.
+    assert not [c for c in walk(wizard.fee_block) if isinstance(c, ft.Checkbox)]
     # The fee block sits between the spending and income groups.
     controls = wizard.body.controls
     assert controls.index(wizard.fee_block) < next(
@@ -539,66 +554,103 @@ def test_fee_block_offers_only_chosen_spending_categories_with_bank_fees_ticked(
     )
 
 
-def test_fee_block_follows_the_chosen_spending_categories(tmp_path: Path) -> None:
+def test_fee_picker_follows_the_chosen_spending_categories(tmp_path: Path) -> None:
     host = Host(tmp_path)
     wizard = start(host)
     categories_step(wizard)
     cars = preset_index(wizard, "car")
     groceries = preset_index(wizard, "groceries")
-    assert cars not in fee_rows(wizard)
+    names = tr("setup_preset_car"), tr("setup_preset_groceries")
+    assert names[0] not in fee_options(wizard)
     tick(wizard, wizard._category_ticked, cars, True)
-    assert fee_rows(wizard)[cars] is False
+    assert names[0] in fee_options(wizard)
     tick(wizard, wizard._category_ticked, groceries, False)
-    assert groceries not in fee_rows(wizard)
-    salary = preset_index(wizard, "salary")
-    tick(wizard, wizard._category_ticked, salary, False)
-    assert salary not in fee_rows(wizard)
+    assert names[1] not in fee_options(wizard)
+    salary = tr("setup_preset_salary")
+    tick(wizard, wizard._category_ticked, preset_index(wizard, "salary"), False)
+    assert salary not in fee_options(wizard)
     group = next(
         control
         for control in walk(wizard)
         if isinstance(control, ft.TextButton) and control.data == (False, True)
     )
     asyncio.run(click(group))
-    assert groceries in fee_rows(wizard) and salary not in fee_rows(wizard)
+    assert names[1] in fee_options(wizard) and salary not in fee_options(wizard)
     group = next(
         control
         for control in walk(wizard)
         if isinstance(control, ft.TextButton) and control.data == (False, False)
     )
     asyncio.run(click(group))
-    assert fee_rows(wizard) == {}
+    assert fee_picker(wizard) is None
     assert wizard.fee_block.visible is False
 
 
-def test_ticking_a_fee_category_is_kept_in_the_saved_draft(tmp_path: Path) -> None:
+def test_fee_picker_follows_the_category_mode(tmp_path: Path) -> None:
+    host = Host(tmp_path)
+    wizard = start(host)
+    categories_step(wizard)
+    mode = next(c for c in walk(wizard) if isinstance(c, ft.SegmentedButton))
+    mode.selected = ["empty"]
+    asyncio.run(wizard._category_mode_changed(SimpleNamespace(control=mode)))  # type: ignore[arg-type]
+    # Preset categories are not offered when starting empty, so neither is a fee choice.
+    assert fee_picker(wizard) is None and wizard.fee_block.visible is False
+    mode.selected = ["recommended"]
+    asyncio.run(wizard._category_mode_changed(SimpleNamespace(control=mode)))  # type: ignore[arg-type]
+    picker = fee_picker(wizard)
+    assert picker is not None and picker.value == key_of(wizard, "bank_fees")
+
+
+def test_unticking_the_fee_category_shows_not_now_and_ticking_it_again_restores_it(
+    tmp_path: Path,
+) -> None:
+    host = Host(tmp_path)
+    wizard = start(host)
+    categories_step(wizard)
+    bank = preset_index(wizard, "bank_fees")
+    tick(wizard, wizard._category_ticked, bank, False)
+    picker = fee_picker(wizard)
+    assert picker is not None and picker.value == NO_FEE
+    assert tr("setup_preset_bank_fees") not in fee_options(wizard)
+    tick(wizard, wizard._category_ticked, bank, True)
+    picker = fee_picker(wizard)
+    assert picker is not None and picker.value == str(bank)
+    # Picking something else meanwhile wins over the restored choice.
+    tick(wizard, wizard._category_ticked, bank, False)
+    transport = preset_index(wizard, "transport")
+    pick_fee(wizard, str(transport))
+    tick(wizard, wizard._category_ticked, bank, True)
+    picker = fee_picker(wizard)
+    assert picker is not None and picker.value == str(transport)
+
+
+def test_picking_a_fee_category_or_not_now_is_kept_in_the_saved_draft(tmp_path: Path) -> None:
     host = Host(tmp_path)
     wizard = start(host)
     categories_step(wizard)
     transport = preset_index(wizard, "transport")
     saves = len(host.saved)
-    tick(wizard, wizard._fee_ticked, transport, True)
+    pick_fee(wizard, str(transport))
     assert len(host.saved) == saves + 1
     saved = host.saved[-1].draft
     assert saved is not None and saved.categories[transport].fee
-    assert wizard.draft.chosen_fee_categories() == (
-        transport,
-        preset_index(wizard, "bank_fees"),
-    )
-    tick(wizard, wizard._fee_ticked, preset_index(wizard, "bank_fees"), False)
-    assert wizard.draft.chosen_fee_categories() == (transport,)
+    assert [item.fee for item in saved.categories].count(True) == 1
+    assert wizard.draft.chosen_fee_category() == transport
+    pick_fee(wizard, NO_FEE)
+    assert len(host.saved) == saves + 2
+    saved = host.saved[-1].draft
+    assert saved is not None and not any(item.fee for item in saved.categories)
+    assert wizard.draft.chosen_fee_category() is None
 
 
-def test_review_lists_fee_categories_or_says_to_choose_later(tmp_path: Path) -> None:
+def test_review_names_the_fee_category_or_says_to_choose_later(tmp_path: Path) -> None:
     host = Host(tmp_path)
     wizard = start(host)
     categories_step(wizard)
-    transport = preset_index(wizard, "transport")
-    tick(wizard, wizard._fee_ticked, transport, True)
+    pick_fee(wizard, key_of(wizard, "transport"))
     asyncio.run(click(button(wizard, tr("setup_next"))))
-    names = f"{tr('setup_preset_transport')}, {tr('setup_preset_bank_fees')}"
-    assert tr("setup_review_fees", names=names) in texts(wizard)
-    tick(wizard, wizard._fee_ticked, transport, False)
-    tick(wizard, wizard._fee_ticked, preset_index(wizard, "bank_fees"), False)
+    assert tr("setup_review_fees", name=tr("setup_preset_transport")) in texts(wizard)
+    pick_fee(wizard, NO_FEE)
     wizard.render()
     assert tr("setup_review_fees_none") in texts(wizard)
 
@@ -635,7 +687,7 @@ def test_fees_are_not_published_without_fee_categories_or_a_written_journal(
     none.folder.mkdir()
     wizard = start(none)
     categories_step(wizard)
-    tick(wizard, wizard._fee_ticked, preset_index(wizard, "bank_fees"), False)
+    pick_fee(wizard, NO_FEE)
     asyncio.run(click(button(wizard, tr("setup_next"))))
     asyncio.run(click(button(wizard, tr("setup_create"))))
     assert none.writes == 1 and none.fees == []
@@ -687,13 +739,7 @@ def test_resume_publishes_the_saved_fee_choice_only_with_a_saved_draft(tmp_path:
     first.folder.mkdir()
     chosen = start(first).draft
     transport = next(i for i, item in enumerate(chosen.categories) if item.preset == "transport")
-    chosen = replace(
-        chosen,
-        categories=tuple(
-            replace(item, fee=True) if i == transport else item
-            for i, item in enumerate(chosen.categories)
-        ),
-    )
+    chosen = chosen.with_fee_category(transport)
     plan = build_setup(chosen, lambda key: translate("en", preset_label_key(key)), today=TODAY)
     host = Host(tmp_path / "b")
     host.folder.mkdir()
@@ -705,7 +751,7 @@ def test_resume_publishes_the_saved_fee_choice_only_with_a_saved_draft(tmp_path:
     state = SetupState(SetupStatus.IN_PROGRESS, SetupStep.REVIEW, chosen, candidate_digest(text))
     wizard = start(host, state)
     assert wizard.step == SetupStep.DONE
-    assert host.fees == [(("Expenses:Transport", "Expenses:Bank-Fees"), "Expenses:Bank-Fees")]
+    assert host.fees == [(("Expenses:Transport",), "Expenses:Transport")]
     assert host.writes == 0
 
     bare = Host(tmp_path / "c")

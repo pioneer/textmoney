@@ -218,63 +218,78 @@ def test_state_round_trips_and_rejects_unreadable_values() -> None:
             decode_state(value)
 
 
-def test_only_bank_fees_is_a_fee_in_the_default_draft() -> None:
+def test_only_bank_fees_is_the_fee_category_in_the_default_draft() -> None:
     assert [preset.key for preset in PRESET_CATEGORIES if preset.fee] == ["bank_fees"]
     initial = default_draft("UAH")
-    flagged = [item.preset for item in initial.categories if item.fee]
-    assert flagged == ["bank_fees"]
-    assert [initial.categories[i].preset for i in initial.chosen_fee_categories()] == ["bank_fees"]
+    assert [item.preset for item in initial.categories if item.fee] == ["bank_fees"]
+    fee = initial.chosen_fee_category()
+    assert fee is not None and initial.categories[fee].preset == "bank_fees"
 
 
-def test_chosen_fee_categories_ignore_unchosen_and_income_categories() -> None:
+def test_fee_category_is_none_for_unchosen_and_income_categories() -> None:
     categories = (
         DraftCategory("groceries"),
         DraftCategory("bank_fees", fee=True, selected=False),
-        DraftCategory(None, name="Card charges", fee=True),
-        DraftCategory("salary", income=True, fee=True),
-        DraftCategory("transport", fee=True),
+        DraftCategory("salary", income=True, fee=True, selected=True),
+        DraftCategory("transport"),
     )
-    chosen = draft(categories=categories)
-    assert chosen.chosen_fee_categories() == (2, 4)
+    unchosen = draft(categories=categories)
+    assert unchosen.chosen_fee_category() is None
     # The flag survives unticking, so ticking the category again restores the choice.
     assert categories[1].fee
-    assert draft(
-        categories=categories[:1] + (replace(categories[1], selected=True),)
-    ).chosen_fee_categories() == (1,)
-    # Preset categories are not offered, so not fees, once the list starts empty.
-    assert replace(chosen, recommended=False).chosen_fee_categories() == (2,)
+    ticked = draft(categories=(categories[0], replace(categories[1], selected=True)))
+    assert ticked.chosen_fee_category() == 1
+    # Preset categories are not offered, so not the fee category, once the list starts empty.
+    assert replace(ticked, recommended=False).chosen_fee_category() is None
+    custom = draft(categories=(DraftCategory(None, name="Card charges", fee=True),))
+    assert replace(custom, recommended=False).chosen_fee_category() == 0
 
 
-def test_plan_names_fee_categories_and_prefers_bank_fees_as_the_default() -> None:
-    both = build_setup(
+def test_with_fee_category_keeps_a_single_flag() -> None:
+    chosen = draft(
+        categories=(
+            DraftCategory("groceries"),
+            DraftCategory("bank_fees", fee=True),
+            DraftCategory(None, name="Card charges"),
+        )
+    )
+    moved = chosen.with_fee_category(2)
+    assert [item.fee for item in moved.categories] == [False, False, True]
+    assert moved.chosen_fee_category() == 2
+    cleared = moved.with_fee_category(None)
+    assert not any(item.fee for item in cleared.categories)
+    assert cleared.chosen_fee_category() is None
+    # A choice that is later unticked keeps its flag and comes back with the tick.
+    unticked = replace(
+        moved,
+        categories=tuple(
+            replace(item, selected=False) if index == 2 else item
+            for index, item in enumerate(moved.categories)
+        ),
+    )
+    assert unticked.chosen_fee_category() is None and unticked.categories[2].fee
+
+
+def test_plan_publishes_the_one_fee_category_as_branch_and_default() -> None:
+    plan = build_setup(
         draft(
             categories=(
-                DraftCategory(None, name="Card charges", fee=True),
-                DraftCategory("bank_fees", fee=True),
                 DraftCategory("groceries"),
+                DraftCategory(None, name="Card charges", fee=True),
+                DraftCategory("bank_fees"),
             )
         ),
         label,
         today=TODAY,
     )
-    assert both.fee_categories == ("Expenses:Card-Charges", BANK_FEES)
-    assert both.default_fee == BANK_FEES
-    first = build_setup(
-        draft(
-            categories=(
-                DraftCategory("groceries"),
-                DraftCategory("transport", fee=True),
-                DraftCategory(None, name="Card charges", fee=True),
-            )
-        ),
-        label,
-        today=TODAY,
-    )
-    assert first.fee_categories == ("Expenses:Transport", "Expenses:Card-Charges")
-    assert first.default_fee == "Expenses:Transport"
+    assert plan.fee_categories == ("Expenses:Card-Charges",)
+    assert plan.default_fee == "Expenses:Card-Charges"
     none = build_setup(draft(categories=(DraftCategory("groceries"),)), label, today=TODAY)
     assert none.fee_categories == () and none.default_fee is None
-    assert build_setup(default_draft("UAH"), label, today=TODAY).default_fee == BANK_FEES
+    default = build_setup(default_draft("UAH"), label, today=TODAY)
+    assert default.fee_categories == (BANK_FEES,) and default.default_fee == BANK_FEES
+    cleared = build_setup(default_draft("UAH").with_fee_category(None), label, today=TODAY)
+    assert cleared.fee_categories == () and cleared.default_fee is None
 
 
 def test_fee_choice_is_saved_with_the_draft_and_old_drafts_keep_bank_fees() -> None:
@@ -282,7 +297,7 @@ def test_fee_choice_is_saved_with_the_draft_and_old_drafts_keep_bank_fees() -> N
         categories=(
             DraftCategory("groceries", fee=True),
             DraftCategory("bank_fees"),
-            DraftCategory(None, name="Card charges", fee=True),
+            DraftCategory(None, name="Card charges"),
         )
     )
     state = SetupState(SetupStatus.IN_PROGRESS, SetupStep.CATEGORIES, chosen)
@@ -300,6 +315,32 @@ def test_fee_choice_is_saved_with_the_draft_and_old_drafts_keep_bank_fees() -> N
     payload["draft"]["categories"][0]["fee"] = "yes"
     with pytest.raises(SetupStateInvalid):
         decode_state(json.dumps(payload))
+
+
+def test_a_draft_with_several_fee_flags_keeps_bank_fees_else_the_first() -> None:
+    def decoded(*categories: DraftCategory) -> SetupDraft:
+        state = SetupState(
+            SetupStatus.IN_PROGRESS, SetupStep.CATEGORIES, draft(categories=categories)
+        )
+        # Saved by an earlier version, which allowed several fee flags.
+        payload = json.loads(encode_state(state))
+        restored = decode_state(json.dumps(payload))
+        assert restored is not None and restored.draft is not None
+        return restored.draft
+
+    several = decoded(
+        DraftCategory(None, name="Card charges", fee=True),
+        DraftCategory("bank_fees", fee=True),
+        DraftCategory("transport", fee=True),
+    )
+    assert [item.fee for item in several.categories] == [False, True, False]
+    first = decoded(
+        DraftCategory("groceries"),
+        DraftCategory("transport", fee=True),
+        DraftCategory(None, name="Card charges", fee=True),
+    )
+    assert [item.fee for item in first.categories] == [False, True, False]
+    assert not any(item.fee for item in decoded(DraftCategory("groceries")).categories)
 
 
 def run_journal(tmp_path: Path, initial: bytes | None = None) -> Journal:

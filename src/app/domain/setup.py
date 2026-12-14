@@ -17,7 +17,6 @@ from babel.numbers import get_territory_currencies
 from app.domain.code_suggestions import suggest_account_code, suggest_category_code
 from app.domain.ledger import (
     ADJUSTMENTS,
-    BANK_FEES,
     EPOCH,
     EQUITY,
     ZERO,
@@ -109,14 +108,25 @@ class SetupDraft:
             if item.selected and (self.recommended or item.preset is None)
         )
 
-    def chosen_fee_categories(self) -> tuple[int, ...]:
-        """Chosen spending categories marked as fees, in display order.
+    def chosen_fee_category(self) -> int | None:
+        """The category for fees, if it is a chosen spending category.
 
-        An unchosen category is never a fee, though its flag is kept so that
-        ticking it again restores the choice.
+        At most one category carries the flag. An unchosen category is never the
+        fee category, though its flag is kept so that ticking it again restores it.
         """
-        return tuple(
-            index for index, item in self.chosen_categories() if item.fee and not item.income
+        for index, item in self.chosen_categories():
+            if item.fee and not item.income:
+                return index
+        return None
+
+    def with_fee_category(self, index: int | None) -> "SetupDraft":
+        """Mark only the category at ``index`` as the fee category; None clears it."""
+        return replace(
+            self,
+            categories=tuple(
+                replace(item, fee=position == index)
+                for position, item in enumerate(self.categories)
+            ),
         )
 
 
@@ -323,7 +333,8 @@ def build_setup(draft: SetupDraft, label: Callable[[str], str], *, today: date) 
     if main is not None and (main in used or not used) and (accounts or categories):
         currencies.append(main)
     currencies.extend(currency for currency in used if currency not in currencies)
-    fees = tuple(codes["categories", index] for index in draft.chosen_fee_categories())
+    fee_index = draft.chosen_fee_category()
+    fees = (codes["categories", fee_index],) if fee_index is not None else ()
     return SetupPlan(
         start,
         tuple(currencies),
@@ -333,7 +344,7 @@ def build_setup(draft: SetupDraft, label: Callable[[str], str], *, today: date) 
             for index, item in categories
         ),
         fees,
-        BANK_FEES if BANK_FEES in fees else (fees[0] if fees else None),
+        fees[0] if fees else None,
     )
 
 
@@ -486,11 +497,20 @@ def _decode_draft(value: object) -> SetupDraft:
     return SetupDraft(
         _text(value.get("main_currency")) or "",
         tuple(accounts),
-        tuple(categories),
+        _single_fee(categories),
         _flag(value.get("accounts_skipped")),
         _flag(value.get("recommended")),
         date.fromisoformat(start) if start else None,
     )
+
+
+def _single_fee(categories: list[DraftCategory]) -> tuple[DraftCategory, ...]:
+    """Keep one fee flag: Bank fees if flagged, else the first one, as drafts may hold several."""
+    flagged = [index for index, item in enumerate(categories) if item.fee]
+    keep = next((i for i in flagged if categories[i].preset == "bank_fees"), None)
+    if keep is None and flagged:
+        keep = flagged[0]
+    return tuple(replace(item, fee=index == keep) for index, item in enumerate(categories))
 
 
 class SetupStateInvalid(ValueError):

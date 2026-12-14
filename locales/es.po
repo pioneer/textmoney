@@ -1403,13 +1403,7 @@ msgstr "Categorías de comisiones"
 #. Stable TextMoney key: ui.fee_categories_help; do not translate this
 #. identifier.
 msgid "ui.fee_categories_help"
-msgstr ""
-"Elija las ramas para los selectores de comisión; sus subcategorías se "
-"incluyen automáticamente. Desmarque «Todas las categorías de gastos» para"
-" acotar la lista. Elija un valor predeterminado más abajo y guarde. Las "
-"ramas y el valor predeterminado se sincronizan con esta carpeta de "
-"diario; los formularios abiertos y las transacciones guardadas no "
-"cambian."
+msgstr "Elija las ramas para los selectores de comisión; sus subcategorías se incluyen automáticamente. Desmarque «Todas las categorías de gastos» para acotar la lista. Elija un valor predeterminado más abajo y guarde. Las ramas y el valor predeterminado se sincronizan con esta carpeta de diario; los formularios abiertos y las transacciones guardadas no cambian. La última línea de un gasto dividido se abre como comisión solo si su categoría es una de estas, o la predeterminada mientras se permitan todas las categorías de gasto."
 
 msgid "ui.device_settings"
 msgstr "Ajustes del dispositivo"
@@ -5392,16 +5386,22 @@ msgid "ui.setup_review_none"
 msgstr "Ninguna"
 
 msgid "ui.setup_fee_title"
-msgstr "¿Cuáles de estas son comisiones?"
+msgstr "Comisiones"
+
+msgid "ui.setup_fee_label"
+msgstr "Categoría para comisiones"
 
 msgid "ui.setup_fee_help"
-msgstr "Aquí van los cargos del banco y de la tarjeta. La última línea de un gasto dividido cuenta como comisión solo si su categoría está marcada."
+msgstr "Aquí se registran los cargos del banco y de la tarjeta. Puedes añadir más categorías en Ajustes."
+
+msgid "ui.setup_fee_none"
+msgstr "Ahora no"
 
 msgid "ui.setup_review_fees"
-msgstr "Categorías de comisión: {names}"
+msgstr "Comisiones: {name}"
 
 msgid "ui.setup_review_fees_none"
-msgstr "Categorías de comisión: elígelas más tarde en Ajustes"
+msgstr "Comisiones: elígelas más tarde en Ajustes"
 
 msgid "ui.setup_fees_not_saved"
 msgstr "No se guardaron las categorías de comisión. Elígelas en Ajustes → Valores predeterminados."

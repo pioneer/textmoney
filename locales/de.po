@@ -1447,13 +1447,7 @@ msgstr "Gebührenkategorien"
 #. Stable TextMoney key: ui.fee_categories_help; do not translate this
 #. identifier.
 msgid "ui.fee_categories_help"
-msgstr ""
-"Wählen Sie Zweige für die Gebührenauswahl; ihre Unterkategorien sind "
-"automatisch enthalten. Deaktivieren Sie „Alle Ausgabenkategorien“, um die"
-" Liste einzugrenzen. Wählen Sie unten einen Standard und speichern Sie. "
-"Zweige und Standard werden zusammen mit diesem Journal-Ordner "
-"synchronisiert; geöffnete Formulare und gespeicherte Buchungen bleiben "
-"unverändert."
+msgstr "Wählen Sie Zweige für die Gebührenauswahl; ihre Unterkategorien sind automatisch enthalten. Deaktivieren Sie „Alle Ausgabenkategorien“, um die Liste einzugrenzen. Wählen Sie unten einen Standard und speichern Sie. Zweige und Standard werden zusammen mit diesem Journal-Ordner synchronisiert; geöffnete Formulare und gespeicherte Buchungen bleiben unverändert. Die letzte Zeile einer aufgeteilten Ausgabe wird nur dann als Gebühr geöffnet, wenn ihre Kategorie eine dieser ist – oder der Standard, solange alle Ausgabenkategorien erlaubt sind."
 
 msgid "ui.device_settings"
 msgstr "Geräteeinstellungen"
@@ -5573,16 +5567,22 @@ msgid "ui.setup_review_none"
 msgstr "Keine"
 
 msgid "ui.setup_fee_title"
-msgstr "Welche davon sind Gebühren?"
+msgstr "Gebühren"
+
+msgid "ui.setup_fee_label"
+msgstr "Kategorie für Gebühren"
 
 msgid "ui.setup_fee_help"
-msgstr "Hier gehören Bank- und Kartengebühren hin. Die letzte Zeile einer aufgeteilten Ausgabe gilt nur dann als Gebühr, wenn ihre Kategorie angehakt ist."
+msgstr "Bank- und Kartengebühren werden hier erfasst. Weitere Kategorien können Sie in den Einstellungen hinzufügen."
+
+msgid "ui.setup_fee_none"
+msgstr "Jetzt nicht"
 
 msgid "ui.setup_review_fees"
-msgstr "Gebührenkategorien: {names}"
+msgstr "Gebühren: {name}"
 
 msgid "ui.setup_review_fees_none"
-msgstr "Gebührenkategorien: später in den Einstellungen wählen"
+msgstr "Gebühren: später in den Einstellungen wählen"
 
 msgid "ui.setup_fees_not_saved"
 msgstr "Die Gebührenkategorien wurden nicht gespeichert. Wähle sie unter Einstellungen → Standardwerte."

@@ -90,16 +90,16 @@ assistant**, or from **Set up with assistant** on Home while there are no accoun
   as money you owe, or enter its current balance. Balances are optional.
 - **Categories:** a recommended set of spending and income categories in your
   language. Untick what you do not need, add your own, or choose **Start empty**.
-  Rename, nest or deactivate them later under **Categories**. Under **Which of
-  these are fees?** tick the spending categories that hold bank and card charges;
-  **Bank fees** is ticked to begin with. A split expense treats its last line as
-  a fee only if its category is ticked here.
+  Rename, nest or deactivate them later under **Categories**. Under **Fees**,
+  pick the **Category for fees** from the spending categories you kept, where bank
+  and card charges are recorded; **Bank fees** is picked to begin with. Choose
+  **Not now** to decide later. Add more fee categories in **Settings → Defaults**.
 - **Review:** the start date (today by default) is used for the new accounts,
-  categories and balances, and the fee categories are listed. **Create** saves
-  everything in one journal save, then shares the ticked fee categories with
-  every device that uses the folder. Fee settings already in the folder are never
+  categories and balances, and the fee category is shown. **Create** saves
+  everything in one journal save, then shares the chosen fee category, as the only
+  fee category and the default, with every device that uses the folder. Fee settings already in the folder are never
   replaced. If they cannot be saved, setup still finishes and tells you to choose
-  them in **Settings → Defaults**. With none ticked, fee settings stay as they are.
+  them in **Settings → Defaults**. With **Not now**, fee settings stay as they are.
 
 Codes for new accounts and categories are chosen automatically and follow the
 [code display setting](shared-settings.md#showing-codes). Your progress is kept

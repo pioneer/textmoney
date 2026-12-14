@@ -1394,12 +1394,7 @@ msgstr "Categorias de comissão"
 #. Stable TextMoney key: ui.fee_categories_help; do not translate this
 #. identifier.
 msgid "ui.fee_categories_help"
-msgstr ""
-"Escolha os ramos para os seletores de comissão; as subcategorias deles "
-"são incluídas automaticamente. Desmarque Todas as categorias de despesa "
-"para restringir a lista. Escolha um padrão abaixo e salve. Os ramos e o "
-"padrão são sincronizados junto com esta pasta do diário; os formulários "
-"abertos e as transações salvas não mudam."
+msgstr "Escolha os ramos para os seletores de comissão; as subcategorias deles são incluídas automaticamente. Desmarque Todas as categorias de despesa para restringir a lista. Escolha um padrão abaixo e salve. Os ramos e o padrão são sincronizados junto com esta pasta do diário; os formulários abertos e as transações salvas não mudam. A última linha de uma despesa dividida só abre como tarifa se a categoria for uma destas, ou a padrão enquanto todas as categorias de despesa estiverem permitidas."
 
 msgid "ui.device_settings"
 msgstr "Configurações do dispositivo"
@@ -5372,16 +5367,22 @@ msgid "ui.setup_review_none"
 msgstr "Nenhuma"
 
 msgid "ui.setup_fee_title"
-msgstr "Quais destas são tarifas?"
+msgstr "Tarifas"
+
+msgid "ui.setup_fee_label"
+msgstr "Categoria para tarifas"
 
 msgid "ui.setup_fee_help"
-msgstr "Aqui entram as cobranças do banco e do cartão. A última linha de uma despesa dividida só conta como tarifa se a categoria estiver marcada."
+msgstr "As cobranças do banco e do cartão são registradas aqui. Você pode adicionar mais categorias em Configurações."
+
+msgid "ui.setup_fee_none"
+msgstr "Agora não"
 
 msgid "ui.setup_review_fees"
-msgstr "Categorias de tarifa: {names}"
+msgstr "Tarifas: {name}"
 
 msgid "ui.setup_review_fees_none"
-msgstr "Categorias de tarifa: escolha depois em Configurações"
+msgstr "Tarifas: escolha depois em Configurações"
 
 msgid "ui.setup_fees_not_saved"
 msgstr "As categorias de tarifa não foram salvas. Escolha-as em Configurações → Padrões."

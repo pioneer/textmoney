@@ -1415,13 +1415,7 @@ msgstr "Catégories de frais"
 #. Stable TextMoney key: ui.fee_categories_help; do not translate this
 #. identifier.
 msgid "ui.fee_categories_help"
-msgstr ""
-"Choisissez les branches proposées dans les sélecteurs de frais ; leurs "
-"sous-catégories sont incluses automatiquement. Décochez « Toutes les "
-"catégories de dépenses » pour restreindre la liste. Choisissez une valeur"
-" par défaut ci-dessous et enregistrez. Les branches et la valeur par "
-"défaut se synchronisent avec ce dossier de journal ; les formulaires "
-"ouverts et les transactions enregistrées restent inchangés."
+msgstr "Choisissez les branches proposées dans les sélecteurs de frais ; leurs sous-catégories sont incluses automatiquement. Décochez « Toutes les catégories de dépenses » pour restreindre la liste. Choisissez une valeur par défaut ci-dessous et enregistrez. Les branches et la valeur par défaut se synchronisent avec ce dossier de journal ; les formulaires ouverts et les transactions enregistrées restent inchangés. La dernière ligne d’une dépense fractionnée s’ouvre comme frais seulement si sa catégorie en fait partie, ou s’il s’agit de celle par défaut tant que toutes les catégories de dépense sont autorisées."
 
 msgid "ui.device_settings"
 msgstr "Paramètres de l’appareil"
@@ -5449,16 +5443,22 @@ msgid "ui.setup_review_none"
 msgstr "Aucune"
 
 msgid "ui.setup_fee_title"
-msgstr "Lesquelles sont des frais ?"
+msgstr "Frais"
+
+msgid "ui.setup_fee_label"
+msgstr "Catégorie pour les frais"
 
 msgid "ui.setup_fee_help"
-msgstr "Les frais bancaires et de carte vont ici. La dernière ligne d’une dépense fractionnée n’est un frais que si sa catégorie est cochée."
+msgstr "Les frais bancaires et de carte sont enregistrés ici. Vous pouvez ajouter d’autres catégories dans Paramètres."
+
+msgid "ui.setup_fee_none"
+msgstr "Pas maintenant"
 
 msgid "ui.setup_review_fees"
-msgstr "Catégories de frais : {names}"
+msgstr "Frais : {name}"
 
 msgid "ui.setup_review_fees_none"
-msgstr "Catégories de frais : à choisir plus tard dans Paramètres"
+msgstr "Frais : à choisir plus tard dans Paramètres"
 
 msgid "ui.setup_fees_not_saved"
 msgstr "Les catégories de frais n’ont pas été enregistrées. Choisissez-les dans Paramètres → Valeurs par défaut."

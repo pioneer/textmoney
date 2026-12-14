@@ -1182,7 +1182,7 @@ msgstr "Commission categories"
 
 #. Stable TextMoney key: ui.fee_categories_help; do not translate this identifier.
 msgid "ui.fee_categories_help"
-msgstr "Choose branches for commission selectors; their subcategories are included automatically. Uncheck All expense categories to narrow the list. Choose a default below and save. Branches and default synchronize together with this journal folder; open forms and saved transactions are unchanged."
+msgstr "Choose branches for commission selectors; their subcategories are included automatically. Uncheck All expense categories to narrow the list. Choose a default below and save. Branches and default synchronize together with this journal folder; open forms and saved transactions are unchanged. The last line of a split expense opens as its fee only if its category is one of these, or the default while all expense categories are allowed."
 
 msgid "ui.device_settings"
 msgstr "Device settings"
@@ -4627,16 +4627,22 @@ msgid "ui.setup_review_none"
 msgstr "None"
 
 msgid "ui.setup_fee_title"
-msgstr "Which of these are fees?"
+msgstr "Fees"
+
+msgid "ui.setup_fee_label"
+msgstr "Category for fees"
 
 msgid "ui.setup_fee_help"
-msgstr "Bank and card charges go here. The last line of a split expense counts as a fee only if its category is ticked."
+msgstr "Bank and card charges are recorded here. You can add more categories in Settings."
+
+msgid "ui.setup_fee_none"
+msgstr "Not now"
 
 msgid "ui.setup_review_fees"
-msgstr "Fee categories: {names}"
+msgstr "Fees: {name}"
 
 msgid "ui.setup_review_fees_none"
-msgstr "Fee categories: choose later in Settings"
+msgstr "Fees: choose later in Settings"
 
 msgid "ui.setup_fees_not_saved"
 msgstr "Fee categories were not saved. Choose them in Settings → Defaults."

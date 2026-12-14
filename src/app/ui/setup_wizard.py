@@ -45,6 +45,7 @@ from app.ui.dialogs import EditorDialog, show_dialog
 logger = logging.getLogger(__name__)
 
 PANEL_WIDTH = 600
+NO_FEE_CATEGORY = "none"
 
 
 class SetupHost(Protocol):
@@ -564,31 +565,36 @@ class SetupWizard(ft.Container):
         )
 
     def _refresh_fee_block(self) -> None:
-        """One tick per chosen spending category; hidden while none is chosen."""
+        """One picker for the fee category; hidden while no spending category is chosen."""
         chosen = [
             (index, item) for index, item in self.draft.chosen_categories() if not item.income
         ]
         self.fee_block.visible = bool(chosen)
-        self.fee_block.controls = (
-            [
-                ft.Text(self.tr("setup_fee_title"), size=16, weight=ft.FontWeight.W_500),
-                ft.Text(self.tr("setup_fee_help"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
-                ft.Column(
-                    [
-                        self._check_row(
-                            ft.Checkbox(value=item.fee, data=index, on_change=self._fee_ticked),
-                            item_name(item, self.label),
-                            None,
-                            None,
-                        )
-                        for index, item in chosen
-                    ],
-                    spacing=0,
-                ),
-            ]
-            if chosen
-            else []
-        )
+        if not chosen:
+            self.fee_block.controls = []
+            return
+        picked = self.draft.chosen_fee_category()
+        self.fee_block.controls = [
+            ft.Text(self.tr("setup_fee_title"), size=16, weight=ft.FontWeight.W_500),
+            ft.Row(
+                [
+                    ft.Dropdown(
+                        expand=True,
+                        label=self.tr("setup_fee_label"),
+                        value=NO_FEE_CATEGORY if picked is None else str(picked),
+                        options=[
+                            *(
+                                ft.DropdownOption(key=str(index), text=item_name(item, self.label))
+                                for index, item in chosen
+                            ),
+                            ft.DropdownOption(key=NO_FEE_CATEGORY, text=self.tr("setup_fee_none")),
+                        ],
+                        on_select=self._fee_selected,
+                    )
+                ]
+            ),
+            ft.Text(self.tr("setup_fee_help"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+        ]
 
     def _render_categories(self) -> None:
         mode = ft.SegmentedButton(
@@ -726,13 +732,10 @@ class SetupWizard(ft.Container):
             else [self.tr("setup_review_none")]
         )
         if categories:
-            fees = [
-                item_name(self.draft.categories[index], self.label)
-                for index in self.draft.chosen_fee_categories()
-            ]
+            fee = self.draft.chosen_fee_category()
             category_lines.append(
-                self.tr("setup_review_fees", names=", ".join(fees))
-                if fees
+                self.tr("setup_review_fees", name=item_name(self.draft.categories[fee], self.label))
+                if fee is not None
                 else self.tr("setup_review_fees_none")
             )
         toggle: list[ft.Control] = []
@@ -1034,12 +1037,11 @@ class SetupWizard(ft.Container):
         self.host.setup_redraw()
         await self._save()
 
-    async def _fee_ticked(self, event: ft.Event[ft.Checkbox]) -> None:
-        index = event.control.data
-        assert isinstance(index, int)
-        categories = list(self.draft.categories)
-        categories[index] = replace(categories[index], fee=bool(event.control.value))
-        self.draft = replace(self.draft, categories=tuple(categories))
+    async def _fee_selected(self, event: ft.Event[ft.Dropdown]) -> None:
+        value = event.control.value
+        self.draft = self.draft.with_fee_category(
+            int(value) if value and value != NO_FEE_CATEGORY else None
+        )
         await self._save()
 
     async def _tick_group_clicked(self, event: ft.Event[ft.TextButton]) -> None:
@@ -1434,7 +1436,7 @@ class SetupWizard(ft.Container):
             plan = build_setup(self.draft, self.label, today=self.host.setup_today())
         except LedgerError:
             logger.warning("Fee categories of a recovered setup could not be planned")
-            self.fees_failed = bool(self.draft.chosen_fee_categories())
+            self.fees_failed = self.draft.chosen_fee_category() is not None
             return
         await self._publish_fees(plan)
 

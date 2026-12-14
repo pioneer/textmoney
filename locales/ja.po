@@ -1184,7 +1184,7 @@ msgstr "手数料カテゴリ"
 #. Stable TextMoney key: ui.fee_categories_help; do not translate this
 #. identifier.
 msgid "ui.fee_categories_help"
-msgstr "手数料の選択肢に使うブランチを選んでください。その子カテゴリは自動的に含まれます。一覧を絞り込むには「すべての支出カテゴリ」のチェックを外してください。下で既定値を選んで保存します。ブランチと既定値はこの帳簿フォルダと一緒に同期されます。開いているフォームや保存済みの取引は変わりません。"
+msgstr "手数料の選択肢に使うブランチを選んでください。その子カテゴリは自動的に含まれます。一覧を絞り込むには「すべての支出カテゴリ」のチェックを外してください。下で既定値を選んで保存します。ブランチと既定値はこの帳簿フォルダと一緒に同期されます。開いているフォームや保存済みの取引は変わりません。分割した支出の最後の行は、そのカテゴリがここで選んだものの一つである場合、またはすべての支出カテゴリが許可されている間は既定のカテゴリである場合のみ、手数料として開きます。"
 
 msgid "ui.device_settings"
 msgstr "端末の設定"
@@ -4700,16 +4700,22 @@ msgid "ui.setup_review_none"
 msgstr "なし"
 
 msgid "ui.setup_fee_title"
-msgstr "このうち手数料はどれですか？"
+msgstr "手数料"
+
+msgid "ui.setup_fee_label"
+msgstr "手数料のカテゴリ"
 
 msgid "ui.setup_fee_help"
-msgstr "銀行やカードの手数料はここに入ります。分割した支出の最後の行は、そのカテゴリにチェックが入っている場合のみ手数料として扱われます。"
+msgstr "銀行やカードの手数料はここに記録されます。ほかのカテゴリは設定で追加できます。"
+
+msgid "ui.setup_fee_none"
+msgstr "今はしない"
 
 msgid "ui.setup_review_fees"
-msgstr "手数料カテゴリ: {names}"
+msgstr "手数料: {name}"
 
 msgid "ui.setup_review_fees_none"
-msgstr "手数料カテゴリ: 後で設定で選択"
+msgstr "手数料: 後で設定で選択"
 
 msgid "ui.setup_fees_not_saved"
 msgstr "手数料カテゴリは保存されませんでした。設定 → 既定値で選択してください。"

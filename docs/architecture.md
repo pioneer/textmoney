@@ -132,7 +132,7 @@ bytes and still unchanged. A resumed run recognises a completed save by that
 digest instead of writing again; any other non-empty journal discards the draft.
 The assistant writes no journal metadata beyond `name`. Its only sidecar write is one
 shared-settings `commission` revision, published after the journal commit when fee
-categories were ticked. It is skipped when the folder already has commission
+category was picked. It is skipped when the folder already has commission
 settings. The two writes are not atomic: a failed publication is logged and reported,
 the journal is not rolled back, and setup still finishes.
 

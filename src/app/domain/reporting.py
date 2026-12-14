@@ -2,10 +2,11 @@
 
 from calendar import monthrange
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
 from decimal import Decimal, localcontext
+from typing import Any
 
 from app.domain.ledger import ZERO, Ledger, LedgerError, Posting, Transaction
 
@@ -124,12 +125,14 @@ def currency_totals(
     end: date,
     *,
     transactions: Iterable[Transaction] | None = None,
+    postings: Callable[[Posting], bool] | None = None,
 ) -> tuple[CurrencyReport, ...]:
-    totals = (
-        ledger.period_totals(start, end)
-        if transactions is None
-        else ledger.period_totals(start, end, transactions=transactions)
-    )
+    options: dict[str, Any] = {}
+    if transactions is not None:
+        options["transactions"] = transactions
+    if postings is not None:
+        options["postings"] = postings
+    totals = ledger.period_totals(start, end, **options)
     return tuple(
         CurrencyReport(
             currency,
@@ -188,6 +191,7 @@ def period_report(
     end: date,
     *,
     transactions: Iterable[Transaction] | None = None,
+    postings: Callable[[Posting], bool] | None = None,
 ) -> PeriodReport:
     """Aggregate category postings once; never combine different currencies."""
     if end < start:
@@ -209,6 +213,8 @@ def period_report(
             if not start <= transaction.date <= end:
                 continue
             for posting in transaction.postings:
+                if postings is not None and not postings(posting):
+                    continue
                 root = (
                     "Income"
                     if posting.account.startswith("Income:")

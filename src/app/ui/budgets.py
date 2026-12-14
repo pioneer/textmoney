@@ -20,7 +20,7 @@ from app.domain.budgets import (
     interval_next,
     rows,
 )
-from app.domain.ledger import LedgerError
+from app.domain.ledger import LedgerError, Posting
 from app.domain.operations import OperationScope
 from app.domain.reporting import shift_month
 from app.domain.storage import ConflictError
@@ -1153,17 +1153,16 @@ class BudgetView(ft.Column):
         assert isinstance(row, BudgetRow)
         selected_currency = (self.currency.value or "") if currency is None else currency
         names = self._account_names()
+
+        def in_row(posting: Posting) -> bool:
+            return (not selected_currency or posting.currency == selected_currency) and (
+                posting.account == row.account or posting.account.startswith(row.account + ":")
+            )
+
         transactions = tuple(
             transaction
             for transaction in row.transactions
-            if not selected_currency
-            or any(
-                posting.currency == selected_currency
-                and (
-                    posting.account == row.account or posting.account.startswith(row.account + ":")
-                )
-                for posting in transaction.postings
-            )
+            if not selected_currency or any(in_row(posting) for posting in transaction.postings)
         )
         self.host._show_category_transactions(
             row.account,
@@ -1175,6 +1174,7 @@ class BudgetView(ft.Column):
                 end=row.end - timedelta(days=1),
                 currency=selected_currency,
             ),
+            focus=in_row,
         )
 
     def _budget_actions(self, budget: Budget) -> ft.Row:

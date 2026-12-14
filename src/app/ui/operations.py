@@ -9,10 +9,12 @@ import flet as ft
 
 from app.domain.ledger import LedgerError, Transaction
 from app.domain.operations import (
+    Focus,
     OperationPage,
     OperationScope,
     PageDirection,
     TransactionKey,
+    category_focus,
     matching_transactions,
     operation_page,
     transaction_key,
@@ -222,6 +224,17 @@ class OperationsView:
             else frozenset(),
         )
 
+    def focus(self) -> Focus | None:
+        """The postings the category filter is about; `None` without one."""
+        journal = self.host.journal
+        if journal is None:
+            return None
+        return category_focus(
+            self._filters()[1],
+            self.scope,
+            frozenset(item.id for item in journal.ledger.categories),
+        )
+
     def set_scope(self, scope: OperationScope, *, origin: str = "") -> None:
         self.scope = scope
         self.origin = origin
@@ -405,7 +418,11 @@ class OperationsView:
         names = {account.id: account.name for account in journal.ledger.accounts}
         names.update({category.id: category.name for category in journal.ledger.categories})
         controls = self.host._transaction_groups(
-            list(page.transactions), names, daily_summary=True, daily_totals=dict(page.totals)
+            list(page.transactions),
+            names,
+            daily_summary=True,
+            daily_totals=dict(page.totals),
+            focus=self.focus(),
         )
         for index, control in enumerate(controls):
             if index >= len(self.history.controls):

@@ -1,17 +1,19 @@
 """Bounded keyset selection over the existing, fully loaded journal."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date, datetime
+from decimal import Decimal, localcontext
 from heapq import nlargest, nsmallest
 from typing import Literal
 
-from app.domain.ledger import Ledger, LedgerError, Transaction
+from app.domain.ledger import ZERO, CashflowDetails, Ledger, LedgerError, Posting, Transaction
 from app.domain.reporting import CurrencyReport, category_posting_matches, currency_totals
 
 PAGE_SIZE = 50
 TransactionKey = tuple[date, datetime, str]
 PageDirection = Literal["older", "newer", "latest"]
+Focus = Callable[[Posting], bool]
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,35 @@ class OperationScope:
 
 def transaction_key(transaction: Transaction) -> TransactionKey:
     return transaction.date, datetime.fromisoformat(transaction.timestamp), transaction.id
+
+
+def posting_in_scope(
+    post: Posting,
+    category: str,
+    scope: OperationScope,
+    categories: frozenset[str],
+) -> bool:
+    """Whether one posting is what the category filter or report drill-down asks for."""
+    if scope.report_root:
+        return category_posting_matches(
+            post,
+            categories,
+            scope.currency,
+            scope.report_root,
+            None if scope.unassigned else category or scope.report_root,
+        )
+    return (not scope.currency or post.currency == scope.currency) and (
+        not category or post.account == category or post.account.startswith(category + ":")
+    )
+
+
+def category_focus(
+    category: str, scope: OperationScope, categories: frozenset[str]
+) -> Focus | None:
+    """The postings a category-filtered list is about; `None` while no category is chosen."""
+    if not (category or scope.report_root):
+        return None
+    return lambda post: posting_in_scope(post, category, scope, categories)
 
 
 def matching_transactions(
@@ -52,26 +83,44 @@ def matching_transactions(
         if account and not any(post.account == account for post in transaction.postings):
             continue
         if (category or scope.currency or scope.report_root) and not any(
-            (
-                category_posting_matches(
-                    post,
-                    categories,
-                    scope.currency,
-                    scope.report_root,
-                    None if scope.unassigned else category or scope.report_root,
-                )
-                if scope.report_root
-                else (not scope.currency or post.currency == scope.currency)
-                and (
-                    not category
-                    or post.account == category
-                    or post.account.startswith(category + ":")
-                )
-            )
-            for post in transaction.postings
+            posting_in_scope(post, category, scope, categories) for post in transaction.postings
         ):
             continue
         yield transaction
+
+
+@dataclass(frozen=True)
+class SplitRow:
+    """The categories one income or expense row covers, and its part under a focus.
+
+    `categories` are the non-fee lines that carry an amount, in journal order; a fee
+    never counts. Under a focus, `matched` lists the categories whose postings it
+    accepts (the fee's category included) and `amount` is their signed sum, positive
+    for spending, so the row can show its own part instead of the whole payment.
+    """
+
+    categories: tuple[str, ...]
+    matched: tuple[str, ...] = ()
+    amount: Decimal | None = None
+
+    @property
+    def is_split(self) -> bool:
+        return len(self.categories) >= 2
+
+
+def split_row(cashflow: CashflowDetails, focus: Focus | None = None) -> SplitRow:
+    categories = tuple(line.account for line in cashflow.visible_lines)
+    if focus is None:
+        return SplitRow(categories)
+    postings = [
+        post
+        for post in (*cashflow.lines, *((cashflow.commission,) if cashflow.commission else ()))
+        if focus(post)
+    ]
+    with localcontext() as context:
+        context.prec = 50
+        amount = sum((post.amount for post in postings), ZERO)
+    return SplitRow(categories, tuple(dict.fromkeys(post.account for post in postings)), amount)
 
 
 @dataclass(frozen=True)
@@ -93,6 +142,7 @@ def operation_page(
     inclusive: bool = False,
 ) -> OperationPage:
     categories = frozenset(item.id for item in ledger.categories)
+    focus = category_focus(category, scope or OperationScope(), categories)
 
     def matching() -> Iterator[Transaction]:
         return matching_transactions(
@@ -132,6 +182,7 @@ def operation_page(
                 day,
                 day,
                 transactions=matching(),
+                postings=focus,
             ),
         )
         for day in days

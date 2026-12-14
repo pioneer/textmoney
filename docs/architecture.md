@@ -411,8 +411,12 @@ active selections, indicated by the highlighted icon. Each selector includes
 an All choice to remove its own filter. Options show assigned icons, and category
 options reuse the parent-first indented hierarchy from category creation.
 Account matching is exact; category matching includes colon-delimited descendants.
-Filters retain whole transactions, including fees and counterpart postings, and
-apply to daily summaries and their report popups, not Home or account balances.
+Account, date, currency and search filters retain whole transactions. A category
+filter (or report drill-down) is a focus: its rows show, and its daily summaries
+and report popups total, only the matching postings, with the payment total beneath
+a row when it differs. Unfocused split payments show stacked category icons and
+"first +N" (`domain/operations.py::split_row`; the posting predicate is shared
+with `matching_transactions`). Filters do not affect Home or account balances.
 Account/category receipt actions open Operations with that entity
 selected, expand the selectors and clear the other filter. Selections survive navigation, resizing and
 ordinary refreshes; missing entities are cleared. These are session-only UI

@@ -536,7 +536,7 @@ msgid "ui.operations_categorized"
 msgstr "Проводки с категориями"
 
 msgid "ui.operations_summary_help"
-msgstr "Дневные итоги включают подходящие операции целиком, а не только выбранную категорию или валюту. Они могут отличаться от показателей бюджетов и отчётов."
+msgstr "Фильтр по категории учитывает только долю этой категории в каждом платеже. Остальные фильтры учитывают операции целиком. Итоги могут отличаться от показателей бюджетов и отчётов."
 
 msgid "ui.operations_preview_truncated"
 msgstr "Показаны {limit} новейших совпадений. Откройте Операции, чтобы просмотреть все подходящие операции."
@@ -4919,3 +4919,19 @@ msgstr "Уже используется в другой строке"
 #. Stable TextMoney key: ui.split_unassigned; do not translate this identifier.
 msgid "ui.split_unassigned"
 msgstr "Строки категорий и комиссия вместе должны равняться итоговой сумме."
+
+#. Stable TextMoney key: ui.split_more; do not translate this identifier.
+msgid "ui.split_more"
+msgstr "{category} +{count}"
+
+#. Stable TextMoney key: ui.split_of_total; do not translate this identifier.
+msgid "ui.split_of_total"
+msgstr "из {amount}"
+
+#. Stable TextMoney key: ui.split_stack_label; do not translate this identifier.
+msgid "ui.split_stack_label"
+msgstr "Категории: {names}"
+
+#. Stable TextMoney key: ui.split_badge; do not translate this identifier.
+msgid "ui.split_badge"
+msgstr "Часть разделённого платежа"

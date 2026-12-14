@@ -53,7 +53,7 @@ from app.domain.notification_review import Gap, ReviewForm, arrival_time, review
 from app.domain.notification_rules import Draft as NotificationDraft
 from app.domain.notification_rules import Rule as NotificationRule
 from app.domain.notification_sharing import phone_key
-from app.domain.operations import PAGE_SIZE, OperationScope, transaction_key
+from app.domain.operations import PAGE_SIZE, Focus, OperationScope, split_row, transaction_key
 from app.domain.reporting import (
     AccountBalance,
     CategoryReport,
@@ -3388,6 +3388,7 @@ class FinanceView(ft.Row):
         names: dict[str, str],
         *,
         scope: OperationScope | None = None,
+        focus: Focus | None = None,
     ) -> None:
         listing = ft.Column(spacing=0)
         search = ft.TextField(label=self.tr("budget_search_transactions"))
@@ -3410,7 +3411,7 @@ class FinanceView(ft.Row):
             )
             truncated.visible = len(matching) > PAGE_SIZE
             listing.controls = self._transaction_groups(
-                matching[:PAGE_SIZE], names, read_only=True
+                matching[:PAGE_SIZE], names, read_only=True, focus=focus
             ) or [ft.Text(self.tr("budget_no_matches"))]
             if event is not None:
                 self.page.update()
@@ -3473,6 +3474,7 @@ class FinanceView(ft.Row):
         read_only: bool = False,
         daily_summary: bool = False,
         daily_totals: dict[date, tuple[CurrencyReport, ...]] | None = None,
+        focus: Focus | None = None,
     ) -> list[ft.Control]:
         controls: list[ft.Control] = []
         for day, entries in groupby(transactions, key=lambda item: item.date):
@@ -3513,7 +3515,7 @@ class FinanceView(ft.Row):
                     )
                 )
             controls.extend(
-                self._transaction_card(item, names, compact, read_only=read_only)
+                self._transaction_card(item, names, compact, read_only=read_only, focus=focus)
                 for item in day_entries
             )
         return controls
@@ -3594,6 +3596,7 @@ class FinanceView(ft.Row):
                 day,
                 day,
                 transactions=self.operations.matching(journal.ledger.transactions),
+                postings=self.operations.focus(),
             )
             sections: list[ft.Control] = []
             for item in report.currencies:
@@ -3656,7 +3659,9 @@ class FinanceView(ft.Row):
         compact: bool = False,
         *,
         read_only: bool = False,
+        focus: Focus | None = None,
     ) -> ft.Control:
+        """One operation row; under a `focus` it shows only the part the focus accepts."""
         kind_key = {
             "opening": "kind_opening",
             "expense": "kind_expense",
@@ -3758,6 +3763,24 @@ class FinanceView(ft.Row):
                     ),
                     "",
                 )
+        split = split_row(cashflow, focus) if cashflow is not None and simple else None
+        stack: tuple[str, ...] = ()
+        badge = ""
+        total: str | None = None
+        if split is not None:
+            if focus is None:
+                if split.is_split:
+                    stack = split.categories
+                    target = self.tr("split_more", category=target, count=len(stack) - 1)
+            elif split.matched:
+                leading_identifier = target_identifier = split.matched[0]
+                target = self._entity_display_name(
+                    leading_identifier, names.get(leading_identifier, self.tr("kind_external"))
+                )
+                if len(split.matched) > 1:
+                    target = self.tr("split_more", category=target, count=len(split.matched) - 1)
+                if split.is_split:
+                    badge = self.tr("split_badge")
         exchange_amounts = (
             (
                 format_amount(transfer.debited, self.language, transfer.source.currency),
@@ -3770,6 +3793,16 @@ class FinanceView(ft.Row):
         if simple:
             direction = cashflow.kind if cashflow else transaction.kind
             movement = abs(cashflow.account.amount) if cashflow else incoming[0].amount
+            if cashflow is not None and split is not None and split.amount is not None:
+                paid = movement_amount(
+                    movement, self.language, cashflow.account.currency, direction
+                )
+                # A fee-only part of an income reads as spending.
+                if split.amount:
+                    direction = "expense" if split.amount > 0 else "income"
+                    movement = abs(split.amount)
+                    if movement != abs(cashflow.account.amount):
+                        total = self.tr("split_of_total", amount=paid)
             amount = amount_text(
                 self.tr,
                 exchange_amounts[1]
@@ -3840,6 +3873,17 @@ class FinanceView(ft.Row):
             fee=fee_text,
             entity_icon=self._entity_icon,
             actions=inline_actions,
+            leading_stack=stack,
+            stack_label=self.tr(
+                "split_stack_label",
+                names=", ".join(
+                    self._entity_display_name(item, names.get(item, item)) for item in stack
+                ),
+            )
+            if stack
+            else "",
+            split_badge=badge,
+            total=total,
         )
         if self._mobile_item_actions and not read_only:
             content = self._item_menu(content, display, actions)

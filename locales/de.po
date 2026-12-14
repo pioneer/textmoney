@@ -5856,3 +5856,19 @@ msgstr "Bereits in einer anderen Zeile verwendet"
 #. Stable TextMoney key: ui.split_unassigned; do not translate this identifier.
 msgid "ui.split_unassigned"
 msgstr "Die Kategoriezeilen und die Gebühr müssen zusammen die Gesamtsumme ergeben."
+
+#. Stable TextMoney key: ui.split_more; do not translate this identifier.
+msgid "ui.split_more"
+msgstr "{category} +{count}"
+
+#. Stable TextMoney key: ui.split_of_total; do not translate this identifier.
+msgid "ui.split_of_total"
+msgstr "von {amount}"
+
+#. Stable TextMoney key: ui.split_stack_label; do not translate this identifier.
+msgid "ui.split_stack_label"
+msgstr "Kategorien: {names}"
+
+#. Stable TextMoney key: ui.split_badge; do not translate this identifier.
+msgid "ui.split_badge"
+msgstr "Teil einer geteilten Zahlung"

@@ -1,7 +1,7 @@
 """Explicit monetary movements and bounded price exchanges, not a booking engine."""
 
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, localcontext
@@ -395,9 +395,18 @@ class Ledger:
         return MappingProxyType(index)
 
     def period_totals(
-        self, start: date, end: date, *, transactions: Iterable[Transaction] | None = None
+        self,
+        start: date,
+        end: date,
+        *,
+        transactions: Iterable[Transaction] | None = None,
+        postings: Callable[[Posting], bool] | None = None,
     ) -> dict[str, dict[str, Decimal]]:
-        """Inclusive accounting-date totals; income positive, reimbursements net expenses."""
+        """Inclusive accounting-date totals; income positive, reimbursements net expenses.
+
+        `postings` keeps only the postings it accepts, so a filtered list totals the
+        parts it shows rather than whole payments.
+        """
         if end < start:
             raise LedgerError("incoming_period")
         result: dict[str, dict[str, Decimal]] = {"income": {}, "expenses": {}}
@@ -406,6 +415,8 @@ class Ledger:
             for transaction in self.transactions if transactions is None else transactions:
                 if start <= transaction.date <= end:
                     for posting in transaction.postings:
+                        if postings is not None and not postings(posting):
+                            continue
                         group = (
                             "income"
                             if posting.account.startswith("Income:")

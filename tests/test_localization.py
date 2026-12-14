@@ -83,6 +83,7 @@ def test_all_locales_have_a_nonempty_translation_for_each_ui_key() -> None:
                 captures="amount=10",
                 apps="Example Bank (1)",
                 names="TextMoney Dev",
+                category="Synthetic item",
                 errors="amount is invalid",
                 outcome="suggested",
                 model="Synthetic model",

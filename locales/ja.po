@@ -456,7 +456,7 @@ msgid "ui.operations_categorized"
 msgstr "分類済みの仕訳"
 
 msgid "ui.operations_summary_help"
-msgstr "日別の集計には、選択したカテゴリや通貨だけでなく、一致した取引全体が含まれます。予算やレポートの数値と異なる場合があります。"
+msgstr "カテゴリで絞り込むと、各支払いのそのカテゴリ分だけが集計されます。その他の絞り込みでは取引全体が含まれます。予算やレポートの数値と異なる場合があります。"
 
 msgid "ui.operations_preview_truncated"
 msgstr "最新の {limit} 件の一致を表示しています。一致する取引をすべて見るには、取引で開いてください。"
@@ -4964,3 +4964,19 @@ msgstr "別の行で使用済みです"
 #. Stable TextMoney key: ui.split_unassigned; do not translate this identifier.
 msgid "ui.split_unassigned"
 msgstr "カテゴリ行と手数料の合計が総額と一致する必要があります。"
+
+#. Stable TextMoney key: ui.split_more; do not translate this identifier.
+msgid "ui.split_more"
+msgstr "{category} +{count}"
+
+#. Stable TextMoney key: ui.split_of_total; do not translate this identifier.
+msgid "ui.split_of_total"
+msgstr "合計 {amount}"
+
+#. Stable TextMoney key: ui.split_stack_label; do not translate this identifier.
+msgid "ui.split_stack_label"
+msgstr "カテゴリ: {names}"
+
+#. Stable TextMoney key: ui.split_badge; do not translate this identifier.
+msgid "ui.split_badge"
+msgstr "分割された支払いの一部"

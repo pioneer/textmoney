@@ -447,7 +447,7 @@ msgid "ui.operations_categorized"
 msgstr "Categorized postings"
 
 msgid "ui.operations_summary_help"
-msgstr "Daily summaries include whole matching transactions, not just the selected category or currency. They may differ from budget and report figures."
+msgstr "A category filter counts only that category's part of each payment. Other filters include whole matching transactions. Figures can differ from budget and report figures."
 
 msgid "ui.operations_preview_truncated"
 msgstr "Showing the newest {limit} matches. Open in Operations to browse all matching transactions."
@@ -4893,3 +4893,15 @@ msgstr "Already used in another line"
 #. Stable TextMoney key: ui.split_unassigned; do not translate this identifier.
 msgid "ui.split_unassigned"
 msgstr "The category lines and the fee must add up to the total."
+
+msgid "ui.split_more"
+msgstr "{category} +{count}"
+
+msgid "ui.split_of_total"
+msgstr "of {amount}"
+
+msgid "ui.split_stack_label"
+msgstr "Categories: {names}"
+
+msgid "ui.split_badge"
+msgstr "Part of a split payment"

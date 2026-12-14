@@ -115,9 +115,19 @@ reimbursements reduce expenses on their recorded accounting date. Income is not
 reduced by its commission. There is no cross-currency combined total. Days with
 only transfers, opening balances or adjustments show no expenses or income.
 A day split across pages repeats its complete filtered-day totals, never a
-partial-page subtotal. Summaries include whole matching transactions and all their
-currencies, not only the selected category postings. An on-screen explanation
-warns that these are not category-only budget or report reconciliation figures.
+partial-page subtotal. With a category (or report drill-down) selected, summaries
+and their popups total only the postings that match it, so a split payment counts
+once per category and the figures agree with Reports; a parent category sums its
+matching lines and a fee category only the fee. Without a category selection,
+summaries include whole matching transactions and all their currencies. An
+on-screen explanation says so.
+
+Rows follow the same rule. Unfiltered, a split with two or more non-fee categories
+shows stacked category icons (first category in front, at most three) and its first
+category with "+N"; a fee never adds an icon. With a category selected, a row shows
+the matching part as its amount, the payment total beneath it when they differ, and
+a split mark on the icon if the payment has two or more categories. Account filters
+and text search do not narrow rows.
 The top balance strip is also unchanged by transaction filters.
 Balances, Reports and budgets still use the complete
 validated ledger. Paging bounds additional Operations UI memory; it does not

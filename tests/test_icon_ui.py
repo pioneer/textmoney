@@ -30,7 +30,7 @@ from test_icons import asset, raster, store_at
 
 import app.ui.icons as icon_ui
 from app.domain.budgets import Budget
-from app.domain.ledger import EQUITY, Posting, Transaction
+from app.domain.ledger import BANK_FEES, EQUITY, Posting, Transaction
 from app.domain.reporting import period_report
 from app.icons import IconAsset, IconError, IconStore, normalize_generated_image, normalize_image
 from app.infrastructure.ai import (
@@ -994,16 +994,20 @@ def test_leading_cashflow_icon_uses_principal_category_not_commission(
     async def scenario() -> None:
         _session, view, journal = await finance_session(tmp_path, monkeypatch)
         await journal.create_category("Salary", "Salary", root="Income", opened=date(2000, 1, 1))
-        await journal.create_category("Fees", "Fees", opened=date(2000, 1, 1))
+        # Only the default fee category is read back as a fee of an expense.
+        fee_category = BANK_FEES if kind == "expense" else "Expenses:Fees"
+        await journal.create_category(
+            fee_category.rsplit(":", 1)[-1], "Fees", opened=date(2000, 1, 1)
+        )
         category = "Expenses:Food" if kind == "expense" else "Income:Salary"
         view.icons = store_at(tmp_path)
         for identifier, label in (
             (category, "Principal"),
             ("Assets:Bank", "Account"),
-            ("Expenses:Fees", "Commission"),
+            (fee_category, "Commission"),
         ):
             await view.icons.assign(identifier, asset(label), ())
-        options = {"fee": "5", "fee_category": "Expenses:Fees", "fee_mode": fee_mode}
+        options = {"fee": "5", "fee_category": fee_category, "fee_mode": fee_mode}
         if kind == "expense":
             await journal.add_expense(
                 "Assets:Bank",
@@ -1013,7 +1017,7 @@ def test_leading_cashflow_icon_uses_principal_category_not_commission(
                 "2026-01-01",
                 "Synthetic",
                 fee="5",
-                fee_category="Expenses:Fees",
+                fee_category=fee_category,
                 fee_mode=fee_mode,
             )
         else:

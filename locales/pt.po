@@ -5650,3 +5650,19 @@ msgstr "Já usada em outra linha"
 #. Stable TextMoney key: ui.split_unassigned; do not translate this identifier.
 msgid "ui.split_unassigned"
 msgstr "As linhas de categoria e a tarifa devem somar o total."
+
+#. Stable TextMoney key: ui.split_more; do not translate this identifier.
+msgid "ui.split_more"
+msgstr "{category} +{count}"
+
+#. Stable TextMoney key: ui.split_of_total; do not translate this identifier.
+msgid "ui.split_of_total"
+msgstr "de {amount}"
+
+#. Stable TextMoney key: ui.split_stack_label; do not translate this identifier.
+msgid "ui.split_stack_label"
+msgstr "Categorias: {names}"
+
+#. Stable TextMoney key: ui.split_badge; do not translate this identifier.
+msgid "ui.split_badge"
+msgstr "Parte de um pagamento dividido"

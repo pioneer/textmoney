@@ -448,7 +448,7 @@ msgid "ui.operations_categorized"
 msgstr "已分类的分录"
 
 msgid "ui.operations_summary_help"
-msgstr "每日汇总包含完整的匹配交易，而不仅限于所选的分类或币种。可能与预算和报表中的数字不同。"
+msgstr "按分类筛选时，只统计每笔付款中该分类的部分。其他筛选条件包含完整的匹配交易。可能与预算和报表中的数字不同。"
 
 msgid "ui.operations_preview_truncated"
 msgstr "显示最新的 {limit} 条匹配项。在交易中打开可浏览所有匹配的交易。"
@@ -4914,3 +4914,19 @@ msgstr "已在另一行中使用"
 #. Stable TextMoney key: ui.split_unassigned; do not translate this identifier.
 msgid "ui.split_unassigned"
 msgstr "类别行与手续费之和必须等于总额。"
+
+#. Stable TextMoney key: ui.split_more; do not translate this identifier.
+msgid "ui.split_more"
+msgstr "{category} +{count}"
+
+#. Stable TextMoney key: ui.split_of_total; do not translate this identifier.
+msgid "ui.split_of_total"
+msgstr "共 {amount}"
+
+#. Stable TextMoney key: ui.split_stack_label; do not translate this identifier.
+msgid "ui.split_stack_label"
+msgstr "分类: {names}"
+
+#. Stable TextMoney key: ui.split_badge; do not translate this identifier.
+msgid "ui.split_badge"
+msgstr "拆分付款的一部分"

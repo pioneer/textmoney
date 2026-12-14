@@ -263,8 +263,9 @@ def test_operations_filters_survive_refresh_resize_and_include_inactive_categori
     assert view.operations_filter_toggle.icon_color == ft.Colors.PRIMARY
     buttons = summaries(view)
     assert len(buttons) == 1
+    # The category filter totals only its own postings: 40 spent less the 45 refund.
     assert (
-        f"{view.tr('report_expenses')}: {format_amount(Decimal('-3'), language, 'UAH')}"
+        f"{view.tr('report_expenses')}: {format_amount(Decimal('-5'), language, 'UAH')}"
         in texts(buttons[0])
     )
     click(buttons[0])
@@ -272,7 +273,7 @@ def test_operations_filters_survive_refresh_resize_and_include_inactive_categori
     assert "Salary" not in texts(dialog)
     assert "Groceries" in texts(dialog)
     assert (
-        f"{view.tr('report_expenses')}: {format_amount(Decimal('-3'), language, 'UAH')}"
+        f"{view.tr('report_expenses')}: {format_amount(Decimal('-5'), language, 'UAH')}"
         in texts(dialog)
     )
     view.operations_category.value = "Expenses:Missing"

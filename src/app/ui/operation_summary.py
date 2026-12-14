@@ -13,6 +13,17 @@ from app.localization import format_amount
 NAME_SIZE = 14
 DETAIL_SIZE = 12
 LEADING_ICON_SIZE = 25.92
+TILE_SIZE = 40
+STACK_TILE_SIZE = 30
+STACK_ICON_SIZE = 20
+MAX_STACKED = 3
+BADGE_SIZE = 16
+# Front tile first; the tiles behind it take progressively stronger tints.
+_STACK_TINTS = (
+    ft.Colors.SECONDARY_CONTAINER,
+    ft.Colors.SURFACE_CONTAINER_HIGHEST,
+    ft.Colors.OUTLINE_VARIANT,
+)
 
 _KIND_LABELS = {"expense": "kind_expense", "income": "kind_income", "transfer": "kind_transfer"}
 _SIGNS = {"expense": "−", "income": "+"}
@@ -77,14 +88,36 @@ def operation_row(
     entity_icon: EntityIcon = no_entity_icon,
     max_lines: int | None = 1,
     actions: Sequence[ft.Control] = (),
+    leading_stack: Sequence[str] = (),
+    stack_label: str = "",
+    split_badge: str = "",
+    total: str | None = None,
 ) -> ft.Row:
     """Leading artwork, then the name beside the amount, then the route.
 
     Without a `name` the route takes its place. An exchange passes what left the
     source as `debited`, and `exchange_name` to head it when it has no name.
     `max_lines=None` wraps the name and route in full.
+
+    `leading_stack` lists categories of one split payment, first in front, as
+    overlapping tiles in place of `leading`; `stack_label` is what they read as.
+    `split_badge` marks the `leading` tile as part of a split and is its label.
+    `total` is the whole payment, in small text under the amount.
     """
     image = entity_icon(leading, size=LEADING_ICON_SIZE) if leading else None
+    stacked = stack_tiles(leading_stack, entity_icon, stack_label)
+    shown_amount: ft.Control = amount
+    if total is not None:
+        amount.text_align = ft.TextAlign.RIGHT
+        shown_amount = ft.Column(
+            [
+                amount,
+                ft.Text(total, size=DETAIL_SIZE, color=ft.Colors.ON_SURFACE_VARIANT),
+            ],
+            spacing=0,
+            tight=True,
+            horizontal_alignment=ft.CrossAxisAlignment.END,
+        )
     route_icons = route is not None and any(
         identifier and entity_icon(identifier) is not None
         for identifier in (route.source_id, route.target_id)
@@ -135,7 +168,9 @@ def operation_row(
         )
 
     def heading(label: ft.Control) -> ft.Row:
-        return ft.Row([label, amount], spacing=8, vertical_alignment=ft.CrossAxisAlignment.BASELINE)
+        return ft.Row(
+            [label, shown_amount], spacing=8, vertical_alignment=ft.CrossAxisAlignment.BASELINE
+        )
 
     if debited is not None:
         amount.text_align = ft.TextAlign.RIGHT
@@ -147,7 +182,7 @@ def operation_row(
     elif route is None:
         lines = [heading(ft.Container(expand=True))]
     elif route_icons or route.missing_source or route.missing_target:
-        lines = [route_line(route, amount)]
+        lines = [route_line(route, shown_amount)]
     else:
         lines = [heading(text(route.text, DETAIL_SIZE, expand=True))]
     fee_line = ft.Text(fee, size=DETAIL_SIZE) if fee is not None else None
@@ -172,11 +207,13 @@ def operation_row(
         if route is not None and name:
             lines.append(route_line(route))
     tile: list[ft.Control] = []
-    if image is not None:
+    if stacked is not None:
+        tile.append(stacked)
+    elif image is not None:
         tile.append(
             ft.Container(
-                content=image,
-                width=40,
+                content=_badged(image, split_badge) if split_badge else image,
+                width=TILE_SIZE,
                 bgcolor=ft.Colors.SECONDARY_CONTAINER,
                 border_radius=8,
                 margin=ft.Margin.only(right=8),
@@ -197,4 +234,68 @@ def operation_row(
         spacing=0,
         intrinsic_height=bool(tile),
         vertical_alignment=ft.CrossAxisAlignment.STRETCH if tile else ft.CrossAxisAlignment.CENTER,
+    )
+
+
+def stack_tiles(
+    identifiers: Sequence[str], entity_icon: EntityIcon, label: str = ""
+) -> ft.Control | None:
+    """Overlapping tiles for a split's categories, the first in front; none under two."""
+    artwork = [
+        image
+        for identifier in identifiers
+        if (image := entity_icon(identifier, size=STACK_ICON_SIZE)) is not None
+    ][:MAX_STACKED]
+    if len(artwork) < 2:
+        return None
+    step = (TILE_SIZE - STACK_TILE_SIZE) // (len(artwork) - 1)
+    # Later children are drawn on top, so the front tile goes last.
+    tiles: list[ft.Control] = [
+        ft.Container(
+            content=image,
+            width=STACK_TILE_SIZE,
+            height=STACK_TILE_SIZE,
+            left=step * depth,
+            top=TILE_SIZE - STACK_TILE_SIZE - step * depth,
+            bgcolor=_STACK_TINTS[depth],
+            border=ft.Border.all(1.5, ft.Colors.SURFACE),
+            border_radius=7,
+            alignment=ft.Alignment.CENTER,
+        )
+        for depth, image in reversed(list(enumerate(artwork)))
+    ]
+    stack = ft.Stack(tiles, width=TILE_SIZE, height=TILE_SIZE)
+    return ft.Container(
+        content=ft.Semantics(label=label, content=stack, exclude_semantics=True)
+        if label
+        else stack,
+        width=TILE_SIZE,
+        margin=ft.Margin.only(right=8),
+        alignment=ft.Alignment.CENTER,
+    )
+
+
+def _badged(image: ft.Control, label: str) -> ft.Control:
+    """The tile's artwork with a small split mark on its bottom-right corner."""
+    badge = ft.Container(
+        content=ft.Semantics(
+            label=label,
+            content=ft.Icon(ft.Icons.CALL_SPLIT, size=BADGE_SIZE - 6, color=ft.Colors.ON_PRIMARY),
+            exclude_semantics=True,
+        ),
+        width=BADGE_SIZE,
+        height=BADGE_SIZE,
+        right=-4,
+        bottom=-4,
+        bgcolor=ft.Colors.PRIMARY,
+        border=ft.Border.all(2, ft.Colors.SURFACE),
+        border_radius=BADGE_SIZE / 2,
+        alignment=ft.Alignment.CENTER,
+    )
+    return ft.Stack(
+        [
+            ft.Container(image, left=0, top=0, right=0, bottom=0, alignment=ft.Alignment.CENTER),
+            badge,
+        ],
+        clip_behavior=ft.ClipBehavior.NONE,
     )

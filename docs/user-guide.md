@@ -160,6 +160,12 @@ line left you are back to the usual form. A category can be used on one line onl
 Splitting is for expenses and is not offered when reviewing a notification or
 adding several transactions.
 
+In lists a split payment shows one overlapping icon tile per category, the first
+category in front and at most three, with the first category's name and "+N" for
+the rest. A fee never adds an icon. When Operations, a budget preview or a daily
+summary is filtered by a category, each row shows only that category's part, the
+whole payment beneath it ("of −502.00 EUR") and a small split mark on its icon.
+
 Existing purchases whose entry has several expense categories also open as lines.
 Which category counts as a fee comes from the fee categories in Settings, so
 changing them changes only how an entry opens, never its amounts, reports or budgets.
@@ -353,7 +359,8 @@ preserves the preview's month, category, currency and search. Shared Back
 navigation preserves the originating Budgets or Reports view.
 A date's summary
 includes all matching operations on that day, even when they span several pages.
-It summarizes whole transactions, not only the selected category/currency postings.
+With a category selected, it totals only that category's postings, as Reports do;
+other filters keep whole transactions in the summary.
 See [reporting](reporting.md) for calculations and report scope.
 
 ![Monthly report with currency-specific totals and category breakdowns](screenshots/reports-desktop.png)

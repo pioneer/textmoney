@@ -1,0 +1,8 @@
+plugin "beancount.plugins.unique_prices"
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:USD USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+2026-01-04 price USD 0.91 EUR
+2026-01-04 price USD 0.92 EUR

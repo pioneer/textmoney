@@ -1,0 +1,12 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:USD USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+2026-01-01 open Assets:Mixed SYNA "NONE"
+2026-01-02 * "Buy"
+  Assets:Mixed 10 SYNA {10.00 EUR}
+  Assets:Cash
+2026-01-03 * "Sell other lot"
+  Assets:Mixed -5 SYNA {11.00 EUR}
+  Assets:Cash

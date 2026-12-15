@@ -1,0 +1,18 @@
+pushmeta location: "Kyiv"
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:USD USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+2026-01-02 * "Payee" "Narration" #tag-a #tag-b ^link-1
+  str: "text"
+  num: 12.5
+  day: 2026-01-01
+  yes: TRUE
+  acct: Assets:Cash
+  cur: EUR
+  amt: 3.00 EUR
+  Expenses:Food 1.00 EUR
+    posting-key: "posting value"
+  Assets:Cash
+popmeta location:

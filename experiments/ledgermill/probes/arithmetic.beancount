@@ -1,0 +1,10 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:USD USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+2026-01-02 * "Expressions"
+  Expenses:Food (10.00 / 3) EUR
+  Expenses:Food 2 * 1.5 EUR
+  Expenses:Food -(1 + 2) EUR
+  Assets:Cash

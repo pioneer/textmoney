@@ -1,0 +1,17 @@
+# Issue #104 experiment. Built on demand by `uv run inv ledgermill-build`; never a dependency
+# of the TextMoney app. Versions are pinned in ../Cargo.toml and ../README.md.
+[build-system]
+requires = ["maturin==1.16.0"]
+build-backend = "maturin"
+
+[project]
+name = "textmoney-ledgermill"
+version = "0.0.0"
+description = "Experimental binding over pinned upstream Ledgermill (issue #104)"
+requires-python = ">=3.13"
+license = "MIT"
+
+[tool.maturin]
+python-source = "python"
+module-name = "textmoney_ledgermill._native"
+features = ["pyo3/extension-module"]

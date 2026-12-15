@@ -1,0 +1,13 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:USD USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+2026-01-01 open Assets:Broker SYNA
+2026-01-02 * "Buy"
+  Assets:Broker 4 SYNA {12.50 EUR, 2025-12-31, "lot-a"}
+  Assets:Cash
+2026-01-03 * "Sell by label"
+  Assets:Broker -2 SYNA {"lot-a"} @ 13.00 EUR
+  Assets:Cash 26.00 EUR
+  Income:Salary

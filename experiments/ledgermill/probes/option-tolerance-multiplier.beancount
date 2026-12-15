@@ -1,0 +1,9 @@
+option "inferred_tolerance_multiplier" "1.1"
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:USD USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+2026-01-02 * "x"
+  Expenses:Food 10.0054 EUR
+  Assets:Cash -10.00 EUR

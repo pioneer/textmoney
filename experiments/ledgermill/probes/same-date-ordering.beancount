@@ -1,0 +1,13 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:USD USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+2026-01-02 * "Second written first"
+  Expenses:Food 1.00 EUR
+  Assets:Cash
+2026-01-02 * "Fund"
+  Assets:Cash 5.00 EUR
+  Equity:Opening-Balances
+2026-01-02 balance Assets:Cash 0.00 EUR
+2026-01-03 balance Assets:Cash 4.00 EUR

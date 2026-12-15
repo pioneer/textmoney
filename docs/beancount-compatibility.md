@@ -182,6 +182,14 @@ checks that the AppImage runtime responds, but **does not test the RustFava GUI*
 CI installs RustLedger 0.24.0 with Rust 1.96.0 and runs the non-strict suite;
 it does not install GUI applications or require a user AppImage.
 
+When the experimental Ledgermill binding from issue #104 has been built
+(`uv run inv ledgermill-build`), `check-compat` also compares its posting rows
+with official Beancount and labels the result experimental. It is never required,
+even with `--strict`. `uv run inv check-compat --probes` additionally classifies
+the small probe journals in `experiments/ledgermill/probes` across Beancount,
+RustLedger, Ledgermill and TextMoney. See
+[the experiment's README](../experiments/ledgermill/README.md).
+
 ### Verified tool provenance and limits
 
 | Engine | Version and executable | Automated result |

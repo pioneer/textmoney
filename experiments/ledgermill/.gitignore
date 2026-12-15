@@ -1,0 +1,2 @@
+# Build output belongs in build/ledgermill (see tools/build.py).
+/target/

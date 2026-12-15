@@ -1,0 +1,8 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:USD USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+2026-01-02 * "Many places"
+  Expenses:Food 0.12345678901234567890 EUR
+  Assets:Cash -0.12345678901234567890 EUR

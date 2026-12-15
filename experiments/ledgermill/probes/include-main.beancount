@@ -1,0 +1,2 @@
+include "include-part.beancount"
+2026-01-01 open Assets:Cash EUR

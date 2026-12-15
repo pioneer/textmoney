@@ -1,4 +1,8 @@
-"""Run exact synthetic Beancount compatibility checks against available engines."""
+"""Run exact synthetic Beancount compatibility checks against available engines.
+
+Ledgermill (issue #104) is checked when its experimental binding has been built with
+``uv run inv ledgermill-build``; it is never required, not even with ``--strict``.
+"""
 
 import argparse
 import csv
@@ -166,6 +170,25 @@ def rustledger_postings(path: Path, command: str) -> Counter[PostingRow]:
     return postings
 
 
+def ledgermill_postings(source: str) -> tuple[Counter[PostingRow], str] | None:
+    """Exact posting rows from the experimental Ledgermill binding, or ``None`` if not built."""
+    sys.path.insert(0, str(ROOT))
+    from experiments.ledgermill.tools.binding import import_binding
+
+    binding = import_binding()
+    if binding is None:
+        return None
+    loaded = binding.load_text(source, FIXTURE.name)
+    errors = binding.errors(loaded.findings())
+    if errors:
+        raise CompatibilityFailure(f"Ledgermill rejected the synthetic fixture: {errors[0]}")
+    rows: Counter[PostingRow] = Counter(
+        (day, account, currency, Decimal(number))
+        for day, account, currency, number, _, _ in loaded.postings()
+    )
+    return rows, binding.LEDGERMILL_VERSION
+
+
 def fava_report_totals(path: Path) -> tuple[dict[str, Decimal], dict[str, Decimal]]:
     from fava.core import FavaLedger
     from fava.util.date import Year
@@ -238,7 +261,14 @@ def main() -> int:
         help="fail if Beanquery, Fava, RustLedger, or the rustfava AppImage is unavailable",
     )
     parser.add_argument("--rustfava-appimage", help="explicit rustfava AppImage path")
+    parser.add_argument(
+        "--probes",
+        action="store_true",
+        help="also classify the issue #104 construct probes across engines",
+    )
     args = parser.parse_args()
+    # RustLedger (and Beancount) otherwise leave ".<name>.beancount.cache" next to each journal.
+    os.environ["BEANCOUNT_DISABLE_LOAD_CACHE"] = "1"
 
     source = FIXTURE.read_text(encoding="utf-8")
     with tempfile.TemporaryDirectory(prefix="textmoney-check-compat-") as directory:
@@ -346,6 +376,17 @@ def main() -> int:
             )
             rustledger_available = True
 
+        ledgermill = ledgermill_postings(source)
+        if ledgermill is None:
+            print("SKIPPED Ledgermill: run `uv run inv ledgermill-build` (experimental, #104)")
+        else:
+            ledgermill_rows, ledgermill_version = ledgermill
+            if ledgermill_rows != official_rows:
+                raise CompatibilityFailure(
+                    "Ledgermill and official Beancount disagree on explicit posting rows."
+                )
+            print(f"PASS Ledgermill {ledgermill_version} (experimental): exact posting rows match")
+
         rustfava_available = check_rustfava(
             args.rustfava_appimage or os.getenv("RUSTFAVA_APPIMAGE")
         )
@@ -363,6 +404,12 @@ def main() -> int:
     if args.strict and missing:
         print(f"FAIL strict compatibility: required tools unavailable: {', '.join(missing)}")
         return 1
+    if args.probes:
+        sys.path.insert(0, str(ROOT))
+        from experiments.ledgermill.tools import probe_matrix
+
+        sys.argv = [sys.argv[0]]
+        probe_matrix.main()
     print("NOT TESTED Fava/rustfava desktop GUI views; use the documented manual smoke checklist.")
     print("PASS compatibility suite completed for all available automated engines.")
     return 0

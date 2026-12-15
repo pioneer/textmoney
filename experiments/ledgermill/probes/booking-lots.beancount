@@ -1,0 +1,33 @@
+option "operating_currency" "EUR"
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:Fifo SYNA "FIFO"
+2026-01-01 open Assets:Lifo SYNA "LIFO"
+2026-01-01 open Assets:Hifo SYNA "HIFO"
+2026-01-01 open Assets:Strict SYNA "STRICT"
+2026-01-01 open Assets:Fees EUR
+2026-01-01 open Income:Gains EUR
+2026-01-01 open Equity:Opening-Balances
+2026-01-01 commodity SYNA
+2026-01-02 * "Fund"
+  Assets:Cash 100000.00 EUR
+  Equity:Opening-Balances
+2026-01-03 * "Buy"
+  Assets:Fifo 10 SYNA {10.00 EUR}
+  Assets:Lifo 10 SYNA {10.00 EUR}
+  Assets:Hifo 10 SYNA {10.00 EUR}
+  Assets:Strict 10 SYNA {10.00 EUR, "a"}
+  Assets:Cash
+2026-02-03 * "Buy more"
+  Assets:Fifo 10 SYNA {12.50 EUR}
+  Assets:Lifo 10 SYNA {12.50 EUR}
+  Assets:Hifo 10 SYNA {{125.00 EUR}}
+  Assets:Strict 10 SYNA {11.00 EUR, "b"}
+  Assets:Cash
+2026-03-03 * "Sell"
+  Assets:Fifo -15 SYNA {} @ 13.00 EUR
+  Assets:Lifo -15 SYNA {} @ 13.00 EUR
+  Assets:Hifo -15 SYNA {} @ 13.00 EUR
+  Assets:Strict -5 SYNA {"b"} @ 13.00 EUR
+  Assets:Cash 650.00 EUR
+  Income:Gains
+2026-03-04 price SYNA 14.00 EUR

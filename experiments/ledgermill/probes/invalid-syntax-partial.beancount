@@ -1,0 +1,14 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:USD USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+2026-01-02 * "Good"
+  Expenses:Food 1.00 EUR
+  Assets:Cash
+2026-01-03 * "Bad" "x" "y"
+  Expenses:Food 1.00 EUR
+  Assets:Cash
+2026-01-04 * "Good again"
+  Expenses:Food 2.00 EUR
+  Assets:Cash

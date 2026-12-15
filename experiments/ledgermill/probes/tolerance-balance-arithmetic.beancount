@@ -1,0 +1,22 @@
+option "operating_currency" "EUR"
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:USD USD
+2026-01-01 open Expenses:Food EUR
+2026-01-01 open Equity:Opening-Balances
+2026-01-01 open Equity:Rounding
+2026-01-02 * "Fund"
+  Assets:Cash 100.00 EUR
+  Assets:USD 100.00 USD
+  Equity:Opening-Balances -100.00 EUR
+  Equity:Opening-Balances -100.00 USD
+2026-01-03 * "Within tolerance"
+  Expenses:Food 10.004 EUR
+  Assets:Cash -10.00 EUR
+2026-01-04 * "Exchange at a rounded rate"
+  Assets:USD -33.33 USD @ 0.9003 EUR
+  Assets:Cash 30.01 EUR
+2026-01-05 balance Assets:Cash 120.003 EUR
+2026-01-06 balance Assets:USD 66.67 ~ 0.01 USD
+2026-01-07 * "Arithmetic"
+  Expenses:Food (10.00 / 3) EUR
+  Assets:Cash

@@ -1,0 +1,11 @@
+[package]
+name = "ledgermill-native-bench"
+description = "Variant B of the #104 benchmark: Ledgermill loaded natively, balances printed as TSV."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ledgermill.workspace = true

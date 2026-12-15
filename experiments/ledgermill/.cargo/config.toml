@@ -1,0 +1,3 @@
+[build]
+# Keep build output out of the source tree (build/ is git-ignored).
+target-dir = "../../build/ledgermill/target"

@@ -1,0 +1,5 @@
+2020-01-01 open Assets:Cash EUR
+2020-01-01 open Assets:Travel USD
+2026-03-10 * "Buy dollars"
+  Assets:Cash  -90 EUR @@ 100 USD
+  Assets:Travel  100 USD

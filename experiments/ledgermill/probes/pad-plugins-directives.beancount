@@ -1,0 +1,17 @@
+option "operating_currency" "EUR"
+plugin "beancount.plugins.implicit_prices"
+plugin "beancount.plugins.auto_accounts"
+pushtag #trip
+2026-01-02 pad Assets:Cash Equity:Opening-Balances
+2026-01-03 balance Assets:Cash 50.00 EUR
+2026-01-04 * "Payee" "Lunch" ^shared
+  Expenses:Food 12.00 EUR
+  Assets:Cash
+2026-01-05 * "Exchange"
+  Assets:USD 10.00 USD @ 0.90 EUR
+  Assets:Cash -9.00 EUR
+poptag #trip
+2026-01-06 note Assets:Cash "A note"
+2026-01-06 event "location" "Somewhere"
+2026-01-06 custom "budget" Expenses:Food "monthly" 100.00 EUR
+2026-01-07 query "food" "SELECT account, sum(position) WHERE account ~ 'Food'"

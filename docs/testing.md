@@ -90,6 +90,12 @@ Use medians of at least two runs on an idle machine and treat differences under 
 as noise. Methods and baseline figures are in the
 [Linux performance investigation](linux-performance-investigation.md).
 
+Engine comparisons for issue #104 live in `experiments/ledgermill`:
+`uv run inv engine-bench --journals <a,b>` times the current loader against Ledgermill
+variants and other engines on perf journals and checks their balances against Beancount.
+The tasks and results are described in [its README](../experiments/ledgermill/README.md);
+nothing there is part of `uv run inv check`.
+
 ## Android popup Back
 
 `uv run inv test-popup-keyboard` exercises Flutter system-Back dispatch against

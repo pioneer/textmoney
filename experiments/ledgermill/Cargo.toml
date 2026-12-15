@@ -1,0 +1,21 @@
+# Issue #104 experiment: not part of the TextMoney build. See README.md.
+[workspace]
+resolver = "3"
+members = ["binding", "native"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+# Pinned exactly: the experiment measures one upstream release, unmodified.
+ledgermill = "=0.3.0"
+ledgermill-beancount-parser = "=0.16.4"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"

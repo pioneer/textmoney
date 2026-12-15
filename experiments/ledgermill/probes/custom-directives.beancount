@@ -1,0 +1,8 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:USD USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+2026-01-02 custom "budget" Expenses:Food "monthly" 100.00 EUR
+2026-01-02 custom "fava-option" "locale" "uk_UA"
+2026-01-02 custom "unknown-extension" Assets:Cash 1.5 TRUE 2026-01-01 "text"

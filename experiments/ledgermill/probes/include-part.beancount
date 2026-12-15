@@ -1,0 +1,4 @@
+2026-01-01 open Expenses:Food EUR
+2026-01-02 * "In included file"
+  Expenses:Food 5.00 EUR
+  Assets:Cash

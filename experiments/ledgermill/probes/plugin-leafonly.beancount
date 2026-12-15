@@ -1,0 +1,7 @@
+plugin "beancount.plugins.leafonly"
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Expenses:Food EUR
+2026-01-01 open Expenses:Food:Lunch EUR
+2026-01-02 * "Parent posting"
+  Expenses:Food 5.00 EUR
+  Assets:Cash

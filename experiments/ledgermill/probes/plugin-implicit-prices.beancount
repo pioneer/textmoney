@@ -1,0 +1,9 @@
+plugin "beancount.plugins.implicit_prices"
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:USD USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+2026-01-02 * "Exchange"
+  Assets:USD 10.00 USD @ 0.90 EUR
+  Assets:Cash

@@ -53,9 +53,9 @@ extend-exclude = ["build", "dist", "src/assets", "src/.flet"]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.pyright]
-include = ["src", "tests", "tasks.py", "tools", "extensions/finance-saf/src/finance_saf", "extensions/notification-bridge/src/notification_bridge", "extensions/browser-history-bridge/src/browser_history_bridge", "extensions/popup-keyboard/src/popup_keyboard"]
+include = ["src", "tests", "tasks.py", "tools", "experiments", "extensions/finance-saf/src/finance_saf", "extensions/notification-bridge/src/notification_bridge", "extensions/browser-history-bridge/src/browser_history_bridge", "extensions/popup-keyboard/src/popup_keyboard"]
 exclude = ["src/assets", "src/.flet", "**/__pycache__"]
-extraPaths = ["src", "."]
+extraPaths = ["src", ".", "experiments/ledgermill/binding/python", "experiments/ledgermill/android_probe", "experiments/ledgermill/tools"]
 pythonVersion = "3.13"
 typeCheckingMode = "standard"
 venvPath = "."

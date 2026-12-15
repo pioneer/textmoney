@@ -1,0 +1,25 @@
+option "operating_currency" "EUR"
+2025-01-01 open Assets:Cash EUR
+2025-01-01 open Assets:Lifo SYNA "LIFO"
+2025-01-01 open Assets:Fifo SYNA "FIFO"
+2025-01-01 open Income:Gains
+
+2026-01-01 * "Older FIFO lot"
+  Assets:Fifo 13 SYNA {448.01 EUR}
+  Assets:Cash
+
+2026-01-02 * "Same-day lot A"
+  Assets:Lifo 17 SYNA {226.91 EUR}
+  Assets:Fifo 5 SYNA {437.32 EUR}
+  Assets:Cash
+
+2026-01-02 * "Same-day lot B"
+  Assets:Lifo 7 SYNA {445.30 EUR}
+  Assets:Fifo 7 SYNA {24.44 EUR}
+  Assets:Cash
+
+2026-01-03 * "Sell across same-day lots"
+  Assets:Lifo -16 SYNA {} @ 144.40 EUR
+  Assets:Fifo -24 SYNA {} @ 382.04 EUR
+  Assets:Cash 11479.36 EUR
+  Income:Gains

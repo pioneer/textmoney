@@ -1,0 +1,12 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:USD USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+2026-01-01 commodity SYNA
+  name: "Synthetic"
+2026-01-02 note Assets:Cash "A note"
+2026-01-02 event "location" "Somewhere"
+2026-01-02 document Assets:Cash "receipt.pdf"
+2026-01-02 query "food" "SELECT account"
+2026-02-01 close Assets:USD

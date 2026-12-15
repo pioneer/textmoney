@@ -1164,15 +1164,190 @@ def test(context: Context, workers: str = "") -> None:
     execute("pytest", "-n", workers or default_test_workers(), "--dist", "worksteal")
 
 
-@task
-def check_compat(context: Context, strict: bool = False, rustfava_appimage: str = "") -> None:
+@task(help={"probes": "Also classify the issue #104 construct probes (Ledgermill experiment)."})
+def check_compat(
+    context: Context, strict: bool = False, rustfava_appimage: str = "", probes: bool = False
+) -> None:
     """Compare synthetic Beancount behavior across installed engines."""
     args = [sys.executable, "-m", "tools.check_compat"]
     if strict:
         args.append("--strict")
+    if probes:
+        args.append("--probes")
     if rustfava_appimage:
         args += ["--rustfava-appimage", rustfava_appimage]
     execute(*args, env={"PYTHONPATH": str(ROOT / "src")})
+
+
+LEDGERMILL_EXPERIMENT = ROOT / "experiments/ledgermill"
+
+
+@task(
+    help={
+        "android": "Also build Android wheels: comma-separated ABIs, or 'all'.",
+        "no_host": "Skip the host wheel and native benchmark.",
+    }
+)
+def ledgermill_build(context: Context, android: str = "", no_host: bool = False) -> None:
+    """Build the issue #104 Ledgermill experiment into build/ledgermill (needs Rust)."""
+    args = [sys.executable, str(LEDGERMILL_EXPERIMENT / "tools/build.py")]
+    if no_host:
+        args.append("--no-host")
+    if android:
+        args += ["--android", *([] if android == "all" else android.split(","))]
+    execute(*args)
+
+
+@task(
+    help={
+        "arch": "Comma-separated Android ABIs for the probe APK.",
+        "stage_only": "Stage the probe app without running flet build.",
+        "profile": "Benchmark profile built into the APK: standard or quick.",
+    }
+)
+def ledgermill_android_probe(
+    context: Context, arch: str = "x86_64", stage_only: bool = False, profile: str = "standard"
+) -> None:
+    """Build the isolated issue #104 Android probe APK (synthetic journals only)."""
+    execute(
+        sys.executable,
+        str(LEDGERMILL_EXPERIMENT / "tools/android_probe.py"),
+        "--arch",
+        arch,
+        "--profile",
+        profile,
+        *(("--stage-only",) if stage_only else ()),
+    )
+
+
+@task(
+    help={
+        "serial": "adb serial when several devices are connected.",
+        "apk": "APK to install instead of the one matching the device's ABI.",
+        "timeout": "Minutes to wait for the benchmark to finish.",
+        "allow_emulator": "Also measure an emulator (labelled as one, never as a phone).",
+    }
+)
+def ledgermill_device_bench(
+    context: Context,
+    serial: str = "",
+    apk: str = "",
+    timeout: int = 240,
+    allow_emulator: bool = False,
+) -> None:
+    """Run the issue #104 benchmark APK on a connected Android device and collect JSON."""
+    execute(
+        sys.executable,
+        str(LEDGERMILL_EXPERIMENT / "tools/device_bench.py"),
+        "--timeout",
+        str(timeout),
+        *(("--serial", serial) if serial else ()),
+        *(("--apk", apk) if apk else ()),
+        *(("--allow-emulator",) if allow_emulator else ()),
+    )
+
+
+@task(help={"workers": WORKERS_HELP})
+def ledgermill_shadow(context: Context, workers: str = "") -> None:
+    """Run the tests with every journal parse also checked by the Ledgermill codec."""
+    compile_translations()
+    log = ROOT / "build/ledgermill/shadow.jsonl"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.unlink(missing_ok=True)
+    log.with_suffix(".paths").unlink(missing_ok=True)
+    execute(
+        "pytest",
+        "-p",
+        "experiments.ledgermill.tools.shadow_plugin",
+        "-n",
+        workers or default_test_workers(),
+        env={"LEDGERMILL_SHADOW_LOG": str(log)},
+    )
+
+
+@task(
+    help={
+        "journals": "Comma-separated journal paths (perf-journal output).",
+        "runs": "Fresh-process runs per engine and journal.",
+        "engines": "Comma-separated subset; empty for every installed engine.",
+    }
+)
+def engine_bench(context: Context, journals: str, runs: int = 5, engines: str = "") -> None:
+    """Time and cross-check Beancount engines on synthetic journals (issue #104)."""
+    execute(
+        sys.executable,
+        str(LEDGERMILL_EXPERIMENT / "tools/engine_bench.py"),
+        "--runs",
+        str(runs),
+        *(("--engines", engines) if engines else ()),
+        *journals.split(","),
+        env={"PYTHONPATH": str(ROOT / "src") + os.pathsep + str(ROOT)},
+    )
+
+
+@task(
+    help={
+        "journals": "Comma-separated perf-journal names under build/ledgermill/journals.",
+        "profile": "standard (5 processes per configuration) or quick.",
+        "kind": "Label stored in the result (desktop, emulator, ...).",
+        "only": "Comma-separated modes to run: load, edit.",
+    }
+)
+def conversion_bench(
+    context: Context,
+    journals: str = "tiny,realistic,large",
+    profile: str = "standard",
+    kind: str = "desktop",
+    only: str = "",
+) -> None:
+    """Compare the current engine, Ledgermill and the Rust-rows codec, one process per run."""
+    execute(
+        sys.executable,
+        str(LEDGERMILL_EXPERIMENT / "tools/conversion_bench.py"),
+        "--journals",
+        journals,
+        "--profile",
+        profile,
+        "--kind",
+        kind,
+        *(("--only", only) if only else ()),
+        env={"PYTHONPATH": str(ROOT / "src") + os.pathsep + str(ROOT)},
+    )
+
+
+@task(
+    help={
+        "count": "Inputs to generate.",
+        "seed": "Seed text; input N is rebuilt from seed:N alone.",
+        "semantic": "Also compare every accepted input with official Beancount.",
+        "workers": "Parallel worker processes (default: CPUs minus one).",
+        "replay": "SEED:INDEX: print that input.",
+        "reduce": "SEED:INDEX: shrink that input to a minimal one with the same outcome.",
+    }
+)
+def ledgermill_fuzz(
+    context: Context,
+    count: int = 100000,
+    seed: str = "104",
+    semantic: bool = False,
+    workers: int = 0,
+    replay: str = "",
+    reduce: str = "",
+) -> None:
+    """Fuzz the Ledgermill binding and codecs (issue #104, robustness and semantic checks)."""
+    execute(
+        sys.executable,
+        str(LEDGERMILL_EXPERIMENT / "tools/fuzz.py"),
+        "--count",
+        str(count),
+        "--seed",
+        seed,
+        *(("--semantic",) if semantic else ()),
+        *(("--workers", str(workers)) if workers else ()),
+        *(("--replay", replay) if replay else ()),
+        *(("--reduce", reduce) if reduce else ()),
+        env={"PYTHONPATH": str(ROOT / "src") + os.pathsep + str(ROOT)},
+    )
 
 
 def compile_translations() -> None:

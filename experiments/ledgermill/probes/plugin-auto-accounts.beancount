@@ -1,0 +1,4 @@
+plugin "beancount.plugins.auto_accounts"
+2026-01-02 * "Auto"
+  Expenses:Food 1.00 EUR
+  Assets:Cash

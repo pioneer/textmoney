@@ -613,9 +613,11 @@ def replace_directive(
     if source[start : start + len(before)] != before:
         raise LedgerError("crud_lossless")
     if change is None:
+        # Comments outlive the entry. Their raw text keeps the entry's indentation, and an
+        # indented line with no directive above it is a syntax error in Beancount.
         newline = "\r\n" if "\r\n" in source else "\n"
         after = newline.join(
-            token.raw_text
+            token.raw_text.lstrip()
             for token in entry.tokens
             if isinstance(token, (models.BlockComment, models.InlineComment))
         )

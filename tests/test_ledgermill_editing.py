@@ -401,12 +401,6 @@ def production(tmp_path: Path, name: str) -> tuple[str, str]:
     return asyncio.run(scenario())
 
 
-# Pre-existing defect of the current editor, not copied: deleting a transaction whose own indented
-# comment sits between its metadata and postings leaves that comment indented where the
-# transaction was, and bean-check rejects the journal ("unexpected INDENT").
-PRODUCTION_DEFECTS = {"delete a transaction with comment, tag, link and metadata"}
-
-
 @pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
 @pytest.mark.parametrize("name", list(WORKFLOWS))
 def test_workflow_replayed_as_span_edits(tmp_path: Path, name: str, newline: str) -> None:
@@ -426,14 +420,7 @@ def test_workflow_replayed_as_span_edits(tmp_path: Path, name: str, newline: str
     current, baseline, rows = domain_ledgers(normalised)
     assert current == baseline == rows
     assert ledger_balances(rows) == bean_balances(normalised)
-    if name in PRODUCTION_DEFECTS:
-        assert bean_errors(after), "the current editor's output is invalid Beancount (documented)"
-        RECORDS.append({"workflow": name, "current_editor_defect": "output rejected by bean-check"})
-        # What it meant to write: the same journal with the orphaned comment at column 0.
-        after = after.replace(
-            "\n  ; keep this transaction comment", "\n; keep this transaction comment"
-        )
-        assert not bean_errors(after)
+    assert not bean_errors(after), "the current editor's output must be valid Beancount"
     expected = domain_ledgers(after)[0]
     assert ledger_balances(rows) == ledger_balances(expected)
     # The domain model of the result equals what TextMoney's own editor produced.
@@ -698,11 +685,10 @@ def test_documented_discrepancies_ledgermill_agrees_with_beancount(name: str) ->
     RECORDS.append({"discrepancy": name, "current_engine": current})
 
 
-def test_span_delete_keeps_an_inner_comment_valid_where_the_current_delete_does_not(
+def test_span_delete_moves_an_inner_comment_to_column_zero_like_the_current_delete(
     tmp_path: Path,
 ) -> None:
-    """Pre-existing defect (see ``PRODUCTION_DEFECTS``): the current delete leaves an inner
-    comment indented. The span delete moves it to column 0, so the journal stays valid."""
+    """Both deletes keep an inner comment at column 0, so the journal stays valid."""
     text = (
         "2026-01-01 open Assets:Cash UAH\n2026-01-01 open Expenses:Food\n\n"
         '2026-01-02 * "Lunch"\n  time: "12:00"\n  ; inner comment\n'

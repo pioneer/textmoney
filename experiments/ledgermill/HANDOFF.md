@@ -24,8 +24,8 @@ and what is left.
   benchmarks rerun, including edits. REVIEW.md conditions 1 and 2 are met in the experiment;
   the recommendation is unchanged. **Phone run done:** Motorola Signature, arm64, Android 17: E is 8.9× (realistic, 0.34 s) and
   14.0× (large, 5.2 s) faster than A, edits 8–37×, ledgers identical, smoke checks ok (README,
-  "Phone result"). **Still pending:** the first Windows CI run (the workflow
-  `.github/workflows/ledgermill-experiment.yml` is written, unpushed and unrun). Since then the maintainer fixed #124 in production (commit bf14745) and decided
+  "Phone result"). **Windows CI done:** `.github/workflows/ledgermill-experiment.yml` is green on
+  `windows-latest` and `ubuntu-latest` (175 tests each, run 49700039152). Since then the maintainer fixed #124 in production (commit bf14745) and decided
   to use the MPL-2.0 `lazy_format` crate unmodified (ship its notice with the app). The x86_64 APK now carries the `quick` profile, the arm
   APK `standard`. Nothing is committed, pushed or posted.
 - **Phase 2 outcome in three lines (before the follow-up; the parallel/emulator finding is now

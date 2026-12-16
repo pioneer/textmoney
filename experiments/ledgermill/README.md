@@ -191,7 +191,7 @@ not preserved in its model.
 | Android APK | `flet build apk` takes local wheels through `PIP_FIND_LINKS`. x86_64 probe APK 75.9 MiB; arm64+armv7 probe APK 112.9 MiB (both include 40 MB of synthetic journals) |
 | Android run | **emulator only** (x86_64, Android 15): imports and runs, results below. Not run on a physical phone or on armv7. |
 | macOS arm64 / x86_64 | `cargo check` passes |
-| Windows x86_64 (MSVC, GNU) | not built: the `psm`/`stacker` crates (stack growth for the parser) compile C and need the Windows SDK, which this Linux machine lacks. Needs a Windows CI runner. |
+| Windows x86_64 (MSVC, GNU) | not buildable on this Linux machine (the `psm`/`stacker` crates compile C and need the Windows SDK). **Built and tested on a GitHub `windows-latest` runner since 2026-12-16** (MSVC; see "Phase 3 follow-up"); GNU not tried. |
 | iOS / iOS simulator | not built: `psm` needs Xcode (`xcrun`). Flet's iOS package index already ships PyO3 wheels, so the route exists, but it is untested here. |
 
 ### Experiment 5: source-preserving editing
@@ -718,7 +718,7 @@ passes in parallel than one after the other.
 **Remaining blockers for the architectural review.** A physical arm64 phone measurement (and
 armv7 if still supported); (the parallel versus sequential decision was settled in REVIEW.md and
 implemented in the follow-up); same-date lot
-booking; Windows CI. (The MPL-2.0 `lazy_format` decision was made on 2026-12-16: accepted,
+booking. (Windows CI has since passed; the MPL-2.0 `lazy_format` decision was made on 2026-12-16: accepted,
 unmodified, with its notice shipped with the app.)
 
 **Files changed in Phase 2** (all under `experiments/ledgermill/` unless noted):
@@ -829,12 +829,13 @@ These numbers do not meet or fail condition 4: REVIEW.md rules the emulator out 
 They only show that the sequential schedule removes the emulator slowdown (this time as a measured
 end-to-end result, not a derived total).
 
-**Written, not run:** `.github/workflows/ledgermill-experiment.yml` builds the binding
+**Windows CI, green (2026-12-16, run 49700039152 on commit 7fbcb9d, 175 tests on Windows and on
+Linux; the first run's one failure was a test bug, not a Windows problem):**
+`.github/workflows/ledgermill-experiment.yml` builds the binding
 (`uv run inv ledgermill-build`), checks that it imports, and runs the three experiment test files
 on `windows-latest` with `ubuntu-latest` as the control, on manual dispatch and on pushes that
-touch the experiment. It is not part of `ci.yml` and not a required check. Nothing has run on
-Windows yet; the first run may find real Windows problems (the `psm`/`stacker` C build, paths,
-atomic replace in the editor tests). **Not done here:** a green Windows run. The phone benchmark ran later the same day (below). #124 has since been
+touch the experiment. It is not part of `ci.yml` and not a required check. The `psm`/`stacker`
+C build, the editor's atomic replace and the stack tests all work on Windows. The phone benchmark ran later the same day (below). #124 has since been
 fixed in production (commit bf14745) and the maintainer decided to use the MPL-2.0 `lazy_format`
 crate unmodified.
 The 26 false `parse-error` refusals are still only counted.

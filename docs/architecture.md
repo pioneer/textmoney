@@ -150,11 +150,12 @@ Optional AI Settings are device-local. API keys use Flet Secure Storage
 Service), never ordinary preferences or journal sidecars. Android backup and
 device-transfer rules exclude the encrypted credential and wrapped-key files.
 A working Secret Service is required to manage keys on Linux. Browser previews cannot manage
-keys. The model selections are ordinary local preferences. Settings never
-make provider requests, so they cannot confirm billing permissions or key
-validity; missing keys and retired entries in the app's catalogue are flagged
-locally. Provider errors are reported when a caller explicitly runs an AI
-operation. The catalogue lists documented compatible models rather than
+keys. The model selections are ordinary local preferences. Model menus offer
+only models from providers whose API key is saved. Settings never make provider
+requests, so they cannot confirm billing permissions or key validity; missing
+keys and retired entries in the app's catalogue are flagged locally. Provider
+errors are reported when a caller explicitly runs an AI operation. The
+catalogue lists documented compatible models rather than
 treating provider model-list responses as proof of input/output capability.
 
 The optional version check is device-local and off by default. `domain/updates.py`

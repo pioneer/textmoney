@@ -94,6 +94,10 @@ def test_ai_settings_panel_persists_independent_selections_and_removes_keys(
             assert panel.key_status_banner.bgcolor == ft.Colors.PRIMARY_CONTAINER
             assert panel.key_status.value == translate("en", "ai_key_saved")
 
+        panel.provider.value = Provider.ANTHROPIC
+        panel.key.value = "test-anthropic-key"
+        await panel.save.on_click(ft.Event(name="click", control=panel.save))  # type: ignore[misc]
+
         selections = {
             Capability.UNDERSTAND: "anthropic:claude-sonnet-5-5",
             Capability.GENERATE: "openai:gpt-image-2.5-flare",
@@ -112,8 +116,15 @@ def test_ai_settings_panel_persists_independent_selections_and_removes_keys(
         assert not await reopened.adapt_generated_icons()
         assert (await reopened.resolve(Capability.GENERATE))[1] == "test-replacement-key"
         assert await reopened.selection(Capability.UNDERSTAND) == selections[Capability.UNDERSTAND]
+        panel.provider.value = Provider.OPENAI
         await panel.remove.on_click(ft.Event(name="click", control=panel.remove))  # type: ignore[misc]
         assert panel.model_status[Capability.GENERATE].visible
+        assert panel.model_status[Capability.GENERATE].value == translate(
+            "en", "ai_model_needs_key"
+        )
+        assert selections[Capability.GENERATE] in {
+            option.key for option in panel.models[Capability.GENERATE].options
+        }
         assert await reopened.selection(Capability.GENERATE) == selections[Capability.GENERATE]
         with pytest.raises(AIError, match="ai_key_missing"):
             await reopened.resolve(Capability.GENERATE)
@@ -133,12 +144,72 @@ def test_notification_model_selector_is_native_feature_only(tmp_path):
     panel.render()
     assert not panel.model_rows[Capability.NOTIFICATION_RULE].visible
     supported = True
+    panel.presence = {Provider.OPENAI: True}
     panel.render()
     assert panel.model_rows[Capability.NOTIFICATION_RULE].visible
     assert "openai:gpt-5.4-mini" in {
         option.key for option in panel.models[Capability.NOTIFICATION_RULE].options
     }
     assert MODELS[Capability.NOTIFICATION_RULE] == MODELS[Capability.UNDERSTAND]
+
+
+def test_ai_settings_panel_offers_only_models_for_saved_keys(
+    tmp_path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = AISettings(DesktopPreferences(tmp_path / "settings.json"), FakeCredentials())
+    panel = AISettingsPanel(
+        lambda key: translate("en", key),
+        lambda: settings,
+        notification_rules=lambda: True,
+    )
+    monkeypatch.setattr(
+        AIService,
+        "discover_provider_models",
+        AsyncMock(
+            side_effect=lambda provider: {
+                capability: tuple(
+                    model for model in MODELS[capability] if model.provider == provider
+                )
+                for capability in Capability
+            }
+        ),
+    )
+
+    def offered(capability: Capability) -> set[str]:
+        return {
+            option.key
+            for option in panel.models[capability].options
+            if option.key is not None and option.key != "unset"
+        }
+
+    async def exercise() -> None:
+        await panel._load(ft.Event(name="load", control=panel.control))
+        for capability in Capability:
+            assert offered(capability) == set()
+
+        for provider, key in (
+            (Provider.OPENAI, "test-openai-key"),
+            (Provider.GEMINI, "test-gemini-key"),
+        ):
+            panel.provider.value = provider
+            panel.key.value = key
+            await panel._save_key(ft.Event(name="click", control=panel.save))
+            saved = (
+                {Provider.OPENAI, Provider.GEMINI} if provider is Provider.GEMINI else {provider}
+            )
+            for capability in Capability:
+                assert offered(capability) == {
+                    model.id for model in MODELS[capability] if model.provider in saved
+                }
+
+        panel.provider.value = Provider.OPENAI
+        await panel._remove_key(ft.Event(name="click", control=panel.remove))
+        for capability in Capability:
+            assert offered(capability) == {
+                model.id for model in MODELS[capability] if model.provider == Provider.GEMINI
+            }
+
+    asyncio.run(exercise())
 
 
 @pytest.mark.parametrize(

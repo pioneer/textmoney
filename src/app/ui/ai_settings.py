@@ -173,13 +173,18 @@ class AISettingsPanel:
             saved = self.saved.get(capability, "")
             options = [ft.DropdownOption(key=_UNSET, text=self.tr("ai_unconfigured"))]
             models = self.catalog[capability]
-            options.extend(ft.DropdownOption(key=model.id, text=model.label) for model in models)
-            selected = next((model for model in models if model.id == saved), None)
+            options.extend(
+                ft.DropdownOption(key=model.id, text=model.label)
+                for model in models
+                if self.presence.get(model.provider)
+            )
+            saved_model = next((model for model in models if model.id == saved), None)
             notice = self.model_status[capability]
-            if saved and selected is None:
+            if saved and saved_model is None:
                 options.append(ft.DropdownOption(key=saved, text=self.tr("ai_model_unavailable")))
                 notice.value = self.tr("ai_model_unavailable")
-            elif selected and not self.presence.get(selected.provider):
+            elif saved_model is not None and not self.presence.get(saved_model.provider):
+                options.append(ft.DropdownOption(key=saved, text=saved_model.label))
                 notice.value = self.tr("ai_model_needs_key")
             else:
                 notice.value = ""

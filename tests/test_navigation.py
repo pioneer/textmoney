@@ -13,6 +13,7 @@ from flet.controls.object_patch import ObjectPatch
 from flet.messaging.protocol import configure_encode_object_for_msgpack
 from flet.messaging.session import Session
 from form_controls import click
+from popup_keyboard import ScreenMenuBackScope
 
 from app.domain.ledger import Account, Ledger
 from app.domain.operations import OperationScope
@@ -361,12 +362,16 @@ def test_android_back_handler_is_installed_and_removed(
     page.web = False
     root = ft.View()
     page.views = [root]
+    assert isinstance(view.screen_host, ScreenMenuBackScope)
+    assert not view.screen_host.enabled
+    assert view.screen_host.on_back is None
     view.did_mount()
-    assert not root.can_pop
-    assert root.on_confirm_pop == view._system_back
-    view.will_unmount()
-    assert root.can_pop
     assert root.on_confirm_pop is None
+    assert view.screen_host.enabled
+    assert view.screen_host.on_back == view._system_back
+    view.will_unmount()
+    assert not view.screen_host.enabled
+    assert view.screen_host.on_back is None
 
 
 def test_browser_back_and_forward_retrace_visits(

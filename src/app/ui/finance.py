@@ -21,7 +21,7 @@ import flet as ft
 from browser_history_bridge import BrowserHistory
 from finance_saf import FinanceSaf
 from notification_bridge import NotificationBridge
-from popup_keyboard import CategoryMenuConnector
+from popup_keyboard import CategoryMenuConnector, ScreenMenuBackScope
 
 from app.config import APP_NAME
 from app.domain.category_migration import CategoryMigration, migrated_category
@@ -894,7 +894,7 @@ class FinanceView(ft.Row):
         self.settings_screen = ft.Column(
             spacing=16, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
         )
-        self.screen_host = ft.Container(expand=True, content=self.home_screen)
+        self.screen_host = ScreenMenuBackScope(expand=True, content=self.home_screen)
 
         self.page_title = ft.Text(size=25, weight=ft.FontWeight.W_600)
         version, build = release_identity()
@@ -1045,9 +1045,8 @@ class FinanceView(ft.Row):
         if self.page.web:
             self._setup_browser_navigation()
         if self.page.platform == ft.PagePlatform.ANDROID and not self.page.web:
-            root = self.page.views[0]
-            root.can_pop = False
-            root.on_confirm_pop = self._system_back
+            self.screen_host.enabled = True
+            self.screen_host.on_back = self._system_back
             self.page.on_app_lifecycle_state_change = self._notification_lifecycle_changed
         self.worker = self.page.run_task(self._lifecycle)
         self._apply_layout(self.page.width or self.page.window.width)
@@ -1064,9 +1063,8 @@ class FinanceView(ft.Row):
         if self.page.web:
             self.page.on_route_change = None
         if self.page.platform == ft.PagePlatform.ANDROID and not self.page.web:
-            root = self.page.views[0]
-            root.can_pop = True
-            root.on_confirm_pop = None
+            self.screen_host.enabled = False
+            self.screen_host.on_back = None
             if self.page.on_app_lifecycle_state_change == self._notification_lifecycle_changed:
                 self.page.on_app_lifecycle_state_change = None
         self.budgets.cancel()
@@ -9938,7 +9936,7 @@ class FinanceView(ft.Row):
             finally:
                 self._browser_back_waiter = None
 
-    async def _system_back(self, event: ft.Event[ft.View]) -> None:
+    async def _system_back(self, event: ft.Event[ScreenMenuBackScope]) -> None:
         dialogs = self.page._dialogs.controls
         active = next(
             (

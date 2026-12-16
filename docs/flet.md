@@ -363,15 +363,18 @@ restored input/button focus or handle Enter, and never focuses an obscured route
 There is no page-wide hardware-key handler. The existing Python helper still
 enforces active-dialog, disabled-action and busy-state guards.
 
-On native Android, `show_dialog` also wraps dialog content containing dropdowns
-in the local `PopupMenuBackScope`. Flet's Material dropdown menu is an overlay rather than
-a dialog route, so the scope checks the dialog subtree for an open dropdown
-menu and closes it before allowing Back to pop the dialog. With no open menu it
-uses the navigator's normal pop checks, including other route guards. Nested
-dialogs and native date/time pickers remain separate routes. Android's IME
-handles Back before the application when appropriate; web and iOS are not
-wrapped. The scope depends on the pinned Flet/Material dropdown widget structure
-and blocks predictive route popping while the dialog is open; recheck it on upgrades.
+On native Android, `show_dialog` wraps dialog content containing dropdowns in
+the local `PopupMenuBackScope`, and the root screen content uses
+`ScreenMenuBackScope`. Flet's Material dropdown menu is an overlay rather than a
+route, so each scope checks its subtree for an open dropdown menu and closes it
+before Back reaches the dialog's pop checks or the screen's Python Back handler.
+The dialog scope uses a pop guard, while the screen scope keeps a local route
+history entry and forwards Back with no open menu to `FinanceView._system_back`
+through the control's `back` event and `confirm_pop` reply. Nested dialogs and
+native date/time pickers remain separate routes. Android's IME handles Back
+before the application when appropriate; web and iOS are not wrapped. The scopes
+depend on the pinned Flet/Material dropdown widget structure and recheck them on
+upgrades.
 
 ## Reveal scrolling
 

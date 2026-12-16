@@ -7,6 +7,7 @@ import 'category_menu_bounds.dart';
 import 'category_menu_connector.dart';
 import 'popup_keyboard_scope.dart';
 import 'popup_menu_back_scope.dart';
+import 'screen_menu_back_scope.dart';
 import 'search_suggestions_keyboard.dart';
 
 class Extension extends FletExtension {
@@ -31,6 +32,14 @@ class Extension extends FletExtension {
     if (control.type == 'PopupMenuBackScope') {
       return PopupMenuBackScope(
         key: key,
+        child: ContainerControl(control: control),
+      );
+    }
+    if (control.type == 'ScreenMenuBackScope') {
+      return ScreenMenuBackScope(
+        key: key,
+        control: control,
+        enabled: control.getBool('enabled', false)!,
         child: ContainerControl(control: control),
       );
     }

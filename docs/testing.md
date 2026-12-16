@@ -101,12 +101,12 @@ changes or on demand; it is not a required check.
 ## Android popup Back
 
 `uv run inv test-popup-keyboard` exercises Flutter system-Back dispatch against
-Flet dialogs, ordinary and wrapped dropdowns, nested drafts and route guards.
-Before release, use an Android device or emulator to check the dropdown checklist
-in issue #32, including gesture and button Back, a visible IME, nested dialogs,
-and returning to screen history. Flutter widget tests do not simulate Android's
-IME or predictive gesture dispatch. Recheck desktop Escape/Enter and disclose
-untested platforms.
+Flet dialogs, screen dropdowns, ordinary and wrapped dropdowns, nested drafts and
+route guards. Before release, use an Android device or emulator to check the
+dropdown checklist in issue #32, including Settings → AI model menus, gesture
+and button Back, a visible IME, nested dialogs, and returning to screen history.
+Flutter widget tests do not simulate Android's IME or predictive gesture
+dispatch. Recheck desktop Escape/Enter and disclose untested platforms.
 
 ## Background refresh and scrolling
 

@@ -28,7 +28,7 @@ filters and transaction page, using current journal data rather than stale cache
 transactions. Editing filters or opening a popup does not add a visit.
 The mobile Back arrow returns through screens visited in this session. On Android,
 system Back first dismisses the keyboard or an open menu, including a dropdown
-inside a dialog. It then dismisses the active dialog before returning through
+in a screen or dialog. It then dismisses the active dialog before returning through
 screen history; at the beginning it uses the usual platform behavior. A different
 destination after going Back discards later visits. There is no mobile Forward
 control. Resizing preserves the current screen and form state.

@@ -1,9 +1,35 @@
+import 'dart:async';
+
 import 'package:flet/flet.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:popup_keyboard/src/extension.dart';
 import 'package:popup_keyboard/src/popup_menu_back_scope.dart';
 import 'package:provider/provider.dart';
+
+class _ScreenBackend extends FletBackend {
+  _ScreenBackend()
+    : super(
+        pageUri: Uri(),
+        assetsDir: '',
+        multiView: false,
+        extensions: [Extension()],
+      );
+
+  int backs = 0;
+
+  @override
+  void triggerControlEvent(Control control, String eventName, [dynamic data]) {
+    if (eventName == 'back') {
+      backs++;
+      unawaited(
+        control.invokeMethod('confirm_pop', {
+          'should_pop': false,
+        }, const Duration(seconds: 2)),
+      );
+    }
+  }
+}
 
 void main() {
   for (final wrapped in [false, true]) {
@@ -289,5 +315,60 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Protected'), findsOneWidget);
     expect(blocked, greaterThan(0));
+  });
+
+  testWidgets('Screen Back closes dropdown before notifying Python', (
+    tester,
+  ) async {
+    final backend = _ScreenBackend();
+    addTearDown(backend.dispose);
+    final control = Control.fromMap(
+      {
+        '_c': 'ScreenMenuBackScope',
+        '_i': 2,
+        'enabled': true,
+        'on_back': true,
+        'content': {
+          '_c': 'Dropdown',
+          '_i': 4,
+          'width': 260,
+          'options': [
+            {'_c': 'DropdownOption', '_i': 5, 'key': 'food', 'text': 'Food'},
+          ],
+        },
+      },
+      backend,
+      parent: backend.page,
+    );
+    await tester.pumpWidget(
+      ChangeNotifierProvider<FletBackend>.value(
+        value: backend,
+        child: MaterialApp(
+          home: Scaffold(body: ControlWidget(control: control)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownMenu<String>));
+    await tester.pumpAndSettle();
+    final menu = tester
+        .widget<MenuAnchor>(
+          find.descendant(
+            of: find.byType(DropdownMenu<String>),
+            matching: find.byType(MenuAnchor),
+          ),
+        )
+        .controller!;
+    expect(menu.isOpen, isTrue);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(menu.isOpen, isFalse);
+    expect(backend.backs, 0);
+    expect(find.byType(DropdownMenu<String>), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(backend.backs, 1);
   });
 }

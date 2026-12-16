@@ -29,6 +29,17 @@ class PopupMenuBackScope(ft.Container):
     """Dismiss an open dropdown before its Android dialog."""
 
 
+@ft.control("ScreenMenuBackScope")
+class ScreenMenuBackScope(ft.Container):
+    """Dismiss an open dropdown before Android Back leaves the screen."""
+
+    enabled: bool = False
+    on_back: ft.ControlEventHandler["ScreenMenuBackScope"] | None = None
+
+    async def confirm_pop(self, should_pop: bool) -> None:
+        await self._invoke_method("confirm_pop", {"should_pop": should_pop})
+
+
 @ft.control("SearchSuggestionsKeyboard")
 class SearchSuggestionsKeyboard(ft.Container):
     """Navigate search suggestions with native focus, scoped to their route."""

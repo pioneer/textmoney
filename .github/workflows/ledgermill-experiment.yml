@@ -1,0 +1,56 @@
+name: Ledgermill experiment (#104)
+
+# Builds the experimental Ledgermill binding and runs its tests on Windows, with Linux as the
+# control. Not part of the required checks: it runs when the experiment changes and on demand.
+
+on:
+  push:
+    paths:
+      - experiments/ledgermill/**
+      - tests/test_ledgermill_*.py
+      - .github/workflows/ledgermill-experiment.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ledgermill-experiment-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  binding:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          version: "0.12.10"
+          python-version: "3.13"
+          enable-cache: true
+      - uses: dtolnay/rust-toolchain@1.100.0
+      - run: uv sync --locked
+      - name: Build the binding
+        run: uv run inv ledgermill-build
+      # Without the binding these tests skip, so a skipped run must not pass as a green one.
+      - name: Binding was built
+        run: >-
+          uv run python -c "from experiments.ledgermill.tools.binding import import_binding;
+          m = import_binding(); assert m is not None, 'binding not importable';
+          print(m.LEDGERMILL_VERSION, m.PARSER_VERSION)"
+        env:
+          PYTHONPATH: .
+      - name: Experiment tests
+        run: >-
+          uv run pytest -q -rs
+          tests/test_ledgermill_experiment.py
+          tests/test_ledgermill_editing.py
+          tests/test_ledgermill_bench_tools.py

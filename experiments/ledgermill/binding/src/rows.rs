@@ -207,6 +207,10 @@ fn unique_keys(meta: &[(String, Value)]) -> Result<(), String> {
 
 fn meta_amounts(meta: &[(String, Value)], counter: &mut Counter) -> Result<(), String> {
     for (_, (kind, text)) in meta {
+        if *kind == "link" {
+            // Not valid Beancount; the reference codec refuses it with its reason.
+            return Err("link metadata value".to_owned());
+        }
         if *kind == "amount" {
             let (number, currency) = text
                 .rsplit_once(' ')

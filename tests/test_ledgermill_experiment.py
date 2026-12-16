@@ -4,6 +4,9 @@ Skipped unless the experiment was built with ``uv run inv ledgermill-build``; th
 never a TextMoney dependency. Synthetic journals only.
 """
 
+import ast
+import subprocess
+import sys
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -466,16 +469,210 @@ def test_syntax_errors_come_back_in_source_order_every_time() -> None:
     assert len(first_lines) == 1
 
 
-def test_running_the_passes_one_after_the_other_gives_the_same_result() -> None:
-    # `parallel=False` exists because the Android emulator ran the two passes 3x slower side by
-    # side than one after the other; the answer must not depend on the schedule.
-    parallel, sequential = (
-        rows_module.LedgermillRowsCodec(today=lambda: TODAY),
-        rows_module.LedgermillRowsCodec(today=lambda: TODAY, parallel=False),
+def test_the_passes_have_no_parallel_option() -> None:
+    # Both passes run one after the other, always: the option was removed with the 2-4x slowdown
+    # side by side showed on the Android emulator.
+    with pytest.raises(TypeError):
+        binding.load_text(ROWS_JOURNAL, parallel=False)
+    with pytest.raises(TypeError):
+        rows_module.LedgermillRowsCodec(today=lambda: TODAY, parallel=False)
+
+
+# ---------------------------------------------------------------- file names and Beancount mode
+
+BASE = (
+    "2026-01-01 open Assets:Cash EUR\n2026-01-01 open Equity:Opening-Balances\n"
+    '2026-01-02 * "Opening"\n  Assets:Cash 10 EUR\n  Equity:Opening-Balances -10 EUR\n'
+)
+NAMES = ["textmoney.beancount", "main.bean", "journal.txt", "journal.journal", "journal", "A.TXT"]
+# What Ledgermill checks in Beancount mode only: the name must never turn these off.
+STRICT_PROBLEMS = {
+    "account never opened": (
+        '2026-01-03 * "x"\n  Assets:Cash 1 EUR\n  Expenses:Nope -1 EUR\n',
+        "account-not-open",
+    ),
+    "used before its open date": (
+        '2025-01-03 * "x"\n  Assets:Cash 1 EUR\n  Equity:Opening-Balances -1 EUR\n',
+        "account-not-open",
+    ),
+    "currency the account does not allow": (
+        '2026-01-03 * "x"\n  Assets:Cash 1 USD\n  Equity:Opening-Balances -1 USD\n',
+        "currency-not-allowed",
+    ),
+    "failed balance assertion": ("2026-01-05 balance Assets:Cash 99 EUR\n", "assertion-failed"),
+    "unbalanced transaction": (
+        '2026-01-03 * "x"\n  Assets:Cash 1 EUR\n  Equity:Opening-Balances -2 EUR\n',
+        "unbalanced-transaction",
+    ),
+}
+
+
+@pytest.mark.parametrize("problem", list(STRICT_PROBLEMS))
+@pytest.mark.parametrize("name", NAMES)
+def test_the_file_name_does_not_switch_validation_off(name: str, problem: str) -> None:
+    text, code = STRICT_PROBLEMS[problem]
+    loaded = binding.load_text(BASE + text, name)
+    errors = binding.errors(loaded.findings())
+    assert errors and {finding["code"] for finding in errors} == {code}
+    # The real name, not the one the engine was given, is what the findings report.
+    assert {finding["file"] for finding in errors} == {name}
+    # The syntax pass and the booked views are unaffected by the name.
+    assert loaded.syntax(0)["ok"]
+    same = binding.load_text(BASE + text, "textmoney.beancount")
+    assert [row[:4] + row[5:] for row in loaded.postings()] == [
+        row[:4] + row[5:] for row in same.postings()
+    ]
+
+
+@pytest.mark.parametrize("name", ["journal.txt", "journal.journal", "journal", "data.csv"])
+def test_names_are_kept_in_every_view_and_a_valid_journal_loads_the_same(name: str) -> None:
+    text = (
+        BASE
+        + "2026-01-04 price EUR 1.10 USD\n"
+        + '2026-01-04 * "y"\n  Assets:Cash -1 EUR\n  Equity:Opening-Balances 1 EUR\n'
     )
-    text = ROWS_JOURNAL
-    assert parallel.parse(text) == sequential.parse(text)
-    assert parallel.last_path == sequential.last_path == "fast"
-    first, second = binding.load_text(text), binding.load_text(text, parallel=False)
-    assert first.syntax(0) == second.syntax(0) and first.findings() == second.findings()
-    assert first.rows == second.rows
+    reference = binding.load_text(text, "textmoney.beancount")
+    loaded = binding.load_text(text, name)
+    assert binding.errors(loaded.findings()) == []
+    assert {row[4] for row in loaded.postings()} == {name}
+    assert {row[4] for row in loaded.prices()} == {name}
+    assert {item["file"] for item in loaded.transactions()} == {name}
+    assert loaded.files == [name]
+    strip = lambda rows: [row[:4] for row in rows]  # noqa: E731
+    assert strip(loaded.postings()) == strip(reference.postings())
+    assert binding.balances(loaded.postings()) == binding.balances(reference.postings())
+
+
+@pytest.mark.parametrize("problem", ["account never opened", "currency the account does not allow"])
+@pytest.mark.parametrize("name", ["journal.txt", "journal.journal", "journal"])
+def test_both_codecs_refuse_the_same_journal_whatever_its_name(name: str, problem: str) -> None:
+    text = BASE + STRICT_PROBLEMS[problem][0]
+    outcomes = []
+    for factory in (codec_module.LedgermillCodec, rows_module.LedgermillRowsCodec):
+        for given in (name, "textmoney.beancount"):
+            with pytest.raises(LedgerError) as raised:
+                factory(today=lambda: TODAY, name=given).parse(text)
+            outcomes.append(str(raised.value))
+    assert len(set(outcomes)) == 1
+    assert "rejected the journal" in outcomes[0]
+
+
+@pytest.mark.parametrize("name", ["journal.txt", "journal.journal", "journal"])
+def test_a_failed_balance_assertion_blocks_the_journal_whatever_its_name(name: str) -> None:
+    # The codecs refuse `balance` directives themselves, so the engine's finding is what the
+    # file name must not hide: it comes first and keeps the real file name.
+    text = BASE + STRICT_PROBLEMS["failed balance assertion"][0]
+    loaded = binding.load_text(text, name)
+    assert [(f["code"], f["file"]) for f in binding.errors(loaded.findings())] == [
+        ("assertion-failed", name)
+    ]
+    for factory in (codec_module.LedgermillCodec, rows_module.LedgermillRowsCodec):
+        with pytest.raises(LedgerError):
+            factory(today=lambda: TODAY, name=name).parse(text)
+
+
+# ---------------------------------------------------------------- links are not metadata values
+
+LINK_METADATA = {
+    "directive": "2026-01-01 open Assets:Cash EUR\n  ref: ^receipt\n",
+    "posting": BASE
+    + '2026-01-03 * "x"\n  Assets:Cash 1 EUR\n    ref: ^receipt\n'
+    + "  Equity:Opening-Balances -1 EUR\n",
+    "transaction": BASE
+    + '2026-01-03 * "x"\n  ref: ^receipt\n  Assets:Cash 1 EUR\n  Equity:Opening-Balances -1 EUR\n',
+    "custom": '2026-01-01 custom "x" ^receipt\n',
+}
+
+
+@pytest.mark.parametrize("where", list(LINK_METADATA))
+def test_a_link_as_a_metadata_value_is_refused_like_beancount_does(where: str) -> None:
+    text = LINK_METADATA[where]
+    assert loader.load_string(text)[1]  # official Beancount rejects every one of these
+    for factory in (codec_module.LedgermillCodec, rows_module.LedgermillRowsCodec):
+        with pytest.raises(LedgerError, match="not a valid metadata value"):
+            factory(today=lambda: TODAY).parse(text)
+    # A link on the directive itself, and a tag as a value, are valid Beancount and stay accepted.
+    ok = (
+        BASE
+        + '2026-01-03 * "x" ^receipt\n  kind: #trip\n  Assets:Cash 1 EUR\n'
+        + "  Equity:Opening-Balances -1 EUR\n"
+    )
+    assert not loader.load_string(ok)[1]
+    codec_module.LedgermillCodec(today=lambda: TODAY).parse(ok)
+    rows_module.LedgermillRowsCodec(today=lambda: TODAY).parse(ok)
+
+
+# ---------------------------------------------------------------- long expressions and stacks
+
+STACK_CHECK = """
+import sys, threading
+sys.path[:0] = {paths!r}
+import textmoney_ledgermill as lm
+from textmoney_ledgermill.codec import LedgermillCodec
+from textmoney_ledgermill.codec_rows import LedgermillRowsCodec
+from app.domain.ledger import LedgerError
+
+def journal(terms):
+    chain = "+".join(["1"] * terms)
+    return ("2026-01-01 open Assets:Cash EUR\\n2026-01-01 open Assets:Bank EUR\\n"
+            f'2026-01-02 * "c"\\n  Assets:Cash ({{chain}}) EUR\\n  Assets:Bank -{{terms}} EUR\\n')
+
+def check(terms, results):
+    try:
+        run(terms, results)
+    except BaseException:
+        import traceback
+        results[terms] = {{"error": traceback.format_exc()}}
+
+def run(terms, results):
+    text = journal(terms)
+    loaded = lm.load_text(text)
+    rows = lm.load_text(text, rows=True)
+    outcome = {{
+        "longest": max(len(line.encode()) for line in text.split("\\n")),
+        "load": [loaded.syntax(0)["ok"], lm.errors(loaded.findings()), len(loaded.postings())],
+        "rows": [rows.syntax(0)["ok"], rows.rows is None],
+        "syntax": lm.parse_syntax(text).syntax(0)["ok"],
+    }}
+    for key, codec in (("C", LedgermillCodec), ("E", LedgermillRowsCodec)):
+        try:
+            codec().parse(text)
+            outcome[key] = "ok"
+        except LedgerError as error:
+            outcome[key] = "refused: " + str(error)[:60]
+    results[terms] = outcome
+
+threading.stack_size(1 << 20)
+results = {{}}
+for terms in {terms!r}:
+    thread = threading.Thread(target=check, args=(terms, results))
+    thread.start()
+    thread.join()
+print(repr(results))
+"""
+
+
+@pytest.mark.parametrize("terms", [10_000, 100_000, 131_062])
+def test_a_long_expression_cannot_kill_the_process_from_a_one_mebibyte_thread(terms: int) -> None:
+    # Found by review: only the syntax pass had a large stack. The engine pass and `parse_syntax`
+    # ran on the caller's thread, so 10,000 terms ended a 1 MiB thread and 100,000 an 8 MiB one
+    # (SIGSEGV). 131,062 terms make a line one byte under 256 KiB, the longest chain not refused.
+    script = STACK_CHECK.format(paths=[str(path) for path in sys.path if path], terms=[terms])
+    done = subprocess.run(
+        [sys.executable, "-I", "-c", script],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    assert done.returncode == 0, (done.returncode, done.stderr[-500:])
+    outcome = ast.literal_eval(done.stdout.strip())[terms]
+    assert "error" not in outcome, outcome["error"]
+    assert outcome["longest"] <= 1 << 18
+    assert (outcome["longest"] >= (1 << 18) - 1) == (terms == 131_062)  # one byte under the limit
+    assert outcome["load"] == [True, [], 2]  # the engine pass ran and found nothing wrong
+    assert outcome["syntax"] is True
+    # The expression is valid but too deep for Python to evaluate: an explicit refusal, not an
+    # exception of some other kind and not a crash.
+    assert outcome["C"].startswith("refused: ") and "Invalid monetary expression" in outcome["C"]
+    assert outcome["E"] == outcome["C"]

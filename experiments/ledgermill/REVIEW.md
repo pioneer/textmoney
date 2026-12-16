@@ -21,17 +21,20 @@ the domain model still has no lots or balance assertions. Those need domain work
 
 ## Conditions before production use
 
-| # | Condition | Done when |
-| --- | --- | --- |
-| 1 | Beancount mode is forced | The binding never passes a real file name that lacks `.beancount` or `.bean`; a test covers `.txt`, `.journal` and no extension |
-| 2 | No input can kill the process | Both passes and `parse_syntax` run one after the other on one thread with a 64 MiB stack; tests run from a 1 MiB thread at the line limit |
-| 3 | No one is locked out of their journal | The delete bug that orphans an indented comment is fixed in production first; journals that only the new engine refuses open read-only with the line and the reason |
-| 4 | A real phone is fast enough | arm64 phone, sequential passes: at least 5× faster than today on the realistic and large journals, identical ledgers |
-| 5 | Windows works | The binding builds in CI and the experiment tests pass there |
-| 6 | The MPL-2.0 decision is recorded | The maintainer accepts unmodified `lazy_format` and its notice ships with the app. I recommend accepting |
+| # | Condition | Done when | Status (2026-12-16) |
+| --- | --- | --- | --- |
+| 1 | Beancount mode is forced | The binding never passes a real file name that lacks `.beancount` or `.bean`; a test covers `.txt`, `.journal` and no extension | **Met in the experiment.** `load` gives Ledgermill `file-N.beancount` for every file and reports the real names; covered for `.txt`, `.journal`, no extension and upper case, including a failed `balance` assertion, through the binding, both codecs and `SpanEditor` |
+| 2 | No input can kill the process | Both passes and `parse_syntax` run one after the other on one thread with a 64 MiB stack; tests run from a 1 MiB thread at the line limit | **Met in the experiment.** The engine pass, the syntax pass and the row builder run one after the other on one 64 MiB thread, and `parse_syntax` on a 64 MiB thread of its own; a subprocess test runs from a 1 MiB thread at 10,000, 100,000 and 131,062 terms (the longest line not refused), and the fuzzer now runs every input on a 1 MiB thread |
+| 3 | No one is locked out of their journal | The delete bug that orphans an indented comment is fixed in production first; journals that only the new engine refuses open read-only with the line and the reason | **Half met.** The delete bug is fixed in production (#124, commit bf14745). Still open: journals that only the new engine refuses must open read-only with the line and the reason |
+| 4 | A real phone is fast enough | arm64 phone, sequential passes: at least 5× faster than today on the realistic and large journals, identical ledgers | **Met on one phone (2026-12-16).** Motorola Signature, arm64, Android 17: E against today's engine is 8.9× on the realistic journal (0.34 s against 3.00 s) and 14.0× on the large one (5.2 s against 72.9 s), ledgers identical, edits 8–37× faster. Limits: one high-end device, armv7 untested, large-journal spread about 17 % (README, "Phone result") |
+| 5 | Windows works | The binding builds in CI and the experiment tests pass there | **Open.** The workflow is written (`.github/workflows/ledgermill-experiment.yml`); it needs a push and a green Windows run |
+| 6 | The MPL-2.0 decision is recorded | The maintainer accepts unmodified `lazy_format` and its notice ships with the app. I recommend accepting | **Met (2026-12-16).** The maintainer decided to use MPL-2.0 `lazy_format`, unmodified. What remains is shipping its notice with the app when Ledgermill goes into production |
 
 Conditions 1 and 2 are defects in the experimental binding. They are small and come first, because
-the phone APK must be rebuilt with them.
+the phone APK must be rebuilt with them. Both are fixed and the host wheel, the three Android
+wheels and both APKs were rebuilt and verified on 2026-12-16; see "Phase 3 follow-up" in
+[README.md](README.md) for the checks and the rerun benchmarks. Two further defects found while
+fixing condition 2 are listed there too.
 
 **Phone result:** 5× or more meets condition 4. Between 3× and 5×, go on only if loading and saving
 the realistic journal each take under 2 s. Below 3×, stop and use the fallback.
@@ -66,6 +69,9 @@ changed:
 The codecs always pass `textmoney.beancount`, so the results so far stand. `SpanEditor` passes real
 names, and #106 (included files) and #107 (any file name) would run into this.
 
+**Fixed 2026-12-16:** the binding hands every file to Ledgermill as `file-N.beancount` and puts the
+real name back in findings, transactions, postings and prices.
+
 ### New finding 2: long expressions still crash the process
 
 Phase 2 gave only the syntax pass a 64 MiB stack. The engine runs on the caller's thread, and
@@ -78,6 +84,10 @@ Phase 2 gave only the syntax pass a 64 MiB stack. The engine runs on the caller'
 | 130,900 terms (at the line limit) | not run | not run | ok |
 
 Such journals are not realistic, but a damaged or hostile file must not close the app.
+
+**Fixed 2026-12-16:** one 64 MiB thread runs the engine pass, the syntax pass and the row builder
+one after the other, and `parse_syntax` runs on its own 64 MiB thread. The same test that ended
+the process with the engine on the caller's thread now passes from a 1 MiB thread.
 
 ### New finding 3: TextMoney can write a journal the new engine refuses
 
@@ -110,12 +120,12 @@ Numbers follow HANDOFF.md, section 8.
 ## Next steps
 
 1. Fix findings 1 and 2, drop the `parallel` option, refuse link metadata values, then rebuild the
-   wheels and APKs and rerun the tests.
-2. Fix the orphaned-comment bug in production (#124). It is worth doing whatever happens
+   wheels and APKs and rerun the tests. **Done 2026-12-16** (README, "Phase 3 follow-up").
+2. Fix the orphaned-comment bug in production (#124). **Done** (commit bf14745). It was worth doing whatever happens
    to #104.
-3. Run the phone benchmark. No cable is needed: Android 11 and later supports wireless debugging
+3. Run the phone benchmark. **Done 2026-12-16**, see condition 4. No cable is needed: Android 11 and later supports wireless debugging
    (`adb pair`, then `adb connect`). Keep the phone on a charger.
-4. Add the Windows CI job.
+4. Add the Windows CI job. **Written 2026-12-16, not yet run** (`.github/workflows/ledgermill-experiment.yml`: builds the binding and runs the experiment tests on Windows, with Linux as the control, on `workflow_dispatch` and on pushes that touch the experiment; not a required check). Condition 5 is met when it is green on Windows.
 5. If conditions 1–6 hold, plan the production change as separate tickets: loading first behind a
    development switch, then editing.
 

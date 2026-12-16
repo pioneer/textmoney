@@ -25,8 +25,6 @@ from typing import Any
 
 from . import Loaded, load
 
-ROOT_EXTENSIONS = (".beancount", ".bean")
-
 
 class EditError(Exception):
     """An edit was refused; nothing was written."""

@@ -39,7 +39,6 @@ from app.infrastructure.beancount_journal import _infer_transaction_kind
 
 from . import Loaded, decode_value, load_text, number
 from .codec import (
-    FILENAME,
     SAFE,
     Entry,
     LedgermillCodec,
@@ -79,13 +78,12 @@ def quick_kind(postings: tuple[Posting, ...], accounts: set[str]) -> str | None:
 class LedgermillRowsCodec(LedgermillCodec):
     """Drop-in for ``LedgermillCodec``, faster on regular journals, identical results."""
 
-    def __init__(self, *, parallel: bool = True, **options: Any) -> None:
+    def __init__(self, **options: Any) -> None:
         super().__init__(**options)
         self.last_path = ""
-        self.parallel = parallel
 
     def parse(self, text: str) -> Ledger:
-        return self.convert(load_text(text, FILENAME, rows=True, parallel=self.parallel), text)
+        return self.convert(load_text(text, self.name, rows=True), text)
 
     def convert(self, loaded: Loaded, text: str) -> Ledger:
         reason = self._unavailable(loaded)

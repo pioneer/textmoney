@@ -43,7 +43,7 @@ MARKERS = {
     "row builder panic containment": b"the row builder panicked",
     "rows entry point": b"rows need exactly one file and its syntax pass",
     "oversized-line refusal": b"input-refused",
-    "syntax-pass stack guard": b"no thread for the syntax pass",
+    "pass stack guard": b"no thread for the passes",
     "light syntax status": b"syntax_status",
     "light spans": b"spans",
 }

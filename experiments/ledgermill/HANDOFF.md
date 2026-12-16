@@ -1,6 +1,7 @@
 # Issue #104 Ledgermill experiment: handoff
 
-Status on 2026-12-15, end of phase 2. This document is for whoever continues the experiment and for whoever
+Status on 2026-12-16, after the first next step of REVIEW.md (README, "Phase 3 follow-up");
+sections 1, 7 and 8 below are updated for it, the rest describes the end of phase 2. This document is for whoever continues the experiment and for whoever
 reviews it before the final recommendation on issue #104. Read [README.md](README.md) first.
 It holds the measured numbers. This file holds the state of the work, the rules, the decisions
 and what is left.
@@ -15,13 +16,26 @@ and what is left.
   engineering experiments: Rust-side conversion (variant E), Android rebuild, a reproducible
   device benchmark, editing coverage and fuzzing. README section "Phase 2" has every number.
   The final recommendation is in [REVIEW.md](REVIEW.md).
-- **Phase 2 outcome in three lines.** On desktop E loads the large journal in 1.58 s (C 3.13 s,
+- **Phase 3 follow-up (2026-12-16).** Done: Beancount mode forced for every file name; both
+  passes, the row builder and `parse_syntax` on 64 MiB threads, sequential, `parallel` removed
+  everywhere; links refused as metadata values; a `RecursionError` leak in the codecs fixed;
+  fuzzer runs on a 1 MiB thread with a long-chain case (seed 108 clean); host wheel, Android
+  wheels and both APKs rebuilt and verified (43 and 28 checks); desktop and emulator
+  benchmarks rerun, including edits. REVIEW.md conditions 1 and 2 are met in the experiment;
+  the recommendation is unchanged. **Phone run done:** Motorola Signature, arm64, Android 17: E is 8.9× (realistic, 0.34 s) and
+  14.0× (large, 5.2 s) faster than A, edits 8–37×, ledgers identical, smoke checks ok (README,
+  "Phone result"). **Still pending:** the first Windows CI run (the workflow
+  `.github/workflows/ledgermill-experiment.yml` is written, unpushed and unrun). Since then the maintainer fixed #124 in production (commit bf14745) and decided
+  to use the MPL-2.0 `lazy_format` crate unmodified (ship its notice with the app). The x86_64 APK now carries the `quick` profile, the arm
+  APK `standard`. Nothing is committed, pushed or posted.
+- **Phase 2 outcome in three lines (before the follow-up; the parallel/emulator finding is now
+  fixed by running the passes sequentially).** On desktop E loads the large journal in 1.58 s (C 3.13 s,
   A 37.2 s) with identical domain objects. On the Android emulator E is no faster than C
   because the two native passes run 2× slower in parallel than one after the other.
-  The physical-phone run is **pending** (no cable); no phone number exists.
+  The physical-phone run was pending then; it is done now (see the follow-up bullet above).
 - **Checks.** `uv run inv check` passed at the end of this phase, run once in the background after the last code change: format-check, Ruff, Pyright on all three platforms (0 errors), 4,578 tests passed, 1 skipped (a Windows-only test). The experiment tests run because the host binding was built; without it they are skipped. The final APKs were rebuilt after that change and verified (`verify_apk.py`: 28 and 43 checks, 0 failures) and the emulator run in the README used them.
 - No emulator or fuzz process is left running. The Android emulator was stopped with
-  `adb emu kill`; no physical phone was used.
+  `adb emu kill` (again after the follow-up run); no physical phone was used.
 - The experiment stays isolated: nothing under `src/` imports `textmoney_ledgermill`, and the
   production editor and domain code are untouched. `codec.py` got one helper (`iso_date`).
 
@@ -209,13 +223,13 @@ Phone run: README, "Android device test".
 | Throwaway toolchain's `rustc` installed a toolchain into `~/.rustup` | run without `RUSTUP_HOME` | removed that one toolchain; always export `CARGO_HOME`, `RUSTUP_HOME`, `RUSTUP_AUTO_INSTALL=0` |
 | Rebuilt APK would crash on start | `stage()` reused the loop variable `profile` and wrote `large` as the profile | fixed; regression test; `verify_apk.py` reports the profile |
 | First emulator run failed "A, C and E build the same ledger" | the smoke journal had an inferred posting, which E correctly sends to the reference path | journal gets explicit amounts; run 1 kept as `emulator-run1-smoke-journal-defect.json` |
-| SIGSEGV on a flat expression of 9,027 or more terms (fuzz) | the syntax pass recursed on a 2 MiB thread stack | 64 MiB stack, `MAX_LINE` 256 KiB refusal (`input-refused`), tests, device smoke checks. **Still open** for the engine pass and `parse_syntax` (REVIEW.md, finding 2) |
+| SIGSEGV on a flat expression of 9,027 or more terms (fuzz) | the syntax pass recursed on a 2 MiB thread stack | 64 MiB stack, `MAX_LINE` 256 KiB refusal (`input-refused`), tests, device smoke checks. **Fixed in the follow-up** for the engine pass, the row builder and `parse_syntax` too (REVIEW.md, finding 2) |
 | `ValueError: year 0` from both codecs on `0000-01-01` (fuzz) | the engine accepts a date `datetime` cannot hold | `iso_date()` raises `LedgerError` |
 | Different first syntax error between runs (fuzz, E ≠ C once) | upstream reports unbalanced `pushtag` in hash order | errors sorted by position in the binding |
 | Fuzz "crashes" (19 + 3) in `--semantic` runs | Beancount 3.2.3's own `load_string` segfaults, e.g. on `2026-1-5priceR (1/0)SD` | not our code; `fuzz_classify.py` proves it by loading with Beancount alone |
 | Fuzz "hangs" (49 + 4) | 30,000-transaction generated journals take up to 55 s under a 30 s stall rule | stall rule 180 s; classifier verdict `slow` |
 | A timed run during a closed laptop lid | the machine suspended; wall-clock timing and timeouts were meaningless | the earlier runs finished before the suspend; later runs hold `systemd-inhibit --what=sleep:handle-lid-switch` |
-| E no faster than C on the emulator | the engine and the syntax pass take 2.5–3 s each alone but 13–21 s side by side (5.8–7 s one after the other) | `parallel=False` option; both schedules are recorded on every device run; cause unknown |
+| E no faster than C on the emulator | the engine and the syntax pass take 2.5–3 s each alone but 13–21 s side by side (5.8–7 s one after the other) | passes now always sequential (follow-up): E large 6.2 s, A 66.4 s on the emulator; cause of the side-by-side slowdown still unknown |
 
 Pre-existing TextMoney issues found (not fixed, outside scope; report to the maintainer):
 
@@ -241,16 +255,15 @@ Android wheels and APKs, 330,000 fuzz inputs. What is left:
    (standard profile, about 40 minutes). It installs the arm64+armv7 APK, runs the smoke checks and
    the plan, and writes `build/ledgermill/device-<model>-<time>.json` and a Markdown report that
    includes the parallel versus sequential native call. If the phone is 64-bit only, armv7
-   stays untested: say so. **Pending: the maintainer has no cable.**
+   stays untested: say so. **Done 2026-12-16** on one arm64-only phone; armv7 is untested.
 2. **Windows build.** Add a manual or experiment-only CI job (Windows runner, Rust 1.100,
    `uvx --from maturin==1.16.0 maturin build --release -m experiments/ledgermill/binding/Cargo.toml`),
    then run `tests/test_ledgermill_experiment.py` and the codec parity there. Do not make it
    part of required CI. Pushing needs the maintainer's permission.
 3. **macOS/iOS evidence.** Same on a macOS runner if one is approved; otherwise keep
    "compile check only".
-4. **Decide the native schedule** after the phone numbers: parallel (desktop wins) or
-   sequential (emulator wins by 2×), or choose per platform. `LedgermillRowsCodec(parallel=...)`
-   and `load(..., parallel=...)` exist; the edit path does not take the option yet.
+4. ~~Decide the native schedule~~ Settled: sequential everywhere (REVIEW.md, answer 10); the
+   `parallel` option no longer exists.
 5. **Move the rest of the conversion into Rust** if the phone makes it worthwhile: accounts,
    budgets, prices, pragmas (about 3 % of the large load) and the account-set hoisting in the
    production domain code. Arithmetic expressions and inferred amounts still fall back.
@@ -270,7 +283,7 @@ Android wheels and APKs, 330,000 fuzz inputs. What is left:
 3. **The same-date lot defect**: keep lot booking refused permanently, fix it in a fork, or
    implement booking on our side? This decides whether lot features (#105-type work) can use
    Ledgermill at all.
-4. **MPL-2.0 `lazy_format`**: accept (file-level copyleft, unmodified) or replace, which
+4. **MPL-2.0 `lazy_format`** (**decided 2026-12-16: accepted, unmodified**): accept (file-level copyleft, unmodified) or replace, which
    implies forking the parser.
 5. **Where the engine boundary sits.** `JournalCodec.parse → Ledger` is enough for loading.
    Editing needs spans and revisions, which the domain model does not carry. Options: an

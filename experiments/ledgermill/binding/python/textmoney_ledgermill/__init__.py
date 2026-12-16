@@ -38,13 +38,13 @@ def load_text(
     *,
     syntax: bool = True,
     rows: bool = False,
-    parallel: bool = True,
 ) -> Loaded:
     """Load one in-memory Beancount file; ``rows=True`` also builds variant E's ready rows.
 
-    ``parallel=False`` runs the syntax pass and Ledgermill one after the other, not side by side.
+    ``name`` is only reported back (in findings); the file is read as Beancount whatever it is
+    called, and the engine pass and the syntax pass run one after the other.
     """
-    return load([(name, text)], syntax=syntax, rows=rows, parallel=parallel)
+    return load([(name, text)], syntax=syntax, rows=rows)
 
 
 def balances(postings: Iterable[tuple[str, str, str, str, str, int]]) -> Balance:
@@ -104,7 +104,12 @@ def number(text: str) -> Decimal:
         position += 1
         return value
 
-    value = term()
+    try:
+        value = term()
+    except RecursionError:
+        # The parser accepts a chain far deeper than Python can recurse; refuse it like any other
+        # expression that cannot be evaluated.
+        raise ArithmeticError("Expression is nested too deeply.") from None
     if position != len(tokens):
         raise ValueError("Trailing expression tokens.")
     return value

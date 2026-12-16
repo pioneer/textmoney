@@ -1,6 +1,7 @@
 //! Experimental Python binding over pinned, unmodified upstream Ledgermill (issue #104).
 //!
-//! Two passes run on the same in-memory files, in parallel and without the GIL:
+//! Two passes run on the same in-memory files, one after the other on one thread with a 64 MiB
+//! stack, without the GIL:
 //!
 //! * `ledgermill::load` gives the booked accounting view: transactions, flat postings, prices
 //!   and findings (Ledgermill's public API).
@@ -13,12 +14,13 @@
 
 use std::thread;
 
-/// Stack of the syntax-pass thread, in bytes.
-const SYNTAX_STACK: usize = 64 << 20;
+/// Stack of the thread that runs every pass, in bytes. Both passes recurse on expression depth,
+/// so none of them runs on the caller's thread, whose stack size is not ours to choose.
+const PASS_STACK: usize = 64 << 20;
 
 /// Longest line either pass is given, in bytes. An expression sits on one line and the parser
 /// recurses on its depth (about 220 bytes of stack per term of a flat chain), so this bounds the
-/// stack use: with `SYNTAX_STACK` the parser was measured safe up to about 600 KB of `1+1+...`
+/// stack use: with `PASS_STACK` the parser was measured safe up to about 600 KB of `1+1+...`
 /// and the limit leaves more than a factor of two. Longer lines are refused, never parsed.
 const MAX_LINE: usize = 256 << 10;
 
@@ -32,6 +34,38 @@ fn oversized_line(text: &str) -> Option<(usize, usize)> {
 
 fn oversized_reason((line, length): (usize, usize)) -> String {
     format!("refused: line {line} has {length} bytes; lines over {MAX_LINE} bytes are refused")
+}
+
+/// Run `work` on a thread with a `PASS_STACK` stack and wait for it. Both the engine pass and the
+/// syntax pass recurse on expression depth; the stack of whichever thread called `load` (a 1 MiB
+/// worker thread, say) must not decide whether a long expression ends the process.
+fn on_pass_stack<T: Send>(work: impl FnOnce() -> T + Send) -> PyResult<T> {
+    thread::scope(|scope| {
+        thread::Builder::new()
+            .stack_size(PASS_STACK)
+            .spawn_scoped(scope, work)
+            .map_err(|error| PyValueError::new_err(format!("no thread for the passes: {error}")))?
+            .join()
+            .map_err(|_| PyValueError::new_err("a pass panicked"))
+    })
+}
+
+/// The name Ledgermill is given for file `index`. Its extension decides which rules apply:
+/// `.beancount` and `.bean` get Beancount's, anything else goes through a laxer parser that skips
+/// the account, currency and balance checks. TextMoney journals are Beancount whatever they are
+/// called, so every file is passed under a `.beancount` name and the real name stays ours.
+fn engine_name(index: usize) -> String {
+    format!("file-{index}.beancount")
+}
+
+/// The real name behind a name from `engine_name`; anything else is returned unchanged.
+fn real_name<'a>(names: &'a [String], engine: &'a str) -> &'a str {
+    engine
+        .strip_prefix("file-")
+        .and_then(|rest| rest.strip_suffix(".beancount"))
+        .and_then(|index| index.parse::<usize>().ok())
+        .and_then(|index| names.get(index))
+        .map_or(engine, String::as_str)
 }
 use std::time::Instant;
 
@@ -731,7 +765,7 @@ impl Loaded {
                     ledgermill::Severity::Warning => "warning",
                 },
             )?;
-            dict.set_item("file", &finding.file)?;
+            dict.set_item("file", real_name(&self.names, &finding.file))?;
             dict.set_item("line", finding.line)?;
             dict.set_item("column", finding.column)?;
             dict.set_item("message", &finding.message)?;
@@ -750,7 +784,7 @@ impl Loaded {
             dict.set_item("flag", transaction.flag.as_deref())?;
             dict.set_item("payee", transaction.payee.as_deref())?;
             dict.set_item("narration", &transaction.description)?;
-            dict.set_item("file", &transaction.source.file)?;
+            dict.set_item("file", real_name(&self.names, &transaction.source.file))?;
             dict.set_item("line", transaction.source.line)?;
             let postings = PyList::empty(py);
             for posting in &transaction.postings {
@@ -780,7 +814,7 @@ impl Loaded {
                 posting.account.as_str(),
                 posting.currency.as_str(),
                 posting.number.as_str(),
-                posting.file.as_str(),
+                real_name(&self.names, &posting.file),
                 posting.line,
             ))?;
         }
@@ -796,7 +830,7 @@ impl Loaded {
                 price.commodity.as_str(),
                 price.rate.quantity.as_str(),
                 price.rate.commodity.as_str(),
-                price.file.as_str(),
+                real_name(&self.names, &price.file),
                 price.line,
             ))?;
         }
@@ -876,60 +910,29 @@ impl Loaded {
 
 /// Load `files` (`(name, text)` pairs, root file first) without holding the GIL.
 ///
-/// Both passes run on separate threads. `syntax=False` skips the syntax pass (benchmarks of the
-/// accounting view alone). `rows=True` also builds variant E's ready rows for a single file (see
-/// `rows.rs`); when they cannot be exact, `rows` is `None` and `irregular` says why. Never raises
-/// for journal problems: they are findings or syntax errors.
+/// Every pass runs one after the other on one thread with a 64 MiB stack: the engine first, then
+/// the syntax pass of each file. (Side by side they were 2-4x slower on the Android emulator, and
+/// the caller's own stack would have decided whether a long expression crashed the process.) Each
+/// file is given to Ledgermill as Beancount whatever its name; the real names are kept for
+/// findings and rows. `syntax=False` skips the syntax pass (benchmarks of the accounting view
+/// alone). `rows=True` also builds variant E's ready rows for a single file (see `rows.rs`); when
+/// they cannot be exact, `rows` is `None` and `irregular` says why. Never raises for journal
+/// problems: they are findings or syntax errors.
 #[pyfunction]
-#[pyo3(signature = (files, *, syntax = true, rows = false, parallel = true))]
-fn load(
-    py: Python<'_>,
-    files: Vec<(String, String)>,
-    syntax: bool,
-    rows: bool,
-    parallel: bool,
-) -> PyResult<Loaded> {
+#[pyo3(signature = (files, *, syntax = true, rows = false))]
+fn load(py: Python<'_>, files: Vec<(String, String)>, syntax: bool, rows: bool) -> PyResult<Loaded> {
     let started = Instant::now();
     let (mut loaded, built, mut timings) = py.detach(move || {
+        let names: Vec<String> = files.iter().map(|(name, _)| name.clone()).collect();
         let sources: Vec<ledgermill::SourceFile> = files
             .into_iter()
-            .map(|(name, content)| ledgermill::SourceFile { name, content })
+            .enumerate()
+            .map(|(index, (_, content))| ledgermill::SourceFile {
+                name: engine_name(index),
+                content,
+            })
             .collect();
-        let names = sources.iter().map(|file| file.name.clone()).collect();
-        thread::scope(|scope| {
-            // The parser recurses on expression depth. The default 2 MiB thread stack overflowed
-            // (silently, as SIGSEGV) on a flat chain of about 9,000 terms, so the pass gets an
-            // explicit stack; pages are only committed when used.
-            let parsed = syntax
-                .then(|| {
-                    thread::Builder::new()
-                        .stack_size(SYNTAX_STACK)
-                        .spawn_scoped(scope, || {
-                            sources
-                                .iter()
-                                .map(|file| syntax_pass(&file.content))
-                                .collect::<Vec<_>>()
-                        })
-                        .map_err(|error| {
-                            PyValueError::new_err(format!("no thread for the syntax pass: {error}"))
-                        })
-                })
-                .transpose()?;
-            // `parallel=False` finishes the syntax pass before the engine starts (on the same
-            // 64 MiB-stack thread). On the Android emulator the two passes side by side took
-            // 14 s where one after the other took 4.5 s; the desktop shows no such cost.
-            let (parsed, early) = if parallel {
-                (parsed, None)
-            } else {
-                let early = parsed
-                    .map(|handle| {
-                        handle
-                            .join()
-                            .map_err(|_| PyValueError::new_err("the syntax pass panicked"))
-                    })
-                    .transpose()?;
-                (None, early)
-            };
+        on_pass_stack(move || {
             // A panic inside Ledgermill (seen with fuzzed input) must not unwind into Python as
             // a BaseException that ordinary error handling misses.
             let refused = sources
@@ -948,12 +951,13 @@ fn load(
                     ),
                 },
             };
-            let syntax = match (parsed, early) {
-                (Some(handle), _) => handle
-                    .join()
-                    .map_err(|_| PyValueError::new_err("the syntax pass panicked"))?,
-                (None, Some(done)) => done,
-                (None, None) => Vec::new(),
+            let syntax = if syntax {
+                sources
+                    .iter()
+                    .map(|file| syntax_pass(&file.content))
+                    .collect::<Vec<_>>()
+            } else {
+                Vec::new()
             };
             let parsed_at = started.elapsed();
             let built = rows.then(|| match (sources.as_slice(), syntax.as_slice()) {
@@ -976,7 +980,7 @@ fn load(
                 ("parse", parsed_at.as_secs_f64() * 1000.0),
                 ("rows", (rows_at - parsed_at).as_secs_f64() * 1000.0),
             ];
-            Ok::<_, PyErr>((
+            (
                 Loaded {
                     ledger,
                     names,
@@ -988,7 +992,7 @@ fn load(
                 },
                 built,
                 timings,
-            ))
+            )
         })
     })?;
     if let Some(built) = built {
@@ -1012,10 +1016,11 @@ fn load(
     Ok(loaded)
 }
 
-/// Syntax pass alone on one text (for the editing prototype's candidate checks).
+/// Syntax pass alone on one text (for the editing prototype's candidate checks), on the same
+/// 64 MiB stack as `load`.
 #[pyfunction]
 fn parse_syntax(py: Python<'_>, text: String) -> PyResult<Loaded> {
-    let syntax = py.detach(move || vec![syntax_pass(&text)]);
+    let syntax = py.detach(move || on_pass_stack(move || vec![syntax_pass(&text)]))?;
     Ok(Loaded {
         ledger: ledgermill::Ledger::default(),
         names: vec![String::new()],

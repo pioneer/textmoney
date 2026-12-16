@@ -94,7 +94,9 @@ Engine comparisons for issue #104 live in `experiments/ledgermill`:
 `uv run inv engine-bench --journals <a,b>` times the current loader against Ledgermill
 variants and other engines on perf journals and checks their balances against Beancount.
 The tasks and results are described in [its README](../experiments/ledgermill/README.md);
-nothing there is part of `uv run inv check`.
+nothing there is part of `uv run inv check`. The workflow `.github/workflows/ledgermill-experiment.yml`
+builds the binding and runs the experiment tests on Windows and Linux when the experiment
+changes or on demand; it is not a required check.
 
 ## Android popup Back
 

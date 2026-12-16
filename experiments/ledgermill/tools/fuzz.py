@@ -34,8 +34,10 @@ import re
 import resource
 import subprocess
 import sys
+import threading
 import time
 from collections import Counter
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
@@ -47,6 +49,14 @@ PROBES = ROOT / "experiments/ledgermill/probes"
 OUT = ROOT / "build/ledgermill/fuzz"
 FILENAME = "textmoney.beancount"
 BATCH = 500
+SMALL_STACK = (
+    1 << 20
+)  # Ledgermill and both codecs run on a thread this small: no input may need more
+CHAIN_TERMS = (
+    10_000,
+    100_000,
+    131_062,
+)  # 131,062 terms: the longest line the binding does not refuse
 HANG_SECONDS = 180  # generated 30,000-transaction journals legitimately take up to a minute
 MEMORY_LIMIT = 6 * 2**30
 PANIC = re.compile(r"panicked at (\S+?):(\d+):(\d+):\n(.*)")
@@ -329,8 +339,25 @@ def generated(rng: random.Random) -> str:
             )
 
 
+def long_chain(rng: random.Random) -> str:
+    """A flat ``1+1+...`` expression up to the line limit. It once ended the process (SIGSEGV)
+    from a 1 MiB thread at 10,000 terms and from an 8 MiB thread at 100,000, which the generated
+    cases above never reached, as they run on a large stack."""
+    terms = rng.choice(CHAIN_TERMS)
+    return (
+        'option "operating_currency" "EUR"\n2026-01-01 open Assets:Cash EUR\n'
+        "2026-01-01 open Expenses:Food\n"
+        f'2026-01-02 * "chain"\n  Expenses:Food ({"+".join(["1"] * terms)}) EUR\n'
+        f"  Assets:Cash -{terms} EUR\n"
+    )
+
+
 def build(seed: str, index: int, seeds: list[tuple[str, str]]) -> tuple[str, str, list[str]]:
     """The input ``index`` of ``seed``: its text, the corpus entry it came from, the mutations."""
+    # Its own random stream, so that every other input of a seed is the one it always was.
+    chains = random.Random(f"{seed}:{index}:chain")
+    if chains.random() < 0.01:
+        return long_chain(chains), "generated", ["long_chain"]
     rng = random.Random(f"{seed}:{index}")
     if rng.random() < 0.06:
         return generated(rng), "generated", ["generated"]
@@ -355,6 +382,34 @@ def modules() -> dict[str, Any]:
     from app.domain.ledger import LedgerError
 
     return {"lm": lm, "LedgerError": LedgerError, "C": LedgermillCodec, "E": LedgermillRowsCodec}
+
+
+def on_small_stack[**P, T](function: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> T:
+    """Run ``function`` on a thread with a ``SMALL_STACK`` stack and return its result.
+
+    The passes must not depend on the stack of the thread that calls them: the app calls from
+    worker threads. A SIGSEGV here ends the worker process, which the batch runner records as a
+    crash on this input.
+    """
+    box: list[tuple[bool, Any]] = []
+
+    def target() -> None:
+        try:
+            box.append((True, function(*args, **kwargs)))
+        except BaseException as exc:  # noqa: BLE001 - handed back to the caller's thread
+            box.append((False, exc))
+
+    previous = threading.stack_size(SMALL_STACK)
+    try:
+        thread = threading.Thread(target=target)
+        thread.start()
+    finally:
+        threading.stack_size(previous)
+    thread.join()
+    succeeded, value = box[0]
+    if not succeeded:
+        raise value
+    return value
 
 
 def codec_outcome(mods: dict[str, Any], codec: Any, text: str) -> tuple[str, Any]:
@@ -463,7 +518,7 @@ def worker(args: argparse.Namespace) -> None:
         os.pwrite(progress, f"{index}".ljust(12).encode(), 0)
         text, origin, applied = build(args.seed, index, seeds)
         counters["inputs"] += 1
-        result = classify(mods, text)
+        result = on_small_stack(classify, mods, text)
         loaded = result.pop("loaded", None)
         counters[f"load:{result['class']}"] += 1
         panics, offset = stderr_panics(stderr_path, offset)
@@ -472,9 +527,9 @@ def worker(args: argparse.Namespace) -> None:
             entry["count"] += 1
         if "irregular" in result:
             counters["rows-irregular-on-accepted"] += 1
-        c_outcome = codec_outcome(mods, mods["C"](), text)
+        c_outcome = on_small_stack(codec_outcome, mods, mods["C"](), text)
         e_codec = mods["E"]()
-        e_outcome = codec_outcome(mods, e_codec, text)
+        e_outcome = on_small_stack(codec_outcome, mods, e_codec, text)
         counters[f"codec-C:{c_outcome[0]}"] += 1
         counters[f"codec-E:{e_outcome[0]}"] += 1
         counters[f"E-path:{'fast' if e_codec.last_path == 'fast' else 'reference'}"] += 1
@@ -597,7 +652,7 @@ def parse_reference(value: str) -> tuple[str, int]:
 
 def signature(mods: dict[str, Any], text: str) -> str:
     """Panic site (from a captured stderr) or outcome class: what a reduction must preserve."""
-    result = classify(mods, text)
+    result = on_small_stack(classify, mods, text)
     result.pop("loaded", None)
     return str(result.get("class")) + ":" + str(result.get("detail", ""))
 

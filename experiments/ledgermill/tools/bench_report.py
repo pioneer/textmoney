@@ -127,9 +127,8 @@ def phase_table(report: dict[str, Any]) -> list[str]:
         "Python domain objects, kinds and ordering; validation = `Ledger.balances()`.",
         "",
         "| journal | variant | native call | of it: parse / rows / materialise | engine alone / "
-        "syntax alone | native call, passes one after the other | crossing (C: syntax dicts) | "
-        "domain objects | validation | total | total if sequential (derived) |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "syntax alone | crossing (C: syntax dicts) | domain objects | validation | total |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for journal in report["journals"]:
         for variant in ("C", "E"):
@@ -155,18 +154,12 @@ def phase_table(report: dict[str, Any]) -> list[str]:
                 phase("balances_validation_s"),
             ]
             total = sum(part for part in parts if part is not None)
-            sequential = phase("native_sequential_s")
-            call = phase("native_call_s")
-            derived = (
-                total - call + sequential if sequential is not None and call is not None else None
-            )
             lines.append(
                 f"| {journal} | {variant} | {fmt(phase('native_call_s'))} | {inner} "
                 f"| {fmt(phase('engine_alone_s'))} / {fmt(phase('syntax_alone_s'))} "
-                f"| {fmt(phase('native_sequential_s'))} "
                 f"| {fmt(phase('rust_to_python_s') if variant == 'C' else None)} "
                 f"| {fmt(phase('python_domain_s'))} | {fmt(phase('balances_validation_s'))} "
-                f"| {fmt(total)} | {fmt(derived)} |"
+                f"| {fmt(total)} |"
             )
     return lines
 

@@ -161,8 +161,9 @@ took 0.063 s.
 
 ### Experiment 3: Python binding
 
-`load()` releases the GIL and runs Ledgermill and a second parse of the same text in parallel.
-The second parse supplies what Ledgermill's public model lacks: directive spans as UTF-8 byte
+`load()` releases the GIL and runs Ledgermill and then a second parse of the same text, one after
+the other on one thread with a 64 MiB stack (see "Phase 3 follow-up" for why). Every file is given
+to Ledgermill as Beancount whatever its name. The second parse supplies what Ledgermill's public model lacks: directive spans as UTF-8 byte
 offsets, metadata, tags, links and non-transaction directives. Numbers cross the boundary as
 decimal strings and become `Decimal` in Python. Never floats.
 
@@ -270,7 +271,8 @@ Experiment 2). A physical phone measurement is still the deciding number.
 
 `cargo deny check`: advisories, bans and sources pass. Licences fail on exactly one crate:
 `lazy_format` 2.0.3 (**MPL-2.0**), pulled in by the parser fork for formatting macros. MPL is
-file-level copyleft and app-store compatible, but it needs a recorded decision or replacing.
+file-level copyleft and app-store compatible. **Decision (2026-12-16): the maintainer accepts it,
+unmodified;** the notice must ship with the app when Ledgermill goes into production.
 `unescaper` is offered as MIT OR GPL-3.0-only; MIT applies. No GPL text is linked into the
 binaries. Ledgermill, its parser and booking forks are the work of one developer, a few months
 old, with no API stability promise. A fork stays a contingency, not a plan.
@@ -295,15 +297,15 @@ Ledgermill, or, if that proves impossible, in a fork kept as a contingency.
 
 Phase 2 followed the questions Phase 1 left open. It changed nothing in `src/`. The baseline
 binding (variant C) is kept as the reference and as the fallback of the new codec (variant E).
-Everything below is **desktop or emulator**; no physical phone was available (see "Pending
-maintainer actions").
+Everything in Phases 1 and 2 below is **desktop or emulator**; no physical phone was available
+then. The phone was measured on 2026-12-16 ("Phase 3 follow-up").
 
 Variants: **A** current engine (`JournalCodec`), **C** baseline binding (Ledgermill, then Python
 builds dicts and domain objects), **E** Rust-built rows codec (`LedgermillRowsCodec`).
 
 ### Phase 2, experiment 1: Rust-side conversion (variant E)
 
-**What E does.** `load(files, rows=True)` runs the engine and the syntax pass in parallel (no GIL),
+**What E does.** `load(files, rows=True)` runs the engine and the syntax pass (no GIL; side by side in Phase 2, one after the other since the follow-up),
 then `rows::build_rows` builds the transactions in Rust: sorted by source position, the
 transaction id, the `time` metadata, the timestamp, exact decimal places per currency, and
 `=(-X)` rewritten as `-X` for plain literals. One call then creates the Python objects:
@@ -422,6 +424,10 @@ function name of the binding's and the app's sources occur in the `.pyc` files t
 (Flet compiles for CPython 3.14 with docstrings stripped). Both final APKs pass all checks; the
 verifier caught two real defects in the first rebuilds (see "What the verification found").
 
+> **Superseded.** The emulator numbers and the `parallel` option below belong to the Phase 2
+> binding. Since the follow-up the passes always run one after the other and the emulator was
+> measured again ("Phase 3 follow-up"); read these as history.
+
 **Emulator rerun and its smoke tests.** x86_64 AVD `ledgermill-probe` (Android 15, 4 CPUs,
 3.9 GiB, CPython 3.14.10), quick profile, 3 processes per configuration, 36 runs, fork
 isolation on, run on the final, verified x86_64 APK. **This is an emulator on the same Linux
@@ -505,8 +511,8 @@ Add `--serial <id>` if several devices are attached, `--apk <path>` to force an 
 JSON has an `equivalence` section. To compare it with the desktop run, paste both JSON paths
 into `tools/bench_report.py`.
 
-**Pending maintainer action: the physical-phone run has not been done.** No authorised device
-was connected, and the maintainer postponed it. No number in this README comes from a phone.
+**Pending at the time of Phase 2: the physical-phone run.** It was done afterwards; see "Phase 3
+follow-up", "Phone result". No number in Phases 1 and 2 comes from a phone.
 
 ### Phase 2, experiment 4: `SpanEditor` against real TextMoney workflows
 
@@ -565,7 +571,7 @@ Robustness fuzzing (does it crash, hang or misreport) is kept apart from semanti
 testing (`--semantic`: for every input Ledgermill accepts, compare acceptance and the
 per-account balances with official Beancount).
 
-Four runs, 330,000 inputs in all. Every input is reproducible from its seed and index:
+Four runs, 330,000 inputs in all (a fifth, seed 108, follows the table). Every input is reproducible from its seed and index:
 `uv run inv ledgermill-fuzz --replay <seed>:<index>`, shrunk with `--reduce <seed>:<index>`.
 
 | Seed | Mode | Inputs | Binding build | Time | Load: accepted / engine error / parser panic / syntax error | Codec C = E | Contained panic sites | Crashes of the binding | Hangs |
@@ -574,6 +580,10 @@ Four runs, 330,000 inputs in all. Every input is reproducible from its seed and 
 | 105 | robustness + semantic | 100,000 | final Rust code | 1,468 s | 7,073 / 9,757 / 5,379 / 77,723 | 0 differences | 3 | 0 | 0 real (49 slow) |
 | 106 | robustness | 100,000 | final Rust code | 2,215 s (APK builds ran alongside) | 7,211 / 9,696 / 5,439 / 77,650 | 0 differences | 3 | 0 | 0 real (4 slow) |
 | 107 | robustness + semantic | 30,000 | final Rust code, with the `parallel` option (default on) | 501 s | 2,174 / 3,015 / 1,652 / 23,156 | 0 differences | 3 | 0 | 0 |
+
+Seed 108 (follow-up, 20,000 inputs, robustness only, every input on a 1 MiB thread, 200 long
+chains): 1,601 accepted / 1,929 engine error / 1,000 parser panic / 15,470 syntax error; C = E on
+every input; no crash, no hang, no exception; the same three panic sites; 226 s.
 
 (Seeds 105 to 107 ran on the final Rust code of the fixes below; the `parallel` option only
 changes the schedule and came before seed 107.) Peak worker memory was 568–595 MiB; the 6 GiB limit was never reached. The codecs accepted 4.1 % of inputs
@@ -607,7 +617,8 @@ or more terms in one amount, with every operator, killed the process with SIGSEG
 pass recursed on a 2 MiB thread stack. It now has 64 MiB (limit measured at about 300,000 terms
 for chains and over 2,000,000 for nested parentheses) and lines over 256 KiB are refused. **Correction
 from the review:** this covers only the syntax pass. The engine pass and `parse_syntax` still run on
-the caller's stack and still crash on long chains; see [REVIEW.md](REVIEW.md), finding 2. Regression tests: `test_a_deep_expression_*`,
+the caller's stack and still crash on long chains; see [REVIEW.md](REVIEW.md), finding 2
+(**fixed in "Phase 3 follow-up"**). Regression tests: `test_a_deep_expression_*`,
 `test_a_line_over_the_limit_*`, and two device smoke checks.
 
 **Hangs and memory.** No input ran away: the slowest took 55 s alone (a 30,000-transaction
@@ -660,8 +671,8 @@ phase, fixed, and covered by a regression test.
 3. **A flat chain of about 9,000 terms in one amount killed the process with SIGSEGV.** The
    parser recurses on expression depth and the syntax pass ran on a 2 MiB thread stack. The pass
    now has a 64 MiB stack (the measured limit moved to about 300,000 terms) and lines over 256 KiB
-   are refused with an `input-refused` finding. The engine pass is not covered yet
-   ([REVIEW.md](REVIEW.md), finding 2).
+   are refused with an `input-refused` finding. The engine pass was not covered then
+   ([REVIEW.md](REVIEW.md), finding 2); it is since the follow-up.
 4. **A date such as `0000-01-01`** made both codecs raise a bare `ValueError`; it is now a
    `LedgerError` refusal like any other.
 5. **Unbalanced `pushtag` errors came back in hash order**, so the first error line changed from
@@ -699,15 +710,16 @@ passes in parallel than one after the other.
 
 **Pending maintainer actions.**
 
-1. Run the phone benchmark: `adb devices`, then `uv run inv ledgermill-device-bench` (README,
-   "Phase 2, experiment 3"). Postponed by the maintainer; no phone number exists yet.
+1. Run the phone benchmark. **Done 2026-12-16** ("Phase 3 follow-up", "Phone result").
 2. Meet the conditions in [REVIEW.md](REVIEW.md), which answers the open questions.
 3. Nothing was committed, pushed or posted to issue #104; the files are untracked or modified in the
    working tree for review.
 
 **Remaining blockers for the architectural review.** A physical arm64 phone measurement (and
-armv7 if still supported); a decision on parallel versus sequential native passes; same-date lot
-booking; Windows CI; the MPL-2.0 `lazy_format` licence decision.
+armv7 if still supported); (the parallel versus sequential decision was settled in REVIEW.md and
+implemented in the follow-up); same-date lot
+booking; Windows CI. (The MPL-2.0 `lazy_format` decision was made on 2026-12-16: accepted,
+unmodified, with its notice shipped with the app.)
 
 **Files changed in Phase 2** (all under `experiments/ledgermill/` unless noted):
 `binding/src/lib.rs` (rows, timings, light syntax API, stack, line guard, error order,
@@ -718,6 +730,207 @@ and `_native.pyi`, `android_probe/{main,bench_worker}.py`,
 (`conversion-bench`, `ledgermill-device-bench`, `ledgermill-fuzz`, `--profile`),
 `pyproject.toml` (Pyright paths), this README and HANDOFF.md. Production `src/` is untouched.
 `codec.py` changed only to refuse unrepresentable dates (`iso_date`).
+
+## Phase 3 follow-up: conditions 1 and 2 of the review (2026-12-16)
+
+Scope: the first next step of [REVIEW.md](REVIEW.md). Ledgermill is unmodified and `src/` is
+untouched. Nothing was committed, pushed or posted. The earlier phases above describe the
+binding as it was then (including the `parallel` option); this section describes what replaced it.
+
+**What changed**
+
+1. **Beancount mode for every file name** (condition 1). `load` passes Ledgermill the name
+   `file-N.beancount` for file N and maps it back, so findings, transactions, postings and prices
+   carry the real name. `LedgermillCodec(name=...)` and `LedgermillRowsCodec(name=...)` take the
+   journal's name (default `textmoney.beancount`); `SpanEditor` already passed real names and
+   needs no change. Because the choke point is the binding, no caller can pick the lax parser.
+   Tests: the five problems of the review's table (unopened account, use before the open date,
+   disallowed currency, failed `balance` assertion, unbalanced transaction) for six names
+   (`.beancount`, `.bean`, `.txt`, `.journal`, none, `A.TXT`); names reported in every view; both
+   codecs refuse the same journal under every name; `SpanEditor` refuses edits that break
+   accounting in `.txt`, `.journal` and extension-less files and reports the real name in findings.
+2. **No input can end the process through the stack** (condition 2). The engine pass, the syntax
+   pass of every file and the row builder run one after the other on one thread with a 64 MiB
+   stack; `parse_syntax` runs on a 64 MiB thread of its own. Nothing recursive runs on the
+   caller's thread any more. The `parallel` option is removed from the binding, the stub, both
+   codecs, the benchmark worker and the report (which loses its "if sequential (derived)"
+   column; the native call now *is* the sequential one). Test: a subprocess runs both passes,
+   `parse_syntax` and both codecs from a **1 MiB thread** on a balanced chain of 10,000, 100,000
+   and 131,062 terms (one byte under the 256 KiB line limit). With the passes on the caller's
+   thread the same script exits with SIGSEGV at all three sizes (checked by building that variant
+   once); with the fix it passes.
+3. **Links are refused as metadata values.** Beancount's grammar has no link there (checked
+   against Beancount 3.2.3 for directive metadata, posting metadata and `custom` values, all
+   syntax errors); Ledgermill reads them. `validate_entry` now refuses them with "A link is not a
+   valid metadata value." in both codecs; E sends such a transaction to the reference path. A
+   link on the directive itself and a tag as a value stay valid.
+4. **Found while fixing 2:** both codecs let a bare `RecursionError` escape on a valid but deep
+   expression (the Python evaluator recurses; 10,000 terms were enough). The evaluator now raises
+   `ArithmeticError` and `_ledger` turns it into the existing, line-numbered refusal
+   "Invalid monetary expression." The stack test asserts it.
+5. The fuzzer runs the binding and both codecs on a 1 MiB thread for every input and generates
+   the long chain (10,000, 100,000 and 131,062 terms) for 1 % of the inputs from a separate random
+   stream, so every other input of seeds 104–108 is unchanged. **Seed 108, 20,000 inputs
+   (about 200 long chains): no crash, no hang, no binding or codec exception, C = E on every
+   input**, the same three contained panic sites as before.
+
+**Builds and verification.** Host wheel, Android wheels (arm64-v8a, armeabi-v7a, x86_64) and both
+APKs were rebuilt from the final sources; `verify_apk.py`: arm64+armv7 APK 43 checks, x86_64 APK 28
+checks, 0 failures (the binding's Python files in the wheels equal the repository's; the libraries
+are newer than the Rust sources). The arm APK carries the `standard` benchmark profile, the
+x86_64 APK the `quick` one (3 processes per configuration, as for the earlier emulator run).
+Experiment tests (binding and codecs, editing, benchmark tooling): 175 passed.
+
+**Desktop rerun** (`conversion-bench`, standard profile, 54 runs, 5 processes per configuration;
+`build/ledgermill/conversion-desktop-20261216-012139.json`). The machine was not idle (browser,
+chat and file manager open), so spreads are wider than in Phase 2: A realistic varied 36 %.
+Cold load, s, median (min–max):
+
+| journal | A current | C baseline binding | E rows codec | E vs A |
+| --- | --- | --- | --- | --- |
+| tiny | 0.077 | 0.006 | 0.005 | 15.7× |
+| realistic | 4.407 (2.97–6.89) | 0.637 (0.47–0.84) | 0.335 (0.23–0.37) | 13.2× |
+| large | 40.26 (34.0–51.3) | 3.785 (3.43–4.75) | 2.185 (1.81–2.51) | 18.4× |
+
+Edit cycles, s (delete / add, median; A has 3 cycles on large, the others 5):
+
+| journal | A current | C | E |
+| --- | --- | --- | --- |
+| realistic | 13.8 / 5.1 | 0.80 / 0.72 | 0.42 / 0.40 |
+| large | 148.6 / 63.1 | 4.81 / 4.12 | 2.49 / 2.24 |
+
+Ledgers are identical across all 45 load runs and balances equal Beancount's. Against Phase 2 E
+on the large journal went from 1.58 s to 2.19 s: about 0.5 s is the passes running one after the
+other, the rest is the busier machine (A also ran 8 % slower). `engine-bench` (3 runs, large):
+A 45.8 s, C 4.18 s, B' (binding without domain model) 1.19 s, B (native, no Python) 0.87 s;
+warm edit on large A 124.5 / 62.2 s against C/D 6.39 / 5.76 s
+(`build/ledgermill/bench-20261216-020918.json`).
+
+**Emulator rerun. This is an emulator, not a phone.** x86_64 AVD (Android 15, 4 CPUs, 3.9 GiB,
+CPython 3.14.10), quick profile, 36 runs including edit cycles
+(`build/ledgermill/emulator-google-sdk-gphone64-x86-64-20261216-021410.json`). All eight smoke
+checks pass; ledgers identical across all 27 load runs and balances equal Beancount's.
+Cold load, s, median (min–max), 3 runs:
+
+| journal | A current | C baseline binding | E rows codec | E vs A |
+| --- | --- | --- | --- | --- |
+| tiny | 0.192 | 0.068 | 0.055 | 3.5× |
+| realistic | 6.082 (6.05–6.23) | 1.501 (1.04–1.51) | 0.971 (0.76–0.98) | 6.3× |
+| large | 66.41 (60.1–71.3) | 9.142 (9.09–10.5) | 6.180 (5.82–6.39) | 10.7× |
+
+Large journal, native call: C 5.15 s, E 5.51 s (E: parse 5.27 s). The engine alone takes 2.5 s
+and the syntax pass alone 2.5 s, so the sequential call is the sum of the two, which is what it
+should be. Phase 2 measured 18–21 s for the same call side by side, and E's large load was 12.9–20.7 s
+over five runs; now it is 5.8–6.4 s. Edit cycles, large, s (delete / add): E 6.7 / 6.4, C 10.4 / 9.4,
+A 160.6 / 59.9 (one cycle); realistic: E 1.29 / 1.20, C 1.78 / 1.45, A 15.2 / 6.0. Memory on
+large: peak RSS added A 934, C 442, E 321 MiB; retained A 692, C 403, E 277 MiB.
+
+These numbers do not meet or fail condition 4: REVIEW.md rules the emulator out as a speed proxy.
+They only show that the sequential schedule removes the emulator slowdown (this time as a measured
+end-to-end result, not a derived total).
+
+**Written, not run:** `.github/workflows/ledgermill-experiment.yml` builds the binding
+(`uv run inv ledgermill-build`), checks that it imports, and runs the three experiment test files
+on `windows-latest` with `ubuntu-latest` as the control, on manual dispatch and on pushes that
+touch the experiment. It is not part of `ci.yml` and not a required check. Nothing has run on
+Windows yet; the first run may find real Windows problems (the `psm`/`stacker` C build, paths,
+atomic replace in the editor tests). **Not done here:** a green Windows run. The phone benchmark ran later the same day (below). #124 has since been
+fixed in production (commit bf14745) and the maintainer decided to use the MPL-2.0 `lazy_format`
+crate unmodified.
+The 26 false `parse-error` refusals are still only counted.
+
+**Phone result (2026-12-16): a physical arm64 phone.** Motorola Signature (Snapdragon SM8845, 8
+CPUs, 15 GiB RAM, Android 17, SDK 37, `arm64-v8a` only, CPython 3.14.10), arm64+armv7 `standard`
+APK, run over wireless debugging with the phone on a charger. 54 runs, complete; all eight smoke
+checks `ok`; ledgers identical and balances equal to Beancount's on all 45 load runs; E took the
+fast path on every run. Raw data: `build/ledgermill/device-motorola-motorola-signature-20261216-025925.json`
+and its `.log` (git-ignored). App cold start 280 ms. Cold load, s, median (min–max), 5 runs:
+
+| journal | A current | C baseline binding | E rows codec | E vs A |
+| --- | --- | --- | --- | --- |
+| tiny | 0.067 | 0.022 (0.018–0.034) | 0.021 (0.018–0.037) | 3.2× |
+| realistic | 3.004 (2.99–3.52) | 0.474 (0.46–0.53) | 0.336 (0.32–0.38) | **8.9×** |
+| large | 72.95 (72.7–73.2) | 8.295 (4.72–8.37) | 5.193 (3.29–5.36) | **14.0×** |
+
+Edit cycles, s (delete / add, median): realistic A 9.88 / 3.66, C 0.54 / 0.50, E 0.455 / 0.439
+(22× / 8× faster than A); large A 226.6 / 82.1 (3 cycles), C 10.4 / 9.6, E 6.17 / 5.88 (37× / 14×).
+Large journal, native call: E 4.16 s (engine alone 2.48 s, syntax pass alone 1.72 s), then 0.81 s
+for the domain objects. Peak RSS added by a large load: A 929, C 374, E 363 MiB; retained
+A 687, C 243, E 101 MiB.
+
+Reading it: REVIEW.md condition 4 asks for 5× or more on the realistic and large journals with
+identical ledgers; both hold (8.9× and 14.0×), and the realistic journal loads in 0.34 s and
+takes 0.45 s per edit, far under the 2 s that the 3–5× clause would have required. Limits of this
+evidence: **one high-end phone** (a mid-range or older device is untested); **armv7 not run**
+(the phone is 64-bit only); the large journal is noisy (E 3.3–5.4 s, C 4.7–8.4 s over five
+runs, about 17 %; realistic varies under 10 %); and the phone is slower than the desktop on the
+large journal (E 5.2 s against 2.2 s, A 73 s against 40 s). It also shows the sequential schedule
+holds on a real phone: the native call is the sum of its two passes.
+
+**Phone benchmark: full steps** (used for the run above)
+
+*Where the APKs are.* They are build output, git-ignored, and exist only on the maintainer's
+machine, in `build/ledgermill/apk/` (rebuilt 2026-12-16 from the final sources and verified with
+`verify_apk.py`):
+
+| File | For | Profile |
+| --- | --- | --- |
+| `ledgermill-probe-arm64-v8a+armeabi-v7a.apk` (113 MiB) | **any phone** (it carries the 64-bit and the 32-bit ARM library) | `standard`, about 40 minutes |
+| `ledgermill-probe-x86_64.apk` (76 MiB) | the emulator only | `quick` |
+
+They are a separate app (`dev.textmoney.ledgermillprobe`, "Ledgermill benchmark"). It never
+touches TextMoney or its data, and it uses only synthetic journals bundled in the APK. To
+recreate them: `uv run inv ledgermill-build --android=all --no-host`, then
+`uv run inv ledgermill-android-probe --arch arm64-v8a,armeabi-v7a` (needs the Android SDK, NDK and
+the throwaway Rust toolchain from HANDOFF.md, section 6), then
+`uv run python experiments/ledgermill/tools/verify_apk.py <apk>`.
+
+*Run it, with adb (recommended: it collects the JSON and all tables).*
+
+1. On the phone, turn on Developer options: Settings > About phone > tap "Build number" 7 times.
+   Keep it **on a charger**, unlocked, and close other apps. A phone that is hot or in battery
+   saver gives slower numbers; say so if it was.
+2. Connect it. **USB:** enable Developer options > "USB debugging", plug in, accept the "Allow
+   USB debugging?" prompt. **Wireless (Android 11+, no cable):** Developer options > "Wireless
+   debugging" > on > "Pair device with pairing code"; then on this machine:
+   ```sh
+   adb pair <ip>:<pairing-port>        # type the 6-digit code shown on the phone
+   adb connect <ip>:<port>             # the port on the main Wireless debugging screen, not the pairing one
+   ```
+3. Check: `adb devices` must list the phone as `device` (not `unauthorized` or `offline`).
+4. Run (about 40 minutes, unattended; the tool keeps the screen on and restores your setting):
+   ```sh
+   export ANDROID_HOME=~/Android/sdk PATH=$ANDROID_HOME/platform-tools:$PATH
+   uv run inv ledgermill-device-bench --timeout 300
+   ```
+   It picks the APK by the phone's ABI, installs it, starts the app, follows its logcat and, at
+   the end, prints the comparison tables. Add `--serial <serial>` if several devices are
+   attached. Do not touch the phone while it runs; if the screen locks, wake it and leave the app
+   in the foreground.
+5. Results: `build/ledgermill/device-<manufacturer>-<model>-<time>.json` (the data) and the
+   `.log` next to it. Check at the top of the output: "complete", all eight smoke checks `ok`,
+   "ledgers identical, balances match Beancount" for every journal, and the **path** column
+   showing `fast` for E. A failed check or a `reference` path for E means the numbers are not
+   comparable; do not report them.
+6. Compare with the desktop and emulator tables above. The deciding numbers for REVIEW.md
+   condition 4 are the **cold load of E against A on the realistic and large journals** (5× or
+   more is a pass; 3–5× only if realistic loads and saves in under 2 s; under 3× stop). Report
+   the phone model, Android version, whether it was on a charger, and that armv7 was not tested
+   if the phone is 64-bit only.
+7. Clean up: `adb uninstall dev.textmoney.ledgermillprobe`. For wireless debugging also
+   `adb disconnect` and turn the setting off.
+
+*Without adb (sideload, results only on screen).* Copy the arm APK to the phone (USB file
+transfer, a cloud drive or `adb install -r <apk>`), open it in the phone's file manager and allow
+"install unknown apps" for that file manager when asked. Open "Ledgermill benchmark": it starts at
+once, shows `n/m: ...` progress, and after about 40 minutes the tables. Take screenshots of them
+(they are synthetic data only). This path gives no JSON and no equivalence check beyond the
+"ok" lines in the smoke section, so use adb when you can.
+
+*If it fails.* `adb logcat -d -s 'flet.python:I' | grep LEDGERMILL_BENCH` (quote the tag in zsh)
+shows the app's own lines; `LEDGERMILL_BENCH_FAILED` carries a traceback. An app that dies at
+start on an old phone is worth reporting with its Android version and ABI list
+(`adb shell getprop ro.product.cpu.abilist`).
 
 ## Recommendation
 

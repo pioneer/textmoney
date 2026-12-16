@@ -652,6 +652,50 @@ def test_multiple_files_edit_only_the_named_one(tmp_path: Path) -> None:
     assert (root / "part.beancount").read_bytes() == part_before
 
 
+PLAIN_NAMES = ["journal.txt", "journal.journal", "journal", "JOURNAL.TXT"]
+PLAIN_BASE = (
+    "2026-01-01 open Assets:Cash EUR\n2026-01-01 open Equity:Opening-Balances\n"
+    '2026-01-02 * "Opening"\n  Assets:Cash 10 EUR\n  Equity:Opening-Balances -10 EUR\n'
+)
+
+
+@pytest.mark.parametrize("name", PLAIN_NAMES)
+def test_the_file_name_does_not_switch_validation_off_for_edits(tmp_path: Path, name: str) -> None:
+    # Ledgermill reads only `.beancount` and `.bean` files with Beancount's rules and passes any
+    # other name through a lax parser; the binding forces Beancount for every name, so an edit
+    # that Beancount would refuse is refused for a `.txt` journal too, and a valid one is kept.
+    (tmp_path / name).write_bytes(PLAIN_BASE.encode())
+    editor = editing.SpanEditor.open(tmp_path, [name], light=True)
+    assert editor.baseline == []
+    opening = "  Equity:Opening-Balances"
+    refused = {
+        "account never opened": '2026-01-03 * "x"\n  Assets:Cash 1 EUR\n  Expenses:Nope -1 EUR',
+        "used before it opens": f'2025-01-03 * "x"\n  Assets:Cash 1 EUR\n{opening} -1 EUR',
+        "currency not allowed": f'2026-01-03 * "x"\n  Assets:Cash 1 USD\n{opening} -1 USD',
+        "failed balance assertion": "2026-01-05 balance Assets:Cash 99 EUR",
+    }
+    for problem, text in refused.items():
+        with pytest.raises(editing.EditError, match=f"at {name}:"):
+            editor.insert(name, text)
+        assert (tmp_path / name).read_bytes() == PLAIN_BASE.encode(), problem
+    good = editor.insert(name, "2026-01-05 balance Assets:Cash 10 EUR")
+    editor.commit(good)
+    assert bean_errors((tmp_path / name).read_text()) == []
+
+
+@pytest.mark.parametrize("name", PLAIN_NAMES)
+def test_findings_of_a_journal_with_any_name_report_that_name(tmp_path: Path, name: str) -> None:
+    broken = PLAIN_BASE + "2026-01-05 balance Assets:Cash 99 EUR\n"
+    (tmp_path / name).write_bytes(broken.encode())
+    editor = editing.SpanEditor.open(tmp_path, [name])
+    assert [(item.code, item.file) for item in editor.baseline] == [("assertion-failed", name)]
+    # The problem was already there, so an unrelated edit is allowed; the same file also needs
+    # no `.beancount` name to be located by the editor.
+    ref = next(r for r in editor.directives(name) if r.kind == "transaction")
+    editor.commit(editor.replace(ref, ref.region.replace('"Opening"', '"Opening balance"')))
+    assert b"Opening balance" in (tmp_path / name).read_bytes()
+
+
 # ---------------------------------------------------------------- discrepancies, documented
 
 

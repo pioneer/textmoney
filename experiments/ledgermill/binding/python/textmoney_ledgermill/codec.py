@@ -173,9 +173,21 @@ def parse_budget(entry: Entry) -> Budget:
     )
 
 
+def refuse_links(entry: Entry) -> None:
+    """Beancount's grammar has no link as a metadata or ``custom`` value; Ledgermill reads one."""
+    data = entry.data
+    values = [*data["meta"].values(), *data.get("values", [])]
+    for posting in data.get("postings", []):
+        values.extend(posting["meta"].values())
+    if any(kind == "link" for kind, _ in values):
+        raise LedgerError("A link is not a valid metadata value.")
+
+
 def validate_entry(entry: Entry) -> None:
     """The per-directive refusals of ``JournalCodec._validate_entry``."""
     data = entry.data
+    if entry.kind not in {"option", "include", "plugin"}:
+        refuse_links(entry)
     if entry.kind == "option":
         if data.get("key") not in {"title", "operating_currency"}:
             raise LedgerError("Unsupported accounting option; use the official engine.")
@@ -230,12 +242,15 @@ def transaction_clock(entry: Entry) -> tuple[time, bool]:
 class LedgermillCodec:
     """Parse a TextMoney journal with Ledgermill; same result as ``JournalCodec.parse``."""
 
-    def __init__(self, *, today: Callable[[], date] = date.today) -> None:
+    def __init__(self, *, today: Callable[[], date] = date.today, name: str = FILENAME) -> None:
+        """``name`` is the journal's file name, reported in findings. It never changes how the
+        text is read: the binding reads every file as Beancount, whatever its extension."""
         self.today = today
+        self.name = name
         self.warnings: list[Mapping[str, Any]] = []
 
     def parse(self, text: str) -> Ledger:
-        return self.convert(load_text(text, FILENAME), text)
+        return self.convert(load_text(text, self.name), text)
 
     def convert(self, loaded: Loaded, text: str) -> Ledger:
         data = text.encode("utf-8")
@@ -278,149 +293,165 @@ class LedgermillCodec:
         adjustments_opened = None
         operating_currencies: list[str] = []
         names: set[str] = set()
-        for entry in entries:
-            try:
-                validate_entry(entry)
-            except LedgerError as exc:
-                raise entry_error(entry, str(exc)) from None
-            except ArithmeticError:
-                raise entry_error(entry, "Invalid monetary expression.") from None
-            data = entry.data
-            kind = entry.kind
-            if kind == "custom" and data["type"] == "budget":
+        current: Entry | None = None
+        try:
+            for entry in entries:
+                current = entry
                 try:
-                    budgets.append(parse_budget(entry))
+                    validate_entry(entry)
                 except LedgerError as exc:
                     raise entry_error(entry, str(exc)) from None
-            if kind == "custom" and data["type"] == "fava-option":
-                values = data["values"]
-                if len(values) >= 2 and values[0][0] == "string" and values[1][0] == "string":
-                    budget_options.append(
-                        (
+                except ArithmeticError:
+                    raise entry_error(entry, "Invalid monetary expression.") from None
+                data = entry.data
+                kind = entry.kind
+                if kind == "custom" and data["type"] == "budget":
+                    try:
+                        budgets.append(parse_budget(entry))
+                    except LedgerError as exc:
+                        raise entry_error(entry, str(exc)) from None
+                if kind == "custom" and data["type"] == "fava-option":
+                    values = data["values"]
+                    if len(values) >= 2 and values[0][0] == "string" and values[1][0] == "string":
+                        budget_options.append(
+                            (
+                                iso_date(data["date"]),
+                                values[0][1].replace("-", "_"),
+                                values[1][1],
+                            )
+                        )
+                if kind == "price":
+                    prices.append(
+                        Price(
                             iso_date(data["date"]),
-                            values[0][1].replace("-", "_"),
-                            values[1][1],
+                            data["currency"],
+                            number(data["number"]),
+                            data["quote"],
                         )
                     )
-            if kind == "price":
-                prices.append(
-                    Price(
-                        iso_date(data["date"]),
-                        data["currency"],
-                        number(data["number"]),
-                        data["quote"],
-                    )
-                )
-            if kind == "commodity" and "precision" in data["meta"]:
-                try:
-                    precisions[data["currency"]] = int(str(decode_value(data["meta"]["precision"])))
-                except ValueError:
-                    raise entry_error(entry, "Invalid commodity display precision.") from None
-            amounts: list[tuple[str, Decimal]] = []
-            if kind in {"open", "transaction", "note", "event", "price", "commodity", "custom"} | {
-                "document"
-            }:
-                amounts.extend(amount_values(data["meta"].values()))
-            if kind == "custom":
-                amounts.extend(amount_values(data["values"]))
-            elif kind == "price":
-                amounts.append((data["quote"], number(data["number"])))
-            elif kind == "transaction":
-                for posting in data["postings"]:
-                    amounts.extend(amount_values(posting["meta"].values()))
-                    if posting["currency"] is not None and posting["number"] is not None:
-                        amounts.append((posting["currency"], number(posting["number"])))
-                    price = posting["price"]
-                    if price is not None and price[1] is not None and price[2] is not None:
-                        amounts.append((price[2], number(price[1])))
-            for currency, quantity in amounts:
-                exponent = quantity.as_tuple().exponent
-                assert isinstance(exponent, int)
-                fractional[currency][max(0, -exponent)] += 1
-            if kind in SAFE:
-                continue
-            if kind == "option":
-                if data["key"] == "operating_currency":
-                    operating_currencies.append(currency_code(data["value"]))
-            elif kind == "open":
-                account = data["account"]
-                if account in names:
-                    raise entry_error(entry, "Duplicate account declaration.")
-                names.add(account)
-                name = display_name(data["meta"].get("name", ("string", account))[1])
-                active_value = data["meta"].get("textmoney-active", ("bool", "TRUE"))
-                if active_value[0] != "bool":
-                    raise entry_error(entry, "textmoney-active metadata must be boolean.")
-                active = decode_value(active_value)
-                assert isinstance(active, bool)
-                currencies = list(data["currencies"])
-                opened = iso_date(data["date"])
-                if account.startswith(("Assets:", "Liabilities:")):
-                    account_path(account, account.split(":")[0])
-                    if len(currencies) != 1:
-                        raise entry_error(
-                            entry, "Each ordinary account needs exactly one declared currency."
+                if kind == "commodity" and "precision" in data["meta"]:
+                    try:
+                        precisions[data["currency"]] = int(
+                            str(decode_value(data["meta"]["precision"]))
                         )
-                    accounts.append(
-                        Account(account, name, currency_code(currencies[0]), opened, active)
-                    )
-                elif account.startswith(("Expenses:", "Income:")):
-                    account_path(account, account.split(":")[0])
-                    if currencies:
-                        raise entry_error(
-                            entry, "Expense category declarations must not restrict currencies."
+                    except ValueError:
+                        raise entry_error(entry, "Invalid commodity display precision.") from None
+                amounts: list[tuple[str, Decimal]] = []
+                if kind in {
+                    "open",
+                    "transaction",
+                    "note",
+                    "event",
+                    "price",
+                    "commodity",
+                    "custom",
+                } | {"document"}:
+                    amounts.extend(amount_values(data["meta"].values()))
+                if kind == "custom":
+                    amounts.extend(amount_values(data["values"]))
+                elif kind == "price":
+                    amounts.append((data["quote"], number(data["number"])))
+                elif kind == "transaction":
+                    for posting in data["postings"]:
+                        amounts.extend(amount_values(posting["meta"].values()))
+                        if posting["currency"] is not None and posting["number"] is not None:
+                            amounts.append((posting["currency"], number(posting["number"])))
+                        price = posting["price"]
+                        if price is not None and price[1] is not None and price[2] is not None:
+                            amounts.append((price[2], number(price[1])))
+                for currency, quantity in amounts:
+                    exponent = quantity.as_tuple().exponent
+                    assert isinstance(exponent, int)
+                    fractional[currency][max(0, -exponent)] += 1
+                if kind in SAFE:
+                    continue
+                if kind == "option":
+                    if data["key"] == "operating_currency":
+                        operating_currencies.append(currency_code(data["value"]))
+                elif kind == "open":
+                    account = data["account"]
+                    if account in names:
+                        raise entry_error(entry, "Duplicate account declaration.")
+                    names.add(account)
+                    name = display_name(data["meta"].get("name", ("string", account))[1])
+                    active_value = data["meta"].get("textmoney-active", ("bool", "TRUE"))
+                    if active_value[0] != "bool":
+                        raise entry_error(entry, "textmoney-active metadata must be boolean.")
+                    active = decode_value(active_value)
+                    assert isinstance(active, bool)
+                    currencies = list(data["currencies"])
+                    opened = iso_date(data["date"])
+                    if account.startswith(("Assets:", "Liabilities:")):
+                        account_path(account, account.split(":")[0])
+                        if len(currencies) != 1:
+                            raise entry_error(
+                                entry, "Each ordinary account needs exactly one declared currency."
+                            )
+                        accounts.append(
+                            Account(account, name, currency_code(currencies[0]), opened, active)
                         )
-                    categories.append(Category(account, name, opened, active))
-                elif account in {EQUITY, ADJUSTMENTS}:
-                    if currencies:
-                        raise entry_error(
-                            entry, "Opening-balance equity must not restrict currencies."
-                        )
-                    if account == EQUITY:
-                        equity_opened = opened
+                    elif account.startswith(("Expenses:", "Income:")):
+                        account_path(account, account.split(":")[0])
+                        if currencies:
+                            raise entry_error(
+                                entry, "Expense category declarations must not restrict currencies."
+                            )
+                        categories.append(Category(account, name, opened, active))
+                    elif account in {EQUITY, ADJUSTMENTS}:
+                        if currencies:
+                            raise entry_error(
+                                entry, "Opening-balance equity must not restrict currencies."
+                            )
+                        if account == EQUITY:
+                            equity_opened = opened
+                        else:
+                            adjustments_opened = opened
                     else:
-                        adjustments_opened = opened
+                        raise entry_error(
+                            entry, "This account type requires unsupported accounting semantics."
+                        )
+                elif kind == "transaction":
+                    postings = []
+                    for posting in data["postings"]:
+                        price = posting["price"]
+                        rate = number(price[1]) if price is not None else None
+                        postings.append(
+                            Posting(
+                                posting["account"],
+                                number(posting["number"]),
+                                currency_code(posting["currency"]),
+                                rate if price is not None and price[0] == "total" else None,
+                                currency_code(price[2]) if price is not None else None,
+                                rate if price is not None and price[0] == "unit" else None,
+                            )
+                        )
+                    clock, has_time = transaction_clock(entry)
+                    occurred = iso_date(data["date"])
+                    line = identity_line(source, entry.start, entry.line)
+                    transactions.append(
+                        Transaction(
+                            f"source-{len(transactions)}-line-{line}",
+                            occurred,
+                            datetime.combine(occurred, clock).isoformat(),
+                            data["payee"] or "",
+                            data["narration"] or "",
+                            tuple(postings),
+                            "external",
+                            links=tuple(data["links"]),
+                            tags=tuple(data["tags"]),
+                            has_time=has_time,
+                        )
+                    )
+                    transaction_entries.append(entry)
                 else:
                     raise entry_error(
-                        entry, "This account type requires unsupported accounting semantics."
+                        entry, "This directive requires unsupported accounting semantics."
                     )
-            elif kind == "transaction":
-                postings = []
-                for posting in data["postings"]:
-                    price = posting["price"]
-                    rate = number(price[1]) if price is not None else None
-                    postings.append(
-                        Posting(
-                            posting["account"],
-                            number(posting["number"]),
-                            currency_code(posting["currency"]),
-                            rate if price is not None and price[0] == "total" else None,
-                            currency_code(price[2]) if price is not None else None,
-                            rate if price is not None and price[0] == "unit" else None,
-                        )
-                    )
-                clock, has_time = transaction_clock(entry)
-                occurred = iso_date(data["date"])
-                line = identity_line(source, entry.start, entry.line)
-                transactions.append(
-                    Transaction(
-                        f"source-{len(transactions)}-line-{line}",
-                        occurred,
-                        datetime.combine(occurred, clock).isoformat(),
-                        data["payee"] or "",
-                        data["narration"] or "",
-                        tuple(postings),
-                        "external",
-                        links=tuple(data["links"]),
-                        tags=tuple(data["tags"]),
-                        has_time=has_time,
-                    )
-                )
-                transaction_entries.append(entry)
-            else:
-                raise entry_error(
-                    entry, "This directive requires unsupported accounting semantics."
-                )
+        except ArithmeticError:
+            # `current` is the directive being converted: a nested or oversized expression ends
+            # here, as a refusal that names it, never as an exception of its own.
+            assert current is not None
+            raise entry_error(current, "Invalid monetary expression.") from None
         options = {key: value for _, key, value in sorted(budget_options, key=lambda item: item[0])}
         locale = options.get("locale")
         fiscal_year_end = options.get("fiscal_year_end", "12-31")

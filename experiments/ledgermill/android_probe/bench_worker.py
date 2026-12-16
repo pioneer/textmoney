@@ -174,17 +174,13 @@ def phases(variant: str, codec: Any, text: str) -> dict[str, float]:
     started = time.perf_counter()
     loaded = lm.load_text(text, FILENAME, rows=variant == "E")
     result["native_call_s"] = time.perf_counter() - started
-    # The two native passes alone: which of them the call waits for, and how much running them
-    # side by side costs on this device (the emulator showed far more than the desktop does).
+    # The two native passes alone, to compare with the call that runs both one after the other.
     started = time.perf_counter()
     lm.load([(FILENAME, text)], syntax=False)
     result["engine_alone_s"] = time.perf_counter() - started
     started = time.perf_counter()
     lm.parse_syntax(text)
     result["syntax_alone_s"] = time.perf_counter() - started
-    started = time.perf_counter()
-    lm.load_text(text, FILENAME, rows=variant == "E", parallel=False)
-    result["native_sequential_s"] = time.perf_counter() - started
     if variant == "E":
         for name, millis in loaded.timings():
             result[f"native_{name}_s"] = millis / 1000

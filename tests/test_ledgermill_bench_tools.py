@@ -4,6 +4,7 @@ Pure Python; these run whether or not the experiment's binding is built. Synthet
 """
 
 import argparse
+import importlib
 import json
 from pathlib import Path
 from typing import Any
@@ -164,7 +165,10 @@ def test_the_staged_app_names_the_requested_profile_not_a_journal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Regression: a loop variable once overwrote the profile, so the APK asked for ``large``."""
-    from experiments.ledgermill.tools import conversion_bench
+    # `stage` imports the module by its plain name (the tools folder is on `sys.path`), which is
+    # not the module object of `experiments.ledgermill.tools.conversion_bench`; patching that one
+    # left the real function, which needs the generated journals, in place.
+    conversion_bench = importlib.import_module("conversion_bench")
 
     journals = tmp_path / "journals"
     journals.mkdir()

@@ -2,7 +2,10 @@
 
 ## Setup and run
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and Rust with
+[rustup](https://rustup.rs): `uv sync` builds the [accounting engine](../engine/README.md) from
+source, about five minutes the first time. rustup picks the pinned version from
+`engine/rust-toolchain.toml`. On Windows also install the Microsoft C++ Build Tools.
 Clone the repository, then use Invoke for project operations:
 
 ```sh
@@ -235,6 +238,26 @@ Plugins may add native
 requirements. A WSL Linux environment builds Linux, not Windows; GUI use needs
 WSLg or an appropriate display. On Apple Silicon some tools require Rosetta.
 Run `uv run inv doctor` to inspect the actual host.
+
+### Accounting engine
+
+The Android, Linux and Windows builds first build the [accounting engine](../engine/README.md)
+into `build/engine/wheels` and point pip at it; web, macOS and iOS builds do not include it.
+Android builds also need NDK `28.2.13676358` (`sdkmanager "ndk;28.2.13676358"`) and the Rust
+targets:
+
+```sh
+rustup target add --toolchain 1.100.0 \
+  aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+```
+
+A toolchain under `build/toolchain` (`cargo` and `rustup` folders) is used instead when present.
+The Android libraries link against the Python that Flet bundles; a Flet or Python upgrade stops
+the build with the constants to update in `tools/engine_build.py`.
+
+To raise the engine version, follow [engine/README.md](../engine/README.md#changing-it). After a
+dependency change, `uv run inv engine-notices` regenerates the licence notices; a test fails until
+they match `engine/Cargo.lock`.
 
 ### Linux AppImage
 

@@ -434,6 +434,7 @@ def validate_appimage(artifact: Path, *, version: str, project_root: Path) -> Pa
         app_dir / "usr/bin/lib/libflutter_linux_gtk.so",
         app_dir / "usr/bin/lib/libpython3.14.so.1.0",
         app_dir / "usr/bin/app/app/.release.json",
+        app_dir / "usr/bin/site-packages/textmoney_engine/_native.abi3.so",
         app_dir / "usr/bin/app/app/locale/en/LC_MESSAGES/textmoney.mo",
     )
     missing = [str(path.relative_to(app_dir)) for path in required if not path.is_file()]

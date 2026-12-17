@@ -1,4 +1,5 @@
 import asyncio
+import io
 import json
 import math
 import shutil
@@ -23,6 +24,15 @@ from PIL import Image, ImageChops
 from PIL.IcoImagePlugin import IcoImageFile
 
 import tasks
+from tools import engine_build
+
+BUILD_WHEELS = engine_build.build_wheels
+
+
+@pytest.fixture(autouse=True)
+def skip_engine_wheels(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep other build tests away from Rust; the engine tests call ``BUILD_WHEELS``."""
+    monkeypatch.setattr(engine_build, "build_wheels", lambda target, extra, execute: None)
 
 
 def test_client_fingerprint_ignores_generated_android_build_state(
@@ -1603,7 +1613,12 @@ def release_apk_identity(monkeypatch: pytest.MonkeyPatch) -> None:
 def write_native_apk(path: Path, abis: tuple[str, ...]) -> None:
     with ZipFile(path, "w") as archive:
         for abi in abis:
-            for name in ("libapp.so", "libflutter.so", "libpython3.14.so"):
+            for name in (
+                "libapp.so",
+                "libflutter.so",
+                "libpython3.14.so",
+                "libtextmoney_engine-_native.so",
+            ):
                 archive.writestr(f"lib/{abi}/{name}", b"synthetic native library")
 
 
@@ -2140,3 +2155,225 @@ def test_release_without_android_skips_the_application_id_check(
     monkeypatch.setattr(tasks, "capture_command", lambda *args: next(responses))
     # A changed application ID only matters when the APKs are rebuilt.
     assert tasks.previous_release_build_number("v0.3.1", platforms=("linux",)) == 22
+
+
+@pytest.fixture
+def engine_wheels(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Point the engine build at a disposable folder: it deletes old wheels."""
+    wheels = tmp_path / "build/engine/wheels"
+    monkeypatch.setattr(engine_build, "OUT", tmp_path / "build/engine")
+    monkeypatch.setattr(engine_build, "WHEELS", wheels)
+    wheels.mkdir(parents=True)
+    (wheels / "textmoney_engine-old.whl").write_bytes(b"old")
+    return wheels
+
+
+@pytest.mark.parametrize("target", ["linux", "windows"])
+def test_desktop_builds_make_one_host_wheel(engine_wheels: Path, target: str) -> None:
+    execute = MagicMock()
+    assert BUILD_WHEELS(target, (), execute) == engine_wheels
+    execute.assert_called_once_with(
+        "uv",
+        "build",
+        "--wheel",
+        str(engine_build.ENGINE),
+        "--python",
+        "3.13",
+        "-o",
+        str(engine_wheels),
+    )
+    assert list(engine_wheels.iterdir()) == []
+
+
+@pytest.mark.parametrize(
+    "extra,abis",
+    [
+        ((), ["arm64-v8a", "armeabi-v7a", "x86_64"]),
+        (("--arch", "armeabi-v7a"), ["armeabi-v7a"]),
+        (("--arch", "arm64-v8a", "x86_64", "--product", "Dev"), ["arm64-v8a", "x86_64"]),
+    ],
+)
+@pytest.mark.parametrize("target", ["apk", "aab"])
+def test_android_builds_make_wheels_for_the_requested_abis(
+    engine_wheels: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    target: str,
+    extra: tuple[str, ...],
+    abis: list[str],
+) -> None:
+    build = MagicMock()
+    monkeypatch.setattr(engine_build, "build_android_wheels", build)
+    execute = MagicMock()
+    assert BUILD_WHEELS(target, extra, execute) == engine_wheels
+    build.assert_called_once_with(abis, execute)
+
+
+@pytest.mark.parametrize("target", ["web", "macos", "ipa", "ios-simulator"])
+def test_other_builds_make_no_engine_wheels(engine_wheels: Path, target: str) -> None:
+    execute = MagicMock()
+    assert BUILD_WHEELS(target, (), execute) is None
+    execute.assert_not_called()
+
+
+def test_an_unknown_android_abi_is_refused() -> None:
+    with pytest.raises(Exit, match="--arch must name one of"):
+        engine_build.android_abis(("--arch", "mips"))
+
+
+@pytest.mark.parametrize("wheels", [Path("synthetic/wheels"), None], ids=["engine", "none"])
+def test_flet_build_is_pointed_at_the_engine_wheels(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wheels: Path | None
+) -> None:
+    execute = MagicMock()
+    monkeypatch.setattr(tasks, "ROOT", tmp_path)
+    monkeypatch.setattr(tasks, "require_host", lambda target: None)
+    monkeypatch.setattr(tasks, "stage_assets", lambda **kwargs: None)
+    monkeypatch.setattr(tasks, "execute", execute)
+    monkeypatch.setattr(engine_build, "build_wheels", lambda target, extra, run: wheels)
+    monkeypatch.delenv("PIP_FIND_LINKS", raising=False)
+    tasks.build_target("web")
+    env = execute.call_args.kwargs["env"]
+    assert env.get("PIP_FIND_LINKS") == (str(wheels) if wheels else None)
+
+
+def android_wheel_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    sdk = tmp_path / "sdk"
+    (sdk / "ndk" / engine_build.NDK_VERSION).mkdir(parents=True)
+    monkeypatch.setattr(engine_build.AndroidSDK, "android_home_dir", lambda: sdk)
+    monkeypatch.setattr(engine_build, "check_flet_python", lambda: None)
+    monkeypatch.setattr(engine_build, "rust_environment", dict)
+    monkeypatch.setattr(engine_build.shutil, "which", lambda name, path=None: name)
+    return sdk
+
+
+def test_android_wheels_are_built_against_flets_python_and_checked(
+    tmp_path: Path, engine_wheels: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    android_wheel_tools(tmp_path, monkeypatch)
+    monkeypatch.setattr(engine_build, "require_rust_targets", lambda targets, env: None)
+    python = tmp_path / "python"
+    python.mkdir()
+    monkeypatch.setattr(engine_build, "android_python", lambda abi: python)
+    verified = MagicMock()
+    monkeypatch.setattr(engine_build, "verify_android_wheel", verified)
+
+    def maturin(*args: str, **kwargs: object) -> None:
+        assert args[:5] == ("uvx", "--from", "maturin==1.16.0", "maturin", "build")
+        assert "--locked" in args and "armv7-linux-androideabi" in args
+        assert kwargs["cwd"] == engine_build.ENGINE
+        env = kwargs["env"]
+        assert isinstance(env, dict)
+        assert env["ANDROID_API_LEVEL"] == "24"
+        assert "armv7a-linux-androideabi24-clang" in env["CC_armv7_linux_androideabi"]
+        assert "lib_name=python3.14\n" in Path(env["PYO3_CONFIG_FILE"]).read_text()
+        (engine_wheels / "textmoney_engine-0-cp313-abi3-android_24_armeabi_v7a.whl").touch()
+
+    BUILD_WHEELS("apk", ("--arch", "armeabi-v7a"), maturin)
+    assert verified.call_args.args[1] == "armeabi-v7a"
+
+
+def test_a_missing_ndk_stops_the_build(
+    tmp_path: Path, engine_wheels: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sdk = android_wheel_tools(tmp_path, monkeypatch)
+    (sdk / "ndk" / engine_build.NDK_VERSION).rmdir()
+    execute = MagicMock()
+    with pytest.raises(Exit, match=r'sdkmanager "ndk;28\.2\.13676358"'):
+        BUILD_WHEELS("apk", (), execute)
+    execute.assert_not_called()
+
+
+def test_a_missing_rust_target_stops_the_build(
+    tmp_path: Path, engine_wheels: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    android_wheel_tools(tmp_path, monkeypatch)
+    monkeypatch.setattr(engine_build, "capture", lambda *args, **kwargs: "aarch64-linux-android\n")
+    execute = MagicMock()
+    with pytest.raises(Exit, match="target add --toolchain 1.100.0 armv7-linux-androideabi"):
+        BUILD_WHEELS("apk", ("--arch", "armeabi-v7a"), execute)
+    execute.assert_not_called()
+
+
+def test_a_wrong_python_download_is_not_extracted(
+    engine_wheels: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        engine_build.urllib.request, "urlopen", lambda url, timeout: io.BytesIO(b"tampered")
+    )
+    with pytest.raises(Exit, match="Checksum mismatch"):
+        engine_build.android_python("x86_64")
+    assert list((engine_build.OUT / "python/x86_64").iterdir()) == []
+
+
+def test_pinned_python_build_is_the_one_flet_pins() -> None:
+    from flet_cli.utils import python_versions
+
+    assert engine_build.PYTHON_BUILD_DATE == python_versions.PYTHON_BUILD_RELEASE_DATE
+
+
+def test_another_bundled_python_names_the_constants_to_update(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    release = MagicMock(standalone="3.15.0")
+    monkeypatch.setattr(
+        engine_build.python_versions, "resolve_python_version", lambda *args: release
+    )
+    with pytest.raises(Exit, match="ANDROID_PYTHON_SHA256"):
+        engine_build.check_flet_python()
+
+
+@pytest.mark.parametrize(
+    "needed,alignment,message",
+    [
+        ("libpython3.14.so", "0x4000", None),
+        ("libc.so", "0x4000", "NEEDED libpython3.14.so"),
+        ("libpython3.14.so", "0x1000", "16 KiB"),
+    ],
+)
+def test_android_wheel_must_link_flets_python_and_suit_16_kib_pages(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    needed: str,
+    alignment: str,
+    message: str | None,
+) -> None:
+    wheel = tmp_path / "synthetic.whl"
+    with ZipFile(wheel, "w") as archive:
+        archive.writestr("textmoney_engine/_native.abi3.so", b"synthetic library")
+    monkeypatch.setattr(
+        engine_build,
+        "capture",
+        lambda tool, flag, library: (
+            f" (NEEDED) Shared library: [{needed}]\n"
+            if flag == "-d"
+            else f"  LOAD 0x000000 0x0 0x0 0x10 0x10 R E {alignment}\n"
+        ),
+    )
+    if message is None:
+        engine_build.verify_android_wheel(wheel, "arm64-v8a", Path("llvm-readelf"))
+    else:
+        with pytest.raises(Exit, match=message):
+            engine_build.verify_android_wheel(wheel, "arm64-v8a", Path("llvm-readelf"))
+
+
+@pytest.mark.usefixtures("release_apk_identity")
+def test_release_apk_without_the_engine_is_refused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    apk = tmp_path / "textmoney-0.3.0-arm64-v8a.apk"
+    with ZipFile(apk, "w") as archive:
+        for name in ("libapp.so", "libflutter.so", "libpython3.14.so"):
+            archive.writestr(f"lib/arm64-v8a/{name}", b"synthetic native library")
+    monkeypatch.setattr(tasks, "android_build_tool", lambda name: name)
+    monkeypatch.setattr(
+        tasks,
+        "capture_command",
+        lambda *args: (
+            "Signer #1 certificate SHA-256 digest: "
+            "0cc03e9537ef041c51eb8ececa1ae9e246c7e5a2c814ff1dd9a7f19ab6c07fa6"
+            if args[1] == "verify"
+            else "package: name='com.pioneer.textmoney' versionCode='22' versionName='0.3.0'\n"
+        ),
+    )
+    with pytest.raises(Exit, match="accounting engine"):
+        tasks.verify_android_release_apk(apk, "arm64-v8a")

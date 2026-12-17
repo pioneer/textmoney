@@ -1,0 +1,4 @@
+[build]
+# Keep build output out of the source tree (build/ is git-ignored). Cargo reads this file from
+# the working directory, so run cargo and maturin from engine/.
+target-dir = "../build/engine/target"

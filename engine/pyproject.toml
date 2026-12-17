@@ -1,0 +1,29 @@
+[build-system]
+requires = ["maturin==1.16.0"]
+build-backend = "maturin"
+
+[project]
+name = "textmoney-engine"
+# `+textmoney.N`: PyPI refuses local versions, so nobody can publish a package our exact pin
+# would accept. Raise N whenever the Rust or Python code of this package changes.
+version = "0.3.0+textmoney.1"
+description = "TextMoney's accounting engine: a Python binding over pinned upstream Ledgermill"
+requires-python = ">=3.13"
+license = "MIT"
+
+[tool.maturin]
+python-source = "python"
+module-name = "textmoney_engine._native"
+features = ["pyo3/extension-module"]
+locked = true
+
+[tool.uv]
+cache-keys = [
+  { file = "pyproject.toml" },
+  { file = "Cargo.toml" },
+  { file = "Cargo.lock" },
+  { file = "rust-toolchain.toml" },
+  { file = "src/**/*.rs" },
+  { file = "python/**/*.py" },
+  { file = "python/**/*.pyi" },
+]

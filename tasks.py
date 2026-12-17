@@ -24,7 +24,7 @@ from invoke.exceptions import Exit
 from invoke.tasks import task
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-from tools import linux_appimage, release_notes, windows_installer
+from tools import engine_build, linux_appimage, release_notes, windows_installer
 from tools import release as release_tools
 
 ROOT = Path(__file__).resolve().parent
@@ -607,6 +607,8 @@ def verify_android_release_apk(apk: Path, abi: str) -> None:
         raise Exit(
             f"APK native architectures are {sorted(observed_abis)!r}; expected only {abi}.", code=1
         )
+    if f"lib/{abi}/libtextmoney_engine-_native.so" not in native_files:
+        raise Exit("Release APK is missing the accounting engine library.", code=1)
     required = {f"lib/{abi}/libapp.so", f"lib/{abi}/libflutter.so"}
     if not required <= native_files or not any(
         name.startswith(f"lib/{abi}/libpython") for name in native_files
@@ -666,13 +668,16 @@ def build_target(
         f"Assets staged in {format_elapsed(time.monotonic() - stage_started)}; "
         f"starting Flet {target} build..."
     )
+    build_env = debug_env(False) | (env or {})
+    if wheels := engine_build.build_wheels(target, extra, execute):
+        build_env["PIP_FIND_LINKS"] = str(wheels)
     execute(
         "flet",
         "build",
         target,
         UNATTENDED,
         *extra,
-        env=debug_env(False) | (env or {}),
+        env=build_env,
         unset_env=() if signing else ANDROID_SIGNING_ENV,
         progress_label=f"Flet {target} build",
         retryable_failure_markers=(
@@ -896,6 +901,12 @@ def setup(context: Context) -> None:
 def verify_flet(context: Context) -> None:
     """Verify diagnostic APIs through the configured Flet MCP stdio server."""
     execute(sys.executable, "tools/verify_flet.py")
+
+
+@task
+def engine_notices(context: Context) -> None:
+    """Regenerate the accounting engine's licence notices (needs Rust)."""
+    print(f"Wrote {engine_build.write_notices()}.")
 
 
 @task

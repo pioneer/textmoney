@@ -34,6 +34,28 @@ EXPECTED_BALANCES: Totals = {
     ("Expenses:Fees", "UAH"): Decimal("120"),
     ("Expenses:Interest", "UAH"): Decimal("100"),
 }
+ENGINE_SAMPLE = """2026-01-01 open Assets:Bank EUR
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Expenses:Food
+2026-01-02 * "Withdrawal"
+  Assets:Cash   20.00 EUR
+  Assets:Bank  -20.00 EUR
+2026-01-03 * "Lunch"
+  Expenses:Food  (10/4) EUR
+  Assets:Cash     -2.50 EUR
+2026-01-04 * "Groceries"
+  Expenses:Food   7.30 EUR
+  Assets:Bank    -7.30 EUR
+"""
+ENGINE_SAMPLE_BALANCES: Totals = {
+    ("Assets:Bank", "EUR"): Decimal("-27.30"),
+    ("Assets:Cash", "EUR"): Decimal("17.50"),
+    ("Expenses:Food", "EUR"): Decimal("9.80"),
+}
+ENGINE_UNBALANCED = """2026-01-05 * "Unbalanced"
+  Expenses:Food   1.00 EUR
+  Assets:Cash    -2.00 EUR
+"""
 
 
 class DiagnosticsError(Exception):
@@ -191,6 +213,33 @@ def _require(condition: bool, message: str) -> None:
         raise DiagnosticsError(message)
 
 
+def check_engine() -> str:
+    """Load synthetic journals with the accounting engine, where the build has one."""
+    try:
+        import textmoney_engine
+    except ModuleNotFoundError as exc:
+        if exc.name != "textmoney_engine":
+            raise
+        return "New accounting engine: not included in this build."
+    loaded = textmoney_engine.load_text(ENGINE_SAMPLE)
+    _require(
+        not textmoney_engine.errors(loaded.findings())
+        and textmoney_engine.balances(loaded.postings()) == ENGINE_SAMPLE_BALANCES,
+        "Engine balance mismatch.",
+    )
+    unbalanced = textmoney_engine.load_text(ENGINE_SAMPLE + ENGINE_UNBALANCED)
+    expected_line = ENGINE_SAMPLE.count("\n") + 1
+    _require(
+        [finding["line"] for finding in textmoney_engine.errors(unbalanced.findings())]
+        == [expected_line],
+        "Engine did not report exactly the unbalanced transaction.",
+    )
+    return (
+        f"New accounting engine: Ledgermill {textmoney_engine.LEDGERMILL_VERSION} "
+        f"(parser {textmoney_engine.PARSER_VERSION}); balances and error line OK."
+    )
+
+
 def run_diagnostics() -> DiagnosticsResult:
     """The same repeatable check runs on desktop and from the Android button."""
     diagnostics: list[str] = []
@@ -332,6 +381,12 @@ def run_diagnostics() -> DiagnosticsResult:
     except (DiagnosticsError, UnexpectedInput) as exc:
         logger.warning("Bundled Beancount experiment failed: %s", type(exc).__name__)
         diagnostics.append(str(exc))
+        return DiagnosticsResult(False, tuple(diagnostics))
+    try:
+        diagnostics.append(check_engine())
+    except Exception as exc:
+        logger.exception("Accounting engine diagnostics failed")
+        diagnostics.append(f"New accounting engine failed: {type(exc).__name__}: {exc}")
         return DiagnosticsResult(False, tuple(diagnostics))
     logger.info("Bundled Beancount experiment completed")
     return DiagnosticsResult(True, tuple(diagnostics))

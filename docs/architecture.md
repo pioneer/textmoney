@@ -84,6 +84,9 @@ src/app/infrastructure/    desktop I/O and Android bridge transport
 extensions/finance-saf/    local Python/Dart service; existing native SAF libraries
 extensions/notification-bridge/ Android notification listener and manual-check transport
 extensions/popup-keyboard/ dropdown/dialog Escape and Android Back compatibility
+engine/                   Rust binding over pinned Ledgermill; never imports app, reads no journal yet
+tools/engine_build.py     engine wheels for Android, Linux and Windows builds; licence notices
+src/app/notices/          generated licence notices that ship with the app
 assets/                   canonical maintained assets
 tests/                    non-GUI behavior and task contract tests
 tasks.py                  the sole project automation interface
@@ -467,7 +470,9 @@ and changing display/default timezone must not convert saved transaction times.
 
 Stage 2's retained fixture parser action runs off the UI loop, imports its
 dependencies lazily so failures do not prevent storage diagnostics startup, and returns
-explicit PASS/FAIL diagnostics. The official Beancount engine is development-only:
+explicit PASS/FAIL diagnostics. The same action checks the accounting engine in `engine/` where
+the build has it (Android, Linux, Windows); no journal is read with it yet. The official Beancount
+engine is development-only:
 tests compare shared explicit-unit totals and lossless edits against its loader
 and inventory calculations. Stage 3 reuses that parser for a deliberately bounded
 single-file expense ledger. Parsing and validation run off the UI loop; existing

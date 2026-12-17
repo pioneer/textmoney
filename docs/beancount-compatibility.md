@@ -297,6 +297,12 @@ models to official engine directives and repackaging selected Python modules
 would require substantial semantic/integration work, not a drop-in supported
 engine. Neither route is implemented or claimed successful here.
 
+### Accounting engine in the apps
+
+The Android, Linux and Windows apps contain the [accounting engine](../engine/README.md)
+(Ledgermill 0.3.0, not the official Beancount). Only **Run Beancount diagnostics** uses it, on
+synthetic journals built in the code; opening and saving journals is unchanged.
+
 ## Fixtures and verified behavior
 
 Six small [synthetic files](../src/app/fixtures/beancount) are bundled:

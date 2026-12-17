@@ -2593,6 +2593,7 @@ dev = [
     { name = "pytest-xdist" },
     { name = "ruff" },
     { name = "telethon" },
+    { name = "textmoney-engine" },
 ]
 
 [package.metadata]
@@ -2629,7 +2630,13 @@ dev = [
     { name = "pytest-xdist", specifier = ">=3.6,<4" },
     { name = "ruff", specifier = ">=0.13,<1" },
     { name = "telethon", specifier = ">=1.40,<2" },
+    { name = "textmoney-engine", directory = "engine" },
 ]
+
+[[package]]
+name = "textmoney-engine"
+version = "0.3.0+textmoney.1"
+source = { directory = "engine" }
 
 [[package]]
 name = "truststore"

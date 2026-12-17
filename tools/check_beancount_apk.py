@@ -208,9 +208,10 @@ def main() -> None:
         assert not any(n.startswith("beancount/") for n in site.namelist())
         assert not any(n.startswith("fava/") for n in site.namelist())
         assert "tzdata/zoneinfo/Europe/Kyiv" in site.namelist()
+        assert "textmoney_engine/__init__.pyc" in site.namelist()
         print(
             "APK: 6 fixtures; parser bytecode; extracted grammar/Babel data; TextMoney catalogs; "
-            "no official native engine."
+            "the accounting engine; no official Beancount."
         )
 
         # Flet already provides host CPython to compile the Android payload.
@@ -226,7 +227,12 @@ def main() -> None:
         with TemporaryDirectory(prefix="textmoney-beancount-apk-") as temporary:
             directory = Path(temporary)
             (directory / "app.zip").write_bytes(app_bytes)
-            (directory / "sitepackages.zip").write_bytes(site_bytes)
+            # The engine's Android library cannot load on the host, so the host run has no
+            # engine package and diagnostics report that it is not included.
+            with ZipFile(directory / "sitepackages.zip", "w") as payload:
+                for name in site.namelist():
+                    if not name.startswith("textmoney_engine/"):
+                        payload.writestr(name, site.read(name))
             # Mirror the runtime's extraction, without loading host dependencies.
             for name in extracted.namelist():
                 if name.split("/", 1)[0] in PACKAGES and not name.endswith("/"):

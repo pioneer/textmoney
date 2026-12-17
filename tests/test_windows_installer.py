@@ -196,6 +196,9 @@ def test_installer_smoke_installs_twice_and_preserves_disposable_data(
             installed.mkdir(exist_ok=True)
             (installed / "textmoney.exe").write_bytes(b"exe")
             (installed / "unins000.exe").write_bytes(b"uninstaller")
+            engine = installed / "site-packages/textmoney_engine"
+            engine.mkdir(parents=True, exist_ok=True)
+            (engine / "_native.pyd").write_bytes(b"synthetic engine")
         elif args[0] == "powershell":
             return "ready"
         return ""
@@ -226,6 +229,25 @@ def test_installer_smoke_installs_twice_and_preserves_disposable_data(
     assert process_tree_calls[0][0].name == "unins000.exe"
     assert popen.call_args.kwargs["env"]["APPDATA"] != os.environ.get("APPDATA")
     process.terminate.assert_called_once()
+
+
+def test_installer_smoke_refuses_an_app_without_the_engine(
+    bundle: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    artifact = bundle / "dist/windows/TextMoney-0.3.7-windows-x64-setup.exe"
+    artifact.parent.mkdir(parents=True)
+    artifact.write_bytes(b"installer")
+
+    def run(*args: str) -> str:
+        installed = Path(next(arg[5:] for arg in args if arg.startswith("/DIR=")))
+        installed.mkdir(exist_ok=True)
+        (installed / "textmoney.exe").write_bytes(b"exe")
+        return ""
+
+    monkeypatch.setattr(windows_installer, "run", run)
+    with pytest.raises(RuntimeError, match="accounting engine"):
+        windows_installer.smoke_installer(bundle)
 
 
 def test_packaging_command_failure_is_explicit(monkeypatch: pytest.MonkeyPatch) -> None:

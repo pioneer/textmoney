@@ -1,0 +1,46 @@
+# cargo-deny policy of the accounting engine (`cargo deny check` in this folder).
+# Runtime and build dependencies alike must be permissive: TextMoney may ship through app stores,
+# so no GPL/LGPL/AGPL code may be linked, and anything else needs a written reason here.
+# `unescaper` offers "MIT OR GPL-3.0-only" and is used under MIT.
+
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-linux-android",
+    "armv7-linux-androideabi",
+    "x86_64-linux-android",
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+    "aarch64-apple-ios",
+]
+all-features = false
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+]
+exceptions = [
+    # MPL-2.0 is copyleft per file, not for the whole program. The crate is used unmodified, and
+    # its notice with a link to the source ships in src/app/notices/engine.txt.
+    { allow = ["MPL-2.0"], crate = "lazy_format" },
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+
+[advisories]
+yanked = "deny"

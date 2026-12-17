@@ -30,6 +30,13 @@ jobs:
           version: "0.12.10"
           python-version: ${{ matrix.python }}
           enable-cache: true
+      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            build/engine/target
+          key: engine-check-${{ runner.os }}-${{ hashFiles('engine/**') }}
       - run: uv sync --locked
       - run: uv run inv format-check
       - run: uv run inv lint
@@ -47,7 +54,14 @@ jobs:
           version: "0.12.10"
           python-version: "3.13"
           enable-cache: true
+      - uses: dtolnay/rust-toolchain@1.100.0
       - uses: dtolnay/rust-toolchain@1.96.0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            build/engine/target
+          key: engine-compatibility-${{ runner.os }}-${{ hashFiles('engine/**') }}
       - run: uv sync --locked
       - run: cargo install rustledger --version 0.24.0 --locked --no-default-features
       - run: uv run inv check-compat
@@ -91,7 +105,19 @@ jobs:
         with:
           version: "0.12.10"
           enable-cache: true
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: ${{ (matrix.target == 'apk' || matrix.target == 'aab') && 'aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android' || '' }}
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            build/engine/target
+          key: engine-build-${{ matrix.target }}-${{ runner.os }}-${{ hashFiles('engine/**') }}
       - run: uv sync --locked
+      - name: Install the engine's Android NDK
+        if: matrix.target == 'apk' || matrix.target == 'aab'
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"'
       - name: Linux build prerequisites
         if: matrix.target == 'linux'
         run: |

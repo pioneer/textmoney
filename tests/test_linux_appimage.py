@@ -53,6 +53,7 @@ def _valid_appdir(app_dir: Path, startup_wm_class: str = "Org.example.Ledger") -
         "usr/bin/lib/libpython3.14.so.1.0",
         "usr/bin/app/app/.release.json",
         "usr/bin/app/app/locale/en/LC_MESSAGES/textmoney.mo",
+        "usr/bin/site-packages/textmoney_engine/_native.abi3.so",
     )
     for relative in files:
         path = app_dir / relative

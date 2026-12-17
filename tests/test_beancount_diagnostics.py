@@ -1,4 +1,5 @@
 import asyncio
+import sys
 import tomllib
 from datetime import date
 from decimal import Decimal
@@ -7,6 +8,7 @@ from unittest.mock import MagicMock
 
 import flet as ft
 import pytest
+import textmoney_engine
 from autobean_refactor import models
 from autobean_refactor.parser import Parser
 from beancount import loader
@@ -61,6 +63,39 @@ def test_complete_bundled_experiment_passes_on_desktop() -> None:
     result = run_diagnostics()
     assert result.passed, result.display()
     assert "Not a full engine" in result.display()
+    assert (
+        "New accounting engine: Ledgermill 0.3.0 (parser 0.16.4); balances and error line OK."
+        in result.display()
+    )
+
+
+def test_diagnostics_pass_in_a_build_without_the_engine(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "textmoney_engine", None)
+    result = run_diagnostics()
+    assert result.passed, result.display()
+    assert "New accounting engine: not included in this build." in result.display()
+
+
+def test_diagnostics_fail_and_log_when_the_engine_cannot_load(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    # The package is there but its native library is not.
+    monkeypatch.delitem(sys.modules, "textmoney_engine", raising=False)
+    monkeypatch.setitem(sys.modules, "textmoney_engine._native", None)
+    result = run_diagnostics()
+    assert not result.passed
+    assert "New accounting engine failed: ModuleNotFoundError" in result.display()
+    (record,) = [item for item in caplog.records if item.levelname == "ERROR"]
+    assert record.exc_info is not None
+
+
+def test_diagnostics_fail_when_the_engine_answers_wrongly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(textmoney_engine, "balances", lambda postings: {})
+    result = run_diagnostics()
+    assert not result.passed
+    assert "Engine balance mismatch." in result.display()
     assert "quantity" not in result.display() or "refused" in result.display()
 
 

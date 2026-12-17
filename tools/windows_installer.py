@@ -331,6 +331,8 @@ def smoke_installer(root: Path) -> None:
             )
             if not executable.is_file():
                 raise RuntimeError("The installer did not install textmoney.exe.")
+        if not (install / "site-packages/textmoney_engine/_native.pyd").is_file():
+            raise RuntimeError("The installer did not install the accounting engine.")
         env = os.environ | {
             "APPDATA": str(stage / "config"),
             "LOCALAPPDATA": str(stage / "local"),

@@ -49,6 +49,13 @@ jobs:
           version: "0.12.10"
           python-version: "3.13"
           enable-cache: true
+      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            build/engine/target
+          key: engine-prepare-${{ runner.os }}-${{ hashFiles('engine/**') }}
       - run: uv sync --locked
       - name: Validate candidate identity
         id: release
@@ -73,7 +80,7 @@ jobs:
           && '[{"os":"ubuntu-24.04","python":"3.13"},{"os":"ubuntu-24.04","python":"3.14"},{"os":"windows-2022","python":"3.13"}]'
           || '[{"os":"ubuntu-24.04","python":"3.13"},{"os":"ubuntu-24.04","python":"3.14"}]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
         with:
@@ -88,6 +95,13 @@ jobs:
           version: "0.12.10"
           python-version: ${{ matrix.python }}
           enable-cache: true
+      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            build/engine/target
+          key: engine-check-${{ runner.os }}-${{ hashFiles('engine/**') }}
       - run: uv sync --locked
       - run: uv run inv check
 
@@ -105,7 +119,14 @@ jobs:
           version: "0.12.10"
           python-version: "3.13"
           enable-cache: true
+      - uses: dtolnay/rust-toolchain@1.100.0
       - uses: dtolnay/rust-toolchain@1.96.0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            build/engine/target
+          key: engine-compatibility-${{ runner.os }}-${{ hashFiles('engine/**') }}
       - run: uv sync --locked
       - run: cargo install rustledger --version 0.24.0 --locked --no-default-features
       - run: uv run inv check-compat
@@ -131,7 +152,18 @@ jobs:
           version: "0.12.10"
           python-version: "3.13"
           enable-cache: true
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            build/engine/target
+          key: engine-android-${{ runner.os }}-${{ hashFiles('engine/**') }}
       - run: uv sync --locked
+      - name: Install the engine's Android NDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;28.2.13676358"'
       - name: Fetch Maven Central artifacts from a mirror
         run: |
           mkdir -p ~/.gradle/init.d
@@ -180,6 +212,13 @@ jobs:
           version: "0.12.10"
           python-version: "3.13"
           enable-cache: true
+      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            build/engine/target
+          key: engine-linux-${{ runner.os }}-${{ hashFiles('engine/**') }}
       - run: uv sync --locked
       - name: Install Flet and AppImage build dependencies
         run: |
@@ -217,6 +256,13 @@ jobs:
           version: "0.12.10"
           python-version: "3.13"
           enable-cache: true
+      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            build/engine/target
+          key: engine-windows-${{ runner.os }}-${{ hashFiles('engine/**') }}
       - run: uv sync --locked
       - run: uv run inv build-windows-installer
       - run: uv run inv smoke-windows-installer
@@ -253,6 +299,13 @@ jobs:
           version: "0.12.10"
           python-version: "3.13"
           enable-cache: true
+      - uses: dtolnay/rust-toolchain@1.100.0
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            build/engine/target
+          key: engine-publish-${{ runner.os }}-${{ hashFiles('engine/**') }}
       - run: uv sync --locked
       - uses: actions/download-artifact@v8
         with:

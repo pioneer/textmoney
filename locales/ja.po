@@ -1443,8 +1443,23 @@ msgstr "更新"
 msgid "ui.journal_viewer_selection_help"
 msgstr "ソースのテキストを選択すると、一部をコピーできます。行番号は含まれません。"
 
-msgid "ui.journal_viewer_lines"
-msgstr "{total} 行中 {shown} 行を表示"
+msgid "ui.refused_title"
+msgstr "この帳簿は開けません"
+
+msgid "ui.refused_body"
+msgstr "TextMoney は問題を検出したため、ファイルを変更していません。テキストエディタで修正してから再読み込みしてください。それまでは閲覧のみ可能です。"
+
+msgid "ui.refused_reason"
+msgstr "{line} 行目: {reason}"
+
+msgid "ui.refused_no_line"
+msgstr "TextMoney はどの行に問題があるか特定できませんでした。"
+
+msgid "ui.journal_viewer_earlier"
+msgstr "前の行を表示"
+
+msgid "ui.journal_viewer_range"
+msgstr "{total} 行中 {first}～{last} 行"
 
 msgid "ui.journal_viewer_more"
 msgstr "さらに行を表示"

@@ -24,6 +24,7 @@ from app.domain.ledger import (
     Category,
     ExpenseLine,
     FeeRule,
+    JournalRefused,
     Ledger,
     LedgerError,
     OrdinaryBatchRowError,
@@ -153,6 +154,16 @@ class JournalSnapshot:
     state: JournalSnapshotState
     source: str = ""
     diagnostic: str = ""
+    line: int | None = None
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class JournalRefusal:
+    """The text of the open journal that could not be opened, and why."""
+
+    source: str
+    error: JournalRefused
 
 
 class JournalSnapshotSession:
@@ -230,8 +241,13 @@ class JournalSnapshotSession:
         try:
             await asyncio.to_thread(JournalCodec(today=self.today).parse, source)
         except LedgerError as exc:
+            refused = exc if isinstance(exc, JournalRefused) else None
             result = JournalSnapshot(
-                JournalSnapshotState.UNLOADABLE, source=source, diagnostic=str(exc)
+                JournalSnapshotState.UNLOADABLE,
+                source=source,
+                diagnostic=str(exc),
+                line=refused.line if refused else None,
+                reason=refused.reason if refused else str(exc),
             )
         else:
             result = JournalSnapshot(JournalSnapshotState.READABLE, source=source)
@@ -257,6 +273,8 @@ class Journal:
         self.source = ""
         self.ready = False
         self.existed = False
+        # Set only by `load`: a refused save does not make the open journal refused.
+        self.refusal: JournalRefusal | None = None
         self.codec: JournalCodec | None = None
         self.today = today
         self.recovery_valid = False
@@ -323,6 +341,7 @@ class Journal:
 
     async def load(self) -> None:
         self.ready = False
+        self.refusal = None
         try:
             exists = await self.storage.read()
         except RecoveryRequired:
@@ -336,10 +355,18 @@ class Journal:
             )
         try:
             ledger = await asyncio.to_thread(self._parse, self.storage.draft)
-        except LedgerError:
-            self._compare_external(self.storage.draft)
+        except LedgerError as exc:
+            # A journal that never loaded has nothing to have changed from.
+            if self.loaded_at is not None:
+                self._compare_external(self.storage.draft)
             self.storage.loaded = False
-            raise
+            error = (
+                exc
+                if isinstance(exc, JournalRefused)
+                else JournalRefused(str(exc), reason=str(exc))
+            )
+            self.refusal = JournalRefusal(self.storage.draft, error)
+            raise error from None
         if self.loaded_at is not None and self.source != self.storage.draft:
             self._compare_external(self.storage.draft, ledger)
         self.source = self.storage.draft

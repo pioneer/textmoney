@@ -7,9 +7,13 @@ from typing import Final
 import flet as ft
 
 from app.journal import FILENAME, JournalSnapshot, JournalSnapshotState
+from app.localization import catalog_keys
 
 INITIAL_LINES = 400
 NEXT_LINES = 400
+EARLIER_LINES = 100
+# Lines shown above the marked one, so that it is on screen without scrolling.
+CONTEXT_LINES = 5
 _TOKEN = re.compile(
     r"(?P<comment>[;#].*$)|"
     r'(?P<string>"(?:\\.|[^"\\])*")|'
@@ -70,6 +74,172 @@ def highlight_spans(line: str) -> list[ft.TextSpan]:
     return spans
 
 
+def source_lines(source: str) -> list[str]:
+    """Lines as the parser counts them: by "\\n" only, unlike `str.splitlines`."""
+    lines = source.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    return [line.removesuffix("\r") for line in lines]
+
+
+def refusal_reason(translate: Callable[..., str], reason: str) -> str:
+    """The parser's English text, or its translation when it is a catalog key."""
+    return translate(reason) if reason in catalog_keys()["en"] else reason
+
+
+class JournalSourceLines(ft.Column):
+    """A window of numbered journal lines, optionally marking the faulty one."""
+
+    def __init__(self, *, translate: Callable[..., str], update: Callable[[], None]) -> None:
+        self.tr = translate
+        self.request_update = update
+        self._lines: list[str] = []
+        self._line_number: int | None = None
+        self._start = 0
+        self._end = 0
+        self._marked: int | None = None
+        self._reason = ""
+        self.marked_reason = ft.Text(color=ft.Colors.ON_ERROR_CONTAINER, size=13, selectable=True)
+        self.line_controls = ft.Column(spacing=0, tight=True)
+        self.earlier = ft.TextButton(on_click=self._show_earlier, visible=False)
+        self.more = ft.TextButton(on_click=self._show_more, visible=False)
+        self.box = ft.Container(
+            visible=False,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=12,
+            padding=ft.Padding.symmetric(horizontal=10, vertical=8),
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            content=ft.Column(
+                [self.earlier, self.line_controls, self.more],
+                spacing=4,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            ),
+        )
+        self.line_count = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        super().__init__(
+            [self.box, self.line_count],
+            spacing=8,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+        self.render_labels()
+
+    def show(self, source: str, *, line: int | None = None, reason: str = "") -> None:
+        self._lines = source_lines(source)
+        total = len(self._lines)
+        self._marked = min(line, total) if line is not None and total else None
+        # The reason keeps the reported number even when the marked line is the last one.
+        self._line_number = line
+        self._reason = reason
+        self._start = max(0, self._marked - 1 - CONTEXT_LINES) if self._marked else 0
+        self._end = min(total, self._start + INITIAL_LINES)
+        self.line_controls.controls = self._rows(self._start, self._end)
+        self.box.visible = bool(total)
+        self.render_labels()
+
+    def clear(self) -> None:
+        self.show("")
+
+    def render_labels(self) -> None:
+        self.earlier.content = self.tr("journal_viewer_earlier")
+        self.more.content = self.tr("journal_viewer_more")
+        self.marked_reason.value = (
+            self.tr(
+                "refused_reason",
+                line=self._line_number,
+                reason=refusal_reason(self.tr, self._reason),
+            )
+            if self._marked
+            else ""
+        )
+        self._render_range()
+
+    def _render_range(self) -> None:
+        self.earlier.visible = self._start > 0
+        self.more.visible = self._end < len(self._lines)
+        self.line_count.value = (
+            self.tr(
+                "journal_viewer_range",
+                first=self._start + 1,
+                last=self._end,
+                total=len(self._lines),
+            )
+            if self._lines
+            else ""
+        )
+
+    def _rows(self, start: int, end: int) -> list[ft.Control]:
+        gutter_width = max(42, 9 * len(str(len(self._lines))) + 12)
+        return [
+            self._line(number, self._lines[number - 1], gutter_width)
+            for number in range(start + 1, end + 1)
+        ]
+
+    def _line(self, number: int, text: str, gutter_width: int) -> ft.Control:
+        row = ft.Row(
+            [
+                ft.Container(
+                    width=gutter_width,
+                    padding=ft.Padding.only(right=10),
+                    alignment=ft.Alignment.TOP_RIGHT,
+                    content=ft.Text(
+                        str(number),
+                        font_family="monospace",
+                        size=13,
+                        color=ft.Colors.OUTLINE,
+                        selectable=False,
+                        text_align=ft.TextAlign.RIGHT,
+                    ),
+                ),
+                ft.Text(
+                    spans=highlight_spans(text),
+                    font_family="monospace",
+                    size=13,
+                    selectable=True,
+                    enable_interactive_selection=True,
+                    show_selection_cursor=False,
+                    expand=True,
+                ),
+            ],
+            spacing=0,
+            vertical_alignment=ft.CrossAxisAlignment.START,
+        )
+        if number != self._marked:
+            return row
+        return ft.Container(
+            bgcolor=ft.Colors.ERROR_CONTAINER,
+            border=ft.Border.only(left=ft.BorderSide(3, ft.Colors.ERROR)),
+            content=ft.Column(
+                [
+                    row,
+                    ft.Container(
+                        padding=ft.Padding.only(left=gutter_width, bottom=4),
+                        content=self.marked_reason,
+                    ),
+                ],
+                spacing=2,
+                tight=True,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            ),
+        )
+
+    def _show_more(self, event: ft.Event[ft.TextButton] | None = None) -> None:
+        end = min(len(self._lines), self._end + NEXT_LINES)
+        self.line_controls.controls.extend(self._rows(self._end, end))
+        self._end = end
+        self._render_range()
+        if event is not None:
+            self.request_update()
+
+    def _show_earlier(self, event: ft.Event[ft.TextButton] | None = None) -> None:
+        start = max(0, self._start - EARLIER_LINES)
+        self.line_controls.controls[0:0] = self._rows(start, self._start)
+        self._start = start
+        self._render_range()
+        if event is not None:
+            self.request_update()
+
+
 class JournalViewer(ft.Column):
     """A snapshot view with bounded control construction and native text selection."""
 
@@ -90,8 +260,6 @@ class JournalViewer(ft.Column):
         self.report_error = report_error
         self.request_update = update
         self.snapshot: JournalSnapshot | None = None
-        self._lines: list[str] = []
-        self._shown = 0
         self._generation = 0
         self.filename = ft.Text(
             FILENAME,
@@ -110,18 +278,7 @@ class JournalViewer(ft.Column):
         self.refresh_button = ft.Button(icon=ft.Icons.REFRESH, on_click=self.refresh_clicked)
         self.status = ft.Text(color=ft.Colors.ON_SURFACE_VARIANT, selectable=True)
         self.selection_help = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
-        self.line_controls = ft.Column(spacing=0, tight=True)
-        self.source = ft.Container(
-            visible=False,
-            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-            border_radius=12,
-            padding=ft.Padding.symmetric(horizontal=10, vertical=8),
-            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-            content=self.line_controls,
-        )
-        self.line_count = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
-        self.more = ft.TextButton(on_click=self._show_more, visible=False)
+        self.lines = JournalSourceLines(translate=translate, update=update)
         self.recovery_button = ft.TextButton(icon=ft.Icons.HEALING, on_click=self._recovery)
         self.recovery_button.visible = False
         super().__init__(
@@ -140,21 +297,12 @@ class JournalViewer(ft.Column):
                 self.status,
                 self.recovery_button,
                 self.selection_help,
-                self.source,
-                ft.Row(
-                    [self.line_count, self.more],
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                ),
+                self.lines,
             ],
             spacing=12,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
         self.render_labels()
-
-    @staticmethod
-    def displayed_lines(source: str) -> list[str]:
-        return source.splitlines()
 
     @property
     def displayed_source(self) -> str:
@@ -165,24 +313,16 @@ class JournalViewer(ft.Column):
         self.read_only_text.value = self.tr("journal_viewer_read_only")
         self.refresh_button.content = self.tr("journal_viewer_refresh")
         self.selection_help.value = self.tr("journal_viewer_selection_help")
-        self.more.content = self.tr("journal_viewer_more")
         self.recovery_button.content = self.tr("recovery_review")
-        self.line_count.value = self.tr(
-            "journal_viewer_lines", shown=self._shown, total=len(self._lines)
-        )
+        self.lines.render_labels()
         if self.snapshot is not None:
             self._render_status()
 
     def clear(self) -> None:
         self._generation += 1
         self.snapshot = None
-        self._lines = []
-        self._shown = 0
-        self.line_controls.controls = []
-        self.source.visible = False
+        self.lines.clear()
         self.recovery_button.visible = False
-        self.more.visible = False
-        self.line_count.value = ""
         self.status.value = ""
         self.selection_help.visible = False
         self.refresh_button.disabled = False
@@ -214,20 +354,12 @@ class JournalViewer(ft.Column):
 
     def show(self, snapshot: JournalSnapshot) -> None:
         self.snapshot = snapshot
-        self._lines = self.displayed_lines(snapshot.source)
-        self._shown = 0
-        self.line_controls.controls = []
+        self.lines.show(snapshot.source, line=snapshot.line, reason=snapshot.reason)
         self.selection_help.visible = snapshot.state in {
             JournalSnapshotState.READABLE,
             JournalSnapshotState.UNLOADABLE,
         }
         self.recovery_button.visible = snapshot.state == JournalSnapshotState.RECOVERY_REQUIRED
-        self.source.visible = bool(self._lines)
-        if self.source.visible:
-            self._show_more()
-        else:
-            self.line_count.value = ""
-            self.more.visible = False
         self._render_status()
 
     def _render_status(self) -> None:
@@ -249,51 +381,6 @@ class JournalViewer(ft.Column):
             if state == JournalSnapshotState.READABLE
             else ft.Colors.ERROR
         )
-
-    def _line(self, number: int, text: str, gutter_width: int) -> ft.Row:
-        return ft.Row(
-            [
-                ft.Container(
-                    width=gutter_width,
-                    padding=ft.Padding.only(right=10),
-                    alignment=ft.Alignment.TOP_RIGHT,
-                    content=ft.Text(
-                        str(number),
-                        font_family="monospace",
-                        size=13,
-                        color=ft.Colors.OUTLINE,
-                        selectable=False,
-                        text_align=ft.TextAlign.RIGHT,
-                    ),
-                ),
-                ft.Text(
-                    spans=highlight_spans(text),
-                    font_family="monospace",
-                    size=13,
-                    selectable=True,
-                    enable_interactive_selection=True,
-                    show_selection_cursor=False,
-                    expand=True,
-                ),
-            ],
-            spacing=0,
-            vertical_alignment=ft.CrossAxisAlignment.START,
-        )
-
-    def _show_more(self, event: ft.Event[ft.TextButton] | None = None) -> None:
-        end = min(len(self._lines), max(INITIAL_LINES, self._shown + NEXT_LINES))
-        gutter_width = max(42, 9 * len(str(len(self._lines))) + 12)
-        self.line_controls.controls.extend(
-            self._line(number, self._lines[number - 1], gutter_width)
-            for number in range(self._shown + 1, end + 1)
-        )
-        self._shown = end
-        self.more.visible = self._shown < len(self._lines)
-        self.line_count.value = self.tr(
-            "journal_viewer_lines", shown=self._shown, total=len(self._lines)
-        )
-        if event is not None:
-            self.request_update()
 
     def _back(self, event: ft.Event[ft.TextButton]) -> None:
         self.back()

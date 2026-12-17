@@ -1442,8 +1442,23 @@ msgstr "Обновить"
 msgid "ui.journal_viewer_selection_help"
 msgstr "Выделите исходный текст, чтобы скопировать фрагмент. Номера строк не копируются."
 
-msgid "ui.journal_viewer_lines"
-msgstr "Показано {shown} из {total} строк"
+msgid "ui.refused_title"
+msgstr "Этот журнал нельзя открыть"
+
+msgid "ui.refused_body"
+msgstr "TextMoney обнаружил проблему и не изменял файл. Исправьте его в текстовом редакторе и перезагрузите. До этого файл можно только читать."
+
+msgid "ui.refused_reason"
+msgstr "Строка {line}: {reason}"
+
+msgid "ui.refused_no_line"
+msgstr "TextMoney не смог определить, в какой строке ошибка."
+
+msgid "ui.journal_viewer_earlier"
+msgstr "Показать предыдущие строки"
+
+msgid "ui.journal_viewer_range"
+msgstr "Строки {first}–{last} из {total}"
 
 msgid "ui.journal_viewer_more"
 msgstr "Показать больше строк"

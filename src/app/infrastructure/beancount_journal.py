@@ -22,6 +22,7 @@ from app.domain.ledger import (
     EQUITY,
     Account,
     Category,
+    JournalRefused,
     Ledger,
     LedgerError,
     Posting,
@@ -48,6 +49,52 @@ def append(source: str, addition: str) -> str:
 
 # Tokens that only lay a directive out. Reformatting changes these and nothing else.
 _LAYOUT = (models.Whitespace, models.Newline, models.Indent, models.DedentMark, models.Eol)
+_COMMENTS = (models.BlockComment, models.InlineComment)
+# Strings, comments and ignored heading lines are matched so that a date inside them is not.
+_DATE_OUTSIDE_TEXT = re.compile(
+    r'"(?:[^"\\]|\\.)*"'
+    r"|;[^\n]*"
+    r"|^[*#:!&%?][^\n]*"
+    r"|(?P<date>(?P<year>\d{4})[-/](?P<month>\d{1,2})[-/](?P<day>\d{1,2}))",
+    re.MULTILINE | re.DOTALL,
+)
+_PRESERVED = "Original bytes preserved; saving blocked."
+
+
+def _impossible_date(text: str) -> tuple[int, int] | None:
+    """Line and column of the first date that no calendar has; the parser names neither."""
+    for match in _DATE_OUTSIDE_TEXT.finditer(text):
+        if match["date"] is None:
+            continue
+        try:
+            date(int(match["year"]), int(match["month"]), int(match["day"]))
+        except ValueError:
+            start = match.start()
+            return text.count("\n", 0, start) + 1, start - text.rfind("\n", 0, start)
+    return None
+
+
+def _syntax_refusal(text: str, error: Exception) -> JournalRefused:
+    line = getattr(error, "line", None)
+    column = getattr(error, "column", None)
+    if not isinstance(line, int) or not isinstance(column, int):
+        line = column = None
+        if isinstance(error, UnexpectedInput):
+            # No position means the text ended inside an entry.
+            lines = text.split("\n")
+            for number in range(len(lines), 0, -1):
+                if lines[number - 1].strip():
+                    line, column = number, len(lines[number - 1].rstrip("\r")) + 1
+                    break
+        elif position := _impossible_date(text):
+            line, column = position
+    reason = "Unsupported or invalid Beancount syntax. Check the directive and its indentation."
+    message = (
+        f"{reason} {_PRESERVED}"
+        if line is None
+        else f"Line {line}, column {column}: {reason[0].lower()}{reason[1:]} {_PRESERVED}"
+    )
+    return JournalRefused(message, reason=reason, line=line, column=column)
 
 
 def transaction_fingerprint(entry: models.Transaction) -> str:
@@ -109,21 +156,16 @@ class JournalCodec:
         try:
             return self._parse(text)
         except ArithmeticError:
-            raise LedgerError(
-                "Invalid monetary expression. Saving blocked; journal preserved."
+            reason = "Invalid monetary expression."
+            raise JournalRefused(
+                f"{reason} Saving blocked; journal preserved.", reason=reason
             ) from None
 
     def _parse(self, text: str) -> Ledger:
         try:
             file = self.parser.parse(text, models.File)
         except (UnexpectedInput, ValueError) as exc:
-            line = getattr(exc, "line", 1)
-            column = getattr(exc, "column", 1)
-            raise LedgerError(
-                f"Line {line}, column {column}: unsupported or invalid Beancount syntax. "
-                "Check the directive and its indentation. "
-                "Original bytes preserved; saving blocked."
-            ) from None
+            raise _syntax_refusal(text, exc) from None
         accounts: list[Account] = []
         categories: list[Category] = []
         transactions: list[Transaction] = []
@@ -357,7 +399,7 @@ class JournalCodec:
                 raise ValueError("Invalid fiscal year end")
             date(2001, (month - 1) % 12 + 1, day)
         except (ValueError, UnknownLocaleError) as exc:
-            raise LedgerError("budget_settings_error") from exc
+            raise JournalRefused("budget_settings_error", reason="budget_settings_error") from exc
         ledger = Ledger(
             tuple(accounts),
             tuple(categories),
@@ -441,10 +483,16 @@ class JournalCodec:
                 "declared accounts; complex booking requires the official engine."
             ),
         }.get(reason, reason)
-        line = entry.token_store.get_position(entry.first_token).line + 1
-        return LedgerError(
-            f"Line {line} ({type(entry).__name__} directive): {reason} "
-            "Original bytes preserved; saving blocked."
+        # The entry's own line: the model also starts at the comment block above it.
+        first = next(
+            (token for token in entry.tokens if not isinstance(token, (*_LAYOUT, *_COMMENTS))),
+            entry.first_token,
+        )
+        line = entry.token_store.get_position(first).line + 1
+        return JournalRefused(
+            f"Line {line} ({type(entry).__name__} directive): {reason} {_PRESERVED}",
+            reason=reason,
+            line=line,
         )
 
     @staticmethod

@@ -1441,8 +1441,23 @@ msgstr "Refresh"
 msgid "ui.journal_viewer_selection_help"
 msgstr "Select source text to copy an excerpt. Line numbers are not included."
 
-msgid "ui.journal_viewer_lines"
-msgstr "{shown} of {total} lines shown"
+msgid "ui.refused_title"
+msgstr "This journal can't be opened"
+
+msgid "ui.refused_body"
+msgstr "TextMoney found a problem and did not change the file. Correct it in a text editor, then reload. Until then you can only read it."
+
+msgid "ui.refused_reason"
+msgstr "Line {line}: {reason}"
+
+msgid "ui.refused_no_line"
+msgstr "TextMoney could not tell which line is wrong."
+
+msgid "ui.journal_viewer_earlier"
+msgstr "Show earlier lines"
+
+msgid "ui.journal_viewer_range"
+msgstr "Lines {first}–{last} of {total}"
 
 msgid "ui.journal_viewer_more"
 msgstr "Show more lines"

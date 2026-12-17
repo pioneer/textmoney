@@ -809,6 +809,21 @@ financial data. These are checks to perform, not claims of completed device test
    On Windows, perform actual folder selection and CRUD; CI installer/startup
    smoke is not a substitute for this interactive workflow.
 
+## Refused journal checklist
+
+Use a disposable synthetic journal of more than 1,000 lines whose fault, such as
+`2026-02-30 open Assets:Test EUR`, is near the end. Check the desktop window and a
+phone-sized layout, in light and dark.
+
+1. Start with it: the view opens at the faulty line, with the reason under it, on
+   every screen except Settings. There are no figures, add button or header buttons.
+2. **Show earlier lines** and **Show more lines** respond visibly.
+3. Correct the file and **Reload data**: everything returns on the same screen,
+   including notification import on Android.
+4. Break it again while the app is open: the view appears by itself. An open form
+   keeps its input and cannot save.
+5. Change to another folder and back; restart the app.
+
 ## Sequential-file workflow regression checklist
 
 Use only a disposable synthetic journal:

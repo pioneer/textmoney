@@ -1420,8 +1420,23 @@ msgstr "刷新"
 msgid "ui.journal_viewer_selection_help"
 msgstr "选择源文本即可复制片段。不包含行号。"
 
-msgid "ui.journal_viewer_lines"
-msgstr "已显示 {shown} / {total} 行"
+msgid "ui.refused_title"
+msgstr "无法打开此账本"
+
+msgid "ui.refused_body"
+msgstr "TextMoney 发现了问题，未更改文件。请在文本编辑器中修正，然后重新加载。在此之前只能查看。"
+
+msgid "ui.refused_reason"
+msgstr "第 {line} 行：{reason}"
+
+msgid "ui.refused_no_line"
+msgstr "TextMoney 无法判断是哪一行出错。"
+
+msgid "ui.journal_viewer_earlier"
+msgstr "显示前面的行"
+
+msgid "ui.journal_viewer_range"
+msgstr "第 {first}–{last} 行，共 {total} 行"
 
 msgid "ui.journal_viewer_more"
 msgstr "显示更多行"

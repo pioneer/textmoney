@@ -1717,8 +1717,23 @@ msgstr ""
 "Seleccione texto de origen para copiar un fragmento. No se incluyen los "
 "números de línea."
 
-msgid "ui.journal_viewer_lines"
-msgstr "{shown} de {total} líneas mostradas"
+msgid "ui.refused_title"
+msgstr "Este diario no se puede abrir"
+
+msgid "ui.refused_body"
+msgstr "TextMoney ha encontrado un problema y no ha modificado el archivo. Corríjalo en un editor de texto y vuelva a cargarlo. Hasta entonces solo puede leerlo."
+
+msgid "ui.refused_reason"
+msgstr "Línea {line}: {reason}"
+
+msgid "ui.refused_no_line"
+msgstr "TextMoney no ha podido determinar qué línea es errónea."
+
+msgid "ui.journal_viewer_earlier"
+msgstr "Mostrar líneas anteriores"
+
+msgid "ui.journal_viewer_range"
+msgstr "Líneas {first}–{last} de {total}"
 
 msgid "ui.journal_viewer_more"
 msgstr "Mostrar más líneas"

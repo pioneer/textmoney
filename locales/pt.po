@@ -1710,8 +1710,23 @@ msgstr ""
 "Selecione o texto de origem para copiar um trecho. Os números das linhas "
 "não são incluídos."
 
-msgid "ui.journal_viewer_lines"
-msgstr "{shown} de {total} linhas mostradas"
+msgid "ui.refused_title"
+msgstr "Não é possível abrir este diário"
+
+msgid "ui.refused_body"
+msgstr "O TextMoney encontrou um problema e não alterou o arquivo. Corrija-o em um editor de texto e recarregue. Até lá, você só pode lê-lo."
+
+msgid "ui.refused_reason"
+msgstr "Linha {line}: {reason}"
+
+msgid "ui.refused_no_line"
+msgstr "O TextMoney não conseguiu determinar qual linha está errada."
+
+msgid "ui.journal_viewer_earlier"
+msgstr "Mostrar linhas anteriores"
+
+msgid "ui.journal_viewer_range"
+msgstr "Linhas {first}–{last} de {total}"
 
 msgid "ui.journal_viewer_more"
 msgstr "Mostrar mais linhas"

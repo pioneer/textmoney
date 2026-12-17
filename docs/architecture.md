@@ -14,6 +14,7 @@ src/app/ui/finance.py      MVP screens, forms, polling and lifecycle
 src/app/ui/home.py         home composition and preserved storage diagnostics
 src/app/ui/home_budgets.py cached, filter-independent current-month Home summary
 src/app/ui/journal_viewer.py bounded read-only source lines, highlighting and snapshot states
+src/app/ui/refused_journal.py what replaces every data screen while the journal is refused
 src/app/localization.py    gettext catalog loading, runtime language discovery and locale formatting
 src/app/timekeeping.py     default clock and native date-picker timezone transport
 src/app/ui/datetime_fields.py shared manual/date-picker/time-picker controls
@@ -109,6 +110,16 @@ same-directory atomic replacement; Android SAF intentionally lacks that
 capability. There is no non-atomic migration fallback or new journal metadata.
 UI owns the multi-step warning/acknowledgement and remaps shared commission settings only
 after a verified journal commit, reporting any post-commit preference failure.
+
+A journal whose text does not load raises `JournalRefused`, a `LedgerError` with
+the reason and, where known, the line and column. `Journal.load` keeps it with the
+source in `Journal.refusal`; only `load` sets it, because a refused save says
+nothing about the open journal. While it is set, the UI shows
+`RefusedJournalView` in place of every screen but Settings. It and the journal
+viewer share `JournalSourceLines`, which splits lines on newlines only, as the
+parser counts them. Opening a folder stops at a refused load, so `FinanceView`
+remembers that shared settings, icons and notification sharing are still due and
+attaches them on the first successful load.
 
 UI owns controls and navigation, not business decisions or raw HTTP/database
 calls. Every new or changed popup must follow the

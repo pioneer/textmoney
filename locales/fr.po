@@ -1734,8 +1734,23 @@ msgstr ""
 "Sélectionnez du texte source pour copier un extrait. Les numéros de ligne"
 " ne sont pas inclus."
 
-msgid "ui.journal_viewer_lines"
-msgstr "{shown} lignes affichées sur {total}"
+msgid "ui.refused_title"
+msgstr "Ce journal ne peut pas être ouvert"
+
+msgid "ui.refused_body"
+msgstr "TextMoney a détecté un problème et n’a pas modifié le fichier. Corrigez-le dans un éditeur de texte, puis rechargez. En attendant, vous pouvez seulement le lire."
+
+msgid "ui.refused_reason"
+msgstr "Ligne {line} : {reason}"
+
+msgid "ui.refused_no_line"
+msgstr "TextMoney n’a pas pu déterminer quelle ligne est erronée."
+
+msgid "ui.journal_viewer_earlier"
+msgstr "Afficher les lignes précédentes"
+
+msgid "ui.journal_viewer_range"
+msgstr "Lignes {first}–{last} sur {total}"
 
 msgid "ui.journal_viewer_more"
 msgstr "Afficher plus de lignes"

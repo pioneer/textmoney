@@ -112,7 +112,7 @@ from app.infrastructure.preferences import (
     parse_default_account,
 )
 from app.infrastructure.record_files import AndroidRecordFiles, DesktopRecordFiles
-from app.journal import FILENAME, Journal, JournalSnapshotSession
+from app.journal import FILENAME, Journal, JournalRefusal, JournalSnapshotSession
 from app.localization import (
     LANGUAGES,
     date_input,
@@ -183,6 +183,7 @@ from app.ui.operation_summary import (
     transaction_title,
 )
 from app.ui.operations import OperationsLocation, OperationsView
+from app.ui.refused_journal import RefusedJournalView
 from app.ui.setup_wizard import SetupWizard
 from app.ui.shared_summary import summary_content, summary_panel
 from app.ui.theme import (
@@ -241,6 +242,8 @@ RAIL_DESTINATIONS = (
     "categories",
     "settings",
 )
+# Screens that show journal data, replaced as a whole while the journal is refused.
+DATA_SCREENS = frozenset(RAIL_DESTINATIONS) - {"settings"}
 
 
 def mobile_destination_groups() -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -500,6 +503,16 @@ class FinanceView(ft.Row):
             report_error=lambda exc: self._error(exc, notify=True),
             update=self._journal_viewer_update,
         )
+        self.refused_view = RefusedJournalView(
+            translate=self.tr,
+            reload=self._reload,
+            change_folder=self._choose_folder,
+            update=self._journal_viewer_update,
+        )
+        # The refusal on screen, to notice when the view takes over or gives way.
+        self._shown_refusal: JournalRefusal | None = None
+        # Opening a folder stops at a journal that does not load; the rest is then still due.
+        self._finish_due = False
         self.screen_class = ScreenClass.COMPACT
         self.current_screen = "home"
         self._history = [NavigationVisit("home")]
@@ -1138,8 +1151,15 @@ class FinanceView(ft.Row):
             self.message_icon.icon = ft.Icons.INFO_OUTLINE
             self.message_icon.color = ft.Colors.ON_SURFACE_VARIANT
         # The inbox has its own brief results; only what needs attention stays above it.
-        self.message_status.visible = bool(self.message.value) and (
-            problem or not self._inbox_shown()
+        refusal = self._refusal()
+        # The view that replaces the screen already says this.
+        repeated = (
+            refusal is not None
+            and self.current_screen in DATA_SCREENS
+            and self.error_message == str(refusal.error)
+        )
+        self.message_status.visible = (
+            bool(self.message.value) and not repeated and (problem or not self._inbox_shown())
         )
 
     def _set_error(self, exc: Exception) -> None:
@@ -1235,6 +1255,7 @@ class FinanceView(ft.Row):
         self.journal_viewer_open.visible = self.journal_viewer_enabled
         self.journal_viewer_open.disabled = not self.journal_snapshots.has_selection
         self.journal_viewer.render_labels()
+        self.refused_view.render_labels()
         self.account_save.content = self.tr("create_account")
         self.category_save.content = self.tr("create_category")
         self.select_button.content = self.tr(
@@ -1289,7 +1310,7 @@ class FinanceView(ft.Row):
     def _sync_operations_header(self, pending: int) -> None:
         operations = self.current_screen == "transactions"
         available = self.notification_available and self.notification_inbox is not None
-        self.header_actions.visible = operations
+        self.header_actions.visible = operations and self._refusal() is None
         self.notification_import_button.visible = available
         self.notification_import_button.tooltip = self.tr("notification_inbox_title")
         inbox = self.notification_inbox
@@ -1856,13 +1877,33 @@ class FinanceView(ft.Row):
             "settings": self.settings_screen,
             "journal": self.journal_viewer,
         }
-        self.screen_host.content = screens[self.current_screen]
+        content = screens[self.current_screen]
+        refusal = self._refusal()
+        if refusal is None:
+            self.refused_view.clear()
+        elif self.current_screen in DATA_SCREENS:
+            self.refused_view.show(refusal)
+            content = self.refused_view
+        self.screen_host.content = content
 
     def _open_inbox(self) -> NotificationInbox | None:
         """The notification inbox, while it stands in for the Transactions screen."""
-        if self.notification_available and self.notification_inbox_open:
+        # A refused journal takes the list's place; the list returns after a successful reload.
+        if self.notification_available and self.notification_inbox_open and self._refusal() is None:
             return self.notification_inbox
         return None
+
+    def _refusal(self) -> JournalRefusal | None:
+        return self.journal.refusal if self.journal is not None else None
+
+    def _note_shown_refusal(self) -> bool:
+        """Whether the refused view took over, gave way or changed since the last call."""
+        shown = self._refusal() if self.current_screen in DATA_SCREENS else None
+        changed = shown is not self._shown_refusal
+        self._shown_refusal = shown
+        if changed and shown is not None and self.page:
+            self.page.run_task(self.body.scroll_to, offset=0, duration=0)
+        return changed
 
     def _inbox_shown(self) -> bool:
         return self.current_screen == "transactions" and self._open_inbox() is not None
@@ -1972,7 +2013,9 @@ class FinanceView(ft.Row):
             self._set_fab_ready(bool(self.journal and self.journal.ready))
             self.page.floating_action_button = (
                 None
-                if inbox_shown or (self.screen_class == ScreenClass.COMPACT and secondary)
+                if inbox_shown
+                or (self._refusal() is not None and self.current_screen in DATA_SCREENS)
+                or (self.screen_class == ScreenClass.COMPACT and secondary)
                 else self.fab
             )
 
@@ -2068,6 +2111,7 @@ class FinanceView(ft.Row):
         self.default_fee.disabled = self.default_fee_save.disabled = not ready
         self.fee_category_settings.disabled = not ready
         self.balance_warning.visible = False
+        self.balance_warning.value = ""
         self._sync_operations_filters()
         if not ready or self.journal is None:
             self.account_list.controls = [ft.Text(self.tr("accounts_empty"))]
@@ -2080,6 +2124,7 @@ class FinanceView(ft.Row):
             self._refresh_labels()
             self._render_reports()
             self._rendered_key = self._refresh_key()
+            self._sync_refused_frame()
             return
 
         ledger = self.journal.ledger
@@ -2225,6 +2270,15 @@ class FinanceView(ft.Row):
         if self.current_screen == "reports":
             self._render_reports()
         self._rendered_key = self._refresh_key()
+        self._sync_refused_frame()
+
+    def _sync_refused_frame(self) -> None:
+        """A fresh frame when the refused view comes or goes while the screen stays."""
+        if not self._note_shown_refusal():
+            return
+        self._apply_layout((self.page.width or self.page.window.width) if self.page else 390)
+        # As in `_show_screen`: Flet may otherwise apply stale child updates.
+        self.body.controls[-1] = self._screen_frame()
 
     def _sync_operations_filters(self) -> None:
         ready = self.journal is not None and self.journal.ready
@@ -5203,7 +5257,13 @@ class FinanceView(ft.Row):
         self.possible_conflict_copies = []
         self.sibling_scan_failed = False
         self.journal.storage.auto_cleanup = self.auto_backup_cleanup
+        self._finish_due = True
         await self.journal.load()
+        await self._finish_opening()
+
+    async def _finish_opening(self) -> None:
+        """The rest of opening a folder, run once its journal has loaded."""
+        journal = self._require_journal()
         await self._load_shared_defaults(reset=("account", "commission"), seed=True)
         await self._load_icons()
         await self._apply_default_fee()
@@ -5212,9 +5272,12 @@ class FinanceView(ft.Row):
         await self._sync_notification_sharing()
         self._warm_notification_index()
         self.folder_label.value = self._folder_text()
-        self._set_message("journal_loaded" if self.journal.existed else "journal_new")
+        self._set_message("journal_loaded" if journal.existed else "journal_new")
+        self._finish_due = False
 
-    async def _action(self, action: Callable[[], Awaitable[None]]) -> None:
+    async def _action(
+        self, action: Callable[[], Awaitable[None]], *, refusal_dialog: bool = True
+    ) -> None:
         async with self.lock:
             for control in [
                 *self.forms,
@@ -5227,13 +5290,20 @@ class FinanceView(ft.Row):
                 self.backup_cleanup,
                 self.home_budgets_toggle,
                 self.show_codes_toggle,
+                self.refused_view.reload_button,
+                self.refused_view.change_button,
             ]:
                 control.disabled = True
             self.page.update()
             try:
                 await action()
             except Exception as exc:
-                self._error(exc, notify=True)
+                refusal = self._refusal()
+                if not refusal_dialog and refusal is not None and refusal.error is exc:
+                    # The view in place of the screens already says everything.
+                    self._set_error(exc)
+                else:
+                    self._error(exc, notify=True)
             finally:
                 for control in [
                     *self.forms,
@@ -5243,6 +5313,8 @@ class FinanceView(ft.Row):
                     self.backup_cleanup,
                     self.home_budgets_toggle,
                     self.show_codes_toggle,
+                    self.refused_view.reload_button,
+                    self.refused_view.change_button,
                 ]:
                     control.disabled = False
                 self._refresh()
@@ -5277,6 +5349,13 @@ class FinanceView(ft.Row):
                     "Recovery is required, but the selected folder could not be remembered."
                 ) from None
             raise
+        except LedgerError:
+            # A refused journal's folder is remembered too: restarting shows the view again.
+            if self._refusal() is not None and not await self.preferences.set(FOLDER_KEY, selected):
+                raise StorageError(
+                    "The journal cannot be opened, and its folder could not be remembered."
+                ) from None
+            raise
         if not await self.preferences.set(FOLDER_KEY, selected):
             raise StorageError("Folder loaded, but could not remember it for restart.")
 
@@ -5288,20 +5367,31 @@ class FinanceView(ft.Row):
                 return
             await self._open_folder(selected)
 
-        await self._action(select)
+        await self._open_action(select)
+
+    async def _open_action(self, action: Callable[[], Awaitable[None]]) -> None:
+        """Open or reload a journal; a refused one is shown on Main rather than in a dialog."""
+        before = self._refusal()
+        await self._action(action, refusal_dialog=False)
+        after = self._refusal()
+        if after is not None and after is not before and self.current_screen not in DATA_SCREENS:
+            self._navigate("home")
 
     async def _reload(self, event: ft.Event[ft.Button]) -> None:
         async def reload() -> None:
             if self.journal is None:
                 raise LedgerError("Select a folder first.")
             await self.journal.load()
-            await self._load_icons()
-            await self._load_shared_defaults()
-            await self._apply_default_fee()
-            await self._scan_conflict_copies()
+            if self._finish_due:
+                await self._finish_opening()
+            else:
+                await self._load_icons()
+                await self._load_shared_defaults()
+                await self._apply_default_fee()
+                await self._scan_conflict_copies()
             self._set_message("reloaded")
 
-        await self._action(reload)
+        await self._open_action(reload)
 
     async def _review_recovery(self, event: ft.Event[ft.TextButton]) -> None:
         async def review() -> None:
@@ -5313,6 +5403,8 @@ class FinanceView(ft.Row):
                 if state is None or not state.required:
                     raise
             else:
+                if self._finish_due:
+                    await self._finish_opening()
                 self._set_message("reloaded")
                 return
             state = journal.storage.recovery
@@ -5336,6 +5428,8 @@ class FinanceView(ft.Row):
                         raise ConflictError("crud_stale")
                     await journal.accept_recovery()
                     self.page.pop_dialog()
+                    if self._finish_due:
+                        await self._finish_opening()
                     self._set_message("reloaded")
 
                 await self._action(confirm)
@@ -9724,6 +9818,7 @@ class FinanceView(ft.Row):
                 self.page.run_task(self.notification_settings.load)
             if screen == "journal":
                 self.page.run_task(self.journal_viewer.refresh)
+        self._note_shown_refusal()
         if self.page:
             self.page.update()
         if self.notification_inbox is not None and not self._inbox_shown():
@@ -10052,7 +10147,10 @@ class FinanceView(ft.Row):
                 return
             try:
                 await journal.load()
-                await self._scan_conflict_copies()
+                if self._finish_due:
+                    await self._finish_opening()
+                else:
+                    await self._scan_conflict_copies()
             except Exception as exc:
                 self._set_error(exc)
             self._refresh()

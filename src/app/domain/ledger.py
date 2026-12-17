@@ -24,6 +24,18 @@ class LedgerError(Exception):
     """Actionable validation message for the user, never for journal-content logging."""
 
 
+class JournalRefused(LedgerError):
+    """The journal's text cannot be opened; `line` counts from 1, or is None when unknown."""
+
+    def __init__(
+        self, message: str, *, reason: str, line: int | None = None, column: int | None = None
+    ) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.line = line
+        self.column = column
+
+
 def money(text: str) -> Decimal:
     if not re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,2})?", text.strip()):
         raise LedgerError("Amount must be a nonnegative decimal with at most 2 fractional digits.")

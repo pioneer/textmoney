@@ -831,6 +831,21 @@ See Android's
 and [Android 15 behavior changes](https://developer.android.com/about/versions/15/behavior-changes-all#otp_redaction)
 for the platform details.
 
+## When a journal cannot be opened
+
+If TextMoney finds something in the file that it cannot read, Main, Transactions,
+Budgets, Accounts, Categories and Reports all show **This journal can't be opened**
+instead of figures. Nothing is changed and nothing can be saved.
+
+The file's text is shown read-only, starting just above the faulty line, with the
+reason under that line. **Show earlier lines** and **Show more lines** move
+through the rest. Sometimes TextMoney cannot tell which line is wrong; it then
+says so and shows the file from the start.
+
+Correct the file in a text editor, then tap **Reload data**. You can also choose
+**Change folder**. Settings keeps working, and restarting the app shows the same
+view until the file is corrected.
+
 ## Backups and next steps
 
 Follow [sync between devices](synchronization.md) and

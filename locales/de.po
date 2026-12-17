@@ -1774,8 +1774,23 @@ msgstr ""
 "Wählen Sie Quelltext aus, um einen Auszug zu kopieren. Zeilennummern sind"
 " nicht enthalten."
 
-msgid "ui.journal_viewer_lines"
-msgstr "{shown} von {total} Zeilen angezeigt"
+msgid "ui.refused_title"
+msgstr "Dieses Journal kann nicht geöffnet werden"
+
+msgid "ui.refused_body"
+msgstr "TextMoney hat ein Problem gefunden und die Datei nicht geändert. Korrigieren Sie sie in einem Texteditor und laden Sie dann neu. Bis dahin können Sie sie nur lesen."
+
+msgid "ui.refused_reason"
+msgstr "Zeile {line}: {reason}"
+
+msgid "ui.refused_no_line"
+msgstr "TextMoney konnte nicht feststellen, welche Zeile fehlerhaft ist."
+
+msgid "ui.journal_viewer_earlier"
+msgstr "Frühere Zeilen anzeigen"
+
+msgid "ui.journal_viewer_range"
+msgstr "Zeilen {first}–{last} von {total}"
 
 msgid "ui.journal_viewer_more"
 msgstr "Weitere Zeilen anzeigen"

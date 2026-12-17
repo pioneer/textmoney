@@ -1442,8 +1442,23 @@ msgstr "Оновити"
 msgid "ui.journal_viewer_selection_help"
 msgstr "Виділіть текст джерела, щоб скопіювати фрагмент. Номери рядків не копіюватимуться."
 
-msgid "ui.journal_viewer_lines"
-msgstr "Показано {shown} з {total} рядків"
+msgid "ui.refused_title"
+msgstr "Цей журнал неможливо відкрити"
+
+msgid "ui.refused_body"
+msgstr "TextMoney виявив проблему й не змінював файл. Виправте його в текстовому редакторі та перезавантажте. До того файл можна лише читати."
+
+msgid "ui.refused_reason"
+msgstr "Рядок {line}: {reason}"
+
+msgid "ui.refused_no_line"
+msgstr "TextMoney не зміг визначити, у якому рядку помилка."
+
+msgid "ui.journal_viewer_earlier"
+msgstr "Показати попередні рядки"
+
+msgid "ui.journal_viewer_range"
+msgstr "Рядки {first}–{last} із {total}"
 
 msgid "ui.journal_viewer_more"
 msgstr "Показати більше рядків"

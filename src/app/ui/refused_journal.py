@@ -1,0 +1,96 @@
+"""What stands in for every data screen while the open journal is refused."""
+
+from collections.abc import Awaitable, Callable
+
+import flet as ft
+
+from app.journal import FILENAME, JournalRefusal
+from app.ui.journal_viewer import JournalSourceLines, refusal_reason
+
+
+class RefusedJournalView(ft.Column):
+    def __init__(
+        self,
+        *,
+        translate: Callable[..., str],
+        reload: Callable[[ft.Event[ft.Button]], Awaitable[None]],
+        change_folder: Callable[[], Awaitable[None]],
+        update: Callable[[], None],
+    ) -> None:
+        self.tr = translate
+        self.change_folder = change_folder
+        self.refusal: JournalRefusal | None = None
+        self.heading = ft.Text(size=20, weight=ft.FontWeight.W_600, expand=True)
+        self.explanation = ft.Text()
+        self.reload_button = ft.Button(icon=ft.Icons.REFRESH, on_click=reload)
+        self.change_button = ft.TextButton(icon=ft.Icons.FOLDER_OPEN, on_click=self._change_folder)
+        self.read_only_text = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.unknown_line = ft.Text()
+        self.unknown_reason = ft.Text(color=ft.Colors.ERROR, selectable=True)
+        self.unknown = ft.Column([self.unknown_line, self.unknown_reason], spacing=4, visible=False)
+        self.lines = JournalSourceLines(translate=translate, update=update)
+        super().__init__(
+            [
+                ft.Row(
+                    [ft.Icon(ft.Icons.WARNING_AMBER, color=ft.Colors.ERROR), self.heading],
+                    spacing=8,
+                ),
+                self.explanation,
+                ft.Row([self.reload_button, self.change_button], wrap=True, spacing=12),
+                ft.Row(
+                    [
+                        ft.Icon(ft.Icons.DESCRIPTION_OUTLINED),
+                        ft.Text(FILENAME, weight=ft.FontWeight.W_600, selectable=True),
+                        ft.Container(
+                            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+                            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                            border_radius=16,
+                            padding=ft.Padding.symmetric(horizontal=10, vertical=5),
+                            content=self.read_only_text,
+                        ),
+                    ],
+                    wrap=True,
+                    spacing=8,
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                ),
+                self.unknown,
+                self.lines,
+            ],
+            spacing=12,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+        self.render_labels()
+
+    async def _change_folder(self, event: ft.Event[ft.TextButton]) -> None:
+        await self.change_folder()
+
+    def show(self, refusal: JournalRefusal) -> None:
+        """Rebuild only for another refusal, so that expanded lines survive navigation."""
+        if refusal is self.refusal:
+            return
+        self.refusal = refusal
+        error = refusal.error
+        self.lines.show(refusal.source, line=error.line, reason=error.reason)
+        self.unknown.visible = error.line is None
+        self.render_labels()
+
+    def clear(self) -> None:
+        if self.refusal is None:
+            return
+        self.refusal = None
+        self.lines.clear()
+        self.unknown.visible = False
+        self.unknown_reason.value = ""
+
+    def render_labels(self) -> None:
+        self.heading.value = self.tr("refused_title")
+        self.explanation.value = self.tr("refused_body")
+        self.reload_button.content = self.tr("reload")
+        self.change_button.content = self.tr("change_folder")
+        self.read_only_text.value = self.tr("journal_viewer_read_only")
+        self.unknown_line.value = self.tr("refused_no_line")
+        error = self.refusal.error if self.refusal else None
+        self.unknown_reason.value = (
+            refusal_reason(self.tr, error.reason) if error and error.line is None else ""
+        )
+        self.lines.render_labels()

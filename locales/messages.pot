@@ -2,10 +2,10 @@
 # Stable msgids are translation keys; translate msgstr values only.
 msgid ""
 msgstr ""
-"Project-Id-Version: TextMoney 0.4.34-alpha7\n"
+"Project-Id-Version: TextMoney 0.4.34-alpha10\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-14 20:28+0200\n"
-"PO-Revision-Date: 2026-12-14 20:28+0200\n"
+"POT-Creation-Date: 2026-12-17 06:32+0200\n"
+"PO-Revision-Date: 2026-12-17 06:32+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -1392,7 +1392,22 @@ msgstr ""
 msgid "ui.journal_viewer_selection_help"
 msgstr ""
 
-msgid "ui.journal_viewer_lines"
+msgid "ui.refused_title"
+msgstr ""
+
+msgid "ui.refused_body"
+msgstr ""
+
+msgid "ui.refused_reason"
+msgstr ""
+
+msgid "ui.refused_no_line"
+msgstr ""
+
+msgid "ui.journal_viewer_earlier"
+msgstr ""
+
+msgid "ui.journal_viewer_range"
 msgstr ""
 
 msgid "ui.journal_viewer_more"

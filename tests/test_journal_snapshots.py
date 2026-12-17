@@ -246,3 +246,20 @@ def test_android_snapshot_respects_save_recovery_without_writes(
         assert calls == expected_calls
 
     asyncio.run(scenario())
+
+
+def test_unloadable_snapshot_names_the_line_and_reason(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        (tmp_path / FILENAME).write_text(
+            VALID + "; note\n2026-02-01 close Assets:Cash\n", encoding="utf-8"
+        )
+        session = JournalSnapshotSession()
+        session.select(DesktopFolder(str(tmp_path), FILENAME))
+
+        snapshot = await session.read()
+
+        assert snapshot is not None
+        assert snapshot.line == 5
+        assert snapshot.reason == "Unsupported accounting semantics; use the official engine."
+
+    asyncio.run(scenario())

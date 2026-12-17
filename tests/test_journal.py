@@ -1,6 +1,7 @@
 import asyncio
+import contextlib
 import os
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
@@ -12,7 +13,8 @@ from beancount.core import data
 from beancount.ops import summarize
 from form_controls import transaction_form
 
-from app.domain.ledger import EPOCH, LedgerError
+from app.domain.category_migration import CategoryMigration
+from app.domain.ledger import EPOCH, JournalRefused, LedgerError, OrdinaryTransactionDraft
 from app.domain.storage import ConflictError
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.beancount_journal import JournalCodec
@@ -469,3 +471,171 @@ def test_parsing_does_not_recount_positions_per_transaction(
     codec = JournalCodec()
     assert len(codec.parse(POSITION_SOURCE).transactions) == 3
     assert len(codec.fingerprints(POSITION_SOURCE)) == 3
+
+
+REFUSED = "1970-01-01 open Assets:Cash EUR\n2026-02-01 close Assets:Cash\n"
+
+
+def test_load_remembers_a_refused_journal_until_it_loads(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        path = tmp_path / FILENAME
+        path.write_text(REFUSED, encoding="utf-8")
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
+        with pytest.raises(JournalRefused) as raised:
+            await journal.load()
+        assert journal.refusal is not None
+        assert journal.refusal.error is raised.value
+        assert journal.refusal.source == REFUSED
+        assert journal.refusal.error.line == 2
+        assert not journal.ready and not journal.storage.loaded
+        assert path.read_text(encoding="utf-8") == REFUSED
+        # Never loaded, so nothing changed outside the app.
+        assert journal.external_changes == ""
+
+        path.write_text("1970-01-01 open Assets:Cash EUR\n", encoding="utf-8")
+        await journal.load()
+        assert journal.refusal is None and journal.ready
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("contents", [None, b"\xff"])
+def test_a_missing_or_undecodable_journal_is_not_a_refusal(
+    tmp_path: Path, contents: bytes | None
+) -> None:
+    async def scenario() -> None:
+        if contents is not None:
+            (tmp_path / FILENAME).write_bytes(contents)
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
+        with contextlib.suppress(StorageError):
+            await journal.load()
+        assert journal.refusal is None
+
+    asyncio.run(scenario())
+
+
+def test_a_refused_save_does_not_refuse_the_open_journal(tmp_path: Path) -> None:
+    async def refused_save() -> None:
+        journal = await seeded(tmp_path)
+        with pytest.raises(JournalRefused):
+            await journal._commit(journal.source + "2026-02-01 close Assets:Cash\n")
+        assert journal.refusal is None and journal.ready
+
+    asyncio.run(refused_save())
+
+
+def test_every_saving_method_is_blocked_while_the_journal_is_refused(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        path = tmp_path / FILENAME
+        path.write_text(REFUSED, encoding="utf-8")
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
+        with pytest.raises(JournalRefused):
+            await journal.load()
+        cash, food, day, stamp = "Assets:Cash", "Expenses:Food", "2026-01-02", "2026-01-02T00:00:00"
+        row = OrdinaryTransactionDraft("expense", cash, food, "1", day, stamp)
+        saves = (
+            lambda: journal.delete_fingerprinted("synthetic", ""),
+            lambda: journal.save_budget(food, date(2026, 1, 1), "monthly", "1", "EUR", ""),
+            lambda: journal.delete_budget("budget-line-1", ""),
+            lambda: journal.edit_expense("source-0", cash, food, "1", "", day, stamp, "", ""),
+            lambda: journal.edit_transaction("source-0", cash, food, "1", "", day, stamp, "", ""),
+            lambda: journal.delete_expense("source-0", ""),
+            lambda: journal.delete_transaction("source-0", ""),
+            lambda: journal.set_operating_currencies("EUR", ""),
+            lambda: journal.edit_account(cash, "Cash", None, True, ""),
+            lambda: journal.edit_category(food, "Food", True, ""),
+            lambda: journal.plan_category_migration(food, "Expenses:Other", ""),
+            lambda: journal.migrate_category(
+                CategoryMigration(food, "Expenses:Other", "", "", 0, 0, 0, 0)
+            ),
+            lambda: journal.delete_account(cash, ""),
+            lambda: journal.set_default_fee_category(None, ""),
+            lambda: journal.delete_category(food, ""),
+            lambda: journal.create_account("Other", "Other", "EUR"),
+            lambda: journal.create_category("Other", "Other"),
+            lambda: journal.create_setup("", ""),
+            lambda: journal.add_incoming(cash, "Income:Pay", "1", "", day, "income"),
+            lambda: journal.save_transfer(
+                cash, "Assets:Card", "1", "0", food, "added", day, stamp, "", "", ""
+            ),
+            lambda: journal.add_expense(cash, food, "1", "", day),
+            lambda: journal.save_ordinary_batch([row], ""),
+        )
+        for save in saves:
+            with pytest.raises((LedgerError, ConflictError)):
+                await save()
+        assert path.read_text(encoding="utf-8") == REFUSED
+        assert list(tmp_path.iterdir()) == [path]
+
+    asyncio.run(scenario())
+
+
+OPEN = "1970-01-01 open Assets:Cash EUR\n"
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+@pytest.mark.parametrize(
+    ("source", "line", "column"),
+    [
+        # An entry with a comment block directly above it is named by its own line.
+        (OPEN + "; one\n; two\n2026-02-01 close Assets:Cash\n", 4, None),
+        (OPEN + '; one\noption "unsupported" "x"\n', 3, None),
+        (OPEN + "; one\n2026-01-01 open Equity:Other\n", 3, None),
+        (OPEN + '; one\ninclude "other.beancount"\n', 3, None),
+        (OPEN + '; one\n2026-02-01 * "x"\n  Assets:Cash  -1 EUR\n  Expenses:Food\n', 3, None),
+        # Impossible dates, ignoring the ones in comments, headings and strings.
+        (OPEN + "2026-02-30 open Assets:Test EUR\n", 2, 1),
+        (
+            '; 2026-02-30\n* 2026-02-30\n2026-01-01 note Assets:Cash "2026-02-30\n2026-02-31"\n'
+            "2026/4/31 open Assets:Test EUR\n",
+            5,
+            1,
+        ),
+        (OPEN + "2026-02-01 open Assets:B EUR\n  opened: 2026-13-01\n", 3, 11),
+        # A file that ends in the middle of an entry.
+        (OPEN + "2026-02-01 open", 2, 16),
+        (OPEN + 'option "title"', 2, 15),
+        # An unusual control character in a comment leaves the line unknown.
+        (OPEN + "; a \x0c b\n", None, None),
+        (OPEN + "; a \x1c b\n", None, None),
+        (OPEN + "; a \x85 b\n", None, None),
+    ],
+)
+def test_refusals_name_the_faulty_line(
+    source: str, line: int | None, column: int | None, newline: str
+) -> None:
+    with pytest.raises(JournalRefused) as raised:
+        JournalCodec().parse(source.replace("\n", newline))
+    error = raised.value
+    assert (error.line, error.column) == (line, column)
+    assert str(error).startswith(f"Line {line}" if line else "Unsupported or invalid")
+    assert error.reason and "Original bytes" not in error.reason
+    assert not error.reason.startswith("Line ")
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        (
+            OPEN + '2026-01-01 custom "fava-option" "fiscal-year-end" "13-99"\n',
+            "budget_settings_error",
+        ),
+        (
+            OPEN + "2026-01-01 price EUR 1/0 USD\n",
+            "Invalid monetary expression. Saving blocked; journal preserved.",
+        ),
+    ],
+)
+def test_refusals_without_a_line_keep_their_message(source: str, message: str) -> None:
+    with pytest.raises(JournalRefused) as raised:
+        JournalCodec().parse(source)
+    assert str(raised.value) == message
+    assert raised.value.line is None
+
+
+def test_a_comment_above_an_entry_still_counts_for_its_identity() -> None:
+    ledger = JournalCodec().parse(
+        "1970-01-01 open Assets:Cash EUR\n1970-01-01 open Expenses:Food\n\n"
+        '; note\n2026-02-01 * "x"\n  Assets:Cash  -1 EUR\n  Expenses:Food  1 EUR\n'
+    )
+    assert [transaction.id for transaction in ledger.transactions] == ["source-0-line-4"]

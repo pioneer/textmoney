@@ -9,6 +9,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+from tools.engine_build import PYTHON_VERSION
+
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = {"autobean_refactor", "beancount_parser", "lark", "babel"}
 MVP_SMOKE = """
@@ -166,6 +168,15 @@ asyncio.run(smoke())
 """
 
 
+def host_python() -> Path:
+    """The interpreter ``flet build`` downloads to compile the Android payload."""
+    return (
+        ROOT
+        / f"build/flutter/build/build_python_{PYTHON_VERSION}/python/bin"
+        / ("python.exe" if os.name == "nt" else "python3")
+    )
+
+
 def main() -> None:
     project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     version = project["project"]["version"]
@@ -215,14 +226,10 @@ def main() -> None:
         )
 
         # Flet already provides host CPython to compile the Android payload.
-        python = (
-            ROOT
-            / "build/flutter/build/build_python_3.14.7/python/bin"
-            / ("python.exe" if os.name == "nt" else "python3")
-        )
+        python = host_python()
         if not python.is_file():
             raise FileNotFoundError(
-                "Flet host CPython 3.14.7 not found; payload execution unverified."
+                f"Flet host CPython {PYTHON_VERSION} not found; payload execution unverified."
             )
         with TemporaryDirectory(prefix="textmoney-beancount-apk-") as temporary:
             directory = Path(temporary)

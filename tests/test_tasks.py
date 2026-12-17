@@ -1553,6 +1553,19 @@ def test_apk_smoke_mirrors_every_package_extracted_at_runtime() -> None:
     assert set(project["tool"]["flet"]["android"]["extract_packages"]) == PACKAGES
 
 
+def test_apk_check_runs_the_host_python_of_the_bundled_version(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tools.check_beancount_apk import host_python
+
+    assert f"build_python_{engine_build.PYTHON_VERSION}" in host_python().parts
+    # Run as a module, so the tool can import the pinned version.
+    execute = MagicMock()
+    monkeypatch.setattr(tasks, "execute", execute)
+    tasks.check_beancount_apk(Context())
+    execute.assert_called_once_with(sys.executable, "-m", "tools.check_beancount_apk")
+
+
 def test_packaged_desktop_window_starts_hidden_until_python_reveals_it() -> None:
     project = tomllib.loads((tasks.ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert project["tool"]["flet"]["app"]["hide_window_on_start"] is True

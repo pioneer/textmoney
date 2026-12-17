@@ -926,7 +926,7 @@ def beancount_diagnostics(context: Context) -> None:
 @task
 def check_beancount_apk(context: Context) -> None:
     """Check APK parser resources and smoke-test its payload on Flet's host CPython."""
-    execute(sys.executable, "tools/check_beancount_apk.py")
+    execute(sys.executable, "-m", "tools.check_beancount_apk")
 
 
 @task

@@ -369,8 +369,8 @@ probe). Android's
 `beancount_parser`, `lark` and `babel`, which load bundled grammar/locale data
 through filesystem paths. Do not remove this setting just because APK compilation succeeds.
 `uv run inv check-beancount-apk` checks the actual archive layout and executes
-the payload on Flet's downloaded host CPython 3.14.7; a different Flet/Python
-release may require updating that probe's host executable path. A host payload
+the payload on the host CPython that Flet downloads, of the version pinned in
+`tools/engine_build.py`. It reads the APK that `build-android` produces. A host payload
 test is not phone testing. See [the Beancount report](beancount-compatibility.md).
 
 Release app sources are precompiled (`compile.app=true`). Flet's packager removes

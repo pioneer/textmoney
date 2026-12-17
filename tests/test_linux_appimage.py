@@ -405,3 +405,16 @@ def test_smoke_test_requires_xvfb_and_xprop(
     monkeypatch.setattr(linux_appimage.shutil, "which", lambda command: None)
     with pytest.raises(RuntimeError, match="Xvfb and xprop"):
         linux_appimage.smoke_test_appimage(tmp_path / "TextMoney.AppImage", tmp_path)
+
+
+@pytest.mark.parametrize("workflow", ["ci.yml", "release.yml"])
+def test_workflows_install_what_appimage_packaging_needs(workflow: str) -> None:
+    path = Path(__file__).resolve().parents[1] / ".github/workflows" / workflow
+    install = path.read_text(encoding="utf-8").split("apt-get install", 1)[1].split("\n      - ")[0]
+    assert {
+        "desktop-file-utils",
+        "file",
+        "libgirepository1.0-dev",
+        "librsvg2-dev",
+        "squashfs-tools",
+    } <= set(install.split())

@@ -123,7 +123,9 @@ jobs:
         run: |
           mapfile -t packages < <(uv run flet --version --json | jq -r '.linux_dependencies[]')
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends "${packages[@]}"
+          sudo apt-get install -y --no-install-recommends \
+            "${packages[@]}" \
+            desktop-file-utils file libgirepository1.0-dev librsvg2-dev squashfs-tools
       - name: Build
         run: uv run inv ${{ matrix.task }}
       - name: Smoke test Windows installer

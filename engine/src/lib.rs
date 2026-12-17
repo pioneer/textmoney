@@ -216,12 +216,69 @@ fn meta_value(value: &lima::MetaValue<'_>) -> Value {
     }
 }
 
+/// Python's `date` starts at year 1; the parser also reads year 0.
+fn unsupported_date(text: &str) -> bool {
+    text.starts_with("0000-") || text.starts_with('-')
+}
+
+/// Values the parser reads but TextMoney does not: a link is not a Beancount value, a date before
+/// year 1 cannot be held, and a `custom` value is never a currency, a tag or empty. Each is a
+/// syntax error at the value.
+fn refuse_value(
+    value: &lima::MetaValue<'_>,
+    custom: bool,
+    start: usize,
+    end: usize,
+    issues: &mut Vec<SyntaxIssue>,
+) {
+    use lima::SimpleValue as S;
+    let message = match value {
+        lima::MetaValue::Simple(S::Link(_)) => "a link is not a valid value",
+        lima::MetaValue::Simple(S::Date(date)) if unsupported_date(&date.to_string()) => {
+            "unsupported date"
+        }
+        lima::MetaValue::Simple(S::Currency(_) | S::Tag(_) | S::Null) if custom => {
+            "not a valid custom value"
+        }
+        _ => return,
+    };
+    issues.push(SyntaxIssue {
+        message: message.to_owned(),
+        start,
+        end,
+    });
+}
+
+/// Beancount has tags and links on transactions, notes and documents only; the parser reads them
+/// on every directive.
+fn refuse_tags(meta: &lima::Metadata<'_>, kind: &str, issues: &mut Vec<SyntaxIssue>) {
+    if matches!(kind, "transaction" | "note" | "document") {
+        return;
+    }
+    let spans = meta
+        .tags()
+        .map(|tag| tag.span())
+        .chain(meta.links().map(|link| link.span()));
+    if let Some(span) = spans.min_by_key(|span| span.start) {
+        issues.push(SyntaxIssue {
+            message: "tags and links are not allowed here".to_owned(),
+            start: span.start,
+            end: span.end,
+        });
+    }
+}
+
 /// Metadata, tags and links in source order. The parser keeps them in hash sets, whose order
 /// changes from run to run, so they are sorted by position; tags and links lose their `#`/`^`.
-fn metadata(meta: &lima::Metadata<'_>) -> (Vec<(String, Value)>, Vec<String>, Vec<String>) {
+fn metadata(
+    meta: &lima::Metadata<'_>,
+    issues: &mut Vec<SyntaxIssue>,
+) -> (Vec<(String, Value)>, Vec<String>, Vec<String>) {
     let mut pairs: Vec<_> = meta
         .key_values()
         .map(|(key, value)| {
+            let span = value.span();
+            refuse_value(value.item(), false, span.start, span.end, issues);
             (
                 key.span().start,
                 key.item().to_string(),
@@ -257,7 +314,11 @@ fn scoped(value: &lima::ScopedExprValue) -> (&'static str, String) {
     }
 }
 
-fn posting_syntax(text: &str, posting: &lima::Spanned<lima::Posting<'_>>) -> PostingSyntax {
+fn posting_syntax(
+    text: &str,
+    posting: &lima::Spanned<lima::Posting<'_>>,
+    issues: &mut Vec<SyntaxIssue>,
+) -> PostingSyntax {
     let span = posting.span();
     let price = posting.price_annotation().map(|price| match price.item() {
         lima::PriceSpec::Unspecified => ("unit", None, None),
@@ -271,7 +332,7 @@ fn posting_syntax(text: &str, posting: &lima::Spanned<lima::Posting<'_>>) -> Pos
             (kind, Some(number), Some(currency.to_string()))
         }
     });
-    let (meta, _, _) = metadata(posting.metadata());
+    let (meta, _, _) = metadata(posting.metadata(), issues);
     PostingSyntax {
         start: span.start,
         end: span.end,
@@ -292,10 +353,21 @@ fn posting_syntax(text: &str, posting: &lima::Spanned<lima::Posting<'_>>) -> Pos
     }
 }
 
-fn directive_syntax(text: &str, directive: &lima::Spanned<lima::Directive<'_>>) -> DirectiveSyntax {
+fn directive_syntax(
+    text: &str,
+    directive: &lima::Spanned<lima::Directive<'_>>,
+    issues: &mut Vec<SyntaxIssue>,
+) -> DirectiveSyntax {
     use lima::DirectiveVariant as V;
     let span = directive.span();
-    let (meta, tags, links) = metadata(directive.metadata());
+    if unsupported_date(&directive.date().item().to_string()) {
+        issues.push(SyntaxIssue {
+            message: "unsupported date".to_owned(),
+            start: span.start,
+            end: span.end,
+        });
+    }
+    let (meta, tags, links) = metadata(directive.metadata(), issues);
     let mut fields: Vec<(&'static str, Field)> = Vec::new();
     let mut postings = Vec::new();
     let text_of = |value: &str| Field::Text(value.to_owned());
@@ -316,7 +388,7 @@ fn directive_syntax(text: &str, directive: &lima::Spanned<lima::Directive<'_>>) 
             ));
             postings = transaction
                 .postings()
-                .map(|posting| posting_syntax(text, posting))
+                .map(|posting| posting_syntax(text, posting, issues))
                 .collect();
             "transaction"
         }
@@ -406,13 +478,18 @@ fn directive_syntax(text: &str, directive: &lima::Spanned<lima::Directive<'_>>) 
                 Field::Values(
                     custom
                         .values()
-                        .map(|value| meta_value(value.item()))
+                        .map(|value| {
+                            let span = value.span();
+                            refuse_value(value.item(), true, span.start, span.end, issues);
+                            meta_value(value.item())
+                        })
                         .collect(),
                 ),
             ));
             "custom"
         }
     };
+    refuse_tags(directive.metadata(), kind, issues);
     DirectiveSyntax {
         kind,
         date: directive.date().item().to_string(),
@@ -489,35 +566,39 @@ fn parse_text(text: &str, starts: Vec<usize>) -> FileSyntax {
     let sources = lima::BeancountSources::from(text);
     let parser = lima::BeancountParser::new(&sources);
     match parser.parse() {
-        Ok(success) => FileSyntax {
-            ok: true,
-            errors: Vec::new(),
-            directives: success
+        Ok(success) => {
+            let mut issues = Vec::new();
+            let directives = success
                 .directives
                 .iter()
-                .map(|directive| directive_syntax(text, directive))
-                .collect(),
-            title: success
-                .options
-                .title()
-                .map(|title| (*title.item()).to_owned()),
-            operating_currencies: success
-                .options
-                .operating_currency()
-                .map(|currency| currency.to_string())
-                .collect(),
-            plugins: success
-                .plugins
-                .iter()
-                .map(|plugin| {
-                    (
-                        (*plugin.module_name().item()).to_owned(),
-                        plugin.config().map(|config| (*config.item()).to_owned()),
-                    )
-                })
-                .collect(),
-            line_starts: starts,
-        },
+                .map(|directive| directive_syntax(text, directive, &mut issues))
+                .collect();
+            FileSyntax {
+                ok: issues.is_empty(),
+                errors: issues,
+                directives,
+                title: success
+                    .options
+                    .title()
+                    .map(|title| (*title.item()).to_owned()),
+                operating_currencies: success
+                    .options
+                    .operating_currency()
+                    .map(|currency| currency.to_string())
+                    .collect(),
+                plugins: success
+                    .plugins
+                    .iter()
+                    .map(|plugin| {
+                        (
+                            (*plugin.module_name().item()).to_owned(),
+                            plugin.config().map(|config| (*config.item()).to_owned()),
+                        )
+                    })
+                    .collect(),
+                line_starts: starts,
+            }
+        }
         Err(failure) => FileSyntax {
             ok: false,
             errors: failure
@@ -547,10 +628,11 @@ struct Loaded {
     /// Why Ledgermill stopped unexpectedly, if it panicked: then the ledger is empty and
     /// `findings()` starts with an `engine-panic` error, so nothing is shown as valid.
     panic: Option<String>,
-    /// Ready transaction rows (`load(..., rows=True)`): a dict, or `None` when irregular.
+    /// Ready transaction rows (`load(..., rows=True)`): a dict, or `None` when they were not
+    /// requested or the syntax pass failed.
     rows: Option<Py<PyDict>>,
-    /// Why the rows are missing: not requested (`None`) or irregular (the reason).
-    irregular: Option<String>,
+    /// The line of the input that was refused unread, or 0.
+    refused_line: usize,
     /// Phase timings in milliseconds, in order.
     timings: Vec<(&'static str, f64)>,
 }
@@ -672,16 +754,10 @@ impl Loaded {
         self.names.clone()
     }
 
-    /// The ready rows, or `None` when they were not requested or the journal is irregular.
+    /// The ready rows, or `None` when they were not requested or the syntax pass failed.
     #[getter]
     fn rows<'py>(&self, py: Python<'py>) -> Option<Bound<'py, PyDict>> {
         self.rows.as_ref().map(|rows| rows.bind(py).clone())
-    }
-
-    /// Why `rows` is missing, if rows were requested.
-    #[getter]
-    fn irregular(&self) -> Option<String> {
-        self.irregular.clone()
     }
 
     /// Native phase timings in milliseconds: parse, rows and materialise.
@@ -749,7 +825,7 @@ impl Loaded {
             dict.set_item("code", code)?;
             dict.set_item("severity", "error")?;
             dict.set_item("file", self.names.first())?;
-            dict.set_item("line", 0)?;
+            dict.set_item("line", self.refused_line)?;
             dict.set_item("column", py.None())?;
             dict.set_item("message", message)?;
             dict.set_item("details", "{}")?;
@@ -876,12 +952,17 @@ impl Loaded {
 /// the caller's own stack would have decided whether a long expression crashed the process.) Each
 /// file is given to Ledgermill as Beancount whatever its name; the real names are kept for
 /// findings and rows. `syntax=False` skips the syntax pass (the accounting view alone).
-/// `rows=True` also builds ready transaction rows for a single file (see `rows.rs`); when
-/// they cannot be exact, `rows` is `None` and `irregular` says why. Never raises for journal
-/// problems: they are findings or syntax errors.
+/// `rows=True` also builds ready transaction rows for a single file whose syntax pass succeeded
+/// (see `rows.rs`). Never raises for journal problems: they are findings, syntax errors or the
+/// rows' `refusal`.
 #[pyfunction]
 #[pyo3(signature = (files, *, syntax = true, rows = false))]
-fn load(py: Python<'_>, files: Vec<(String, String)>, syntax: bool, rows: bool) -> PyResult<Loaded> {
+fn load(
+    py: Python<'_>,
+    files: Vec<(String, String)>,
+    syntax: bool,
+    rows: bool,
+) -> PyResult<Loaded> {
     let started = Instant::now();
     let (mut loaded, built, mut timings) = py.detach(move || {
         let names: Vec<String> = files.iter().map(|(name, _)| name.clone()).collect();
@@ -896,10 +977,11 @@ fn load(py: Python<'_>, files: Vec<(String, String)>, syntax: bool, rows: bool) 
         on_pass_stack(move || {
             // A panic inside Ledgermill (seen with fuzzed input) must not unwind into Python as
             // a BaseException that ordinary error handling misses.
-            let refused = sources
+            let oversized = sources
                 .iter()
-                .find_map(|file| oversized_line(&file.content))
-                .map(oversized_reason);
+                .find_map(|file| oversized_line(&file.content));
+            let refused_line = oversized.map_or(0, |(line, _)| line);
+            let refused = oversized.map(oversized_reason);
             let (ledger, panic) = match refused {
                 Some(reason) => (ledgermill::Ledger::default(), Some(reason)),
                 None => match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -921,21 +1003,16 @@ fn load(py: Python<'_>, files: Vec<(String, String)>, syntax: bool, rows: bool) 
                 Vec::new()
             };
             let parsed_at = started.elapsed();
-            let built = rows.then(|| match (sources.as_slice(), syntax.as_slice()) {
-                ([source], [file]) => {
-                    // The row builder must not take the process down either: a panic is irregular.
+            let built = match (rows, sources.as_slice(), syntax.as_slice()) {
+                // The row builder must not take the process down either: a panic is a refusal.
+                (true, [source], [file]) if file.ok => Some(
                     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         rows::build_rows(source.content.as_bytes(), file)
                     }))
-                    .unwrap_or_else(|panic| {
-                        Err(format!(
-                            "the row builder panicked: {}",
-                            panic_reason(panic.as_ref())
-                        ))
-                    })
-                }
-                _ => Err("rows need exactly one file and its syntax pass".to_owned()),
-            });
+                    .unwrap_or_else(|_| rows::RowsData::internal()),
+                ),
+                _ => None,
+            };
             let rows_at = started.elapsed();
             let timings = vec![
                 ("parse", parsed_at.as_secs_f64() * 1000.0),
@@ -948,7 +1025,7 @@ fn load(py: Python<'_>, files: Vec<(String, String)>, syntax: bool, rows: bool) 
                     syntax,
                     panic,
                     rows: None,
-                    irregular: None,
+                    refused_line,
                     timings: Vec::new(),
                 },
                 built,
@@ -956,18 +1033,16 @@ fn load(py: Python<'_>, files: Vec<(String, String)>, syntax: bool, rows: bool) 
             )
         })
     })?;
-    if let Some(built) = built {
+    if let Some(data) = built {
         let materialise_started = Instant::now();
         let file = &loaded.syntax[0];
-        let made = built.and_then(|data| {
+        let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             rows::materialise(py, &data, file)
-                .map(Bound::unbind)
-                .map_err(|error| format!("could not build the Python rows: {error}"))
+        }))
+        .unwrap_or_else(|_| {
+            rows::materialise(py, &rows::RowsData::internal(), &FileSyntax::default())
         });
-        match made {
-            Ok(dict) => loaded.rows = Some(dict),
-            Err(reason) => loaded.irregular = Some(reason),
-        }
+        loaded.rows = Some(made?.unbind());
         timings.push((
             "materialise",
             materialise_started.elapsed().as_secs_f64() * 1000.0,
@@ -988,7 +1063,7 @@ fn parse_syntax(py: Python<'_>, text: String) -> PyResult<Loaded> {
         syntax,
         panic: None,
         rows: None,
-        irregular: None,
+        refused_line: 0,
         timings: Vec::new(),
     })
 }

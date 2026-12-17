@@ -1491,6 +1491,24 @@ msgstr "このスナップショットを読み取る前に、Android の保存�
 msgid "ui.journal_viewer_setting_invalid"
 msgstr "保存された帳簿ビューアの設定が無効です。"
 
+msgid "ui.new_engine_setting"
+msgstr "新しいエンジンで帳簿を開く"
+
+msgid "ui.new_engine_help"
+msgstr "高速ですが、まだテスト中です。帳簿が開けない場合はオフにしてください。"
+
+msgid "ui.new_engine_missing"
+msgstr "このバージョンのアプリには含まれていません。"
+
+msgid "ui.new_engine_broken"
+msgstr "このデバイスでは新しいエンジンを起動できませんでした。"
+
+msgid "ui.new_engine_setting_invalid"
+msgstr "保存されたエンジン設定が無効です。"
+
+msgid "ui.new_engine_setting_failed"
+msgstr "エンジン設定を保存できませんでした。"
+
 msgid "ui.journal_viewer_setting_failed"
 msgstr "帳簿ビューアの設定を保存できませんでした。"
 

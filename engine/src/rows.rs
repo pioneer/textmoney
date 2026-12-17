@@ -1,20 +1,19 @@
 //! Ready-to-consume transaction rows, built in Rust.
 //!
-//! The general path (`Loaded::syntax`) hands Python a generic tree of dicts, which Python then has
-//! to validate, order, parse numbers from and turn into domain objects one value at a time. This
+//! The syntax tree (`Loaded::syntax`) is a generic tree of dicts, which Python would have to
+//! validate, order, parse numbers from and turn into domain objects one value at a time. This
 //! module does that work for transactions, the bulk of a journal, in Rust and without the GIL: it
 //! orders the directives, computes the transaction ids, validates what the domain would refuse,
 //! writes numbers as plain decimal text, counts the decimal places per currency, and then
 //! materialises one tuple per transaction with `Decimal`, `date` and shared strings.
 //!
-//! Anything the fast path cannot reproduce exactly makes the whole result *irregular* (an
-//! arithmetic expression, a refused construct, an unusual clock, duplicate metadata keys, ...).
-//! The caller then converts from the syntax tree, which raises the exact error. So the fast path
-//! only ever answers for journals it fully understands, and never guesses.
+//! Every journal whose syntax pass succeeds gets rows. What Rust does not judge itself goes to
+//! Python as text: arithmetic expressions (`expressions`) and unusual clocks (`times`). What it
+//! refuses is named (`refusal`), so there is no second way of reading a journal.
 //!
 //! Numbers stay exact decimal text and become `Decimal`; there is no floating point anywhere.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyString, PyTuple};
@@ -54,14 +53,58 @@ pub struct Places {
     counts: BTreeMap<u32, u64>,
 }
 
+/// An arithmetic expression standing where a number would: Python evaluates it and counts its
+/// decimal places, at `position` among the amounts of the file.
+pub struct Expression {
+    currency: String,
+    position: (usize, usize),
+    text: String,
+}
+
+/// A `time` value that is not a plain `HH:MM[:SS]`: Python applies the shared rule to it.
+pub struct Time {
+    transaction: usize,
+    start: usize,
+    kind: &'static str,
+    text: String,
+}
+
+/// The first refused transaction. The codes are `posting`, `currency` (with the currency as
+/// `detail`), `price` and `internal`.
+pub struct Refusal {
+    start: usize,
+    line: usize,
+    code: &'static str,
+    detail: String,
+}
+
+#[derive(Default)]
 pub struct RowsData {
     transactions: Vec<TxRow>,
     places: Vec<Places>,
+    expressions: Vec<Expression>,
+    times: Vec<Time>,
+    refusal: Option<Refusal>,
+}
+
+impl RowsData {
+    /// The row builder itself failed: a refusal, never silence.
+    pub fn internal() -> Self {
+        Self {
+            refusal: Some(Refusal {
+                start: 0,
+                line: 0,
+                code: "internal",
+                detail: String::new(),
+            }),
+            ..Self::default()
+        }
+    }
 }
 
 /// A negated literal is `=( - 12.50 )` in the syntax pass's text. Plain decimal text is what the fast
 /// path hands to `Decimal`. Anything else (a real expression, a literal Python would round when
-/// negating) is `None`, which makes the journal irregular.
+/// negating) is `None`, and Python evaluates it.
 fn plain_number(text: &str) -> Option<String> {
     fn literal(text: &str) -> bool {
         let digits = text.bytes().filter(u8::is_ascii_digit).count();
@@ -126,8 +169,8 @@ fn parse_date(text: &str) -> Result<(i32, u8, u8), String> {
     }
 }
 
-/// `HH:MM` or `HH:MM:SS` in ASCII digits, a valid local time; the only form the fast path keeps.
-fn parse_clock(text: &str) -> Result<(u8, u8, u8), String> {
+/// `HH:MM` or `HH:MM:SS` in ASCII digits, a valid local time; the only form judged here.
+fn parse_clock(text: &str) -> Option<(u8, u8, u8)> {
     let bytes = text.as_bytes();
     let valid_shape = match bytes.len() {
         5 => bytes[2] == b':',
@@ -142,11 +185,11 @@ fn parse_clock(text: &str) -> Result<(u8, u8, u8), String> {
         let second = if bytes.len() == 8 { pair(6) } else { Some(0) };
         if let (Some(hour), Some(minute), Some(second)) = (hour, minute, second) {
             if hour < 24 && minute < 60 && second < 60 {
-                return Ok((hour, minute, second));
+                return Some((hour, minute, second));
             }
         }
     }
-    Err(format!("unusual transaction time {text:?}"))
+    None
 }
 
 /// The line the transaction id names: back over the column-0 comment lines directly above.
@@ -171,6 +214,7 @@ fn identity_line(data: &[u8], mut start: usize, mut line: usize) -> usize {
 struct Counter {
     places: HashMap<String, BTreeMap<u32, u64>>,
     order: Vec<(String, (usize, usize))>,
+    expressions: Vec<Expression>,
     start: usize,
     sequence: usize,
 }
@@ -181,43 +225,60 @@ impl Counter {
         self.sequence = 0;
     }
 
-    fn count(&mut self, currency: &str, number: &str) {
-        let places = scale(number);
+    /// The text to hand to Python for one amount: a plain number, counted here, or the
+    /// expression as it came, which Python evaluates and counts.
+    fn amount(&mut self, currency: &str, text: &str) -> String {
+        let position = (self.start, self.sequence);
+        self.sequence += 1;
+        let Some(number) = plain_number(text) else {
+            self.expressions.push(Expression {
+                currency: currency.to_owned(),
+                position,
+                text: text.to_owned(),
+            });
+            return text.to_owned();
+        };
         if !self.places.contains_key(currency) {
-            self.order
-                .push((currency.to_owned(), (self.start, self.sequence)));
+            self.order.push((currency.to_owned(), position));
             self.places.insert(currency.to_owned(), BTreeMap::new());
         }
         if let Some(counts) = self.places.get_mut(currency) {
-            *counts.entry(places).or_insert(0) += 1;
+            *counts.entry(scale(&number)).or_insert(0) += 1;
         }
-        self.sequence += 1;
+        number
+    }
+
+    fn meta(&mut self, meta: &[(String, Value)]) {
+        for (_, (kind, text)) in meta {
+            if *kind == "amount"
+                && let Some((number, currency)) = text.rsplit_once(' ')
+            {
+                self.amount(currency, number);
+            }
+        }
     }
 }
 
-fn unique_keys(meta: &[(String, Value)]) -> Result<(), String> {
-    let mut seen = HashSet::new();
-    for (key, _) in meta {
-        if !seen.insert(key.as_str()) {
-            return Err(format!("duplicate metadata key {key:?}"));
+/// The refusals of the postings, in the order the domain checks them. On failure also the number
+/// of postings up to and including the refused one.
+fn check_postings(directive: &DirectiveSyntax) -> Result<(), (usize, &'static str, String)> {
+    for (index, posting) in directive.postings.iter().enumerate() {
+        let refused = |code, detail: &str| Err((index + 1, code, detail.to_owned()));
+        let (Some(_), Some(currency), None) = (&posting.number, &posting.currency, &posting.cost)
+        else {
+            return refused("posting", "");
+        };
+        if !domain_currency(currency) {
+            return refused("currency", currency);
         }
-    }
-    Ok(())
-}
-
-fn meta_amounts(meta: &[(String, Value)], counter: &mut Counter) -> Result<(), String> {
-    for (_, (kind, text)) in meta {
-        if *kind == "link" {
-            // Not valid Beancount; the syntax tree path refuses it with its reason.
-            return Err("link metadata value".to_owned());
-        }
-        if *kind == "amount" {
-            let (number, currency) = text
-                .rsplit_once(' ')
-                .ok_or_else(|| "unusual amount metadata".to_owned())?;
-            let number = plain_number(number)
-                .ok_or_else(|| "arithmetic expression in metadata".to_owned())?;
-            counter.count(currency, &number);
+        match &posting.price {
+            None => {}
+            Some((_, Some(_), Some(rate_currency))) => {
+                if !domain_currency(rate_currency) {
+                    return refused("currency", rate_currency);
+                }
+            }
+            Some(_) => return refused("price", ""),
         }
     }
     Ok(())
@@ -228,59 +289,44 @@ fn transaction_row(
     starts: &[usize],
     directive: &DirectiveSyntax,
     counter: &mut Counter,
-) -> Result<TxRow, String> {
+    index: usize,
+    times: &mut Vec<Time>,
+) -> Result<TxRow, (&'static str, String)> {
     counter.begin(directive.start);
-    unique_keys(&directive.meta)?;
-    let mut clock = (0, 0, 0);
-    let mut has_time = false;
-    for (key, (kind, text)) in &directive.meta {
-        if key == "time" {
-            if *kind != "string" {
-                return Err("transaction time is not a string".into());
+    // All postings come before metadata and `time`.
+    if let Err((checked, code, detail)) = check_postings(directive) {
+        // A calculation that cannot be evaluated, met before the refusal, is reported instead.
+        for posting in directive.postings.iter().take(checked) {
+            let price = posting.price.as_ref().and_then(|price| price.1.as_ref());
+            for text in posting.number.iter().chain(price) {
+                if plain_number(text).is_none() {
+                    counter.amount("", text);
+                }
             }
-            clock = parse_clock(text)?;
-            has_time = true;
         }
+        return Err((code, detail));
     }
-    meta_amounts(&directive.meta, counter)?;
+    counter.meta(&directive.meta);
     let text_field = |name: &str| match directive.fields.iter().find(|(key, _)| *key == name) {
         Some((_, Field::Text(text))) => text.clone(),
         _ => String::new(),
     };
     let mut postings = Vec::with_capacity(directive.postings.len());
     for posting in &directive.postings {
-        unique_keys(&posting.meta)?;
-        meta_amounts(&posting.meta, counter)?;
+        counter.meta(&posting.meta);
         let (Some(number), Some(currency)) = (&posting.number, &posting.currency) else {
-            return Err("posting without a number or currency".into());
+            return Err(("posting", String::new()));
         };
-        if posting.cost.is_some() {
-            return Err("posting with a cost".into());
-        }
-        if !domain_currency(currency) {
-            return Err(format!("currency {currency:?} outside the domain's codes"));
-        }
-        let number = plain_number(number).ok_or_else(|| "arithmetic expression".to_owned())?;
-        counter.count(currency, &number);
+        let number = counter.amount(currency, number);
         let (mut total, mut unit, mut price_currency) = (None, None, None);
-        match &posting.price {
-            None => {}
-            Some((kind, Some(rate), Some(rate_currency))) => {
-                if !domain_currency(rate_currency) {
-                    return Err(format!(
-                        "currency {rate_currency:?} outside the domain's codes"
-                    ));
-                }
-                let rate = plain_number(rate).ok_or_else(|| "arithmetic expression".to_owned())?;
-                counter.count(rate_currency, &rate);
-                price_currency = Some(rate_currency.clone());
-                if *kind == "total" {
-                    total = Some(rate);
-                } else {
-                    unit = Some(rate);
-                }
+        if let Some((kind, Some(rate), Some(rate_currency))) = &posting.price {
+            let rate = counter.amount(rate_currency, rate);
+            price_currency = Some(rate_currency.clone());
+            if *kind == "total" {
+                total = Some(rate);
+            } else {
+                unit = Some(rate);
             }
-            Some(_) => return Err("price without an amount or currency".into()),
         }
         postings.push(PostRow {
             account: posting.account.clone(),
@@ -291,10 +337,26 @@ fn transaction_row(
             price_currency,
         });
     }
+    let mut clock = (0, 0, 0);
+    let mut has_time = false;
+    for (key, (kind, text)) in &directive.meta {
+        if key == "time" {
+            has_time = true;
+            match (*kind == "string").then(|| parse_clock(text)).flatten() {
+                Some(parsed) => clock = parsed,
+                None => times.push(Time {
+                    transaction: index,
+                    start: directive.start,
+                    kind,
+                    text: text.clone(),
+                }),
+            }
+        }
+    }
     let line = identity_line(data, directive.start, line_of(starts, directive.start));
     Ok(TxRow {
         id_line: line,
-        date: parse_date(&directive.date)?,
+        date: parse_date(&directive.date).map_err(|_| ("internal", String::new()))?,
         clock,
         has_time,
         payee: text_field("payee"),
@@ -305,11 +367,9 @@ fn transaction_row(
     })
 }
 
-/// Everything that needs no Python: ordered, validated transaction rows and decimal places.
-pub fn build_rows(data: &[u8], file: &FileSyntax) -> Result<RowsData, String> {
-    if !file.ok {
-        return Err("the syntax pass failed".into());
-    }
+/// Everything that needs no Python: ordered, validated transaction rows and decimal places, up
+/// to the first refused transaction.
+pub fn build_rows(data: &[u8], file: &FileSyntax) -> RowsData {
     let mut directives: Vec<&DirectiveSyntax> = file
         .directives
         .iter()
@@ -319,20 +379,40 @@ pub fn build_rows(data: &[u8], file: &FileSyntax) -> Result<RowsData, String> {
     let mut counter = Counter {
         places: HashMap::new(),
         order: Vec::new(),
+        expressions: Vec::new(),
         start: 0,
         sequence: 0,
     };
     let mut transactions = Vec::with_capacity(directives.len());
+    let mut times = Vec::new();
+    let mut refusal = None;
     for directive in directives {
-        transactions.push(transaction_row(
+        let index = transactions.len();
+        match transaction_row(
             data,
             &file.line_starts,
             directive,
             &mut counter,
-        )?);
+            index,
+            &mut times,
+        ) {
+            Ok(row) => transactions.push(row),
+            Err((code, detail)) => {
+                refusal = Some(Refusal {
+                    start: directive.start,
+                    line: line_of(&file.line_starts, directive.start),
+                    code,
+                    detail,
+                });
+                break;
+            }
+        }
     }
     let Counter {
-        mut places, order, ..
+        mut places,
+        order,
+        expressions,
+        ..
     } = counter;
     let places = order
         .into_iter()
@@ -344,10 +424,13 @@ pub fn build_rows(data: &[u8], file: &FileSyntax) -> Result<RowsData, String> {
             })
         })
         .collect();
-    Ok(RowsData {
+    RowsData {
         transactions,
         places,
-    })
+        expressions,
+        times,
+        refusal,
+    }
 }
 
 /// Shared immutable Python values: the same account, currency, date or text is one object.
@@ -381,7 +464,11 @@ impl<'py> Shared<'py> {
         created
     }
 
+    /// A `Decimal`, or the text of an expression that Python still has to evaluate.
     fn decimal(&self, text: &str) -> PyResult<Bound<'py, PyAny>> {
+        if text.starts_with('=') {
+            return Ok(PyString::new(self.py, text).into_any());
+        }
         self.decimal.call1((text,))
     }
 
@@ -419,9 +506,12 @@ impl<'py> Shared<'py> {
 /// Python objects for the rows. Holds the GIL, so this is the cost of crossing the boundary.
 ///
 /// Result: a dict with `transactions` (one tuple each: id, date, timestamp, payee, narration,
-/// postings, links, tags, has_time; a posting is the argument list of the domain's `Posting`),
-/// `places` (currency, first position, `(places, count)` pairs), and `others`, the remaining
-/// directives in the `syntax()` dict form (they are few, and Python applies the same rules).
+/// postings, links, tags, has_time; a posting is the argument list of the domain's `Posting`,
+/// with the text of an expression where a number is one), `places` (currency, first position,
+/// `(places, count)` pairs), `expressions` (currency, position, text), `times` (transaction
+/// index, directive start, value type, text), `refusal` (`None` or start, line, code, detail),
+/// and `others`, the remaining directives in the `syntax()` dict form (they are few, and Python
+/// applies the same rules).
 pub fn materialise<'py>(
     py: Python<'py>,
     rows: &RowsData,
@@ -482,6 +572,21 @@ pub fn materialise<'py>(
         places.append((item.currency.as_str(), item.first, counts))?;
     }
     result.set_item("places", places)?;
+    let expressions = PyList::empty(py);
+    for item in &rows.expressions {
+        expressions.append((item.currency.as_str(), item.position, item.text.as_str()))?;
+    }
+    result.set_item("expressions", expressions)?;
+    let times = PyList::empty(py);
+    for item in &rows.times {
+        times.append((item.transaction, item.start, item.kind, item.text.as_str()))?;
+    }
+    result.set_item("times", times)?;
+    let refusal = rows
+        .refusal
+        .as_ref()
+        .map(|item| (item.start, item.line, item.code, item.detail.as_str()));
+    result.set_item("refusal", refusal)?;
     let others = PyList::empty(py);
     for directive in file
         .directives

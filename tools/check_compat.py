@@ -24,6 +24,7 @@ from beancount.ops import summarize
 
 from app.domain.ledger import Ledger, LedgerError
 from app.infrastructure.beancount_journal import JournalCodec
+from app.infrastructure.engines import reader_factory
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests/fixtures/compatibility.beancount"
@@ -305,6 +306,10 @@ def main() -> int:
             "currency-specific balances match the golden results"
         )
         print("PASS period totals: income 500 UAH; expenses 84.25 UAH and 1 USD")
+        # The engine behind Settings → Advanced, read in the same way the app reads it.
+        if reader_factory(True)(lambda: date(2026, 12, 31)).parse(source) != ledger:
+            raise CompatibilityFailure("The new accounting engine reads the fixture differently.")
+        print("PASS new accounting engine: the same accounts, transactions and budgets")
 
         bean_query = executable("bean-query")
         if bean_query is None:

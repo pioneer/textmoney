@@ -80,12 +80,15 @@ src/app/domain/category_migration.py source-bound subtree migration plan and pat
 src/app/ui/budgets.py      localized budget overview, report controls and definition management
 src/app/journal.py         load/save coordination and isolated read-only journal snapshots, no Flet
 src/app/infrastructure/beancount_journal.py lossless reading, directive splices and generation
+src/app/infrastructure/ledgermill_journal.py the same reading on the accounting engine in `engine/`
+src/app/infrastructure/engines.py which of the two readers is used; the only importer of the second
+src/app/infrastructure/journal_rules.py rules and refusal texts both readers share
 src/app/storage.py         shared read/backup/conflict/write policy and draft
 src/app/infrastructure/    desktop I/O and Android bridge transport
 extensions/finance-saf/    local Python/Dart service; existing native SAF libraries
 extensions/notification-bridge/ Android notification listener and manual-check transport
 extensions/popup-keyboard/ dropdown/dialog Escape and Android Back compatibility
-engine/                   Rust binding over pinned Ledgermill; never imports app, reads no journal yet
+engine/                   Rust binding over pinned Ledgermill; never imports app
 tools/engine_build.py     engine wheels for Android, Linux and Windows builds; licence notices
 src/app/notices/          generated licence notices that ship with the app
 assets/                   canonical maintained assets
@@ -120,6 +123,19 @@ viewer share `JournalSourceLines`, which splits lines on newlines only, as the
 parser counts them. Opening a folder stops at a refused load, so `FinanceView`
 remembers that shared settings, icons and notification sharing are still due and
 attaches them on the first successful load.
+
+**Settings → Advanced** can open journals with the engine in `engine/` instead
+(off by default, local to the device). `Journal` and `JournalSnapshotSession`
+take a reader factory, so loading, polling, recovery, the check before every save
+and the journal viewer use the chosen one. There is one way of reading: nothing
+falls back to the other reader, so a journal the chosen one refuses stays closed.
+`LedgermillReader` returns the same `Ledger` as `JournalCodec` and reports the
+earliest problem in the file with the same text; the
+[known differences](beancount-compatibility.md#accounting-engine-in-the-apps)
+are listed with the engine. Rust hands transactions over as ready rows, and
+calculations are evaluated in Python in the 28-digit context both readers use.
+Changing the journal's text, and the duplicate index for imported notifications,
+still go through `JournalCodec`.
 
 UI owns controls and navigation, not business decisions or raw HTTP/database
 calls. Every new or changed popup must follow the
@@ -482,7 +498,7 @@ and changing display/default timezone must not convert saved transaction times.
 Stage 2's retained fixture parser action runs off the UI loop, imports its
 dependencies lazily so failures do not prevent storage diagnostics startup, and returns
 explicit PASS/FAIL diagnostics. The same action checks the accounting engine in `engine/` where
-the build has it (Android, Linux, Windows); no journal is read with it yet. The official Beancount
+the build has it (Android, Linux, Windows). The official Beancount
 engine is development-only:
 tests compare shared explicit-unit totals and lossless edits against its loader
 and inventory calculations. Stage 3 reuses that parser for a deliberately bounded

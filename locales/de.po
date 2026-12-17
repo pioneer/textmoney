@@ -1839,6 +1839,24 @@ msgstr ""
 msgid "ui.journal_viewer_setting_invalid"
 msgstr "Die gespeicherte Einstellung für die Journal-Ansicht ist ungültig."
 
+msgid "ui.new_engine_setting"
+msgstr "Journale mit der neuen Engine öffnen"
+
+msgid "ui.new_engine_help"
+msgstr "Schneller, aber noch in der Erprobung. Wenn sich ein Journal nicht öffnen lässt, schalten Sie dies aus."
+
+msgid "ui.new_engine_missing"
+msgstr "In dieser Version der App nicht enthalten."
+
+msgid "ui.new_engine_broken"
+msgstr "Die neue Engine konnte auf diesem Gerät nicht gestartet werden."
+
+msgid "ui.new_engine_setting_invalid"
+msgstr "Die gespeicherte Engine-Einstellung ist ungültig."
+
+msgid "ui.new_engine_setting_failed"
+msgstr "Die Engine-Einstellung konnte nicht gespeichert werden."
+
 msgid "ui.journal_viewer_setting_failed"
 msgstr "Die Einstellung für die Journal-Ansicht konnte nicht gespeichert werden."
 

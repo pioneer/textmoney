@@ -10,6 +10,7 @@ from app.domain.recovery import SaveRecord
 from app.domain.storage import digest
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.engines import reader_factory
 from app.journal import FILENAME, Journal, JournalSnapshotSession, JournalSnapshotState
 from app.storage import StorageError
 
@@ -261,5 +262,39 @@ def test_unloadable_snapshot_names_the_line_and_reason(tmp_path: Path) -> None:
         assert snapshot is not None
         assert snapshot.line == 5
         assert snapshot.reason == "Unsupported accounting semantics; use the official engine."
+
+    asyncio.run(scenario())
+
+
+def test_the_viewer_judges_the_file_with_the_chosen_engine(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        # Today's reader opens a bare heading mark; the new engine does not (#130).
+        (tmp_path / FILENAME).write_text(VALID + "*\n", encoding="utf-8")
+        session = JournalSnapshotSession()
+        session.select(DesktopFolder(str(tmp_path), FILENAME))
+        first = await session.read()
+        assert first is not None and first.state == JournalSnapshotState.READABLE
+
+        session.use_reader(reader_factory(True))
+        assert session.snapshot is None
+        second = await session.read()
+
+        assert second is not None and second.state == JournalSnapshotState.UNLOADABLE
+        assert second.line == 4 and second.diagnostic.startswith("Line 4")
+
+    asyncio.run(scenario())
+
+
+def test_a_read_that_started_before_the_engine_changed_is_dropped(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        (tmp_path / FILENAME).write_text(VALID, encoding="utf-8")
+        session = JournalSnapshotSession()
+        session.select(DesktopFolder(str(tmp_path), FILENAME))
+        pending = asyncio.create_task(session.read())
+        await asyncio.sleep(0)
+
+        session.use_reader(reader_factory(True))
+
+        assert await pending is None and session.snapshot is None
 
     asyncio.run(scenario())

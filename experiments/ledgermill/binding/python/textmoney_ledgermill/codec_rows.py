@@ -35,7 +35,7 @@ from app.domain.ledger import (
     currency_code,
     display_name,
 )
-from app.infrastructure.beancount_journal import _infer_transaction_kind
+from app.infrastructure.journal_rules import infer_transaction_kind
 
 from . import Loaded, decode_value, load_text, number
 from .codec import (
@@ -54,7 +54,7 @@ FAST = "fast"
 def quick_kind(postings: tuple[Posting, ...], accounts: set[str]) -> str | None:
     """The kind of the common two-posting expense, reimbursement or income; ``None`` otherwise.
 
-    These are the first branches of the domain's ``_infer_transaction_kind`` with the account set
+    These are the first branches of the domain's ``infer_transaction_kind`` with the account set
     built once. Everything else is left to that function itself.
     """
     if len(postings) != 2:
@@ -286,7 +286,7 @@ class LedgermillRowsCodec(LedgermillCodec):
                     tags=tags,
                     has_time=has_time,
                 )
-                kind = _infer_transaction_kind(provisional, ledger)
+                kind = infer_transaction_kind(provisional, ledger, known)
             append(
                 Transaction(
                     identity,

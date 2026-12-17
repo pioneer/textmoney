@@ -33,7 +33,7 @@ from app.domain.ledger import (
     currency_code,
     display_name,
 )
-from app.infrastructure.beancount_journal import _infer_transaction_kind
+from app.infrastructure.journal_rules import infer_transaction_kind
 
 from . import Loaded, decode_value, load_text, number
 
@@ -491,8 +491,9 @@ class LedgermillCodec:
 
     @staticmethod
     def _resolve_kinds(ledger: Ledger) -> Ledger:
+        known = {account.id for account in ledger.accounts}
         inferred = tuple(
-            replace(transaction, kind=_infer_transaction_kind(transaction, ledger))
+            replace(transaction, kind=infer_transaction_kind(transaction, ledger, known))
             for transaction in ledger.transactions
         )
         linked_expenses: dict[str, list[Transaction]] = {}

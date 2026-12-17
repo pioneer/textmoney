@@ -1490,6 +1490,24 @@ msgstr "Сохранение Android требует восстановления
 msgid "ui.journal_viewer_setting_invalid"
 msgstr "Сохранённая настройка просмотра журнала некорректна."
 
+msgid "ui.new_engine_setting"
+msgstr "Открывать журналы новым движком"
+
+msgid "ui.new_engine_help"
+msgstr "Быстрее, но ещё тестируется. Если журнал не открывается, выключите это."
+
+msgid "ui.new_engine_missing"
+msgstr "Не входит в эту версию приложения."
+
+msgid "ui.new_engine_broken"
+msgstr "Новый движок не смог запуститься на этом устройстве."
+
+msgid "ui.new_engine_setting_invalid"
+msgstr "Сохранённая настройка движка некорректна."
+
+msgid "ui.new_engine_setting_failed"
+msgstr "Не удалось сохранить настройку движка."
+
 msgid "ui.journal_viewer_setting_failed"
 msgstr "Не удалось сохранить настройку просмотра журнала."
 

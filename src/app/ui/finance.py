@@ -83,6 +83,12 @@ from app.icons import DISPLAY_SIZE, IconAsset, IconError, IconStore
 from app.infrastructure.ai import AIError, AIService, AISettings, Capability
 from app.infrastructure.android_storage import AndroidFolder, folder_path, unwrap
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.engines import (
+    NewEngineStatus,
+    ReaderFactory,
+    new_engine_status,
+    reader_factory,
+)
 from app.infrastructure.icon_cache import IconCacheError, IconFileCache, default_cache_root
 from app.infrastructure.icon_files import AndroidIconFiles, DesktopIconFiles
 from app.infrastructure.notification_import import (
@@ -223,6 +229,7 @@ TRANSACTION_BODY_HEIGHT = 760
 BACKUP_CLEANUP_KEY = "textmoney.backup-cleanup.v1"
 HOME_BUDGETS_KEY = "textmoney.home-budgets.v1"
 JOURNAL_VIEWER_KEY = "textmoney.journal-viewer.v1"
+NEW_ENGINE_KEY = "textmoney.new-engine.v1"
 NOTIFICATION_IMPORT_KEY = "textmoney.notification-import.v1"
 SETUP_KEY = "textmoney.setup.v1"
 DEFAULT_FEE_KEY = "textmoney.default-fee-category.v1"
@@ -475,6 +482,9 @@ class FinanceView(ft.Row):
         self.auto_backup_cleanup = True
         self.show_home_budgets = True
         self.journal_viewer_enabled = False
+        # The saved choice; a build without a working engine keeps it and reads as before.
+        self.new_engine_enabled = False
+        self.new_engine_status: NewEngineStatus = "available"
         self.show_codes = False
         self.default_account_id: str | None = None
         self.default_account_original: str | None = None
@@ -636,17 +646,20 @@ class FinanceView(ft.Row):
         self.journal_viewer_open = ft.TextButton(
             icon=ft.Icons.DESCRIPTION_OUTLINED, on_click=self._open_journal_viewer
         )
+        self.new_engine_toggle_label = ft.Text()
+        self.new_engine_help = ft.Text(size=12)
+        self.new_engine_toggle = ft.Switch(on_change=self._new_engine_changed)
+        self.new_engine_toggle_tile = ft.ListTile(
+            title=self.new_engine_toggle_label,
+            subtitle=self.new_engine_help,
+            trailing=self.new_engine_toggle,
+            toggle_inputs=True,
+            content_padding=0,
+            shape=ft.RoundedRectangleBorder(radius=8),
+        )
         self.advanced_settings = ft.ExpansionTile(
             title=self.tr("advanced"),
-            controls=[
-                ft.Text(self.tr("crud_operating_help")),
-                self.operating_currencies,
-                ft.Text(self.tr("display_currency_codes"), size=12),
-                action_toolbar(self.operating_cancel, self.operating_save),
-                ft.Divider(),
-                ft.MergeSemantics(content=self.journal_viewer_toggle_tile),
-                self.journal_viewer_open,
-            ],
+            controls=self._advanced_controls(),
             maintain_state=True,
             controls_padding=16,
             expanded_cross_axis_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -1193,6 +1206,25 @@ class FinanceView(ft.Row):
             logger.exception("Unexpected journal operation failure")
         self._refresh_message()
 
+    def _advanced_controls(self) -> list[ft.Control]:
+        return [
+            ft.Text(self.tr("crud_operating_help")),
+            self.operating_currencies,
+            ft.Text(self.tr("display_currency_codes"), size=12),
+            action_toolbar(self.operating_cancel, self.operating_save),
+            ft.Divider(),
+            ft.MergeSemantics(content=self.journal_viewer_toggle_tile),
+            self.journal_viewer_open,
+            ft.Divider(),
+            ft.MergeSemantics(content=self.new_engine_toggle_tile),
+        ]
+
+    def _new_engine_used(self) -> bool:
+        return self.new_engine_enabled and self.new_engine_status == "available"
+
+    def _journal_reader(self) -> ReaderFactory:
+        return reader_factory(self._new_engine_used())
+
     def _refresh_labels(self) -> None:
         self.account_root.label = self.tr("transfer_account_type")
         self.account_root.options = [
@@ -1236,15 +1268,7 @@ class FinanceView(ft.Row):
         self.category_suggestion_regenerate.content = self.tr("code_suggestion_regenerate")
         self.operating_currencies.label = self.tr("crud_operating")
         self.advanced_settings.title = ft.Text(self.tr("advanced"), size=18)
-        self.advanced_settings.controls = [
-            ft.Text(self.tr("crud_operating_help")),
-            self.operating_currencies,
-            ft.Text(self.tr("display_currency_codes"), size=12),
-            action_toolbar(self.operating_cancel, self.operating_save),
-            ft.Divider(),
-            ft.MergeSemantics(content=self.journal_viewer_toggle_tile),
-            self.journal_viewer_open,
-        ]
+        self.advanced_settings.controls = self._advanced_controls()
         self.operating_save.content = self.tr("crud_save")
         self.operating_save.disabled = not (self.journal and self.journal.ready)
         self.operating_cancel.content = self.tr("crud_cancel")
@@ -1254,6 +1278,17 @@ class FinanceView(ft.Row):
         self.journal_viewer_open.content = self.tr("journal_viewer_open")
         self.journal_viewer_open.visible = self.journal_viewer_enabled
         self.journal_viewer_open.disabled = not self.journal_snapshots.has_selection
+        self.new_engine_toggle_label.value = self.tr("new_engine_setting")
+        self.new_engine_help.value = self.tr(
+            {
+                "available": "new_engine_help",
+                "missing": "new_engine_missing",
+                "broken": "new_engine_broken",
+            }[self.new_engine_status]
+        )
+        self.new_engine_toggle.value = self._new_engine_used()
+        unavailable = self.new_engine_status != "available"
+        self.new_engine_toggle.disabled = self.new_engine_toggle_tile.disabled = unavailable
         self.journal_viewer.render_labels()
         self.refused_view.render_labels()
         self.account_save.content = self.tr("create_account")
@@ -4084,6 +4119,12 @@ class FinanceView(ft.Row):
             if saved_journal_viewer not in {None, "on", "off"}:
                 raise PreferencesError(self.tr("journal_viewer_setting_invalid"))
             self.journal_viewer_enabled = saved_journal_viewer == "on"
+            saved_new_engine = await self.preferences.get(NEW_ENGINE_KEY)
+            if saved_new_engine not in {None, "on", "off"}:
+                raise PreferencesError("new_engine_setting_invalid")
+            self.new_engine_status = new_engine_status()
+            self.new_engine_enabled = saved_new_engine == "on"
+            self.journal_snapshots.use_reader(self._journal_reader())
             try:
                 fee_settings = await self.preferences.get(FEE_CATEGORIES_KEY)
                 if fee_settings is not None:
@@ -5236,7 +5277,7 @@ class FinanceView(ft.Row):
         self.journal_snapshots.select(folder)
         await folder.status()
         label = await self._folder_label(folder)
-        self.journal = Journal(folder, today=self._today)
+        self.journal = Journal(folder, today=self._today, reader=self._journal_reader())
         self.journal_label = label
         self._remember_journal()
         self.icons = IconStore(
@@ -5290,6 +5331,7 @@ class FinanceView(ft.Row):
                 self.backup_cleanup,
                 self.home_budgets_toggle,
                 self.show_codes_toggle,
+                self.new_engine_toggle,
                 self.refused_view.reload_button,
                 self.refused_view.change_button,
             ]:
@@ -5313,6 +5355,7 @@ class FinanceView(ft.Row):
                     self.backup_cleanup,
                     self.home_budgets_toggle,
                     self.show_codes_toggle,
+                    self.new_engine_toggle,
                     self.refused_view.reload_button,
                     self.refused_view.change_button,
                 ]:
@@ -5378,20 +5421,20 @@ class FinanceView(ft.Row):
             self._navigate("home")
 
     async def _reload(self, event: ft.Event[ft.Button]) -> None:
-        async def reload() -> None:
-            if self.journal is None:
-                raise LedgerError("Select a folder first.")
-            await self.journal.load()
-            if self._finish_due:
-                await self._finish_opening()
-            else:
-                await self._load_icons()
-                await self._load_shared_defaults()
-                await self._apply_default_fee()
-                await self._scan_conflict_copies()
-            self._set_message("reloaded")
+        await self._open_action(self._reload_journal)
 
-        await self._open_action(reload)
+    async def _reload_journal(self) -> None:
+        if self.journal is None:
+            raise LedgerError("Select a folder first.")
+        await self.journal.load()
+        if self._finish_due:
+            await self._finish_opening()
+        else:
+            await self._load_icons()
+            await self._load_shared_defaults()
+            await self._apply_default_fee()
+            await self._scan_conflict_copies()
+        self._set_message("reloaded")
 
     async def _review_recovery(self, event: ft.Event[ft.TextButton]) -> None:
         async def review() -> None:
@@ -5636,6 +5679,29 @@ class FinanceView(ft.Row):
             self.journal_viewer_toggle_tile.disabled = False
             self._refresh_labels()
             self.page.update()
+
+    async def _new_engine_changed(self, event: ft.Event[ft.Switch]) -> None:
+        enabled = bool(event.control.value)
+
+        async def save() -> None:
+            try:
+                if self.preferences is None or not await self.preferences.set(
+                    NEW_ENGINE_KEY, "on" if enabled else "off"
+                ):
+                    raise PreferencesError("new_engine_setting_failed")
+            except Exception:
+                self.new_engine_toggle.value = self._new_engine_used()
+                raise
+            self.new_engine_enabled = enabled
+            reader = self._journal_reader()
+            self.journal_snapshots.use_reader(reader)
+            self.journal_viewer.clear()
+            if self.journal is not None:
+                self.journal.use_reader(reader)
+                await self._reload_journal()
+
+        # A journal the chosen engine refuses keeps the user here, next to the switch.
+        await self._action(save, refusal_dialog=False)
 
     def _open_journal_viewer(self, event: ft.Event[ft.TextButton]) -> None:
         if not self.journal_viewer_enabled or not self.journal_snapshots.has_selection:

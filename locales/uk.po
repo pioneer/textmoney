@@ -1490,6 +1490,24 @@ msgstr "Збереження Android потребує відновлення, п
 msgid "ui.journal_viewer_setting_invalid"
 msgstr "Збережене налаштування переглядача журналу некоректне."
 
+msgid "ui.new_engine_setting"
+msgstr "Відкривати журнали новим рушієм"
+
+msgid "ui.new_engine_help"
+msgstr "Швидше, але ще тестується. Якщо журнал не відкривається, вимкніть це."
+
+msgid "ui.new_engine_missing"
+msgstr "Не входить до цієї версії застосунку."
+
+msgid "ui.new_engine_broken"
+msgstr "Новий рушій не зміг запуститися на цьому пристрої."
+
+msgid "ui.new_engine_setting_invalid"
+msgstr "Збережене налаштування рушія некоректне."
+
+msgid "ui.new_engine_setting_failed"
+msgstr "Не вдалося зберегти налаштування рушія."
+
 msgid "ui.journal_viewer_setting_failed"
 msgstr "Не вдалося зберегти налаштування переглядача журналу."
 

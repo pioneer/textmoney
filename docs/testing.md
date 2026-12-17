@@ -809,6 +809,19 @@ financial data. These are checks to perform, not claims of completed device test
    On Windows, perform actual folder selection and CRUD; CI installer/startup
    smoke is not a substitute for this interactive workflow.
 
+## New accounting engine checklist
+
+Use a copy of a journal.
+
+1. Turn on **Settings → Advanced → Open journals with the new engine**. Balances,
+   budgets and the latest transactions stay the same, and the journal file is not
+   changed.
+2. Add, edit and delete an expense.
+3. Restart. The switch is still on. Compare the time to open a large synthetic
+   journal (`uv run inv perf-journal`) with the switch on and off.
+4. Break one line of the copy. The journal stays closed and the message names the
+   line. Turn the switch off: the same line is named.
+
 ## Refused journal checklist
 
 Use a disposable synthetic journal of more than 1,000 lines whose fault, such as

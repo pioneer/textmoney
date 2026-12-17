@@ -1,0 +1,197 @@
+"""The Settings → Advanced switch that opens journals with the new accounting engine."""
+
+import asyncio
+import importlib
+import logging
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+from test_refused_journal_ui import App, assert_refused, texts
+
+from app.infrastructure.engines import new_engine_status
+from app.infrastructure.ledgermill_journal import LedgermillReader
+from app.infrastructure.preferences import DesktopPreferences
+from app.journal import FILENAME, Journal
+from app.localization import translate
+from app.ui import finance
+from app.ui.finance import NEW_ENGINE_KEY, FinanceView
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch: pytest.MonkeyPatch) -> App:
+    return App(tmp_path, monkeypatch)
+
+
+async def switch(view: FinanceView, value: bool) -> None:
+    view.new_engine_toggle.value = value
+    await view._new_engine_changed(MagicMock(control=view.new_engine_toggle))
+
+
+async def restart(app: App, monkeypatch: pytest.MonkeyPatch) -> FinanceView:
+    view = FinanceView()
+    view._sync_system_zone = AsyncMock()
+    with monkeypatch.context() as patch:
+        patch.setattr(asyncio, "sleep", AsyncMock(side_effect=asyncio.CancelledError))
+        with pytest.raises(asyncio.CancelledError):
+            await view._lifecycle()
+    return view
+
+
+def reader(view: FinanceView) -> object:
+    journal: Journal = view._require_journal()
+    return journal._reader
+
+
+def test_the_switch_is_off_until_turned_on_and_is_remembered(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view = app.view
+        await app.open(app.good)
+        assert not view.new_engine_toggle.value
+        assert not isinstance(reader(view), LedgermillReader)
+        ledger = view._require_journal().ledger
+        view._navigate("settings")
+        tree = texts(view)
+        assert translate("en", "new_engine_setting") in tree
+        assert translate("en", "new_engine_help") in tree
+
+        await switch(view, True)
+
+        assert isinstance(reader(view), LedgermillReader)
+        # The same ledger, so whatever refers to a transaction still does.
+        assert view._require_journal().ledger == ledger
+        assert view.current_screen == "settings"
+        assert await DesktopPreferences().get(NEW_ENGINE_KEY) == "on"
+
+        restarted = await restart(app, monkeypatch)
+        assert restarted.new_engine_toggle.value
+        assert not restarted.new_engine_toggle.disabled
+        assert isinstance(reader(restarted), LedgermillReader)
+        assert restarted._require_journal().ledger == ledger
+
+        await switch(restarted, False)
+        assert not isinstance(reader(restarted), LedgermillReader)
+        assert await DesktopPreferences().get(NEW_ENGINE_KEY) == "off"
+
+    asyncio.run(scenario())
+
+
+def test_the_switch_works_before_a_folder_is_chosen(app: App) -> None:
+    async def scenario() -> None:
+        view = app.view
+        await switch(view, True)
+        assert view.journal is None
+
+        await app.open(app.good)
+
+        assert isinstance(reader(view), LedgermillReader)
+
+    asyncio.run(scenario())
+
+
+def test_a_setting_that_cannot_be_saved_changes_nothing(app: App) -> None:
+    async def scenario() -> None:
+        view = app.view
+        await app.open(app.good)
+        assert view.preferences is not None
+        view.preferences.set = AsyncMock(return_value=False)
+
+        await switch(view, True)
+
+        assert not view.new_engine_toggle.value and not view.new_engine_enabled
+        assert not isinstance(reader(view), LedgermillReader)
+        assert translate("en", "new_engine_setting_failed") in (view.message.value or "")
+
+    asyncio.run(scenario())
+
+
+def test_a_journal_only_the_new_engine_refuses_stays_closed_and_unchanged(
+    app: App, caplog: pytest.LogCaptureFixture
+) -> None:
+    async def scenario() -> None:
+        path = app.good / FILENAME
+        path.write_text(path.read_text(encoding="utf-8") + "*\n", encoding="utf-8")
+        before = path.read_bytes()
+        view = app.view
+        await app.open(app.good)
+        view._navigate("settings")
+        app.page.show_dialog.reset_mock()
+
+        with caplog.at_level(logging.DEBUG):
+            await switch(view, True)
+
+        assert view.new_engine_toggle.value and not view.new_engine_toggle.disabled
+        assert view.current_screen == "settings"
+        app.page.show_dialog.assert_not_called()
+        assert "Line 6, column 1" in (view.message.value or "")
+        view._navigate("home")
+        assert_refused(view)
+        assert path.read_bytes() == before
+        assert "Zebrawood" not in caplog.text and "Narwhal" not in caplog.text
+
+        view._navigate("settings")
+        await switch(view, False)
+        view._navigate("home")
+        assert view.screen_host.content is not view.refused_view
+        assert "Zebrawood" in texts(view)
+
+    asyncio.run(scenario())
+
+
+def test_an_invalid_saved_setting_is_reported(app: App, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def scenario() -> None:
+        await DesktopPreferences().set(NEW_ENGINE_KEY, "maybe")
+
+        view = await restart(app, monkeypatch)
+
+        assert translate("en", "new_engine_setting_invalid") in (view.message.value or "")
+        assert not view.new_engine_toggle.value
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("status", ["missing", "broken"])
+def test_without_a_working_engine_the_switch_is_off_and_cannot_be_used(
+    app: App, monkeypatch: pytest.MonkeyPatch, status: str
+) -> None:
+    async def scenario() -> None:
+        await DesktopPreferences().set(NEW_ENGINE_KEY, "on")
+        await DesktopPreferences().set(finance.FOLDER_KEY, str(app.good))
+        monkeypatch.setattr(finance, "new_engine_status", lambda: status)
+
+        view = await restart(app, monkeypatch)
+
+        assert not isinstance(reader(view), LedgermillReader)
+        assert view._require_journal().ready
+        assert not view.new_engine_toggle.value
+        assert view.new_engine_toggle.disabled and view.new_engine_toggle_tile.disabled
+        assert view.new_engine_help.value == translate("en", f"new_engine_{status}")
+        # Another action does not enable it.
+        await view._action(view._require_journal().load)
+        assert view.new_engine_toggle.disabled
+        # The saved choice waits for a build where the engine works.
+        assert await DesktopPreferences().get(NEW_ENGINE_KEY) == "on"
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("error", "status"),
+    [
+        (ModuleNotFoundError("absent", name="textmoney_engine"), "missing"),
+        (ModuleNotFoundError("absent", name="textmoney_engine._native"), "broken"),
+        (ImportError("synthetic load failure"), "broken"),
+        (None, "available"),
+    ],
+)
+def test_the_engine_status_tells_a_missing_engine_from_a_broken_one(
+    monkeypatch: pytest.MonkeyPatch, error: Exception | None, status: str
+) -> None:
+    def load(name: str) -> None:
+        if error is not None:
+            raise error
+
+    monkeypatch.setattr(importlib, "import_module", load)
+
+    assert new_engine_status.__wrapped__() == status

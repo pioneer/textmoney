@@ -1796,6 +1796,24 @@ msgstr ""
 msgid "ui.journal_viewer_setting_invalid"
 msgstr "La préférence enregistrée de la visionneuse de journal est invalide."
 
+msgid "ui.new_engine_setting"
+msgstr "Ouvrir les journaux avec le nouveau moteur"
+
+msgid "ui.new_engine_help"
+msgstr "Plus rapide, mais encore en test. Si un journal ne s'ouvre pas, désactivez cette option."
+
+msgid "ui.new_engine_missing"
+msgstr "Non inclus dans cette version de l'application."
+
+msgid "ui.new_engine_broken"
+msgstr "Le nouveau moteur n'a pas pu démarrer sur cet appareil."
+
+msgid "ui.new_engine_setting_invalid"
+msgstr "La préférence de moteur enregistrée n'est pas valide."
+
+msgid "ui.new_engine_setting_failed"
+msgstr "La préférence de moteur n'a pas pu être enregistrée."
+
 msgid "ui.journal_viewer_setting_failed"
 msgstr "La préférence de la visionneuse de journal n’a pas pu être enregistrée."
 

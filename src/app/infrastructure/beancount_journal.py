@@ -7,12 +7,11 @@ import re
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import date, datetime, time
+from datetime import date, datetime
 from decimal import Decimal
 
 from autobean_refactor import models, printer
 from autobean_refactor.parser import Parser
-from babel.core import Locale, UnknownLocaleError
 from lark.exceptions import UnexpectedInput
 
 from app.domain.budgets import Budget, Price, interval_name
@@ -30,6 +29,17 @@ from app.domain.ledger import (
     account_path,
     currency_code,
     display_name,
+)
+from app.infrastructure.journal_rules import (
+    arithmetic_error,
+    budget_settings,
+    check_balances,
+    currency_precisions,
+    entry_error,
+    infer_transaction_kind,
+    resolve_related_expenses,
+    syntax_error,
+    transaction_clock,
 )
 
 
@@ -58,7 +68,6 @@ _DATE_OUTSIDE_TEXT = re.compile(
     r"|(?P<date>(?P<year>\d{4})[-/](?P<month>\d{1,2})[-/](?P<day>\d{1,2}))",
     re.MULTILINE | re.DOTALL,
 )
-_PRESERVED = "Original bytes preserved; saving blocked."
 
 
 def _impossible_date(text: str) -> tuple[int, int] | None:
@@ -88,13 +97,7 @@ def _syntax_refusal(text: str, error: Exception) -> JournalRefused:
                     break
         elif position := _impossible_date(text):
             line, column = position
-    reason = "Unsupported or invalid Beancount syntax. Check the directive and its indentation."
-    message = (
-        f"{reason} {_PRESERVED}"
-        if line is None
-        else f"Line {line}, column {column}: {reason[0].lower()}{reason[1:]} {_PRESERVED}"
-    )
-    return JournalRefused(message, reason=reason, line=line, column=column)
+    return syntax_error(line, column)
 
 
 def transaction_fingerprint(entry: models.Transaction) -> str:
@@ -156,10 +159,7 @@ class JournalCodec:
         try:
             return self._parse(text)
         except ArithmeticError:
-            reason = "Invalid monetary expression."
-            raise JournalRefused(
-                f"{reason} Saving blocked; journal preserved.", reason=reason
-            ) from None
+            raise arithmetic_error() from None
 
     def _parse(self, text: str) -> Ledger:
         try:
@@ -349,24 +349,10 @@ class JournalCodec:
                             unit_price,
                         )
                     )
-                clock = entry.meta.get("time", "00:00")
-                if (
-                    not isinstance(clock, str)
-                    or len(clock) not in {5, 8}
-                    or clock[2] != ":"
-                    or (len(clock) == 8 and clock[5] != ":")
-                ):
-                    raise self._entry_error(
-                        entry, 'Transaction time must be a quoted "HH:MM" or "HH:MM:SS".'
-                    )
                 try:
-                    parsed = time.fromisoformat(clock)
-                    if parsed.tzinfo is not None:
-                        raise ValueError("offset not allowed")
-                except ValueError:
-                    raise self._entry_error(
-                        entry, 'Transaction time must be a valid local "HH:MM" or "HH:MM:SS".'
-                    ) from None
+                    parsed = transaction_clock(entry.meta.get("time", "00:00"))
+                except LedgerError as exc:
+                    raise self._entry_error(entry, str(exc)) from None
                 transactions.append(
                     Transaction(
                         transaction_identity(
@@ -388,18 +374,7 @@ class JournalCodec:
                 raise self._entry_error(
                     entry, "This directive requires unsupported accounting semantics."
                 )
-        options = {key: value for _, key, value in sorted(budget_options, key=lambda item: item[0])}
-        locale = options.get("locale")
-        fiscal_year_end = options.get("fiscal_year_end", "12-31")
-        try:
-            if locale is not None:
-                Locale.parse(locale)
-            month, day = map(int, fiscal_year_end.split("-"))
-            if not re.fullmatch(r"\d{2}-\d{2}", fiscal_year_end):
-                raise ValueError("Invalid fiscal year end")
-            date(2001, (month - 1) % 12 + 1, day)
-        except (ValueError, UnknownLocaleError) as exc:
-            raise JournalRefused("budget_settings_error", reason="budget_settings_error") from exc
+        locale, fiscal_year_end, invert_income = budget_settings(budget_options)
         ledger = Ledger(
             tuple(accounts),
             tuple(categories),
@@ -409,91 +384,31 @@ class JournalCodec:
             adjustments_opened,
             budgets=tuple(budgets),
             prices=tuple(prices),
-            currency_precisions=tuple(
-                (currency, precisions.get(currency, max(counts, key=lambda n: (counts[n], n))))
-                for currency, counts in fractional.items()
-            )
-            + tuple(
-                (currency, value)
-                for currency, value in precisions.items()
-                if currency not in fractional
-            ),
+            currency_precisions=currency_precisions(fractional, precisions),
             budget_locale=locale,
             fiscal_year_end=fiscal_year_end,
-            invert_income=options.get("invert_income_liabilities_equity", "false").lower()
-            == "true",
+            invert_income=invert_income,
         )
-        inferred = tuple(
-            replace(transaction, kind=_infer_transaction_kind(transaction, ledger))
+        known = {account.id for account in ledger.accounts}
+        inferred = [
+            replace(transaction, kind=infer_transaction_kind(transaction, ledger, known))
             for transaction in ledger.transactions
-        )
-        linked_expenses: dict[str, list[Transaction]] = {}
-        for transaction in inferred:
-            if transaction.kind == "expense":
-                for link in transaction.links:
-                    linked_expenses.setdefault(link, []).append(transaction)
-        resolved = []
-        for transaction in inferred:
-            if transaction.kind == "reimbursement":
-                candidates = {
-                    expense.id
-                    for link in transaction.links
-                    for expense in linked_expenses.get(link, [])
-                    if expense.date <= transaction.date
-                    and any(
-                        debit.account == credit.account and debit.currency == credit.currency
-                        for debit in ledger.cashflow_details(expense).visible_lines
-                        for credit in transaction.postings
-                    )
-                }
-                if len(candidates) == 1:
-                    transaction = replace(transaction, related_expense=candidates.pop())
-            resolved.append(transaction)
-        ledger = replace(ledger, transactions=tuple(resolved))
-        try:
-            ledger.balances(today=self.today())
-        except LedgerError as exc:
-            # Validate prefixes to locate the first unsupported economic movement.
-            for index, entry in enumerate(transaction_entries):
-                try:
-                    replace(ledger, transactions=ledger.transactions[: index + 1]).balances(
-                        today=self.today()
-                    )
-                except LedgerError:
-                    raise self._entry_error(entry, str(exc)) from None
-            raise
+        ]
+        ledger = replace(ledger, transactions=resolve_related_expenses(ledger, inferred))
+        if failure := check_balances(ledger, self.today()):
+            index, reason = failure
+            raise self._entry_error(transaction_entries[index], reason)
         return ledger
 
     @staticmethod
     def _entry_error(entry: models.RawTreeModel, reason: str) -> LedgerError:
-        reason = {
-            "budget_interval_error": (
-                "Budget interval must be daily, weekly, monthly, quarterly or yearly."
-            ),
-            "budget_directive_error": (
-                "Budget needs an account, interval string and amount with currency."
-            ),
-            "budget_amount_error": "Budget amount must be a finite decimal.",
-            "exchange_invalid": (
-                "Invalid exchange postings. Use one explicit positive conversion price "
-                "and matching source, destination and optional fee amounts."
-            ),
-            "crud_transaction_readonly": (
-                "Unsupported posting structure. Use explicit balanced movements between "
-                "declared accounts; complex booking requires the official engine."
-            ),
-        }.get(reason, reason)
         # The entry's own line: the model also starts at the comment block above it.
         first = next(
             (token for token in entry.tokens if not isinstance(token, (*_LAYOUT, *_COMMENTS))),
             entry.first_token,
         )
         line = entry.token_store.get_position(first).line + 1
-        return JournalRefused(
-            f"Line {line} ({type(entry).__name__} directive): {reason} {_PRESERVED}",
-            reason=reason,
-            line=line,
-        )
+        return entry_error(type(entry).__name__, line, reason)
 
     @staticmethod
     def _validate_entry(entry: models.RawTreeModel) -> None:
@@ -755,38 +670,6 @@ def transaction_text(transaction: Transaction) -> str:
             tags=transaction.tags,
         )
     )
-
-
-def _infer_transaction_kind(transaction: Transaction, ledger: Ledger) -> str:
-    if len(transaction.postings) == 2:
-        postings = transaction.postings
-        accounts = {account.id for account in ledger.accounts}
-        ordinary = [posting for posting in postings if posting.account in accounts]
-        for equity, kind in ((EQUITY, "opening"), (ADJUSTMENTS, "adjustment")):
-            if (
-                len(ordinary) == 1
-                and {posting.account for posting in postings} == {ordinary[0].account, equity}
-                and sum((posting.amount for posting in postings), Decimal(0)) == 0
-            ):
-                return kind
-        if len(ordinary) == 1:
-            account = ordinary[0]
-            category = next(posting for posting in postings if posting is not account)
-            if category.account.startswith("Expenses:"):
-                if account.amount < 0 < category.amount:
-                    return "expense"
-                if category.amount < 0 < account.amount:
-                    return "reimbursement"
-            if category.account.startswith("Income:") and category.amount < 0 < account.amount:
-                return "income"
-    try:
-        return ledger.cashflow_details(transaction).kind
-    except LedgerError:
-        try:
-            ledger.transfer_details(transaction)
-        except LedgerError:
-            return "external"
-        return "transfer"
 
 
 def equity_declaration(opened: date) -> str:

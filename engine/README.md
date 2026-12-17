@@ -1,8 +1,9 @@
 # textmoney-engine
 
 TextMoney's accounting engine: a PyO3 binding over pinned, unmodified upstream
-[Ledgermill](https://crates.io/crates/ledgermill) and the parser it depends on. Today only
-**Run Beancount diagnostics** uses it.
+[Ledgermill](https://crates.io/crates/ledgermill) and the parser it depends on. The app reads
+journals with it when **Settings → Advanced → Open journals with the new engine** is on, and **Run
+Beancount diagnostics** checks it.
 
 - `src/` is the Rust binding, `python/textmoney_engine/` the Python wrapper. The package never
   imports `app`.

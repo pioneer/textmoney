@@ -1489,6 +1489,24 @@ msgstr "An Android save needs recovery before this snapshot can be read. Review 
 msgid "ui.journal_viewer_setting_invalid"
 msgstr "The saved journal viewer preference is invalid."
 
+msgid "ui.new_engine_setting"
+msgstr "Open journals with the new engine"
+
+msgid "ui.new_engine_help"
+msgstr "Faster, but still being tested. If a journal does not open, turn this off."
+
+msgid "ui.new_engine_missing"
+msgstr "Not included in this version of the app."
+
+msgid "ui.new_engine_broken"
+msgstr "The new engine could not start on this device."
+
+msgid "ui.new_engine_setting_invalid"
+msgstr "The saved engine preference is invalid."
+
+msgid "ui.new_engine_setting_failed"
+msgstr "The engine preference could not be saved."
+
 msgid "ui.journal_viewer_setting_failed"
 msgstr "The journal viewer preference could not be saved."
 

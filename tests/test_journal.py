@@ -4,6 +4,8 @@ import os
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
@@ -15,10 +17,13 @@ from form_controls import transaction_form
 
 from app.domain.category_migration import CategoryMigration
 from app.domain.ledger import EPOCH, JournalRefused, LedgerError, OrdinaryTransactionDraft
+from app.domain.recovery import RecoveryState
 from app.domain.storage import ConflictError
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.beancount_journal import JournalCodec
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.engines import reader_factory
+from app.infrastructure.ledgermill_journal import LedgermillReader
 from app.journal import FILENAME, Journal
 from app.storage import StorageError, WriteError
 from app.ui.finance import FinanceView
@@ -639,3 +644,97 @@ def test_a_comment_above_an_entry_still_counts_for_its_identity() -> None:
         '; note\n2026-02-01 * "x"\n  Assets:Cash  -1 EUR\n  Expenses:Food  1 EUR\n'
     )
     assert [transaction.id for transaction in ledger.transactions] == ["source-0-line-4"]
+
+
+def test_the_new_engine_loads_saves_and_polls(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        await seeded(tmp_path)
+        expected = Journal(DesktopFolder(str(tmp_path), FILENAME))
+        await expected.load()
+
+        def unused(*_: object) -> None:
+            raise AssertionError("the established reader must not be used")
+
+        monkeypatch.setattr(JournalCodec, "parse", unused)
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), reader=reader_factory(True))
+        await journal.load()
+        assert journal.ledger == expected.ledger
+        before = journal.source
+
+        await journal.add_expense("Assets:Cash", "Expenses:Food", "1", "Shop", "2026-10-01")
+
+        assert journal.appended_transaction(before) is not None
+        assert journal.ledger.balances()["Assets:Cash"] == Decimal("99.00")
+        assert isinstance(journal._reader, LedgermillReader)
+        path = tmp_path / FILENAME
+        path.write_text(journal.source + "2026-10-02 price USD 40 UAH\n", encoding="utf-8")
+        assert await journal.poll()
+        assert journal.ledger.prices
+
+    asyncio.run(scenario())
+
+
+def test_the_appended_transaction_is_known_right_after_loading_with_the_new_engine(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> None:
+        earlier = (await seeded(tmp_path)).source
+        saved = Journal(DesktopFolder(str(tmp_path), FILENAME))
+        await saved.load()
+        await saved.add_expense("Assets:Cash", "Expenses:Food", "1", "Shop", "2026-10-01")
+        before = saved.source
+        await saved.add_expense("Assets:Cash", "Expenses:Food", "2", "Shop", "2026-10-02")
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), reader=reader_factory(True))
+        await journal.load()
+
+        appended = journal.appended_transaction(before)
+
+        assert appended == saved.appended_transaction(before) and appended is not None
+        assert journal.appended_transaction(earlier) is None
+
+    asyncio.run(scenario())
+
+
+def test_the_new_engine_refuses_a_save_and_a_load_without_changing_the_file(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> None:
+        await seeded(tmp_path)
+        path = tmp_path / FILENAME
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), reader=reader_factory(True))
+        await journal.load()
+        before = path.read_bytes()
+        with pytest.raises(JournalRefused):
+            await journal._commit(journal.source + "2026-10-01 close Assets:Cash\n")
+        assert path.read_bytes() == before and journal.ready
+
+        # Today's reader opens a bare heading mark; this one does not (#130).
+        path.write_bytes(before + b"*\n")
+        with pytest.raises(JournalRefused) as raised:
+            await journal.load()
+        assert journal.refusal is not None and journal.refusal.error is raised.value
+        assert raised.value.line == before.count(b"\n") + 1
+        assert not journal.ready and not journal.storage.loaded
+        assert path.read_bytes() == before + b"*\n"
+
+        journal.use_reader(reader_factory(False))
+        await journal.load()
+        assert journal.ready and journal.refusal is None
+
+    asyncio.run(scenario())
+
+
+def test_recovery_copies_are_judged_by_the_chosen_engine(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        source = (await seeded(tmp_path)).source.encode()
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), reader=reader_factory(True))
+        stand_in = SimpleNamespace(current=source, backup=source + b"*\n", backup_verified=True)
+        journal.storage.recovery = cast(RecoveryState, stand_in)
+
+        await journal._validate_recovery()
+
+        assert journal.recovery_valid and not journal.recovery_backup_valid
+
+    asyncio.run(scenario())

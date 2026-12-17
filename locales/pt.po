@@ -1772,6 +1772,24 @@ msgstr ""
 msgid "ui.journal_viewer_setting_invalid"
 msgstr "A preferência salva do visualizador do diário é inválida."
 
+msgid "ui.new_engine_setting"
+msgstr "Abrir diários com o novo motor"
+
+msgid "ui.new_engine_help"
+msgstr "Mais rápido, mas ainda em testes. Se um diário não abrir, desative esta opção."
+
+msgid "ui.new_engine_missing"
+msgstr "Não incluído nesta versão do aplicativo."
+
+msgid "ui.new_engine_broken"
+msgstr "O novo motor não conseguiu iniciar neste dispositivo."
+
+msgid "ui.new_engine_setting_invalid"
+msgstr "A preferência de motor salva é inválida."
+
+msgid "ui.new_engine_setting_failed"
+msgstr "Não foi possível salvar a preferência de motor."
+
 msgid "ui.journal_viewer_setting_failed"
 msgstr "Não foi possível salvar a preferência do visualizador do diário."
 

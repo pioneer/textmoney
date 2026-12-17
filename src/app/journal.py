@@ -58,6 +58,7 @@ from app.infrastructure.beancount_journal import (
     transaction_text,
     transaction_time,
 )
+from app.infrastructure.engines import JournalReader, ReaderFactory, codec_reader
 from app.storage import (
     AtomicFolder,
     Folder,
@@ -169,8 +170,11 @@ class JournalRefusal:
 class JournalSnapshotSession:
     """Read-only journal snapshots isolated from the accounting and save baseline."""
 
-    def __init__(self, *, today: Callable[[], date] = date.today) -> None:
+    def __init__(
+        self, *, today: Callable[[], date] = date.today, reader: ReaderFactory = codec_reader
+    ) -> None:
         self.today = today
+        self._reader_factory = reader
         self._folder: Folder | None = None
         self._snapshot: JournalSnapshot | None = None
         self._selection = 0
@@ -183,6 +187,12 @@ class JournalSnapshotSession:
     @property
     def has_selection(self) -> bool:
         return self._folder is not None
+
+    def use_reader(self, reader: ReaderFactory) -> None:
+        """Judge the journal with another reader; earlier and pending snapshots are dropped."""
+        self._reader_factory = reader
+        self._request += 1
+        self._snapshot = None
 
     def select(self, folder: Folder | None) -> None:
         self._selection += 1
@@ -239,7 +249,7 @@ class JournalSnapshotSession:
                 ),
             )
         try:
-            await asyncio.to_thread(JournalCodec(today=self.today).parse, source)
+            await asyncio.to_thread(self._reader_factory(self.today).parse, source)
         except LedgerError as exc:
             refused = exc if isinstance(exc, JournalRefused) else None
             result = JournalSnapshot(
@@ -267,7 +277,13 @@ class JournalSnapshotSession:
 
 
 class Journal:
-    def __init__(self, folder: Folder, *, today: Callable[[], date] = date.today) -> None:
+    def __init__(
+        self,
+        folder: Folder,
+        *,
+        today: Callable[[], date] = date.today,
+        reader: ReaderFactory = codec_reader,
+    ) -> None:
         self.storage = StorageSession(folder, missing_text="")
         self.ledger = Ledger()
         self.source = ""
@@ -275,7 +291,10 @@ class Journal:
         self.existed = False
         # Set only by `load`: a refused save does not make the open journal refused.
         self.refusal: JournalRefusal | None = None
-        self.codec: JournalCodec | None = None
+        # Reads the journal; built on first use.
+        self._reader_factory = reader
+        self._reader: JournalReader | None = None
+        self._codec: JournalCodec | None = None
         self.today = today
         self.recovery_valid = False
         self.recovery_backup_valid = False
@@ -291,6 +310,18 @@ class Journal:
         # Built on demand for one source; a parser of its own, as it runs off-thread.
         self._fingerprints: tuple[str, dict[str, tuple[str, ...]]] | None = None
         self._fingerprint_codec: JournalCodec | None = None
+
+    @property
+    def codec(self) -> JournalCodec:
+        """Changes the journal's text, whichever engine reads it."""
+        if self._codec is None:
+            self._codec = JournalCodec(today=self.today)
+        return self._codec
+
+    def use_reader(self, reader: ReaderFactory) -> None:
+        """Read with another engine from the next load on."""
+        self._reader_factory = reader
+        self._reader = None
 
     def known_fingerprints(self) -> dict[str, tuple[str, ...]] | None:
         """The index of the loaded source, if it has been built."""
@@ -314,7 +345,7 @@ class Journal:
 
     def appended_transaction(self, before: str) -> tuple[str, date] | None:
         """The one transaction appended since `before`, once it has been saved."""
-        if not self.ready or self.codec is None:
+        if not self.ready:
             return None
         return self.codec.appended_transaction(before, self.source)
 
@@ -335,9 +366,14 @@ class Journal:
         return await self._change(change, expected_source)
 
     def _parse(self, source: str) -> Ledger:
-        if self.codec is None:
-            self.codec = JournalCodec(today=self.today)
-        return replace(self.codec.parse(source), default_fee_category=self.default_fee_category)
+        if self._reader is None:
+            # The established reader is the codec itself: no second parser.
+            self._reader = (
+                self.codec
+                if self._reader_factory is codec_reader
+                else self._reader_factory(self.today)
+            )
+        return replace(self._reader.parse(source), default_fee_category=self.default_fee_category)
 
     async def load(self) -> None:
         self.ready = False
@@ -504,8 +540,6 @@ class Journal:
             raise ConflictError("crud_stale")
 
         def prepare() -> str:
-            if self.codec is None:
-                self.codec = JournalCodec(today=self.today)
             return operation(self.codec.document(self.source))
 
         return await self._commit(await asyncio.to_thread(prepare))
@@ -617,7 +651,6 @@ class Journal:
         return result
 
     def _move_open_date(self, source: str, identifier: str, opened: date) -> str:
-        assert self.codec is not None
         document = self.codec.document(source)
         entry = self._declaration(document, identifier)
         if entry.date <= opened:
@@ -1053,7 +1086,6 @@ class Journal:
             if opening_transaction is not None:
                 if effective_date is not None and self.ledger.equity_opened is not None:
                     source = self._move_open_date(source, EQUITY, effective_date)
-                assert self.codec is not None
                 document = self.codec.document(source)
                 transaction = self._transaction(document, opening_transaction.id)
                 opening_amount = balance
@@ -1154,7 +1186,6 @@ class Journal:
             raise ConflictError("crud_stale")
 
         def prepare() -> CategoryMigration:
-            assert self.codec is not None
             plan = category_migration(self.codec.document(expected_source), identifier, target)
             self._parse(plan.candidate)
             return plan
@@ -1459,7 +1490,6 @@ class Journal:
             transaction, narration=description_text(description), related_expense=related_expense
         )
         if related_expense is not None:
-            assert self.codec is not None
             entry = self._transaction(self.codec.document(source), related_expense)
             link = (
                 next(

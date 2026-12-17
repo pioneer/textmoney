@@ -1779,6 +1779,24 @@ msgstr ""
 msgid "ui.journal_viewer_setting_invalid"
 msgstr "La preferencia guardada del visor del diario no es válida."
 
+msgid "ui.new_engine_setting"
+msgstr "Abrir los diarios con el motor nuevo"
+
+msgid "ui.new_engine_help"
+msgstr "Más rápido, pero aún en pruebas. Si un diario no se abre, desactive esta opción."
+
+msgid "ui.new_engine_missing"
+msgstr "No incluido en esta versión de la aplicación."
+
+msgid "ui.new_engine_broken"
+msgstr "El motor nuevo no pudo iniciarse en este dispositivo."
+
+msgid "ui.new_engine_setting_invalid"
+msgstr "La preferencia de motor guardada no es válida."
+
+msgid "ui.new_engine_setting_failed"
+msgstr "No se pudo guardar la preferencia de motor."
+
 msgid "ui.journal_viewer_setting_failed"
 msgstr "No se pudo guardar la preferencia del visor del diario."
 

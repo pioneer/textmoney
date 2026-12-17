@@ -300,8 +300,31 @@ engine. Neither route is implemented or claimed successful here.
 ### Accounting engine in the apps
 
 The Android, Linux and Windows apps contain the [accounting engine](../engine/README.md)
-(Ledgermill 0.3.0, not the official Beancount). Only **Run Beancount diagnostics** uses it, on
-synthetic journals built in the code; opening and saving journals is unchanged.
+(Ledgermill 0.3.0, not the official Beancount). **Settings → Advanced → Open journals with the new
+engine** opens journals with it; it is off by default, and changes are still written the same way.
+**Run Beancount diagnostics** also checks it, on synthetic journals built in the code.
+
+A journal the established reader opens gives the same accounts, categories, transactions, budgets,
+prices and balances with the engine, and `check-compat` compares both on the fixture. The engine
+follows Beancount more closely in places, so with the switch on the following journals stay closed,
+unchanged, with the line named:
+
+| Journal | Note |
+| --- | --- |
+| The same metadata key twice on one entry | Beancount refuses it too |
+| A `note` dated before its account opens, or a whole-number `@@` total that does not balance exactly | Beancount reports these errors; the established reader does not check them |
+| A title starting with `*` on the first line, or a line holding only `*` or `#` | #130 |
+| Dates such as `2026-1-2`, the flag `P`, amounts such as `2.` | #130 |
+| An unindented comment between an entry's first line and its indented lines, or an indented comment after a blank line | #131 |
+| A line over 256 KB | |
+| Numbers over 28 digits, and calculations too large to evaluate | |
+| Backslash escapes in quoted text other than `\"`, `\'`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t` | |
+| A lowercase `option "operating_currency"` | |
+
+Both readers refuse the rest alike. The wording can differ: an unknown account type or a word such
+as `NULL` in place of a currency gives the syntax message, a division by zero in a price or metadata
+names its line, the column of a syntax error may differ, and a journal with two separate faults may
+name the other one (for example, an `include` before an earlier faulty transaction).
 
 ## Fixtures and verified behavior
 

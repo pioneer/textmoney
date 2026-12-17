@@ -72,45 +72,34 @@ def number(text: str) -> Decimal:
     """
     if not text.startswith("="):
         return Decimal(text)
-    tokens = text[1:].split()
-    position = 0
-
-    def term() -> Decimal:
-        nonlocal position
-        token = tokens[position]
-        position += 1
-        if token != "(":
-            return Decimal(token)
-        if tokens[position] == "-":
-            position += 1
-            value = -term()
+    # A stack, not recursion: a long flat chain nests deeper than Python can recurse.
+    stack: list[Decimal | str] = []
+    for token in text[1:].split():
+        if token in {"(", "+", "-", "*", "/"}:
+            stack.append(token)
+        elif token != ")":
+            stack.append(Decimal(token))
         else:
-            left = term()
-            operator = tokens[position]
-            position += 1
-            right = term()
+            right, operator = stack.pop(), stack.pop()
+            if not isinstance(right, Decimal):
+                raise ValueError("Unbalanced expression.")
+            if operator == "-" and stack[-1] == "(":
+                stack[-1] = -right
+                continue
+            left = stack.pop()
+            if not isinstance(left, Decimal) or stack.pop() != "(":
+                raise ValueError("Unbalanced expression.")
             if operator == "+":
-                value = left + right
+                stack.append(left + right)
             elif operator == "-":
-                value = left - right
+                stack.append(left - right)
             elif operator == "*":
-                value = left * right
+                stack.append(left * right)
             elif operator == "/":
-                value = left / right
+                stack.append(left / right)
             else:
                 raise ValueError(f"Unknown operator {operator!r}.")
-        if tokens[position] != ")":
-            raise ValueError("Unbalanced expression.")
-        position += 1
-        return value
-
-    try:
-        value = term()
-    except RecursionError:
-        # The parser accepts a chain far deeper than Python can recurse; refuse it like any other
-        # expression that cannot be evaluated.
-        raise ArithmeticError("Expression is nested too deeply.") from None
-    if position != len(tokens):
+    if len(stack) != 1 or not isinstance(value := stack[0], Decimal):
         raise ValueError("Trailing expression tokens.")
     return value
 

@@ -412,6 +412,12 @@ controls to copy an excerpt without the line numbers. Refresh reads a new
 snapshot. The screen never edits the journal, and normal background loading does
 not replace the displayed snapshot.
 
+**Settings → Advanced → Open journals with the new engine** opens journals with a
+faster engine that is still being tested. It is off by default and applies to this
+device only. Balances, budgets and transactions stay the same, and nothing in the
+journal changes when you switch. If a journal does not open with it, the app says
+which line is the problem; turn the switch off to open the journal as before.
+
 The app version/build appear in the Settings header and in **About**.
 Translation maintenance is documented in [localization](localization.md).
 

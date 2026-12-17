@@ -1468,6 +1468,24 @@ msgstr "Android 保存需要先恢复才能读取此快照。请查看下方中�
 msgid "ui.journal_viewer_setting_invalid"
 msgstr "已保存的账本查看器偏好设置无效。"
 
+msgid "ui.new_engine_setting"
+msgstr "使用新引擎打开账本"
+
+msgid "ui.new_engine_help"
+msgstr "速度更快，但仍在测试中。如果账本无法打开，请关闭此选项。"
+
+msgid "ui.new_engine_missing"
+msgstr "此版本的应用未包含该引擎。"
+
+msgid "ui.new_engine_broken"
+msgstr "新引擎无法在此设备上启动。"
+
+msgid "ui.new_engine_setting_invalid"
+msgstr "已保存的引擎设置无效。"
+
+msgid "ui.new_engine_setting_failed"
+msgstr "无法保存引擎设置。"
+
 msgid "ui.journal_viewer_setting_failed"
 msgstr "无法保存账本查看器偏好设置。"
 

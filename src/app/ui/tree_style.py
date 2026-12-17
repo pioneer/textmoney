@@ -6,7 +6,7 @@ from typing import Any
 
 import flet as ft
 import flet.canvas as fc
-from popup_keyboard import MobileCategoryMenu
+from popup_keyboard import CategoryMenuConnector, MobileCategoryMenu
 
 from app.icons import DISPLAY_SIZE
 
@@ -86,6 +86,65 @@ class CategoryMenuAnchor(fc.Canvas):
             self._field_height = event.height
             self._align_menu()
             self.update()
+
+
+def category_menu_base_style(page: ft.Page | None) -> ft.MenuStyle | None:
+    """The active light/dark dropdown menu style, preserving its background."""
+
+    if page is None:
+        return None
+    dark = page.theme_mode == ft.ThemeMode.DARK or (
+        page.theme_mode != ft.ThemeMode.LIGHT and page.platform_brightness == ft.Brightness.DARK
+    )
+    theme = page.dark_theme if dark else page.theme
+    return (
+        theme.dropdown_theme.menu_style
+        if isinstance(theme, ft.Theme) and theme.dropdown_theme is not None
+        else None
+    )
+
+
+def category_menu_options(
+    options: list[ft.DropdownOption],
+    *,
+    mobile: bool,
+    row_height: float,
+    branch_length: float = 11,
+    fit_content: bool = False,
+    entity_label: Callable[[str, ft.Control], ft.Control] | None = None,
+) -> list[ft.DropdownOption]:
+    """Add hierarchy indentation fallbacks, connector guides and row sizing."""
+    paths = [(option.key or "").split(":") for option in options]
+    for index, option in enumerate(options):
+        parts = paths[index]
+        if len(parts) < 2:
+            continue
+        depth = len(parts) - 2
+        continued = tuple(
+            any(
+                len(future) > level + 2
+                and future[: level + 2] == parts[: level + 2]
+                and future[level + 2] != parts[level + 2]
+                for future in paths[index + 1 :]
+            )
+            for level in range(depth)
+        )
+        content = option.content
+        if not isinstance(content, ft.Container):
+            label = ft.Text((option.text or "").lstrip(), max_lines=2)
+            if entity_label is not None:
+                label = entity_label(option.key or "", label)
+            content = ft.Container(label, padding=ft.Padding.only(left=TREE_INDENT * depth))
+            option.leading_icon = None
+        content.height = None if fit_content else row_height
+        content.alignment = ft.Alignment.CENTER_LEFT
+        option.content = (
+            CategoryMenuConnector(content=content, height=content.height, continued=continued)
+            if mobile
+            else CategoryConnectorRow(content, continued, branch_length=branch_length)
+        )
+        option.style = ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=12))
+    return options
 
 
 class CategoryConnectorRow(fc.Canvas):

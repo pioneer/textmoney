@@ -37,6 +37,13 @@ from app.ui.notification_samples import (
     sample_source_key,
 )
 from app.ui.operation_summary import EntityIcon, no_entity_icon
+from app.ui.tree_style import (
+    TREE_MENU_ROW_HEIGHT,
+    TREE_MOBILE_MENU_ROW_HEIGHT,
+    CategoryMenuAnchor,
+    category_menu_base_style,
+    category_menu_options,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +77,12 @@ _GROUPING_SEPARATORS: dict[str, str | None] = {
     "nbsp": "\u00a0",
     "narrow": "\u202f",
 }
+# Paired mode/value fields share a fixed-width desktop editor; the category
+# menu spans that full form width with the same 8-pixel gap between fields.
+_DESKTOP_FORM_WIDTH = 360
+_MAPPING_ROW_SPACING = 8
+_COMPACT_MAX_WIDTH = 599
+_CATEGORY_MENU_HEIGHT = 672
 # A phone-width outlined field needs several lines for its pattern help.
 _PATTERN_HELP_LINES = 8
 # Flet scrolls without waiting for the layout that a new result still needs.
@@ -200,10 +213,12 @@ class NotificationRuleEditor:
         language: Callable[[], str] = lambda: "en",
         entity_icon: EntityIcon = no_entity_icon,
         show_codes: Callable[[], bool] = lambda: False,
+        mobile: Callable[[], bool] | None = None,
     ) -> None:
         self.page = page
         self.tr = translate
         self.show_codes = show_codes
+        self._mobile = mobile or self._platform_is_mobile
         self.store = store
         self.app_id = app_id
         self.ledger = ledger
@@ -306,6 +321,11 @@ class NotificationRuleEditor:
         self.cancel_button = ft.TextButton(on_click=self._cancel)
         self.save_button = ft.TextButton(on_click=self._save)
         self.mappings: dict[str, tuple[ft.Dropdown, ft.Dropdown]] = {}
+        self._category_compact = self._is_compact()
+        self.category_row = ft.Row(
+            spacing=_MAPPING_ROW_SPACING,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
         self.form = ft.Column(
             spacing=10,
             scroll=ft.ScrollMode.AUTO,
@@ -465,15 +485,17 @@ class NotificationRuleEditor:
         ]
         for field, _label in _MAPPING_FIELDS:
             mode, value = self.mappings[field]
-            rows.extend(
-                [
+            if field == "category":
+                self.category_row.controls = [mode, self._category_menu_anchor(value)]
+                rows.append(self.category_row)
+            else:
+                rows.append(
                     ft.Row(
                         [mode, value],
-                        spacing=8,
+                        spacing=_MAPPING_ROW_SPACING,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     )
-                ]
-            )
+                )
         rows.extend(
             [
                 self.decimal_separator,
@@ -618,6 +640,84 @@ class NotificationRuleEditor:
             labels, labels, names, self.tr, show_codes=self.show_codes(), ambiguous=ambiguous
         )
 
+    def _platform_is_mobile(self) -> bool:
+        return self.page.platform in {ft.PagePlatform.ANDROID, ft.PagePlatform.IOS}
+
+    def _is_compact(self) -> bool:
+        width = self.page.width
+        return not isinstance(width, (int, float)) or width <= _COMPACT_MAX_WIDTH
+
+    def _entity_label(self, identifier: str, label: ft.Control) -> ft.Control:
+        image = self.entity_icon(identifier)
+        if image is None:
+            return label
+        expand = label.expand
+        label.expand = True
+        return ft.Row([image, label], spacing=8, expand=expand)
+
+    @staticmethod
+    def _selector_text(label: str, suffix: str | None) -> ft.Text:
+        return ft.Text(
+            label,
+            max_lines=2,
+            spans=(
+                [
+                    ft.TextSpan(label),
+                    ft.TextSpan(
+                        f" ({suffix})",
+                        style=ft.TextStyle(size=12, color=ft.Colors.OUTLINE),
+                    ),
+                ]
+                if suffix
+                else None
+            ),
+        )
+
+    def _category_option(
+        self, identifier: str, label: str, *, suffix: str | None = None
+    ) -> ft.DropdownOption:
+        return ft.DropdownOption(
+            key=identifier,
+            text=f"{label} ({suffix})" if suffix else label,
+            content=ft.Container(
+                self._entity_label(identifier, self._selector_text(label, suffix)),
+                padding=ft.Padding.only(left=16 * max(0, identifier.count(":") - 1)),
+            ),
+        )
+
+    def _wide_category_menu(self, dropdown: ft.Dropdown) -> ft.Dropdown:
+        field_width = (_DESKTOP_FORM_WIDTH - _MAPPING_ROW_SPACING) / 2
+        field_left = field_width + _MAPPING_ROW_SPACING
+        base = category_menu_base_style(self.page) or ft.MenuStyle()
+        dropdown.menu_width = _DESKTOP_FORM_WIDTH
+        dropdown.menu_style = replace(
+            base,
+            alignment=ft.Alignment(-1 - 2 * field_left / field_width, -1),
+        )
+        return dropdown
+
+    def _category_menu_anchor(self, dropdown: ft.Dropdown) -> ft.Control:
+        if not self._category_compact:
+            return self._wide_category_menu(dropdown)
+        dropdown.menu_width = None
+        dropdown.menu_style = None
+        return CategoryMenuAnchor(
+            dropdown,
+            menu_style_provider=lambda: category_menu_base_style(self.page),
+            mobile=True,
+            menu_height=_CATEGORY_MENU_HEIGHT,
+        )
+
+    def _apply_compact(self, compact: bool) -> None:
+        if compact == self._category_compact or len(self.category_row.controls) < 2:
+            return
+        self._category_compact = compact
+        dropdown = self.mappings["category"][1]
+        current = self.category_row.controls[1]
+        if isinstance(current, CategoryMenuAnchor):
+            current.restore()
+        self.category_row.controls[1] = self._category_menu_anchor(dropdown)
+
     def _mapping_options(self, field: str, mode: ft.Dropdown, value: ft.Dropdown) -> None:
         selected_mode = cast(str, mode.value or "none")
         selected_value = value.value
@@ -680,21 +780,23 @@ class NotificationRuleEditor:
                     labels, {identifier for identifier, _, ambiguous in choices if ambiguous}
                 )
                 options = [
-                    ft.DropdownOption(
-                        key=identifier,
-                        text=f"{label} ({suffixes[identifier]})"
-                        if identifier in suffixes
-                        else label,
-                    )
+                    self._category_option(identifier, label, suffix=suffixes.get(identifier))
                     for identifier, label in labels.items()
                 ]
                 if selected_value and selected_value not in {option.key for option in options}:
                     options.append(
-                        ft.DropdownOption(
-                            key=str(selected_value),
-                            text=entity_display_name(str(selected_value), ""),
+                        self._category_option(
+                            str(selected_value),
+                            entity_display_name(str(selected_value), ""),
                         )
                     )
+                mobile = self._mobile()
+                options = category_menu_options(
+                    options,
+                    mobile=mobile,
+                    row_height=(TREE_MOBILE_MENU_ROW_HEIGHT if mobile else TREE_MENU_ROW_HEIGHT),
+                    entity_label=self._entity_label,
+                )
             else:
                 editable = True
         value.editable = editable
@@ -948,9 +1050,10 @@ class NotificationRuleEditor:
             self.tr("notification_rule_editor"),
             self.form,
             [self.cancel_button, self.save_button],
-            compact=lambda: (self.page.width or 600) <= 599,
+            compact=lambda: (self.page.width or 600) <= _COMPACT_MAX_WIDTH,
             cancel_on_back=self._close,
             full_screen=self.ai_drafted,
+            on_layout=self._apply_compact,
         )
         show_dialog(self.page, self.dialog)
         return self.dialog
@@ -998,6 +1101,7 @@ class NotificationRuleEditor:
                 ai_drafted=True,
                 language=self.language,
                 show_codes=self.show_codes,
+                mobile=self._mobile,
             ).open()
 
         await self.on_ai(

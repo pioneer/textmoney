@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
 import pytest
-from popup_keyboard import PopupMenuBackScope
+from popup_keyboard import CategoryMenuConnector, MobileCategoryMenu, PopupMenuBackScope
 
 from app.domain.ledger import Account, Category, Ledger
 from app.domain.notification_rules import NotificationRuleError, Pattern, Rule, Value
@@ -22,6 +22,8 @@ from app.infrastructure.notification_store import (
 from app.localization import translate
 from app.ui.dialogs import EditorDialog, _controls
 from app.ui.notification_rules import NotificationRuleEditor
+from app.ui.theme import light_theme
+from app.ui.tree_style import CategoryConnectorRow, CategoryMenuAnchor
 
 
 def _editor(
@@ -366,6 +368,147 @@ def test_editor_keeps_manual_category_input_without_a_journal(tmp_path: Path) ->
         assert value.editable
         assert value.options == []
         assert value.value == "Expenses:Saved"
+    finally:
+        store.close()
+
+
+def _category_tree_editor(
+    tmp_path: Path,
+    *,
+    width: int,
+    platform: ft.PagePlatform = ft.PagePlatform.LINUX,
+) -> tuple[NotificationStore, NotificationRuleEditor]:
+    store = NotificationStore(tmp_path / "notifications.sqlite")
+    store.set_app_selected("bank.app", True)
+    page = MagicMock(spec=ft.Page)
+    page.platform, page.web, page.width = platform, False, width
+    page.theme_mode = ft.ThemeMode.LIGHT
+    page.platform_brightness = ft.Brightness.LIGHT
+    page.theme = light_theme()
+    ledger = Ledger(
+        accounts=(Account("Assets:Bank", "Bank", "UAH", date(2020, 1, 1)),),
+        categories=(
+            Category("Expenses:Food", "Food", date(2020, 1, 1)),
+            Category("Expenses:Food:Dining", "Dining out", date(2020, 1, 1)),
+            Category("Expenses:Food:Dining:Cafe", "Cafe", date(2020, 1, 1)),
+            Category("Expenses:Food:Groceries", "Groceries", date(2020, 1, 1)),
+            Category("Income:Salary", "Salary", date(2020, 1, 1)),
+        ),
+    )
+    editor = NotificationRuleEditor(
+        page=page,
+        translate=lambda key, **values: key.format(**values),
+        store=store,
+        app_id="bank.app",
+        ledger=ledger,
+        today=lambda: date(2026, 11, 23),
+        entity_icon=lambda identifier: (
+            ft.Icon(ft.Icons.CATEGORY) if identifier == "Expenses:Food:Dining" else None
+        ),
+    )
+    kind_mode, kind_value = editor.mappings["kind"]
+    kind_mode.value, kind_value.value = "fixed", "expense"
+    category_mode, _category_value = editor.mappings["category"]
+    category_mode.value = "fixed"
+    editor._mapping_mode_changed(MagicMock())
+    return store, editor
+
+
+def test_phone_category_menu_spans_screen_and_shows_tree(tmp_path: Path) -> None:
+    store, editor = _category_tree_editor(tmp_path, width=390, platform=ft.PagePlatform.ANDROID)
+    try:
+        category = editor.mappings["category"][1]
+        anchor = editor.category_row.controls[1]
+        assert isinstance(anchor, CategoryMenuAnchor) and anchor.dropdown is category
+        assert isinstance(anchor.content, MobileCategoryMenu)
+        assert anchor.content.menu_height_limit == 672
+        assert category.menu_height == 672
+        assert category.menu_style and category.menu_style.alignment
+        assert category.menu_style.alignment.y < 0
+        assert [(option.key, option.text) for option in category.options] == [
+            ("Expenses:Food", "Food"),
+            ("Expenses:Food:Dining", "Dining out"),
+            ("Expenses:Food:Dining:Cafe", "Cafe"),
+            ("Expenses:Food:Groceries", "Groceries"),
+        ]
+        continued = [(), (True,), (True, False), (False,)]
+        for option, depth, guides in zip(category.options, [0, 1, 2, 1], continued, strict=True):
+            assert isinstance(option.content, CategoryMenuConnector)
+            assert option.content.height == 48
+            assert option.content.continued == guides
+            content = option.content.content
+            assert isinstance(content, ft.Container)
+            assert content.padding == ft.Padding.only(left=16 * depth)
+            assert option.style == ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=12))
+            if option.key == "Expenses:Food:Dining":
+                assert isinstance(content.content, ft.Row)
+                icon, label = content.content.controls
+                assert isinstance(icon, ft.Icon) and icon.icon == ft.Icons.CATEGORY
+                assert isinstance(label, ft.Text) and label.value == option.text
+            else:
+                label = content.content
+                assert isinstance(label, ft.Text) and label.value == option.text
+                assert label.max_lines == 2
+    finally:
+        store.close()
+
+
+def test_desktop_category_menu_spans_form_and_draws_connectors(tmp_path: Path) -> None:
+    store, editor = _category_tree_editor(tmp_path, width=1280)
+    try:
+        category = editor.mappings["category"][1]
+        assert editor.category_row.controls[1] is category
+        assert category.menu_width == 360
+        assert category.menu_style is not None
+        assert category.menu_style.bgcolor == "#ffffff"
+        alignment = category.menu_style.alignment
+        assert alignment is not None
+        assert alignment.x == pytest.approx(-1 - 2 * 184 / 176)
+        assert alignment.y == -1
+        for option, depth in zip(category.options, [0, 1, 2, 1], strict=True):
+            assert isinstance(option.content, CategoryConnectorRow)
+            assert option.content.height == 40
+            content = option.content.content
+            assert isinstance(content, ft.Container)
+            assert content.padding == ft.Padding.only(left=16 * depth)
+            if option.key == "Expenses:Food:Dining":
+                assert isinstance(content.content, ft.Row)
+                icon, label = content.content.controls
+                assert isinstance(icon, ft.Icon) and icon.icon == ft.Icons.CATEGORY
+                assert isinstance(label, ft.Text)
+            else:
+                label = content.content
+                assert isinstance(label, ft.Text)
+                assert label.max_lines == 2
+            assert label.value == option.text
+        dining = category.options[1].content
+        assert isinstance(dining, CategoryConnectorRow) and dining.continued == (True,)
+        assert len(dining.shapes) == 2
+    finally:
+        store.close()
+
+
+def test_rule_editor_category_menu_follows_width_changes(tmp_path: Path) -> None:
+    store, editor = _category_tree_editor(tmp_path, width=390, platform=ft.PagePlatform.ANDROID)
+    try:
+        page = cast(MagicMock, editor.page)
+        dialog = editor.open()
+        assert isinstance(dialog, EditorDialog)
+        category = editor.mappings["category"][1]
+        assert isinstance(editor.category_row.controls[1], CategoryMenuAnchor)
+        page.width = 1280
+        dialog._apply_layout(1280)
+        assert editor.category_row.controls[1] is category
+        assert category.menu_width == 360
+        assert category.menu_style and category.menu_style.alignment
+        assert category.menu_style.alignment.x < -1
+        page.width = 390
+        dialog._apply_layout(390)
+        anchor = editor.category_row.controls[1]
+        assert isinstance(anchor, CategoryMenuAnchor) and anchor.dropdown is category
+        assert isinstance(anchor.content, MobileCategoryMenu)
+        assert category.menu_width is None
+        assert category.menu_height == 672
     finally:
         store.close()
 

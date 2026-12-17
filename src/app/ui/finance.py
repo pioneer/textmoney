@@ -21,7 +21,7 @@ import flet as ft
 from browser_history_bridge import BrowserHistory
 from finance_saf import FinanceSaf
 from notification_bridge import NotificationBridge
-from popup_keyboard import CategoryMenuConnector, ScreenMenuBackScope
+from popup_keyboard import ScreenMenuBackScope
 
 from app.config import APP_NAME
 from app.domain.category_migration import CategoryMigration, migrated_category
@@ -201,6 +201,8 @@ from app.ui.tree_style import (
     CategoryConnectorRow,
     CategoryMenuAnchor,
     CompactTree,
+    category_menu_base_style,
+    category_menu_options,
     compact_tree_leaf,
     compact_tree_tile,
 )
@@ -4959,6 +4961,7 @@ class FinanceView(ft.Row):
                 language=lambda: self.language,
                 entity_icon=self._entity_icon,
                 show_codes=lambda: self.show_codes,
+                mobile=lambda: self._mobile_item_actions,
             ).open()
         except NotificationStoreError as exc:
             self._error(exc, notify=True)
@@ -8166,6 +8169,7 @@ class FinanceView(ft.Row):
                     language=lambda: self.language,
                     entity_icon=self._entity_icon,
                     show_codes=lambda: self.show_codes,
+                    mobile=lambda: self._mobile_item_actions,
                 ).open()
             except sqlite3.Error:
                 logger.exception("Notification rule lookup storage failed")
@@ -8999,18 +9003,7 @@ class FinanceView(ft.Row):
         return 672 if self.screen_class == ScreenClass.COMPACT else None
 
     def _category_menu_base_style(self) -> ft.MenuStyle | None:
-        if self.page is None:
-            return None
-        dark = self.page.theme_mode == ft.ThemeMode.DARK or (
-            self.page.theme_mode != ft.ThemeMode.LIGHT
-            and self.page.platform_brightness == ft.Brightness.DARK
-        )
-        theme = self.page.dark_theme if dark else self.page.theme
-        return (
-            theme.dropdown_theme.menu_style
-            if isinstance(theme, ft.Theme) and theme.dropdown_theme is not None
-            else None
-        )
+        return category_menu_base_style(self.page)
 
     def _category_menu_anchor(self, dropdown: ft.Dropdown) -> ft.Control:
         if self.screen_class != ScreenClass.COMPACT:
@@ -9031,40 +9024,13 @@ class FinanceView(ft.Row):
     def _category_option_lines(
         self, options: list[ft.DropdownOption], *, fit_content: bool = False
     ) -> list[ft.DropdownOption]:
-        paths = [(option.key or "").split(":") for option in options]
-        for index, option in enumerate(options):
-            parts = paths[index]
-            if len(parts) < 2:
-                continue
-            depth = len(parts) - 2
-            continued = tuple(
-                any(
-                    len(future) > level + 2
-                    and future[: level + 2] == parts[: level + 2]
-                    and future[level + 2] != parts[level + 2]
-                    for future in paths[index + 1 :]
-                )
-                for level in range(depth)
-            )
-            content = option.content
-            if not isinstance(content, ft.Container):
-                content = ft.Container(
-                    self._entity_label(
-                        option.key or "",
-                        ft.Text((option.text or "").lstrip(), max_lines=2),
-                    ),
-                    padding=ft.Padding.only(left=16 * depth),
-                )
-                option.leading_icon = None
-            content.height = None if fit_content else self.category_menu_row_height
-            content.alignment = ft.Alignment.CENTER_LEFT
-            option.content = (
-                CategoryMenuConnector(content=content, height=content.height, continued=continued)
-                if self._mobile_item_actions
-                else CategoryConnectorRow(content, continued, branch_length=11)
-            )
-            option.style = ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=12))
-        return options
+        return category_menu_options(
+            options,
+            mobile=self._mobile_item_actions,
+            row_height=self.category_menu_row_height,
+            fit_content=fit_content,
+            entity_label=self._entity_label,
+        )
 
     def _category_form_option(self, identifier: str, name: str) -> ft.DropdownOption:
         return self._category_option(identifier, self._entity_display_name(identifier, name))

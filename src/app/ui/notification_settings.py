@@ -1186,6 +1186,7 @@ class NotificationSettingsPanel:
                 language=self.language,
                 entity_icon=self.entity_icon,
                 show_codes=self.show_codes,
+                mobile=self.mobile_actions,
             ).open()
         except NotificationStoreError:
             logger.warning("Notification rule is unavailable")

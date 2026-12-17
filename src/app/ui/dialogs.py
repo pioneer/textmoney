@@ -24,6 +24,7 @@ class EditorDialog(ft.AlertDialog):
         full_screen: bool = False,
         width: float = 360,
         body_height: float = 560,
+        on_layout: Callable[[bool], None] | None = None,
     ) -> None:
         super().__init__(modal=True, title=title, content=form, actions=actions)
         self.form = form
@@ -31,6 +32,7 @@ class EditorDialog(ft.AlertDialog):
         self._expand_body = expand_body
         self._width = width
         self._body_height = body_height
+        self._on_layout = on_layout
         self.cancel_on_back = cancel_on_back
         # A stacked editor that continues its parent's task can claim the full layout.
         self._top_level: bool | None = True if full_screen else None
@@ -69,6 +71,8 @@ class EditorDialog(ft.AlertDialog):
         self.title_padding = ft.Padding.only(left=16, top=16, right=16) if compact else None
         self.content_padding = ft.Padding.symmetric(horizontal=16, vertical=12) if compact else None
         self.actions_padding = ft.Padding.all(8) if compact else None
+        if self._on_layout is not None:
+            self._on_layout(compact)
 
 
 def deletion_title(title: str) -> ft.Row:

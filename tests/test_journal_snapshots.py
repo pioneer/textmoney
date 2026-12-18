@@ -268,7 +268,7 @@ def test_unloadable_snapshot_names_the_line_and_reason(tmp_path: Path) -> None:
 
 def test_the_viewer_judges_the_file_with_the_chosen_engine(tmp_path: Path) -> None:
     async def scenario() -> None:
-        # Today's reader opens a bare heading mark; the new engine does not (#130).
+        # Today's reader opens a bare heading mark; the new engine does not, and nor does Beancount.
         (tmp_path / FILENAME).write_text(VALID + "*\n", encoding="utf-8")
         session = JournalSnapshotSession()
         session.select(DesktopFolder(str(tmp_path), FILENAME))

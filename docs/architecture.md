@@ -81,6 +81,7 @@ src/app/ui/budgets.py      localized budget overview, report controls and defini
 src/app/journal.py         load/save coordination and isolated read-only journal snapshots, no Flet
 src/app/infrastructure/beancount_journal.py lossless reading, directive splices and generation
 src/app/infrastructure/ledgermill_journal.py the same reading on the accounting engine in `engine/`
+src/app/infrastructure/engine_text.py the engine's copy of a journal: same lines, a few tokens written its way
 src/app/infrastructure/engines.py which of the two readers is used; the only importer of the second
 src/app/infrastructure/journal_rules.py rules and refusal texts both readers share
 src/app/infrastructure/source_edits.py finds entries by recorded line and changes only their text
@@ -135,6 +136,10 @@ earliest problem in the file with the same text; the
 [known differences](beancount-compatibility.md#accounting-engine-in-the-apps)
 are listed with the engine. Rust hands transactions over as ready rows, and
 calculations are evaluated in Python in the 28-digit context both readers use.
+The reader gives the engine a copy from `engine_text`: a first-line heading blanked, short dates
+padded, uncommon escapes and the operating currency written the engine's way. It keeps every line
+break, so lines need no mapping and columns are mapped back; the file and saves never see it.
+A letter flag and a number ending in a point are named in their refusal.
 Both readers record where each entry starts. A save parses only the entries it
 changes, with `JournalCodec`'s parser, and the chosen reader checks the whole
 result before it is written. The duplicate index for imported notifications and

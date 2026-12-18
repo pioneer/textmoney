@@ -821,6 +821,10 @@ Use a copy of a journal.
    journal (`uv run inv perf-journal`) with the switch on and off.
 4. Break one line of the copy. The journal stays closed and the message names the
    line. Turn the switch off: the same line is named.
+5. On a copy of a hand-written journal with a heading on the first line, a date such as
+   `2026-1-2` and `\q` in a description, turn the switch on: the same balances and
+   text, and the file is unchanged. Change a transaction's flag to `P`, or an amount to
+   `2.`: the message names the line and says what is wrong.
 
 ## Refused journal checklist
 

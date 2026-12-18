@@ -374,6 +374,71 @@ def test_both_engines_save_the_same_valid_bytes(
         assert kept in final
 
 
+HAND_WRITTEN = '2026-1-16 * "Hand \\q written"\n  Expenses:Food 1 EUR\n  Assets:Cash -1 EUR\n'
+HAND_WRITTEN_JOURNAL = (
+    "* Book\n"
+    + JOURNAL.replace('option "operating_currency" "USD"', 'option "operating_currency" "usd"')
+    + HAND_WRITTEN
+)
+# These rewrite the `option` lines, which this journal writes its own way.
+CURRENCY_STEPS = {"swap currencies", "remove currency", "add currencies"}
+
+
+@NEW_ENGINE
+@NEWLINES
+def test_hand_written_forms_survive_saves_with_both_engines(
+    tmp_path: Path, newline: str, repeatable_saves: Callable[[], None]
+) -> None:
+    text = HAND_WRITTEN_JOURNAL.replace("\n", newline)
+    valid(text)
+    steps = [(label, step) for label, step in WORKFLOW if label not in CURRENCY_STEPS]
+
+    async def run(engine: bool) -> list[str]:
+        repeatable_saves()
+        directory = tmp_path / str(engine)
+        journal = await opened(directory, text, engine)
+        assert stored(directory) == text, "opening rewrites nothing"
+        results = []
+        for label, step in steps:
+            await step(journal)
+            results.append(stored(directory))
+            assert results[-1] == journal.source, label
+            valid(results[-1])
+        return results
+
+    old, new = asyncio.run(run(False)), asyncio.run(run(True))
+
+    for (label, _step), expected, actual in zip(steps, old, new, strict=True):
+        assert actual == expected, label
+    final = new[-1].replace(newline, "\n")
+    assert final.startswith("* Book\n")
+    assert 'option "operating_currency" "usd"\n' in final
+    assert HAND_WRITTEN in final
+
+
+@NEW_ENGINE
+@NEWLINES
+def test_editing_a_hand_written_transaction_saves_the_same_bytes_with_both_engines(
+    tmp_path: Path, newline: str, repeatable_saves: Callable[[], None]
+) -> None:
+    text = HAND_WRITTEN_JOURNAL.replace("\n", newline)
+
+    async def run(engine: bool) -> str:
+        repeatable_saves()
+        directory = tmp_path / str(engine)
+        journal = await opened(directory, text, engine)
+        await edit("Hand q written", "Assets:Cash", "Expenses:Food", "2")(journal)
+        valid(stored(directory))
+        return stored(directory)
+
+    old, new = asyncio.run(run(False)), asyncio.run(run(True))
+
+    assert new == old
+    assert new != text
+    assert new.startswith("* Book" + newline)
+    assert f'option "operating_currency" "usd"{newline}' in new
+
+
 @ENGINES
 def test_each_save_keeps_the_journal_valid(tmp_path: Path, engine: bool) -> None:
     async def scenario() -> None:

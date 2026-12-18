@@ -13,7 +13,8 @@ import textmoney_engine
 
 from app.domain.ledger import JournalRefused, Ledger
 from app.infrastructure.beancount_journal import JournalCodec
-from app.infrastructure.ledgermill_journal import LedgermillReader
+from app.infrastructure.engine_text import engine_text
+from app.infrastructure.ledgermill_journal import LedgermillReader, _original_column
 from tools import perf_journal
 
 TODAY = date(2026, 12, 15)
@@ -112,6 +113,26 @@ def test_bundled_and_generated_journals_read_the_same(source: str, newline: str)
         transaction(
             "Assets:Cash 1 EUR", "Expenses:Food -1 EUR", head='2026-01-03 * "Back" ^receipt'
         ),
+        # Written by hand: short dates, backslash codes the established reader reads as the
+        # character itself, and a lowercase operating currency.
+        transaction(*GOOD, head='2026-1-3 * "Short date"'),
+        transaction(*GOOD, head='2026/1/3 * "Short date"'),
+        transaction(*GOOD, head='2026-01/3 * "Short date"'),
+        transaction(*GOOD, head='2026-01-3 * "Short date"'),
+        "2026-1-4 price USD 1.10 EUR\n",
+        "2026/01/04 price USD 1.10 EUR\n",
+        '2026-01/04 custom "budget" Expenses:Food "monthly" 10.00 EUR\n',
+        '2026/1/4 custom "budget" Expenses:Food "monthly" 10.00 EUR\n',
+        "2026-1-3 open Assets:B EUR\n  dd: 2026-1-2\n",
+        transaction(*GOOD, head='2026-01-03 * "a\\qb"'),
+        transaction(*GOOD, head='2026-01-03 * "a\\éb" "\\ c"'),
+        transaction(*GOOD, head='2026-1-3 * "a\\qb" "c\\\\qd"'),
+        '2026-1-3 open Assets:B EUR\n  name: "F\\qood"\n',
+        'option "title" "My \\q book"\n',
+        'option "operating_currency" "usd"\n',
+        'option "operating_currency" " Usd "\n2026-1-3 open Assets:B EUR\n',
+        # A line that starts like a heading or a directive inside a description is text.
+        transaction(*GOOD, head='2026-01-03 * "a\n* b\n2026-1-4 open Z\n\\q"'),
     ],
 )
 def test_constructs_read_the_same(addition: str) -> None:
@@ -219,6 +240,18 @@ def test_both_readers_refuse_with_the_same_message(fault: str, before: str) -> N
         assert str(actual) == str(expected)
 
 
+@pytest.mark.parametrize("fault", REFUSED)
+def test_faults_after_a_first_line_heading_name_the_same_line(fault: str) -> None:
+    text = "* Book\n" + HEAD + fault
+
+    expected, actual = refusal(current, text), refusal(candidate, text)
+
+    assert actual.line == expected.line
+    assert actual.reason == expected.reason
+    if expected.column is None:
+        assert str(actual) == str(expected)
+
+
 @pytest.mark.parametrize(
     "text",
     [
@@ -252,6 +285,8 @@ def test_the_earliest_problem_in_the_file_wins(faults: tuple[str, str]) -> None:
 
 
 BASE_LINES = HEAD.count("\n")
+LETTER_FLAG = "A letter is used as a flag. Use * or ! instead."
+TRAILING_POINT = "A number ends with a decimal point. Write it as 2 or 2.00, not 2."
 
 
 @pytest.mark.parametrize(
@@ -275,12 +310,27 @@ BASE_LINES = HEAD.count("\n")
             "This line is too long (over 256 KB).",
             id="line-over-256-KB",
         ),
-        (transaction(*GOOD, head='2026-1-3 * "Short date"'), 1, "Unsupported or invalid"),
-        (transaction(*GOOD, head='2026-01-03 P "Flag"'), 1, "Unsupported or invalid"),
-        (transaction("Expenses:Food 2. EUR", "Assets:Cash -2 EUR"), 2, "Unsupported or invalid"),
-        # A bare heading mark (#130) and some comments (#131).
+        # A letter used as a flag, and a number that ends with a point, are refused with their own
+        # reason. The other reader opens them.
+        (transaction(*GOOD, head='2026-01-03 P "Flag"'), 1, LETTER_FLAG),
+        (transaction(*GOOD, head='2026-1-3 S "Flag"'), 1, LETTER_FLAG),
+        (transaction(*GOOD, head="2026/1/3 P"), 1, LETTER_FLAG),
+        (transaction("Expenses:Food 1 EUR", "P Assets:Cash -1 EUR"), 3, LETTER_FLAG),
+        (transaction("Expenses:Food 1 EUR", "\tZ Assets:Cash -1 EUR"), 3, LETTER_FLAG),
+        (transaction("Expenses:Food 2. EUR", "Assets:Cash -2 EUR"), 2, TRAILING_POINT),
+        (transaction("Expenses:Food 1,000. EUR", "Assets:Cash -1000 EUR"), 2, TRAILING_POINT),
+        (transaction("Expenses:Food 1 EUR", "Assets:Cash -1. EUR"), 3, TRAILING_POINT),
+        (transaction("Expenses:Food 1 EUR", "Assets:Cash -(1.) EUR"), 3, TRAILING_POINT),
+        (transaction("Assets:Usd 2 USD @ 1. EUR", "Assets:Cash -2 EUR"), 2, TRAILING_POINT),
+        (transaction("Assets:Usd -2 USD @@ 3. EUR", "Assets:Cash 3 EUR"), 2, TRAILING_POINT),
+        (transaction("Assets:Usd -2. USD @@ 3 EUR", "Assets:Cash 3 EUR"), 2, TRAILING_POINT),
+        ("2026-01-03 price USD 1. EUR\n", 1, TRAILING_POINT),
+        ('2026-01-03 custom "budget" Expenses:Food "monthly" 10. EUR\n', 1, TRAILING_POINT),
+        (transaction("aa: 2. EUR", *GOOD), 2, TRAILING_POINT),
+        # A bare heading mark is refused by Beancount too, and so are some comments (#131).
         ("*\n", 1, "Unsupported or invalid"),
         ("#\n", 1, "Unsupported or invalid"),
+        (transaction(*GOOD, head='2026-01-03 * "a\\\nb"'), 1, "Unsupported or invalid"),
         (
             '2026-01-03 * "x"\n; c\n  Expenses:Food 1 EUR\n  Assets:Cash -1 EUR\n',
             3,
@@ -297,8 +347,6 @@ BASE_LINES = HEAD.count("\n")
         # Escapes the engine would read as other characters, or not at all.
         (transaction(*GOOD, head='2026-01-03 * "a\\0b"'), 1, "Unsupported or invalid"),
         (transaction(*GOOD, head='2026-01-03 * "a\\x41b"'), 1, "Unsupported or invalid"),
-        (transaction(*GOOD, head='2026-01-03 * "a\\qb"'), 1, "Unsupported or invalid"),
-        ('option "operating_currency" "usd"\n', 1, "Unsupported or invalid"),
         (
             "2026-01-03 price USD (79228162514264337593543950335 * 10) EUR\n",
             1,
@@ -320,6 +368,56 @@ def test_known_differences_are_refused_with_their_line(
     assert str(error).endswith(KEPT)
 
 
+@pytest.mark.parametrize(
+    ("fault", "line", "reason"),
+    [
+        ('2026-1-3 P "Flag"\n', 1, LETTER_FLAG),
+        ('2026/1/3 * "a\\qb"\n  P Assets:Cash 1 EUR\n  Expenses:Food -1 EUR\n', 2, LETTER_FLAG),
+        ("2026-1-3 price USD 1. EUR\n", 1, TRAILING_POINT),
+        ('2026-1-3 * "a\\qb"\n  Expenses:Food 2. EUR\n  Assets:Cash -2 EUR\n', 2, TRAILING_POINT),
+    ],
+)
+@pytest.mark.parametrize("heading", ["", "* Book\n"])
+def test_a_letter_flag_and_a_trailing_point_are_named_through_the_copy(
+    heading: str, fault: str, line: int, reason: str
+) -> None:
+    text = heading + HEAD + fault
+
+    error = refusal(candidate, text)
+
+    assert error.line == heading.count("\n") + BASE_LINES + line
+    assert error.reason == reason
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "2026-1-3 open Assets:B EUR $\n",
+        '2026-1-3 * "a\\qb" 5\n  Expenses:Food 1 EUR\n  Assets:Cash -1 EUR\n',
+        '2026/1/3 * "a\\qb" "c\\éd" "e" "f"\n  Expenses:Food 1 EUR\n  Assets:Cash -1 EUR\n',
+        '2026-1-3 * "a" "b" %\n  Expenses:Food 1 EUR\n  Assets:Cash -1 EUR\n',
+        '2026-1-3 * "multi\nline\\q" 5\n  Expenses:Food 1 EUR\n  Assets:Cash -1 EUR\n',
+    ],
+)
+@pytest.mark.parametrize("heading", ["", "* Book\n"])
+def test_columns_are_the_files_after_a_widened_date_or_a_dropped_backslash(
+    heading: str, fault: str
+) -> None:
+    text = heading + HEAD + fault
+
+    assert str(refusal(candidate, text)) == str(refusal(current, text))
+
+
+def test_a_column_the_engine_gives_is_mapped_back_to_the_file() -> None:
+    text = '2026-1-3 * "a\\qb" x\n'
+    prepared = engine_text(text)
+
+    # `x` is at column 20 of the copy, `2026-01-03 * "aqb" x`, and at column 19 of the file.
+    assert _original_column(prepared, text.encode(), 1, 20) == 19
+    assert _original_column(prepared, text.encode(), 1, 1) == 1
+    assert _original_column(engine_text("abc\n"), b"abc\n", 1, 3) == 3
+
+
 def test_an_unsupported_line_is_named_before_an_earlier_accounting_fault() -> None:
     # The engine builds no rows for such a file, so no accounting rule is checked.
     fault = transaction("Expenses:Food 1 HOOL", "Assets:Cash -1 HOOL")
@@ -329,10 +427,47 @@ def test_an_unsupported_line_is_named_before_an_earlier_accounting_fault() -> No
     assert refusal(candidate, text).line == BASE_LINES + 4
 
 
-def test_a_title_line_first_in_the_file_is_refused() -> None:
-    current("* Title\n" + HEAD)
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+@pytest.mark.parametrize("shape", ["plain", "directly", "after comments"])
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "* Accounts",
+        "# Accounts",
+        "#+STARTUP: overview",
+        "! x",
+        "& x",
+        "? x",
+        "% x",
+        "** Рахунки ☕",
+    ],
+)
+def test_a_heading_on_the_first_line_reads_the_same(heading: str, shape: str, newline: str) -> None:
+    body = {
+        "plain": HEAD + ENTRY,
+        # The transaction follows the heading, so a comment above it would change its id.
+        "directly": ENTRY + HEAD,
+        "after comments": "; one\n; two\n" + ENTRY + HEAD,
+    }[shape]
 
-    assert str(refusal(candidate, "* Title\n" + HEAD)).startswith("Line 1, column 1: ")
+    ledger = assert_same_ledger((heading + "\n" + body).replace("\n", newline))
+
+    assert ledger.transactions
+
+
+@pytest.mark.parametrize("heading", ["*", "#", "!", "#tag", "*\r"])
+def test_a_first_line_that_is_only_a_mark_or_a_tag_is_refused(heading: str) -> None:
+    # Beancount refuses these on any line.
+    error = refusal(candidate, heading + "\n" + HEAD)
+
+    assert error.line == 1
+    assert str(error).startswith("Line 1, column 1: ")
+
+
+def test_a_heading_followed_by_an_indented_comment_is_refused_where_the_comment_is() -> None:
+    # Beancount refuses it too, wherever the heading is.
+    assert refusal(candidate, "* H\n  ; c\n" + HEAD).line == 2
+    assert refusal(candidate, HEAD + "* H\n  ; c\n").line == BASE_LINES + 2
 
 
 @pytest.mark.parametrize(

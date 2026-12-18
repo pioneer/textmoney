@@ -4,6 +4,8 @@ There is one way of reading. A journal is either read or refused with a reason; 
 to another conversion or to the other reader. Import this module only through
 `app.infrastructure.engines`, so that the app starts in builds without the engine.
 
+The engine reads a copy prepared by `engine_text`: the same lines, a few tokens written its way.
+
 Transactions arrive from Rust as ready rows. The few other directives, and whatever Rust does not
 judge itself (calculations, unusual clocks, the refused transaction), are handled here in file
 order, so that the earliest problem in the file is the one reported.
@@ -35,6 +37,7 @@ from app.domain.ledger import (
     currency_code,
     display_name,
 )
+from app.infrastructure.engine_text import EngineText, engine_text
 from app.infrastructure.journal_rules import (
     PRESERVED,
     SourceIndex,
@@ -97,6 +100,12 @@ _STOPPED = "Unsupported journal: the accounting engine stopped unexpectedly."
 _EXPRESSION = "Invalid monetary expression."
 _POSTING = "Posting inference and cost lots require the official engine."
 _PRICE = "Exchange prices need explicit amounts and currencies."
+_LETTER_FLAG = "A letter is used as a flag. Use * or ! instead."
+_TRAILING_POINT = "A number ends with a decimal point. Write it as 2 or 2.00, not 2."
+# What may stand before a flag: a posting's indentation, or a transaction's date.
+_FLAG_PREFIX = re.compile(rb"(?:[ \t]*|[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}[ \t]+)\Z")
+_NUMBER_TOKEN = re.compile(rb"[0-9,.]+")
+_TRAILING_NUMBER = re.compile(rb"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.")
 
 
 @dataclass(frozen=True)
@@ -174,6 +183,46 @@ def _column(data: bytes, start: int) -> int:
     return len(data[data.rfind(b"\n", 0, start) + 1 : start].decode("utf-8", "replace")) + 1
 
 
+def _line_start(data: bytes, line: int) -> int:
+    start = 0
+    for _ in range(line - 1):
+        start = data.find(b"\n", start) + 1
+    return start
+
+
+def _original_column(prepared: EngineText, original: bytes, line: int, column: int) -> int:
+    """A column the engine gave on `line`, as a column of the journal."""
+    if not prepared.shifts:
+        return column
+    data = prepared.data
+    start = _line_start(data, line)
+    text = data[start:].split(b"\n", 1)[0].decode("utf-8", "replace")
+    offset = start + len(text[: column - 1].encode("utf-8"))
+    return _column(original, prepared.original_offset(offset))
+
+
+def _named_refusal(data: bytes, start: int, line: int) -> JournalRefused | None:
+    """The refusal for what other readers take and this one does not: say what it is."""
+    line_start = data.rfind(b"\n", 0, start) + 1
+    if (
+        start < len(data)
+        and 65 <= data[start] <= 90
+        and data[start + 1 : start + 2] in {b"", b" ", b"\t", b"\r", b"\n"}
+        and _FLAG_PREFIX.match(data[line_start:start])
+    ):
+        return _engine_refusal("letter-flag", _LETTER_FLAG, line)
+    line_end = data.find(b"\n", start)
+    text = data[line_start : len(data) if line_end < 0 else line_end]
+    for token in _NUMBER_TOKEN.finditer(text):
+        if token.start() <= start - line_start < token.end():
+            # Not the last part of a date, such as the `03.` of `2026-01-03.`.
+            dated = re.fullmatch(rb"[0-9][-/]", text[max(token.start() - 2, 0) : token.start()])
+            if _TRAILING_NUMBER.fullmatch(token[0]) and not dated:
+                return _engine_refusal("trailing-point", _TRAILING_POINT, line)
+            break
+    return None
+
+
 def _unread_faults(data: bytes) -> Iterator[tuple[int, int]]:
     """Line and column of what only this check refuses; see `_SUSPECT`."""
     if not (_SUSPECT.search(b"\n" + data) or _SUSPECT_ESCAPE.search(data)):
@@ -231,9 +280,17 @@ def _expression_refusal(text: str, line: int) -> JournalRefused:
 
 
 def _syntax_refusal(
-    loaded: textmoney_engine.Loaded, text: str, data: bytes, errors: list[tuple[str, int, int, int]]
+    loaded: textmoney_engine.Loaded,
+    text: str,
+    original: bytes,
+    prepared: EngineText,
+    errors: list[tuple[str, int, int, int]],
 ) -> JournalRefused:
-    """The message for a failed syntax pass. The engine's findings are more exact, so they lead."""
+    """The message for a failed syntax pass. The engine's findings are more exact, so they lead.
+
+    Positions come from the engine and count in `prepared`; the columns named are the file's.
+    """
+    data = prepared.data
     findings = [finding for finding in loaded.findings() if finding["severity"] == "error"]
     codes = {finding["code"] for finding in findings}
     for finding in findings:
@@ -260,7 +317,10 @@ def _syntax_refusal(
                 )
                 return _expression_refusal(text, finding["line"])
         if located:
-            return syntax_error(located[0]["line"], located[0]["column"] or 1)
+            line, column = located[0]["line"], located[0]["column"]
+            return syntax_error(
+                line, _original_column(prepared, original, line, column) if column else 1
+            )
         return _engine_refusal("engine-panic", _STOPPED)
     pragmas = _pragmas(data)
     pragma_lines = {pragma.line for pragma in pragmas if pragma.kind != "plugin"}
@@ -278,7 +338,9 @@ def _syntax_refusal(
     message, start, _, line = others[0]
     if message.startswith("duplicate key"):
         return _engine_refusal("duplicate-metadata", "The same metadata key is given twice.", line)
-    return syntax_error(line, _column(data, start))
+    if named := _named_refusal(data, start, line):
+        return named
+    return syntax_error(line, _column(original, prepared.original_offset(start)))
 
 
 def _number(value: Any) -> Any:
@@ -486,21 +548,33 @@ class LedgermillReader:
     def _parse(self, text: str) -> tuple[Ledger, SourceIndex]:
         if text.startswith(_BOM):
             raise syntax_error(1, 1)
-        loaded = textmoney_engine.load_text(text, rows=True)
-        data = text.encode("utf-8")
+        prepared = engine_text(text)
+        loaded = textmoney_engine.load_text(prepared.text, rows=True)
+        # The engine's positions count in its copy. What this module checks itself is the
+        # journal as written.
+        data = prepared.data
+        original = data if prepared.text is text else text.encode("utf-8")
         parsed, errors = loaded.syntax_status(0)
         if not parsed:
-            raise _syntax_refusal(loaded, text, data, errors)
+            raise _syntax_refusal(loaded, text, original, prepared, errors)
         findings = [f for f in loaded.findings() if f["severity"] == "error"]
         # What only the accounting pass or this module rejects is still a syntax fault, and comes
         # before any accounting rule.
-        faults = [*_unread_faults(data), *_comment_faults(data)]
+        faults = [*_unread_faults(original), *_comment_faults(original)]
         for finding in findings:
             if finding["code"] == "parse-error" and (line := finding["line"]):
                 logger.warning(
                     "The accounting engine refused the journal (parse-error, line %s)", line
                 )
-                faults.append((line, finding["column"] or _indented_column(data, line)))
+                column = finding["column"]
+                faults.append(
+                    (
+                        line,
+                        _original_column(prepared, original, line, column)
+                        if column
+                        else _indented_column(original, line),
+                    )
+                )
         if faults:
             raise syntax_error(*min(faults))
         rows = loaded.rows

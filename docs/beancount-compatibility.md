@@ -306,21 +306,25 @@ reader: only the changed entries are parsed again, and the chosen reader checks 
 **Run Beancount diagnostics** also checks it, on synthetic journals built in the code.
 
 A journal the established reader opens gives the same accounts, categories, transactions, budgets,
-prices and balances with the engine, and `check-compat` compares both on the fixture. The engine
-follows Beancount more closely in places, so with the switch on the following journals stay closed,
-unchanged, with the line named:
+prices and balances with the engine, and `check-compat` compares both on the fixture. A heading on
+the first line, dates such as `2026-1-2` or `2026/01/02`, other backslash escapes such as `\q` in
+quoted text and a lowercase `option "operating_currency"` open as with the established reader:
+TextMoney gives the engine an adjusted copy with the same lines, and the file is not changed. The
+engine follows Beancount more closely in places, so with the switch on the following journals stay
+closed, unchanged, with the line named:
 
 | Journal | Note |
 | --- | --- |
 | The same metadata key twice on one entry | Beancount refuses it too |
 | A `note` dated before its account opens, or a whole-number `@@` total that does not balance exactly | Beancount reports these errors; the established reader does not check them |
-| A title starting with `*` on the first line, or a line holding only `*` or `#` | #130 |
-| Dates such as `2026-1-2`, the flag `P`, amounts such as `2.` | #130 |
+| A line holding only `*` or `#` | Beancount refuses it too |
+| A heading line followed by an indented comment | Beancount refuses it too |
+| A letter used as a flag, such as `P`, or a number ending in a decimal point, such as `2.` | Refused on purpose, with its own message |
+| A date whose year has more than four digits, such as `02026-01-03` | #143 |
 | An unindented comment between an entry's first line and its indented lines, or an indented comment after a blank line | #131 |
 | A line over 256 KB | |
 | Numbers over 28 digits, and calculations too large to evaluate | |
-| Backslash escapes in quoted text other than `\"`, `\'`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t` | |
-| A lowercase `option "operating_currency"` | |
+| `\0`–`\7`, `\u`, `\v` or `\x` in quoted text, or a backslash at the end of a line inside quoted text | The engine reads the first as other characters; Beancount refuses the last |
 
 Both readers refuse the rest alike. The wording can differ: an unknown account type or a word such
 as `NULL` in place of a currency gives the syntax message, a division by zero in a price or metadata

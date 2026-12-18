@@ -21,8 +21,8 @@ and limitations; the guides are the source of truth when details change.
   adjustments and transfers, including transfers between currencies. Add fixed
   fees or commissions where supported, enter similar ordinary expenses or
   income together, and track and repay debt. Edit or remove
-  supported transactions, including expenses split between categories; some
-  externally authored transactions are read-only. Operations offers paginated browsing with account, category, date,
+  supported transactions, including expenses, income and refunds split between
+  categories; some externally authored transactions are read-only. Operations offers paginated browsing with account, category, date,
   currency and payee/description filters, including scoped report drill-downs.
   A visible **Clear all filters** action removes every restriction at once.
   See [the user guide](user-guide.md) and
@@ -134,8 +134,8 @@ main developer does not have Apple devices to test them.
 The app supports a subset of Beancount in a single journal; it is not a
 general-purpose importer for every valid Beancount book. Unsupported
 accounting semantics prevent the journal from loading or saving, and some
-supported transactions cannot be edited. Income cannot be split between
-categories.
+supported transactions cannot be edited. Expenses, income and refunds can be split
+between categories.
 
 See [platform requirements](platform-notes.md) for release and device limits,
 [journal format](journal-format.md) for accounting and editing support, and

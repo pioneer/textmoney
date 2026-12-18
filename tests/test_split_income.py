@@ -103,7 +103,6 @@ def test_income_recognition_matrix(
         [(CASH, "5"), (SALARY, "-7"), (BANK_FEES, "1"), ("Expenses:Food", "1")],
         # A refund with an income: another shape (#121, #122).
         [(CASH, "5"), (SALARY, "-7"), ("Expenses:Food", "-2")],
-        [(CASH, "5"), ("Expenses:Food", "-5")],
         # A positive income line.
         [(CASH, "5"), (SALARY, "-7"), (BONUS, "2")],
         # Nothing but zero lines.
@@ -359,9 +358,8 @@ def test_lines_are_only_for_a_plain_income(tmp_path: Path) -> None:
     async def scenario() -> None:
         journal = await seeded(tmp_path)
         before = journal.source
-        for kind in ("reimbursement", "adjustment"):
-            with pytest.raises(LedgerError, match="incoming_category"):
-                await add(journal, [(SALARY, "1"), (BONUS, "1")], "2", kind=kind)
+        with pytest.raises(LedgerError, match="incoming_category"):
+            await add(journal, [(SALARY, "1"), (BONUS, "1")], "2", kind="adjustment")
         assert journal.source == before
 
     asyncio.run(scenario())
@@ -529,7 +527,7 @@ def test_a_one_line_income_can_be_split_by_an_edit(tmp_path: Path) -> None:
     asyncio.run(scenario())
 
 
-def test_lines_cannot_edit_a_reimbursement(tmp_path: Path) -> None:
+def test_lines_cannot_edit_an_adjustment(tmp_path: Path) -> None:
     async def scenario() -> None:
         journal = await seeded(tmp_path)
         receipt = await add(

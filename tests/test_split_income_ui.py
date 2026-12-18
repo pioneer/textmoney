@@ -71,7 +71,7 @@ def usd(value: str) -> str:
     return format_amount(Decimal(value), "en", "USD")
 
 
-def test_split_button_is_offered_for_a_plain_income_only(
+def test_split_button_is_offered_except_for_an_adjustment(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def scenario() -> None:
@@ -79,7 +79,7 @@ def test_split_button_is_offered_for_a_plain_income_only(
         _, form = open_new(view, page)
         for kind, offered in (
             ("income", True),
-            ("reimbursement", False),
+            ("reimbursement", True),
             ("adjustment", False),
             ("expense", True),
         ):
@@ -279,7 +279,7 @@ def test_each_direction_keeps_its_own_lines(
         ]
         # Another receipt type hides the lines and keeps the draft.
         form.choose("reimbursement")
-        assert not form.split_lines.visible and not form.split_button.visible
+        assert not form.split_lines.visible and form.split_button.visible
         assert not save_of(dialog).disabled
         form.choose("income")
         assert form.split_lines.visible

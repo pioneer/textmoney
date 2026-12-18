@@ -3839,10 +3839,16 @@ class FinanceView(ft.Row):
         )
         transfer = None
         cashflow = None
-        if transaction.kind in {"expense", "income"} and self.journal is not None:
-            cashflow = self.journal.ledger.cashflow_details(
-                transaction, self.fee_preferences.rule()
-            )
+        if transaction.kind in {"expense", "income", "reimbursement"} and self.journal is not None:
+            try:
+                cashflow = self.journal.ledger.cashflow_details(
+                    transaction, self.fee_preferences.rule()
+                )
+            except LedgerError as exc:
+                # A refund the editor cannot read, such as a priced one, is drawn as it always was.
+                if transaction.kind != "reimbursement" or str(exc) != "crud_transaction_readonly":
+                    raise
+        if cashflow is not None:
             outgoing, incoming = (
                 ([cashflow.account], [cashflow.category])
                 if cashflow.kind == "expense"
@@ -3914,18 +3920,19 @@ class FinanceView(ft.Row):
         badge = ""
         total: str | None = None
         if split is not None and cashflow is not None:
-            # An income is read from its category to the account, an expense the other way.
-            income = cashflow.kind == "income"
+            # Income and refunds are read from their category to the account, an expense the
+            # other way round.
+            inbound = cashflow.kind != "expense"
             if focus is None:
                 if split.is_split:
                     stack = split.categories
-                    if income:
+                    if inbound:
                         source = self.tr("split_more", category=source, count=len(stack) - 1)
                     else:
                         target = self.tr("split_more", category=target, count=len(stack) - 1)
             elif split.matched:
                 if (
-                    income
+                    cashflow.kind == "income"
                     and cashflow.commission
                     and split.matched == (cashflow.commission.account,)
                 ):
@@ -3942,7 +3949,7 @@ class FinanceView(ft.Row):
                     )
                     if len(split.matched) > 1:
                         part = self.tr("split_more", category=part, count=len(split.matched) - 1)
-                    if income:
+                    if inbound:
                         source_identifier, source = leading_identifier, part
                     else:
                         target_identifier, target = leading_identifier, part
@@ -3966,7 +3973,8 @@ class FinanceView(ft.Row):
                 )
                 # A fee-only part of an income reads as spending.
                 if split.amount:
-                    direction = "expense" if split.amount > 0 else "income"
+                    if cashflow.kind != "reimbursement":
+                        direction = "expense" if split.amount > 0 else "income"
                     movement = abs(split.amount)
                     if movement != abs(cashflow.account.amount):
                         total = self.tr("split_of_total", amount=paid)
@@ -6952,7 +6960,7 @@ class FinanceView(ft.Row):
         fee_rule = self.fee_preferences.rule()
         cashflow = (
             journal.ledger.cashflow_details(transaction, fee_rule)
-            if transaction and transaction.kind in {"expense", "income"}
+            if transaction and transaction.kind in {"expense", "income", "reimbursement"}
             else None
         )
         saved_fee = transfer or cashflow
@@ -7374,7 +7382,11 @@ class FinanceView(ft.Row):
             except LedgerError:
                 total = None
             try:
-                commission = money(fee.value or "0") if fee_enabled.value else Decimal("0")
+                commission = (
+                    money(fee.value or "0")
+                    if fee_enabled.value and operation() != "reimbursement"
+                    else Decimal("0")
+                )
             except LedgerError:
                 commission = None
             return total, commission
@@ -7386,12 +7398,16 @@ class FinanceView(ft.Row):
             active = lines_active()
             split.control.visible = active
             split_button.visible = (
-                review is None and operation() in {"expense", "income"} and not lines_active()
+                review is None
+                and operation() in {"expense", "income", "reimbursement"}
+                and not lines_active()
             )
             if active:
                 split.refresh()
                 total = split_totals()[0]
-                fee_included.visible = bool(fee_enabled.value) and total is not None
+                fee_included.visible = (
+                    bool(fee_enabled.value) and operation() != "reimbursement" and total is not None
+                )
                 if fee_included.visible and total is not None:
                     fee_included.value = self.tr(
                         "split_fee_taken_off" if split.kind == "income" else "split_fee_included",
@@ -7416,7 +7432,7 @@ class FinanceView(ft.Row):
             if remaining is not None:
                 category.value = remaining
                 category.leading_icon = self._entity_dropdown_icon(remaining)
-            if fee_enabled.value:
+            if fee_enabled.value and kind != "reimbursement":
                 fee_mode.value = "added" if kind == "income" else "deducted"
             configure()
             self.page.update()
@@ -7435,13 +7451,21 @@ class FinanceView(ft.Row):
 
         async def start_split(event: ft.Event[ft.TextButton]) -> None:
             kind = operation()
-            if review is not None or kind not in {"expense", "income"} or lines_active():
+            if (
+                review is not None
+                or kind not in {"expense", "income", "reimbursement"}
+                or lines_active()
+            ):
                 return
             try:
-                commission = money(fee.value or "0") if fee_enabled.value else Decimal("0")
-                principal, movement = cashflow_amounts(
-                    money(amount.value or ""), commission, fee_mode.value or "added", kind
-                )
+                if kind == "reimbursement":
+                    # A refund has no fee: what arrives is what its lines add up to.
+                    principal = movement = money(amount.value or "")
+                else:
+                    commission = money(fee.value or "0") if fee_enabled.value else Decimal("0")
+                    principal, movement = cashflow_amounts(
+                        money(amount.value or ""), commission, fee_mode.value or "added", kind
+                    )
             except LedgerError:
                 principal = movement = None
             if movement is not None:
@@ -7749,8 +7773,36 @@ class FinanceView(ft.Row):
             sync_split()
             mark_gaps()
 
+        def allowed_refund_categories(kind: str) -> set[str] | None:
+            """The categories a refund may use, or None while any expense category may serve.
+
+            Once a refund is linked to an expense it takes that expense's categories, read
+            with the form's fee rule. A saved refund also keeps the categories it already has.
+            """
+            if kind != "reimbursement":
+                return None
+            if transaction is not None:
+                if linked is None:
+                    return None
+                allowed = {
+                    line.account
+                    for line in journal.ledger.cashflow_details(linked, fee_rule).visible_lines
+                }
+                allowed.update(original_lines)
+                if original_category:
+                    allowed.add(original_category)
+                return allowed
+            expense = journal.ledger.transactions_by_id.get(reference.value or "")
+            if expense is None:
+                return None
+            return {
+                line.account
+                for line in journal.ledger.cashflow_details(expense, fee_rule).visible_lines
+            }
+
         def main_category_options(kind: str) -> list[ft.DropdownOption]:
             root = "Income:" if kind == "income" else "Expenses:"
+            allowed = allowed_refund_categories(kind)
             return self._category_option_lines(
                 self._category_form_options(
                     [
@@ -7759,6 +7811,7 @@ class FinanceView(ft.Row):
                             journal.ledger.categories, key=lambda item: item.id.split(":")
                         )
                         if item.id.startswith(root)
+                        and (allowed is None or item.id in allowed)
                         and (
                             journal.ledger.category_active(item.id)
                             or item.id == original_category
@@ -7833,7 +7886,7 @@ class FinanceView(ft.Row):
                     line_drafts[previous_kind] = [
                         (name or None, value) for name, value in split.values()
                     ]
-                if kind in {"expense", "income"}:
+                if kind in {"expense", "income", "reimbursement"}:
                     split.kind = kind
                 if kind in lines_on:
                     split.set_lines(line_drafts.get(kind, []))
@@ -7885,6 +7938,17 @@ class FinanceView(ft.Row):
             else:
                 destination.error_text = None
             refresh_main_category(kind)
+            restricted = allowed_refund_categories(kind) is not None
+            # A category made now could never be one the linked expense has.
+            category_create.visible = not restricted
+            if kind == "reimbursement" and lines_active():
+                split.refresh_options()
+                if restricted:
+                    offered = {option.key for option in split.options()}
+                    for row in split.rows:
+                        if row.category.value not in offered:
+                            row.category.value = None
+                            row.category.leading_icon = split.icon("")
             category.visible = kind not in {"adjustment", "transfer"}
             category_row.visible = category.visible and not lines_active()
             fee_fields.visible = kind in {"expense", "income", "transfer"}
@@ -7916,15 +7980,26 @@ class FinanceView(ft.Row):
                     raise ConflictError("crud_stale")
                 if reference.value:
                     original = journal.expense_for_edit(reference.value)
-                    posting = journal.ledger.cashflow_details(original, fee_rule).category
-                    category.value = posting.account
-                    category.leading_icon = self._entity_dropdown_icon(posting.account)
-                    amount.value = str(posting.amount)
+                    visible = journal.ledger.cashflow_details(original, fee_rule).visible_lines
+                    usable = [p for p in visible if journal.ledger.category_active(p.account)]
+                    if len(usable) > 1 and review is None:
+                        # A split expense is refunded line by line; the user trims it.
+                        lines_on.add("reimbursement")
+                        split.kind = "reimbursement"
+                        split.set_lines([(p.account, str(p.amount)) for p in usable])
+                        with localcontext() as context:
+                            context.prec = 50
+                            amount.value = str(sum((p.amount for p in usable), Decimal("0")))
+                        category.value = usable[0].account
+                    else:
+                        lines_on.discard("reimbursement")
+                        line_drafts.pop("reimbursement", None)
+                        posting = (usable or visible)[0]
+                        category.value = posting.account
+                        amount.value = str(posting.amount)
+                    category.leading_icon = self._entity_dropdown_icon(category.value or "")
                     mark_gaps()
-                batch_button.disabled = not batch_supported()
-                batch_help.visible = (
-                    transaction is None and review is None and batch_button.disabled
-                )
+                configure()
                 self.page.update()
             except Exception as exc:
                 self._error(exc, notify=True)
@@ -8122,6 +8197,7 @@ class FinanceView(ft.Row):
                 fee_mode=fee_mode.value or "added",
                 default_fee_name=self.tr("transfer_bank_fees"),
                 lines=split.values() if lines_active() else None,
+                fees=fee_rule,
             )
 
         def form_fields() -> dict[str, str | None]:

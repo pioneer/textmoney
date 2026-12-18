@@ -23,6 +23,7 @@ from app.domain.ledger import (
     EQUITY,
     ZERO,
     Account,
+    CashflowDetails,
     Category,
     ExpenseLine,
     FeeRule,
@@ -695,6 +696,11 @@ class Journal:
         if transaction.kind in {"expense", "income"}:
             self.ledger.cashflow_details(transaction)
             return transaction
+        if transaction.kind == "reimbursement":
+            details = self.ledger.cashflow_details(transaction)
+            if any(line.account not in categories for line in details.lines):
+                raise LedgerError("crud_transaction_readonly")
+            return transaction
         if (
             transaction.kind not in {"expense", "income", "reimbursement", "adjustment"}
             or len(transaction.postings) != 2
@@ -784,14 +790,17 @@ class Journal:
         lines: Sequence[tuple[str, str]] | None = None,
         fees: FeeRule = DEFAULT_FEE_RULE,
     ) -> str | None:
-        """Edit an expense or income; ``lines`` splits it, ``amount`` being what the account moves.
+        """Edit an expense, income or refund; ``lines`` splits it.
 
-        ``fees`` must be the rule the editing form used to open the transaction.
+        ``amount`` is what the account moves. ``fees`` must be the rule the editing form
+        used to open the transaction. A refund linked to an expense may only use that
+        expense's categories or its own current ones.
         """
         if expected_source != self.source:
             raise ConflictError("crud_stale")
         original = self.transaction_for_edit(identifier)
-        if lines is not None and original.kind not in {"expense", "income"}:
+        split_kinds = {"expense", "income", "reimbursement"}
+        if lines is not None and original.kind not in split_kinds:
             raise LedgerError("crud_transaction_readonly")
         try:
             day = date.fromisoformat(occurred)
@@ -804,13 +813,20 @@ class Journal:
             transactions=tuple(t for t in self.ledger.transactions if t.id != identifier),
         )
         original_details = (
-            self.ledger.cashflow_details(original, fees)
-            if original.kind in {"expense", "income"}
-            else None
+            self.ledger.cashflow_details(original, fees) if original.kind in split_kinds else None
         )
         fee_amount = (
             money(fee) if fee is not None else original_details.fee if original_details else ZERO
         )
+        if original.kind == "reimbursement":
+            if fee_amount:
+                raise LedgerError("commission_amount")
+            self._check_refund_categories(
+                original,
+                original_details,
+                {name for name, _ in lines} if lines is not None else {category},
+                fees,
+            )
         fee_category = fee_category or (
             original_details.fee_category if original_details else BANK_FEES
         )
@@ -823,18 +839,23 @@ class Journal:
                 money(amount), fee_amount, (line.amount for line in split_lines), original.kind
             ):
                 raise LedgerError("split_unassigned")
-            build = ledger.expense_lines if original.kind == "expense" else ledger.income_lines
-            updated = build(
-                account,
-                split_lines,
-                payee,
-                day,
-                stamp,
-                identifier,
-                today=self.today(),
-                fee=fee_amount,
-                fee_category=fee_category,
-            )
+            if original.kind == "reimbursement":
+                updated = ledger.reimbursement_lines(
+                    account, split_lines, payee, day, stamp, identifier, today=self.today()
+                )
+            else:
+                build = ledger.expense_lines if original.kind == "expense" else ledger.income_lines
+                updated = build(
+                    account,
+                    split_lines,
+                    payee,
+                    day,
+                    stamp,
+                    identifier,
+                    today=self.today(),
+                    fee=fee_amount,
+                    fee_category=fee_category,
+                )
         elif original.kind == "expense":
             updated = ledger.expense(
                 account,
@@ -948,6 +969,26 @@ class Journal:
                 edits.append(addition)
 
         return await self._change(edit, expected_source)
+
+    def _check_refund_categories(
+        self,
+        refund: Transaction,
+        details: CashflowDetails | None,
+        chosen: set[str],
+        fees: FeeRule,
+    ) -> None:
+        """A linked refund keeps to its expense's categories, plus the ones it already has."""
+        if refund.related_expense is None or details is None:
+            return
+        linked = self.ledger.transactions_by_id.get(refund.related_expense)
+        if linked is None:
+            return
+        allowed = {
+            line.account for line in self.ledger.cashflow_details(linked, fees).visible_lines
+        }
+        allowed |= {line.account for line in details.lines}
+        if not chosen <= allowed:
+            raise LedgerError("incoming_reference")
 
     async def delete_expense(self, identifier: str, expected_source: str) -> str | None:
         if expected_source != self.source:
@@ -1386,13 +1427,20 @@ class Journal:
         fee_mode: str = "added",
         default_fee_name: str = "Bank fees",
         lines: Sequence[tuple[str, str]] | None = None,
+        fees: FeeRule = DEFAULT_FEE_RULE,
     ) -> str | None:
-        """Add an income or special receipt; ``lines`` splits an income, ``amount`` arriving."""
+        """Add an income or special receipt; ``lines`` splits an income or a refund.
+
+        ``amount`` is what arrives. ``fees`` must be the rule the form used to read a linked
+        expense, so the categories it offered are the ones accepted here.
+        """
         self._require_ready()
         if expected_source is not None and expected_source != self.source:
             raise ConflictError("crud_stale")
-        if lines is not None and (kind != "income" or related_expense is not None):
-            raise LedgerError("incoming_category" if kind != "income" else "incoming_reference")
+        if lines is not None and kind not in {"income", "reimbursement"}:
+            raise LedgerError("incoming_category")
+        if lines is not None and kind == "income" and related_expense is not None:
+            raise LedgerError("incoming_reference")
         try:
             day = date.fromisoformat(occurred)
             stamp = (
@@ -1407,10 +1455,12 @@ class Journal:
             if kind != "reimbursement":
                 raise LedgerError("incoming_reference")
             original = self.expense_for_edit(related_expense)
-            original_lines = self.ledger.cashflow_details(original).visible_lines
+            original_lines = self.ledger.cashflow_details(original, fees).visible_lines
             receiving = next((a for a in self.ledger.accounts if a.id == account), None)
+            offered = {line.account for line in original_lines}
+            chosen = {name for name, _ in lines} if lines is not None else {category}
             if (
-                not any(line.account == category for line in original_lines)
+                not chosen <= offered
                 or receiving is None
                 or original_lines[0].currency != receiving.currency
                 or day < original.date
@@ -1450,21 +1500,34 @@ class Journal:
             )
         else:
             split_lines = [ExpenseLine(name, money(value)) for name, value in lines]
+            if kind == "reimbursement" and fee_amount:
+                raise LedgerError("commission_amount")
             if lines_remaining(
-                money(amount), fee_amount, (item.amount for item in split_lines), "income"
+                money(amount), fee_amount, (item.amount for item in split_lines), kind
             ):
                 raise LedgerError("split_unassigned")
-            transaction = ledger.income_lines(
-                account,
-                split_lines,
-                payee,
-                day,
-                stamp,
-                str(uuid4()),
-                today=self.today(),
-                fee=fee_amount,
-                fee_category=fee_category,
-            )
+            if kind == "reimbursement":
+                transaction = ledger.reimbursement_lines(
+                    account,
+                    split_lines,
+                    payee,
+                    day,
+                    stamp,
+                    str(uuid4()),
+                    today=self.today(),
+                )
+            else:
+                transaction = ledger.income_lines(
+                    account,
+                    split_lines,
+                    payee,
+                    day,
+                    stamp,
+                    str(uuid4()),
+                    today=self.today(),
+                    fee=fee_amount,
+                    fee_category=fee_category,
+                )
         transaction = replace(
             transaction, narration=description_text(description), related_expense=related_expense
         )

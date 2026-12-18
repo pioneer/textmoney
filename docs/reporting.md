@@ -122,7 +122,8 @@ matching lines and a fee category only the fee. Without a category selection,
 summaries include whole matching transactions and all their currencies. An
 on-screen explanation says so.
 
-Rows follow the same rule. Unfiltered, a split with two or more non-fee categories
+Rows follow the same rule, for split payments, incomes and refunds alike. Unfiltered, a
+split with two or more non-fee categories
 shows stacked category icons (first category in front, at most three) and its first
 category with "+N"; a fee never adds an icon. With a category selected, a row shows
 the matching part as its amount, the payment total beneath it when they differ, and

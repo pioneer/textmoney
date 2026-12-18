@@ -251,6 +251,26 @@ def test_entry_split_across_categories_matches_its_total() -> None:
     assert _matched_ids((split,), _draft("3")) == []
 
 
+@pytest.mark.parametrize("lines", [1, 2])
+def test_a_refund_is_never_matched(lines: int) -> None:
+    refund = _entry(
+        "refund",
+        Posting("Assets:Cash", Decimal("5"), "EUR"),
+        *(
+            (Posting("Expenses:Food", Decimal("-5"), "EUR"),)
+            if lines == 1
+            else (
+                Posting("Expenses:Food", Decimal("-3"), "EUR"),
+                Posting("Expenses:Home", Decimal("-2"), "EUR"),
+            )
+        ),
+        kind="reimbursement",
+    )
+
+    assert _matched_ids((refund,), _draft("5")) == []
+    assert _matched_ids((refund,), _draft("5", kind="income")) == []
+
+
 @pytest.mark.parametrize(
     "draft",
     [None, {}, {"date": _DAY.isoformat()}, {"date": _DAY.isoformat(), "currency": "EUR"}],

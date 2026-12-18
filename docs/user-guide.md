@@ -149,7 +149,7 @@ or accounting still block saving.
 
 <img src="screenshots/expense-mobile.png" alt="Editing an expense with account and category icons" width="360">
 
-### Split a purchase or an income between categories
+### Split a purchase, an income or a refund between categories
 
 One payment can cover several categories. Under the category, choose **Split
 between categories**. The amount becomes the **Total** the bank shows, and the
@@ -169,9 +169,18 @@ account, and each line takes an income category. The lines add up to the total
 **plus** the fee, because the fee is taken off before the money arrives: salary 2,500
 and a bonus 500 with a 50 fee mean 2,950 arrives. The counter then reads "Fully
 assigned, after 50.00 fee", and under the fee the form says "Taken off before 2,950.00
-arrived". Splitting is offered for plain **Income** only, not for **Expense
-reimbursement** or **Balance adjustment**. Expenses and income keep their own lines
-while you switch between them.
+arrived". Expenses, income and refunds keep their own lines while you switch between
+them.
+
+A refund can be split too. Choose **+**, then **Advanced → Money received → Expense
+reimbursement**, and **Split between categories** under the category. The **Total** is
+what arrives in the account and the lines add up to exactly that amount, with no fee;
+the counter then reads "Fully assigned". Choosing a split expense as the original
+expense fills the refund with one line per expense category and the total of them;
+trim a line or an amount for a partial refund. Once an expense is linked, the
+category choices (single or per line) are limited to that expense's categories. A
+saved refund keeps the categories it already has. Splitting is not offered for
+**Balance adjustment**.
 
 In lists a split payment or income shows one overlapping icon tile per category, the first
 category in front and at most three, with the first category's name and "+N" for
@@ -180,8 +189,9 @@ summary is filtered by a category, each row shows only that category's part, the
 whole payment beneath it ("of −502.00 EUR", or "of +2,950.00 EUR" for an income) and a
 small split mark on its icon.
 
-Existing purchases whose entry has several expense categories, and incomes with
-several income categories, also open as lines.
+Existing purchases whose entry has several expense categories, incomes with
+several income categories, and refunds with several expense categories also open as
+lines.
 Which category counts as a fee comes from the fee categories in Settings, so
 changing them changes only how an entry opens, never its amounts, reports or budgets.
 
@@ -211,9 +221,10 @@ single-transaction form.
 - Switch to **+** for ordinary income. The amount stays positive and unchanged;
   the selector shows income categories.
 - For a refund or partial reimbursement, use **Advanced → Money received →
-  Expense reimbursement**. Choose the expense category to reduce. The money
-  can arrive in a different account from the original purchase; linking that
-  expense is optional.
+  Expense reimbursement**. Choose the expense category to reduce, or split the
+  refund between several categories. The money can arrive in a different account
+  from the original purchase; linking that expense is optional, and limits the
+  categories to the ones it has.
 - Choose **Balance adjustment** for receipts that should affect neither income
   nor current expenses, such as recovery of a pre-tracking purchase.
 

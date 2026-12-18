@@ -1,4 +1,4 @@
-"""Category lines of one split expense or income: reorderable rows plus the counter."""
+"""Category lines of one split expense, income or refund: reorderable rows plus the counter."""
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -23,8 +23,9 @@ class LineRow:
 class ExpenseLines:
     """Imperative editor for the category lines; the dialog owns total, fee and saving.
 
-    ``kind`` is ``"expense"`` or ``"income"``. It decides how the lines add up to the
-    total (an income total arrives after its fee was taken off) and the wording.
+    ``kind`` is ``"expense"``, ``"income"`` or ``"reimbursement"``. It decides how the
+    lines add up to the total (an income total arrives after its fee was taken off; a
+    refund has no fee, so its lines add up to the total) and the wording.
     """
 
     def __init__(
@@ -117,7 +118,7 @@ class ExpenseLines:
         dropdown = ft.Dropdown(
             data="split_category",
             expand=True,
-            label=self.tr(f"{self.kind}_category"),
+            label=self.tr("income_category" if self.kind == "income" else "expense_category"),
             value=category,
             options=self.options(),
             leading_icon=self.icon(category or ""),

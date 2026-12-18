@@ -170,7 +170,7 @@ DEFAULT_FEE_RULE = FeeRule()
 
 @dataclass(frozen=True)
 class ExpenseLine:
-    """One category line of a split entry, as an unsigned amount; also used for income."""
+    """One category line of a split entry, as an unsigned amount; also income and refunds."""
 
     category: str
     amount: Decimal
@@ -220,6 +220,7 @@ def lines_remaining(
 
     An expense total includes its fee, so the lines add up to ``total - fee``. An income
     total is what arrives after the fee was taken off, so they add up to ``total + fee``.
+    A refund has no fee: its lines add up to the total that arrives.
     """
     with localcontext() as context:
         context.prec = 50
@@ -582,6 +583,8 @@ class Ledger:
         others = [p for p in postings if p is not account]
         if account.amount < ZERO:
             return self._expense_details(account, others, fees)
+        if all(p.account.startswith("Expenses:") for p in others):
+            return self._reimbursement_details(account, others)
         return self._income_details(account, others)
 
     @staticmethod
@@ -589,7 +592,7 @@ class Ledger:
         """Income lines are the ``Income:`` postings; the one ``Expenses:`` posting is the fee.
 
         Zero lines only retain annotations. Anything else, such as a negative expense
-        (a refund), is not an income.
+        next to income lines, is not an income.
         """
         fees = [p for p in others if p.account.startswith("Expenses:")]
         lines = [p for p in others if p.account.startswith("Income:")]
@@ -602,6 +605,17 @@ class Ledger:
         ):
             raise LedgerError("crud_transaction_readonly")
         return CashflowDetails(account, tuple(lines), fees[0] if fees else None, "income")
+
+    @staticmethod
+    def _reimbursement_details(account: Posting, others: list[Posting]) -> CashflowDetails:
+        """A refund: only ``Expenses:`` postings, each zero or negative, at least one negative.
+
+        Zero lines only retain annotations. A positive expense posting would be a fee, and
+        refunds take none, so such an entry stays read-only.
+        """
+        if any(p.amount > ZERO for p in others) or not any(p.amount < ZERO for p in others):
+            raise LedgerError("crud_transaction_readonly")
+        return CashflowDetails(account, tuple(others), None, "reimbursement")
 
     @staticmethod
     def _expense_details(account: Posting, others: list[Posting], fees: FeeRule) -> CashflowDetails:
@@ -966,6 +980,16 @@ class Ledger:
                 fee=fee,
                 fee_category=fee_category,
             )
+        if kind == "reimbursement":
+            return self.reimbursement_lines(
+                account_id,
+                (ExpenseLine(category_id, principal),),
+                payee,
+                occurred,
+                timestamp,
+                transaction_id,
+                today=today,
+            )
         transaction = Transaction(
             transaction_id,
             occurred,
@@ -979,6 +1003,61 @@ class Ledger:
                 Posting(category_id, -principal, account.currency),
             ),
             kind,
+        )
+        replace(self, transactions=(*self.transactions, transaction)).balances(today=today)
+        return transaction
+
+    def reimbursement_lines(
+        self,
+        account_id: str,
+        lines: Sequence[ExpenseLine],
+        payee: str,
+        occurred: date,
+        timestamp: datetime,
+        transaction_id: str,
+        *,
+        today: date | None = None,
+    ) -> Transaction:
+        """One refund into one account, split into explicit expense category lines.
+
+        Postings are the account, then the lines in the given order. The account receives
+        exactly the lines' sum; a refund takes no fee.
+        """
+        account = next((a for a in self.accounts if a.id == account_id), None)
+        if account is None:
+            raise LedgerError("incoming_choose_account")
+        if not account.active:
+            raise LedgerError("crud_inactive")
+        if not lines or any(
+            not line.category.startswith("Expenses:") or not self.category_active(line.category)
+            for line in lines
+        ):
+            raise LedgerError("incoming_category")
+        for line in lines:
+            checked_amount(line.amount)
+            if line.amount <= ZERO:
+                raise LedgerError("incoming_amount")
+        if len({line.category for line in lines}) != len(lines):
+            raise LedgerError("split_duplicate")
+        if not EPOCH <= occurred <= (today or date.today()):
+            raise LedgerError("incoming_date")
+        with localcontext() as context:
+            context.prec = 50
+            credit = sum((line.amount for line in lines), ZERO)
+        checked_amount(credit)
+        transaction = Transaction(
+            transaction_id,
+            occurred,
+            datetime.combine(
+                occurred, timestamp.time().replace(tzinfo=None, microsecond=0)
+            ).isoformat(),
+            display_name(payee) if payee.strip() else "",
+            "",
+            (
+                Posting(account_id, credit, account.currency),
+                *(Posting(line.category, -line.amount, account.currency) for line in lines),
+            ),
+            "reimbursement",
         )
         replace(self, transactions=(*self.transactions, transaction)).balances(today=today)
         return transaction

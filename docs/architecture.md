@@ -1035,10 +1035,17 @@ references identify any non-zero line of the purchase, never its fee. Reports an
 budgets sum each native posting once. An income is read the same way with no fee rule:
 its lines are the `Income:` postings (zero or negative, one at least negative) and the
 single `Expenses:` posting of zero or more is the fee, wherever it stands; anything
-else, including a negative expense, stays read-only. `Ledger.income_lines` writes the
-account, the lines, then the fee; `Ledger.incoming` builds a one-line income through
-it with unchanged output. The account amount of an income is what arrives, so its
-lines add up to that amount plus the fee (`lines_remaining(..., kind)`).
+else, including a negative expense next to income lines, stays read-only.
+`Ledger.income_lines` writes the account, the lines, then the fee; `Ledger.incoming`
+builds a one-line income through it with unchanged output. The account amount of an
+income is what arrives, so its lines add up to that amount plus the fee
+(`lines_remaining(..., kind)`). A refund is read in the same call: when the account
+receives money and every other posting is an `Expenses:` posting, each zero or
+negative with at least one negative, the entry is a `"reimbursement"` whose lines are
+those postings and which has no fee; a positive expense posting (a fee) or any income
+line keeps it read-only. `Ledger.reimbursement_lines` writes the account, then the
+lines in form order, and `Ledger.incoming` builds a one-category refund through it
+with unchanged output. Notification duplicates still give refunds no side to compare.
 
 Special receipts (reimbursement and balance adjustment) are explicit contextual
 choices under collapsed Advanced for positive, non-transfer transactions. They
@@ -1062,9 +1069,13 @@ shows, lines plus the fee must equal it before saving, and the fee stays in its
 own field under Advanced. Removing lines down to one returns to the single form.
 The same button splits a plain income, whose total is what arrives in the account;
 its lines add up to that total plus the fee, which is taken off before. Expense and
-income keep separate line drafts while the form's direction changes, and reimbursement
-and balance adjustment never offer it. Notification review and the batch dialog do not
-offer it. Same-currency transfers extend
+income keep separate line drafts while the form's direction changes, and balance
+adjustment never offers it. A refund (**Expense reimbursement**) splits the same way;
+it has no fee, so its lines add up to the total. Choosing a split expense as the
+original expense fills the refund line by line, and a refund linked to an expense, new
+or saved, offers only that expense's categories (a saved one also keeps the categories
+it already has), both in the form and in `Journal.add_incoming` and `edit_transaction`.
+Notification review and the batch dialog do not offer it. Same-currency transfers extend
 this form and use two account postings plus an optional expense-fee posting.
 Standard `Liabilities:` accounts use the existing account model, with credit
 (negative) debt balances and positive repayment postings. Opening amount owed

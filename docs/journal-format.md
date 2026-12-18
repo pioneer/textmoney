@@ -296,8 +296,9 @@ An income is split the same way, with native postings only. Recognition requires
 ordinary account that receives money, and `Income:` postings that are each zero or
 negative with at least one negative, plus at most one `Expenses:` posting that is zero
 or positive. That posting is the fee wherever it stands, so no fee setting applies.
-Several expense postings, a negative one (a refund), or any other posting leaves the
-entry read-only, as hand-written entries of those shapes already were. The app writes
+Several expense postings, a negative one next to income lines (see below), or any
+other posting leaves the entry read-only, as hand-written entries of those shapes
+already were. The app writes
 the account first, then the income lines in form order, then the fee. The amount of a
 split income is what arrives in the account, and the lines add up to that amount
 **plus** the fee, because the fee is taken off before the money arrives. A one-line
@@ -312,8 +313,27 @@ order and retains an annotated removed line at zero, as for expenses.
   Expenses:Bank-Fees            50.00 EUR
 ```
 
-Splitting a refund (**Expense reimbursement**) and receipts that combine income with
-a refund are not supported.
+A refund (**Expense reimbursement**) is split the same way. Recognition requires one
+ordinary account that receives money and only `Expenses:` postings, each zero or
+negative with at least one negative; the lines are those postings in journal order.
+A positive `Expenses:` posting would be a fee, and refunds take none, so such an entry
+stays read-only. The app writes the account first, then the refund lines in form
+order. The amount of a split refund is what arrives in the account, and the lines add
+up to exactly that amount. A one-category refund is written exactly as before, and
+editing keeps metadata, comments and unchanged order and retains an annotated removed
+line at zero, as for expenses.
+
+```beancount
+2026-12-03 * "Local market" "Refund"
+  Assets:Bank:Everyday     30.00 EUR
+  Expenses:Groceries      -20.00 EUR
+  Expenses:Household      -10.00 EUR
+```
+
+A refund linked to an expense by a shared link may use only that expense's categories:
+the form offers no others, and the journal service refuses a save that adds one. A
+refund already written with a category the expense lacks keeps it, so it still saves
+unchanged. Receipts that combine income with a refund are not supported.
 
 ### Transfers and exchange precision
 

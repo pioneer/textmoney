@@ -1780,6 +1780,44 @@ msgstr "Dieses Journal kann nicht geöffnet werden"
 msgid "ui.refused_body"
 msgstr "TextMoney hat ein Problem gefunden und die Datei nicht geändert. Korrigieren Sie sie in einem Texteditor und laden Sie dann neu. Bis dahin können Sie sie nur lesen."
 
+msgid "ui.refused_repair_title"
+msgstr "TextMoney kann das reparieren"
+
+msgid "ui.refused_repair_body"
+msgid_plural "ui.refused_repair_body.plural"
+msgstr[0] "Eine ältere TextMoney-Version hat beim Löschen eines Eintrags einen eingerückten Kommentar zurückgelassen. Die Reparatur rückt {count} Zeile an den Zeilenanfang; der Kommentartext bleibt erhalten."
+msgstr[1] "Eine ältere TextMoney-Version hat beim Löschen von Einträgen eingerückte Kommentare zurückgelassen. Die Reparatur rückt {count} Zeilen an den Zeilenanfang; der Kommentartext bleibt erhalten."
+
+msgid "ui.refused_repair_button"
+msgstr "Reparieren…"
+
+msgid "ui.comment_repair_title"
+msgstr "Journal reparieren?"
+
+msgid "ui.comment_repair_body"
+msgstr "Diese Zeilen rücken an den Zeilenanfang. Sonst ändert sich nichts. Vorher wird eine Sicherung erstellt."
+
+msgid "ui.comment_repair_confirm"
+msgstr "Reparieren"
+
+msgid "ui.comment_repair_more"
+msgid_plural "ui.comment_repair_more.plural"
+msgstr[0] "…und {count} weitere Zeile"
+msgstr[1] "…und {count} weitere Zeilen"
+
+msgid "ui.comment_repair_done"
+msgstr "Kommentare repariert und verifiziert. Eine Sicherung wurde erstellt."
+
+msgid "ui.comment_repair_still_refused"
+msgstr "Kommentare repariert und eine Sicherung erstellt. Ein anderes Problem bleibt; es ist unten markiert."
+
+msgid "ui.comment_repair_failed"
+msgstr "Die Reparatur würde das Problem nicht beheben, daher wurde nichts geändert."
+
+msgid "ui.comment_repair_stale"
+msgstr "Das Journal hat sich seit der Anzeige geändert. Es wurde nichts geändert. Laden Sie neu und versuchen Sie es erneut."
+
+
 msgid "ui.refused_reason"
 msgstr "Zeile {line}: {reason}"
 

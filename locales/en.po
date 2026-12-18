@@ -1447,6 +1447,44 @@ msgstr "This journal can't be opened"
 msgid "ui.refused_body"
 msgstr "TextMoney found a problem and did not change the file. Correct it in a text editor, then reload. Until then you can only read it."
 
+msgid "ui.refused_repair_title"
+msgstr "TextMoney can repair this"
+
+msgid "ui.refused_repair_body"
+msgid_plural "ui.refused_repair_body.plural"
+msgstr[0] "An older TextMoney version left an indented comment behind when it deleted an entry. Repairing moves {count} line to the start of the line; the comment text stays."
+msgstr[1] "An older TextMoney version left indented comments behind when it deleted entries. Repairing moves {count} lines to the start of the line; the comment text stays."
+
+msgid "ui.refused_repair_button"
+msgstr "Repair…"
+
+msgid "ui.comment_repair_title"
+msgstr "Repair the journal?"
+
+msgid "ui.comment_repair_body"
+msgstr "These lines move to the start of the line. Nothing else changes. A backup is made first."
+
+msgid "ui.comment_repair_confirm"
+msgstr "Repair"
+
+msgid "ui.comment_repair_more"
+msgid_plural "ui.comment_repair_more.plural"
+msgstr[0] "…and {count} more line"
+msgstr[1] "…and {count} more lines"
+
+msgid "ui.comment_repair_done"
+msgstr "Comments repaired and verified. A backup was created."
+
+msgid "ui.comment_repair_still_refused"
+msgstr "Comments repaired and a backup was created. Another problem remains; it is marked below."
+
+msgid "ui.comment_repair_failed"
+msgstr "The repair would not remove the problem, so nothing was changed."
+
+msgid "ui.comment_repair_stale"
+msgstr "The journal changed since it was shown. Nothing was changed. Reload and try again."
+
+
 msgid "ui.refused_reason"
 msgstr "Line {line}: {reason}"
 

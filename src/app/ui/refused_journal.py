@@ -15,9 +15,13 @@ class RefusedJournalView(ft.Column):
         translate: Callable[..., str],
         reload: Callable[[ft.Event[ft.Button]], Awaitable[None]],
         change_folder: Callable[[], Awaitable[None]],
+        repair: Callable[[], Awaitable[None]],
+        plural: Callable[[str, str, int], str],
         update: Callable[[], None],
     ) -> None:
         self.tr = translate
+        self.plural = plural
+        self.repair = repair
         self.change_folder = change_folder
         self.refusal: JournalRefusal | None = None
         self.heading = ft.Text(size=20, weight=ft.FontWeight.W_600, expand=True)
@@ -28,6 +32,26 @@ class RefusedJournalView(ft.Column):
         self.unknown_line = ft.Text()
         self.unknown_reason = ft.Text(color=ft.Colors.ERROR, selectable=True)
         self.unknown = ft.Column([self.unknown_line, self.unknown_reason], spacing=4, visible=False)
+        self.repair_title = ft.Text(weight=ft.FontWeight.W_600, expand=True)
+        self.repair_body = ft.Text()
+        self.repair_button = ft.Button(icon=ft.Icons.BUILD_OUTLINED, on_click=self._repair)
+        # Not tappable itself: only its native button is, and that gives its own ripple.
+        self.repair_card = ft.Container(
+            visible=False,
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=12,
+            padding=12,
+            content=ft.Column(
+                [
+                    ft.Row([ft.Icon(ft.Icons.BUILD_OUTLINED), self.repair_title], spacing=8),
+                    self.repair_body,
+                    ft.Row([self.repair_button], alignment=ft.MainAxisAlignment.END),
+                ],
+                spacing=8,
+                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+            ),
+        )
         self.lines = JournalSourceLines(translate=translate, update=update)
         super().__init__(
             [
@@ -37,6 +61,7 @@ class RefusedJournalView(ft.Column):
                 ),
                 self.explanation,
                 ft.Row([self.reload_button, self.change_button], wrap=True, spacing=12),
+                self.repair_card,
                 ft.Row(
                     [
                         ft.Icon(ft.Icons.DESCRIPTION_OUTLINED),
@@ -64,6 +89,9 @@ class RefusedJournalView(ft.Column):
     async def _change_folder(self, event: ft.Event[ft.TextButton]) -> None:
         await self.change_folder()
 
+    async def _repair(self, event: ft.Event[ft.Button]) -> None:
+        await self.repair()
+
     def show(self, refusal: JournalRefusal) -> None:
         """Rebuild only for another refusal, so that expanded lines survive navigation."""
         if refusal is self.refusal:
@@ -72,6 +100,7 @@ class RefusedJournalView(ft.Column):
         error = refusal.error
         self.lines.show(refusal.source, line=error.line, reason=error.reason)
         self.unknown.visible = error.line is None
+        self.repair_card.visible = refusal.repair is not None
         self.render_labels()
 
     def clear(self) -> None:
@@ -81,6 +110,7 @@ class RefusedJournalView(ft.Column):
         self.lines.clear()
         self.unknown.visible = False
         self.unknown_reason.value = ""
+        self.repair_card.visible = False
 
     def render_labels(self) -> None:
         self.heading.value = self.tr("refused_title")
@@ -88,6 +118,14 @@ class RefusedJournalView(ft.Column):
         self.reload_button.content = self.tr("reload")
         self.change_button.content = self.tr("change_folder")
         self.read_only_text.value = self.tr("journal_viewer_read_only")
+        self.repair_title.value = self.tr("refused_repair_title")
+        self.repair_button.content = self.tr("refused_repair_button")
+        repair = self.refusal.repair if self.refusal else None
+        self.repair_body.value = (
+            self.plural("refused_repair_body", "refused_repair_body.plural", len(repair.changes))
+            if repair
+            else ""
+        )
         self.unknown_line.value = self.tr("refused_no_line")
         error = self.refusal.error if self.refusal else None
         self.unknown_reason.value = (

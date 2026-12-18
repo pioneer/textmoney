@@ -80,7 +80,10 @@ directory is created, read or required; legacy contents are ignored and never
 automatically deleted. These protections do not detect every rollback while
 the app was closed.
 
-A journal that cannot be read is never rewritten. The app shows its text
+A journal that cannot be read is never rewritten, except by the repair of
+leftover comments that the user confirms. That is an ordinary backed-up,
+conflict-checked save that only removes the indentation of indented comments
+that have no entry above them. The app shows its text
 read-only with the reason, publishes no balances from it or from an earlier
 version, and blocks every save until a reload succeeds. Choosing another folder,
 reloading and Settings stay available.

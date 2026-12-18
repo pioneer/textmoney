@@ -1449,6 +1449,42 @@ msgstr "この帳簿は開けません"
 msgid "ui.refused_body"
 msgstr "TextMoney は問題を検出したため、ファイルを変更していません。テキストエディタで修正してから再読み込みしてください。それまでは閲覧のみ可能です。"
 
+msgid "ui.refused_repair_title"
+msgstr "TextMoney で修復できます"
+
+msgid "ui.refused_repair_body"
+msgid_plural "ui.refused_repair_body.plural"
+msgstr[0] "以前のバージョンの TextMoney が項目を削除した際、インデントされたコメントを残しました。修復すると {count} 行を行頭に移動します。コメントの文字は変わりません。"
+
+msgid "ui.refused_repair_button"
+msgstr "修復…"
+
+msgid "ui.comment_repair_title"
+msgstr "帳簿を修復しますか？"
+
+msgid "ui.comment_repair_body"
+msgstr "これらの行を行頭に移動します。ほかは何も変わりません。先にバックアップを作成します。"
+
+msgid "ui.comment_repair_confirm"
+msgstr "修復"
+
+msgid "ui.comment_repair_more"
+msgid_plural "ui.comment_repair_more.plural"
+msgstr[0] "ほか {count} 行"
+
+msgid "ui.comment_repair_done"
+msgstr "コメントを修復し、検証しました。バックアップを作成しました。"
+
+msgid "ui.comment_repair_still_refused"
+msgstr "コメントを修復し、バックアップを作成しました。別の問題が残っています。下に示しています。"
+
+msgid "ui.comment_repair_failed"
+msgstr "修復しても問題が解消しないため、何も変更していません。"
+
+msgid "ui.comment_repair_stale"
+msgstr "表示後に帳簿が変更されました。何も変更していません。再読み込みしてからもう一度お試しください。"
+
+
 msgid "ui.refused_reason"
 msgstr "{line} 行目: {reason}"
 

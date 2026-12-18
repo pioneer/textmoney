@@ -84,6 +84,7 @@ src/app/infrastructure/ledgermill_journal.py the same reading on the accounting 
 src/app/infrastructure/engine_text.py the engine's copy of a journal: same lines, a few tokens written its way
 src/app/infrastructure/engines.py which of the two readers is used; the only importer of the second
 src/app/infrastructure/journal_rules.py rules and refusal texts both readers share
+src/app/infrastructure/leftover_comments.py indented comments an old deletion left without an entry; the one repair of a refused journal
 src/app/infrastructure/source_edits.py finds entries by recorded line and changes only their text
 src/app/storage.py         shared read/backup/conflict/write policy and draft
 src/app/infrastructure/    desktop I/O and Android bridge transport
@@ -125,6 +126,16 @@ viewer share `JournalSourceLines`, which splits lines on newlines only, as the
 parser counts them. Opening a folder stops at a refused load, so `FinanceView`
 remembers that shared settings, icons and notification sharing are still due and
 attaches them on the first successful load.
+
+A refusal at an indented comment with no entry above it, which deletions before
+#124 could leave behind, carries a `CommentRepair` (`leftover_comments.py`): every
+such comment of the file and the journal with them moved to column 0. The refused
+view offers it only when the reader refused at one of those lines. After the
+user confirms, `Journal.repair_leftover_comments` has the chosen reader check
+the repaired text and then writes it through the ordinary `StorageSession.write`
+(backup, conflict check, Android recovery) before loading again. It is written
+even when another problem remains, which then becomes the refusal, but never when
+the reader would still refuse at a repaired or remaining leftover line.
 
 **Settings → Advanced** can open journals with the engine in `engine/` instead
 (off by default, local to the device). `Journal` and `JournalSnapshotSession`

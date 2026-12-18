@@ -318,10 +318,10 @@ closed, unchanged, with the line named:
 | The same metadata key twice on one entry | Beancount refuses it too |
 | A `note` dated before its account opens, or a whole-number `@@` total that does not balance exactly | Beancount reports these errors; the established reader does not check them |
 | A line holding only `*` or `#` | Beancount refuses it too |
-| A heading line followed by an indented comment | Beancount refuses it too |
+| An indented comment with no entry above it (after a blank line, a heading, an option or an unindented comment) | Beancount refuses it too; TextMoney offers to repair it (#131) |
 | A letter used as a flag, such as `P`, or a number ending in a decimal point, such as `2.` | Refused on purpose, with its own message |
 | A date whose year has more than four digits, such as `02026-01-03` | #143 |
-| An unindented comment between an entry's first line and its indented lines, or an indented comment after a blank line | #131 |
+| An unindented comment between an entry's first line and its indented lines | Beancount refuses it too |
 | A line over 256 KB | |
 | Numbers over 28 digits, and calculations too large to evaluate | |
 | `\0`–`\7`, `\u`, `\v` or `\x` in quoted text, or a backslash at the end of a line inside quoted text | The engine reads the first as other characters; Beancount refuses the last |

@@ -863,6 +863,15 @@ Correct the file in a text editor, then tap **Reload data**. You can also choose
 **Change folder**. Settings keeps working, and restarting the app shows the same
 view until the file is corrected.
 
+With **Open journals with the new engine** on (Settings → Advanced), a journal can
+be refused because of an indented comment with no entry above it. Older TextMoney
+versions left such comments behind when they deleted an entry. The view then
+shows **TextMoney can repair this** with a **Repair…** button. It lists each line
+as it is and as it will be, and changes nothing until you confirm. A backup is
+made first. The repair only moves those comments to the start of the line; their
+text stays. Afterwards the journal opens. If it has another problem, it stays
+read-only and shows that one, which still has to be corrected in a text editor.
+
 ## Backups and next steps
 
 Follow [sync between devices](synchronization.md) and

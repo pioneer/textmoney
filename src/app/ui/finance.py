@@ -38,6 +38,7 @@ from app.domain.ledger import (
     EPOCH,
     Account,
     Category,
+    JournalRefused,
     Ledger,
     LedgerError,
     OrdinaryBatchValidationError,
@@ -220,6 +221,8 @@ logger = logging.getLogger(__name__)
 # The release package; the Dev build is a different app and must not be updated from a release.
 RELEASE_PACKAGE = "com.pioneer.textmoney"
 FOLDER_KEY = "textmoney.folder.v1"
+# The most changed lines the repair of leftover comments lists before "…and N more lines".
+REPAIR_PREVIEW_LINES = 50
 LANGUAGE_KEY = "textmoney.language.v1"
 THEME_KEY = "textmoney.theme.v1"
 MOTION_KEY = "textmoney.motion.v1"
@@ -517,6 +520,10 @@ class FinanceView(ft.Row):
             translate=self.tr,
             reload=self._reload,
             change_folder=self._choose_folder,
+            repair=self._offer_comment_repair,
+            plural=lambda singular, plural, count: translate_plural(
+                self.language, singular, plural, count
+            ),
             update=self._journal_viewer_update,
         )
         # The refusal on screen, to notice when the view takes over or gives way.
@@ -1149,6 +1156,7 @@ class FinanceView(ft.Row):
             "journal_new",
             "external_reloaded",
             "reloaded",
+            "comment_repair_done",
             "saved",
             "saved_backup",
             "saved_new",
@@ -5342,6 +5350,7 @@ class FinanceView(ft.Row):
                 self.new_engine_toggle,
                 self.refused_view.reload_button,
                 self.refused_view.change_button,
+                self.refused_view.repair_button,
             ]:
                 control.disabled = True
             self.page.update()
@@ -5366,6 +5375,7 @@ class FinanceView(ft.Row):
                     self.new_engine_toggle,
                     self.refused_view.reload_button,
                     self.refused_view.change_button,
+                    self.refused_view.repair_button,
                 ]:
                     control.disabled = False
                 self._refresh()
@@ -5435,6 +5445,11 @@ class FinanceView(ft.Row):
         if self.journal is None:
             raise LedgerError("Select a folder first.")
         await self.journal.load()
+        await self._after_load()
+        self._set_message("reloaded")
+
+    async def _after_load(self) -> None:
+        """What follows a journal that has just loaded: opening a folder, or a reload."""
         if self._finish_due:
             await self._finish_opening()
         else:
@@ -5442,7 +5457,6 @@ class FinanceView(ft.Row):
             await self._load_shared_defaults()
             await self._apply_default_fee()
             await self._scan_conflict_copies()
-        self._set_message("reloaded")
 
     async def _review_recovery(self, event: ft.Event[ft.TextButton]) -> None:
         async def review() -> None:
@@ -8846,6 +8860,125 @@ class FinanceView(ft.Row):
                     spacing=12,
                 ),
                 actions=[cancel, review],
+            ),
+        )
+
+    async def _offer_comment_repair(self) -> None:
+        """Ask before repairing the leftover comments that made the journal refused (#131)."""
+        refusal = self._refusal()
+        if self.journal is None or refusal is None or refusal.repair is None:
+            self._error(ConflictError("comment_repair_stale"), notify=True)
+            return
+        self._confirm_comment_repair(self.journal, refusal)
+
+    def _confirm_comment_repair(self, journal: Journal, refusal: JournalRefusal) -> None:
+        repair = refusal.repair
+        assert repair is not None
+        cancel = ft.TextButton(self.tr("crud_cancel"), on_click=self._dismiss)
+        submit = ft.TextButton(self.tr("comment_repair_confirm"))
+        busy = False
+        shown = repair.changes[:REPAIR_PREVIEW_LINES]
+        gutter = max(42, 9 * len(str(shown[-1][0])) + 12)
+
+        def shown_line(mark: str, text: str, color: str) -> ft.Text:
+            return ft.Text(
+                f"{mark} {text.replace(chr(9), '    ')}",
+                font_family="monospace",
+                size=13,
+                color=color,
+                selectable=False,
+                expand=True,
+            )
+
+        def change(number: int, text: str) -> ft.Control:
+            return ft.Row(
+                [
+                    ft.Container(
+                        width=gutter,
+                        padding=ft.Padding.only(right=10),
+                        alignment=ft.Alignment.TOP_RIGHT,
+                        content=ft.Text(
+                            str(number),
+                            font_family="monospace",
+                            size=13,
+                            color=ft.Colors.OUTLINE,
+                            selectable=False,
+                            text_align=ft.TextAlign.RIGHT,
+                        ),
+                    ),
+                    ft.Column(
+                        [
+                            shown_line("−", text, ft.Colors.ON_SURFACE_VARIANT),
+                            shown_line("+", text.lstrip(" \t"), ft.Colors.ON_SURFACE),
+                        ],
+                        spacing=0,
+                        tight=True,
+                        expand=True,
+                    ),
+                ],
+                spacing=0,
+                vertical_alignment=ft.CrossAxisAlignment.START,
+            )
+
+        async def commit(event: ft.Event[ft.TextButton]) -> None:
+            nonlocal busy
+            if busy:
+                return
+            busy = True
+            submit.disabled = cancel.disabled = True
+
+            async def run() -> None:
+                if self.journal is not journal or journal.refusal is not refusal:
+                    raise ConflictError("comment_repair_stale")
+                try:
+                    await journal.repair_leftover_comments(refusal)
+                except JournalRefused as exc:
+                    if journal.refusal is None or journal.refusal.error is not exc:
+                        raise
+                    # Written, and read again: the problem that remains is shown instead.
+                    self._set_message("comment_repair_still_refused")
+                    return
+                await self._after_load()
+                self._set_message(
+                    "backups_saved_warning"
+                    if journal.storage.cleanup_error
+                    else "comment_repair_done"
+                )
+
+            # Close this dialog first, so that a failure's own dialog is not the one popped.
+            self.page.pop_dialog()
+            try:
+                await self._action(run, refusal_dialog=False)
+            finally:
+                busy = False
+                submit.disabled = cancel.disabled = False
+
+        submit.on_click = commit
+        rest = len(repair.changes) - len(shown)
+        content: list[ft.Control] = [
+            ft.Text(self.tr("comment_repair_body")),
+            *(change(number, text) for number, text in shown),
+        ]
+        if rest > 0:
+            content.append(
+                ft.Text(
+                    translate_plural(
+                        self.language,
+                        "comment_repair_more",
+                        "comment_repair_more.plural",
+                        rest,
+                    ),
+                    color=ft.Colors.ON_SURFACE_VARIANT,
+                )
+            )
+        show_dialog(
+            self.page,
+            ft.AlertDialog(
+                modal=True,
+                scrollable=True,
+                title=self.tr("comment_repair_title"),
+                content=ft.Column(content, width=440, tight=True, spacing=12),
+                actions=[cancel, submit],
             ),
         )
 

@@ -840,6 +840,16 @@ phone-sized layout, in light and dark.
 4. Break it again while the app is open: the view appears by itself. An open form
    keeps its input and cannot save.
 5. Change to another folder and back; restart the app.
+6. With **Open journals with the new engine** on, use a synthetic journal with two
+   indented comments left after a blank line and after an `option` line. The
+   **TextMoney can repair this** card appears and says 2 lines. **Repair…** lists
+   both lines as they are and as they will be. Cancel leaves the file unchanged.
+   Repair opens the journal with its balances, a new backup exists, and
+   `uv run bean-check` on a desktop copy passes. Repeat with a second, unrelated
+   fault (such as a `close` of an account that was never opened): it stays
+   read-only at that fault, with the repaired comments written. Check phone
+   width, light and dark, and tap feedback on the card button and both dialog
+   buttons.
 
 ## Sequential-file workflow regression checklist
 

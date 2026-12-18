@@ -61,6 +61,7 @@ from app.infrastructure.beancount_journal import (
 )
 from app.infrastructure.engines import JournalReader, ReaderFactory, codec_reader
 from app.infrastructure.journal_rules import SourceIndex
+from app.infrastructure.leftover_comments import CommentRepair, comment_repair, leftover_lines
 from app.infrastructure.source_edits import SourceEdits
 from app.storage import (
     AtomicFolder,
@@ -170,6 +171,8 @@ class JournalRefusal:
 
     source: str
     error: JournalRefused
+    # Set when the refused line is an indented comment an old deletion left behind (#131).
+    repair: CommentRepair | None = None
 
 
 class JournalSnapshotSession:
@@ -417,7 +420,8 @@ class Journal:
                 if isinstance(exc, JournalRefused)
                 else JournalRefused(str(exc), reason=str(exc))
             )
-            self.refusal = JournalRefusal(self.storage.draft, error)
+            repair = await asyncio.to_thread(comment_repair, self.storage.draft, error.line)
+            self.refusal = JournalRefusal(self.storage.draft, error, repair)
             raise error from None
         if self.loaded_at is not None and self.source != self.storage.draft:
             self._compare_external(self.storage.draft, ledger)
@@ -523,6 +527,44 @@ class Journal:
             self.ready = self.storage.loaded = False
             raise
         return False
+
+    async def repair_leftover_comments(self, refusal: JournalRefusal) -> str | None:
+        """Write the refused journal with its leftover comments at column 0, then load it again.
+
+        Returns the backup. Raises the reload's `JournalRefused` when another problem remains;
+        `self.refusal` then names it. It is an ordinary save of the storage session: conflict
+        checks, backup, guarded write and verification. It is not `_commit`, which needs a ready
+        journal and a candidate that opens."""
+        repair = refusal.repair
+        if (
+            self.ready
+            or refusal is not self.refusal
+            or repair is None
+            or self.storage.draft != refusal.source
+        ):
+            raise ConflictError("comment_repair_stale")
+        candidate = repair.text
+        repaired_lines = {number for number, _ in repair.changes}
+        try:
+            await asyncio.to_thread(self._read, candidate)
+        except LedgerError as exc:
+            line = exc.line if isinstance(exc, JournalRefused) else None
+            if line is not None and (line in repaired_lines or line in leftover_lines(candidate)):
+                logger.warning("The comment repair would still be refused at line %d", line)
+                raise LedgerError("comment_repair_failed") from None
+            # Another problem: the repair is still written, and the reload shows that problem.
+        self.storage.draft = candidate
+        self.storage.loaded = True
+        try:
+            backup = await self.storage.write()
+        except BaseException:
+            self.ready = False
+            self.storage.loaded = False
+            self.storage.draft = refusal.source
+            raise
+        logger.info("Leftover comments repaired (%d lines)", len(repair.changes))
+        await self.load()
+        return backup
 
     def _require_ready(self) -> None:
         if not self.ready or not self.storage.loaded:

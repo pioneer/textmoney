@@ -83,6 +83,7 @@ src/app/infrastructure/beancount_journal.py lossless reading, directive splices 
 src/app/infrastructure/ledgermill_journal.py the same reading on the accounting engine in `engine/`
 src/app/infrastructure/engines.py which of the two readers is used; the only importer of the second
 src/app/infrastructure/journal_rules.py rules and refusal texts both readers share
+src/app/infrastructure/source_edits.py finds entries by recorded line and changes only their text
 src/app/storage.py         shared read/backup/conflict/write policy and draft
 src/app/infrastructure/    desktop I/O and Android bridge transport
 extensions/finance-saf/    local Python/Dart service; existing native SAF libraries
@@ -134,8 +135,10 @@ earliest problem in the file with the same text; the
 [known differences](beancount-compatibility.md#accounting-engine-in-the-apps)
 are listed with the engine. Rust hands transactions over as ready rows, and
 calculations are evaluated in Python in the 28-digit context both readers use.
-Changing the journal's text, and the duplicate index for imported notifications,
-still go through `JournalCodec`.
+Both readers record where each entry starts. A save parses only the entries it
+changes, with `JournalCodec`'s parser, and the chosen reader checks the whole
+result before it is written. The duplicate index for imported notifications and
+category moves still parse the whole journal with `JournalCodec`.
 
 UI owns controls and navigation, not business decisions or raw HTTP/database
 calls. Every new or changed popup must follow the
@@ -504,9 +507,10 @@ tests compare shared explicit-unit totals and lossless edits against its loader
 and inventory calculations. Stage 3 reuses that parser for a deliberately bounded
 single-file expense ledger. Parsing and validation run off the UI loop; existing
 source text is retained verbatim outside targeted changes. New declarations and
-transactions are appended; CRUD uses the parser's token positions to splice only
-selected directives, preserving other bytes. Original parser round-trips must be
-exact before an edit is allowed. Unsupported engine semantics block saving. There is no full booking
+transactions are appended; CRUD finds selected directives by the reader's line
+positions and splices only their text, preserving other bytes. The changed
+entry's own text must round-trip through the parser exactly before an edit is
+allowed. Unsupported engine semantics block saving. There is no full booking
 engine, include resolver or generic persistence framework. See the
 [Beancount reference scope](beancount-compatibility.md) and
 [current supported format](journal-format.md).

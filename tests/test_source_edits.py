@@ -1,0 +1,274 @@
+"""Entries found by the reader's line positions. Synthetic journals only."""
+
+import logging
+from dataclasses import replace
+from datetime import date
+from pathlib import Path
+
+import pytest
+from autobean_refactor import models
+
+from app.domain.ledger import LedgerError
+from app.infrastructure.beancount_journal import JournalCodec, replace_directive
+from app.infrastructure.engines import new_engine_status, reader_factory
+from app.infrastructure.journal_rules import SourceIndex
+from app.infrastructure.source_edits import SourceEdits
+from tools import perf_journal
+
+TODAY = date(2026, 12, 15)
+FIXTURE = Path(__file__).parent / "fixtures" / "compatibility.beancount"
+HEAD = """option "operating_currency" "EUR"
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Expenses:Food
+2026-01-01 open Expenses:Food:Lunch
+2026-01-01 open Expenses:Spare
+"""
+# Comments above, inside and after entries, a heading, a multi-line narration, no final newline.
+WRITTEN = """; leading comment
+option "title" "Synthetic"
+option "operating_currency" "EUR"
+
+* Accounts
+2026-01-01 open Assets:Cash EUR
+  name: "Cash"
+; above the category
+; and more
+2026-01-01 open Expenses:Food
+2026-01-01 open Expenses:Spare
+
+2026-01-01 custom "budget" Expenses:Food "monthly" 100.00 EUR
+  ; inside the budget
+
+* Operations
+; above the transaction
+2026-01-02 * "Shop" "two
+lines" ; header note
+  ; inside
+  Expenses:Food  1 EUR
+  Assets:Cash  -1 EUR
+  ; last line of the entry
+2026-01-03 * "Directly after"
+  Expenses:Food  2 EUR
+  Assets:Cash  -2 EUR
+; trailing comment
+
+; a separate comment block
+
+2026-01-04 * "Last"
+  Expenses:Food  3 EUR
+  Assets:Cash  -3 EUR"""
+ENGINES = [
+    False,
+    pytest.param(
+        True,
+        marks=pytest.mark.skipif(
+            new_engine_status() != "available", reason="needs the new accounting engine"
+        ),
+    ),
+]
+
+
+def codec() -> JournalCodec:
+    return JournalCodec(today=lambda: TODAY)
+
+
+def edits_of(source: str, index: SourceIndex | None = None) -> SourceEdits:
+    reader = codec()
+    return SourceEdits(source, index or reader.read(source)[1], reader.parser)
+
+
+def whole_document_entries(source: str) -> list[models.RawTreeModel]:
+    return [
+        entry
+        for entry in codec().document(source).raw_directives
+        if not isinstance(entry, (models.BlockComment, models.IgnoredLine))
+    ]
+
+
+@pytest.mark.skipif(new_engine_status() != "available", reason="needs the new accounting engine")
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+@pytest.mark.parametrize("source", ["compatibility", "tiny", "realistic", "written"])
+def test_both_readers_record_the_same_positions(source: str, newline: str) -> None:
+    text = {
+        "compatibility": lambda: FIXTURE.read_text(encoding="utf-8"),
+        "tiny": lambda: perf_journal.build("tiny", date(2026, 12, 1))[0],
+        "realistic": lambda: perf_journal.build("realistic", date(2026, 12, 1))[0],
+        "written": lambda: WRITTEN,
+    }[source]().replace("\n", newline)
+
+    old = reader_factory(False)(lambda: TODAY).read(text)
+    new = reader_factory(True)(lambda: TODAY).read(text)
+
+    assert new[1] == old[1]
+    assert new[0] == old[0]
+    assert len(old[1].transactions) == len(old[0].transactions)
+
+
+@pytest.mark.parametrize("engine", ENGINES, ids=["codec", "ledgermill"])
+def test_positions_of_a_written_journal(engine: bool) -> None:
+    index = reader_factory(engine)(lambda: TODAY).read(WRITTEN)[1]
+    lines = WRITTEN.split("\n")
+
+    assert [key for key, _line in index.options] == ["title", "operating_currency"]
+    assert all(lines[line - 1].startswith("option") for _key, line in index.options)
+    assert sorted(index.declarations) == ["Assets:Cash", "Expenses:Food", "Expenses:Spare"]
+    assert all(account in lines[line - 1] for account, line in index.declarations.items())
+    assert all('custom "budget"' in lines[line - 1] for line in index.budgets)
+    assert [lines[line - 1][:10] for line in index.transactions] == [
+        "2026-01-02",
+        "2026-01-03",
+        "2026-01-04",
+    ]
+    assert len(index.headers) == 2 + 3 + 1 + 3
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+@pytest.mark.parametrize(
+    "source",
+    [
+        WRITTEN,
+        WRITTEN + "\n\n\n",
+        # Indented comments above an entry, which only the established reader accepts.
+        HEAD + "\n  ; indented\n2026-01-02 open Assets:Other EUR\n  ; own\n",
+        HEAD + "\n; column 0\n\n  ; indented\n    ; deeper\n2026-01-02 open Assets:Other EUR\n",
+        HEAD + 'option "title" "x"\n  ; indented\n2026-01-02 open Assets:Other EUR\n',
+        HEAD + "  ; belongs above\n2026-01-02 open Assets:Other EUR\n",
+        HEAD + "  ; belongs above\n; column 0\n  ; either\n2026-01-02 open Assets:Other EUR\n",
+    ],
+    ids=["written", "blank-end", "indented", "mixed", "after-option", "previous", "between"],
+)
+def test_deleting_any_entry_matches_a_whole_document_splice(source: str, newline: str) -> None:
+    text = source.replace("\n", newline)
+    index = codec().read(text)[1]
+    entries = whole_document_entries(text)
+    assert len(entries) == len(index.headers)
+
+    for position, whole in enumerate(entries):
+        reader = codec()
+        edits = SourceEdits(text, index, reader.parser)
+        _found, entry = edits._entry(index.headers[position], "directive")
+        edits.change(entry, None)
+        assert edits.result() == replace_directive(text, whole, None), position
+
+
+def test_changes_and_appends_are_applied_to_the_original_positions() -> None:
+    edits = edits_of(WRITTEN)
+    first = edits.declaration("Assets:Cash")
+    last = edits.declaration("Expenses:Spare")
+    assert edits.declaration("Assets:Cash") is first
+    edits.change(last, None)
+    edits.change(first, lambda: first.meta.__setitem__("name", "A much longer name"))
+    edits.append("2026-01-05 open Assets:New EUR")
+
+    assert edits.result() == (
+        WRITTEN.replace('name: "Cash"', 'name: "A much longer name"').replace(
+            "2026-01-01 open Expenses:Spare", ""
+        )
+        + "\n\n2026-01-05 open Assets:New EUR\n"
+    )
+
+
+def test_nothing_changed_returns_the_source() -> None:
+    edits = edits_of(WRITTEN)
+    edits.declaration("Assets:Cash")
+
+    assert edits.result() == WRITTEN
+
+
+@pytest.mark.parametrize(
+    "identifier", ["", "source", "source-x-line-1", "other-0-line-1", "source-9-line-1"]
+)
+def test_an_unknown_transaction_is_read_only(identifier: str) -> None:
+    ledger = codec().parse(WRITTEN)
+
+    with pytest.raises(LedgerError, match="crud_transaction_readonly"):
+        edits_of(WRITTEN).transaction(identifier, ledger.transactions[0])
+
+
+def test_unknown_accounts_and_budgets_are_missing() -> None:
+    with pytest.raises(LedgerError, match="crud_missing"):
+        edits_of(WRITTEN).declaration("Assets:Nothing")
+    for identifier in ("budget-line-1", "budget-line-x", "other"):
+        with pytest.raises(LedgerError, match="crud_missing"):
+            edits_of(WRITTEN).budget(identifier)
+
+
+@pytest.mark.parametrize("shift", ["one-line", "next-entry", "another-kind"])
+def test_an_index_out_of_step_refuses_without_logging_the_journal(
+    shift: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    ledger, index = codec().read(WRITTEN)
+    first, second, third = index.transactions
+    lines = {
+        "one-line": (first + 1, second, third),
+        "next-entry": (second, third, third),
+        "another-kind": (index.declarations["Assets:Cash"], second, third),
+    }[shift]
+    edits = edits_of(WRITTEN, replace(index, transactions=lines))
+
+    with caplog.at_level(logging.WARNING), pytest.raises(LedgerError, match="crud_lossless"):
+        edits.transaction(ledger.transactions[0].id, ledger.transactions[0])
+
+    assert [record.levelname for record in caplog.records] == ["WARNING"]
+    for private in ("Shop", "Assets", "Expenses", "lines", "note"):
+        assert private not in caplog.text
+    assert edits.result() == WRITTEN
+
+
+def test_a_changed_posting_is_not_the_expected_transaction() -> None:
+    ledger, index = codec().read(WRITTEN)
+    changed = WRITTEN.replace("Expenses:Food  1 EUR", "Expenses:Spare  1 EUR")
+
+    with pytest.raises(LedgerError, match="crud_lossless"):
+        edits_of(changed, index).transaction(ledger.transactions[0].id, ledger.transactions[0])
+
+
+def test_text_that_does_not_parse_on_its_own_is_refused() -> None:
+    # A column-0 `;` line inside a multi-line string, directly above an entry.
+    source = (
+        HEAD
+        + '2026-01-02 open Assets:Other EUR\n  about: "x\n; y"\n2026-01-03 open Assets:Next EUR\n'
+    )
+
+    with pytest.raises(LedgerError, match="crud_lossless"):
+        edits_of(source).declaration("Assets:Other")
+
+
+def test_a_second_change_to_one_entry_is_refused() -> None:
+    edits = edits_of(WRITTEN)
+    entry = edits.declaration("Assets:Cash")
+    edits.change(entry, None)
+
+    with pytest.raises(LedgerError, match="crud_lossless"):
+        edits.change(entry, None)
+
+
+@pytest.mark.parametrize(
+    ("addition", "referenced"),
+    [
+        ('2026-01-02 custom "budget" Expenses:Spare "monthly" 1 EUR\n', True),
+        ('2026-01-02 custom "budget" "Expenses:Spare" "monthly" 1 EUR\n', True),
+        ('2026-01-02 note Expenses:Spare "kept"\n', True),
+        ('2026-01-02 custom "other" Expenses:Spare\n', True),
+        ('option "title" "Expenses:Spare"\n', True),
+        ('2026-01-02 * "Expenses:Spare"\n  Assets:Cash 0 EUR\n  Assets:Cash 0 EUR\n', True),
+        (
+            '2026-01-02 * "x"\n  about: Expenses:Spare\n  Assets:Cash 0 EUR\n  Assets:Cash 0 EUR\n',
+            True,
+        ),
+        ("; Expenses:Spare\n", False),
+        ('2026-01-02 * "x" ; Expenses:Spare\n  Assets:Cash 0 EUR\n  Assets:Cash 0 EUR\n', False),
+        (
+            '2026-01-02 * "About Expenses:Spare today"\n  Assets:Cash 0 EUR\n  Assets:Cash 0 EUR\n',
+            False,
+        ),
+        ("2026-01-02 open Expenses:Spare:Sub\n", False),
+        ("", False),
+    ],
+)
+def test_referenced_counts_accounts_and_strings_only(addition: str, referenced: bool) -> None:
+    for source in (HEAD + addition, addition + HEAD):
+        edits = edits_of(source)
+        entry = edits.declaration("Expenses:Spare")
+
+        assert edits.referenced("Expenses:Spare", entry) is referenced

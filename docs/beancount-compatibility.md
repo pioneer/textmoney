@@ -301,7 +301,8 @@ engine. Neither route is implemented or claimed successful here.
 
 The Android, Linux and Windows apps contain the [accounting engine](../engine/README.md)
 (Ledgermill 0.3.0, not the official Beancount). **Settings → Advanced → Open journals with the new
-engine** opens journals with it; it is off by default, and changes are still written the same way.
+engine** opens journals with it; it is off by default. Changes are written the same way with either
+reader: only the changed entries are parsed again, and the chosen reader checks the whole result.
 **Run Beancount diagnostics** also checks it, on synthetic journals built in the code.
 
 A journal the established reader opens gives the same accounts, categories, transactions, budgets,

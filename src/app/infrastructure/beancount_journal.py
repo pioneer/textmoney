@@ -31,6 +31,7 @@ from app.domain.ledger import (
     display_name,
 )
 from app.infrastructure.journal_rules import (
+    SourceIndex,
     arithmetic_error,
     budget_settings,
     check_balances,
@@ -156,12 +157,17 @@ class JournalCodec:
         return found
 
     def parse(self, text: str) -> Ledger:
+        return self.read(text)[0]
+
+    def read(self, text: str) -> tuple[Ledger, SourceIndex]:
+        """The ledger, and where each entry of this text starts."""
         try:
-            return self._parse(text)
+            ledger, file = self._parse(text)
         except ArithmeticError:
             raise arithmetic_error() from None
+        return ledger, source_index(file)
 
-    def _parse(self, text: str) -> Ledger:
+    def _parse(self, text: str) -> tuple[Ledger, models.File]:
         try:
             file = self.parser.parse(text, models.File)
         except (UnexpectedInput, ValueError) as exc:
@@ -398,7 +404,7 @@ class JournalCodec:
         if failure := check_balances(ledger, self.today()):
             index, reason = failure
             raise self._entry_error(transaction_entries[index], reason)
-        return ledger
+        return ledger, file
 
     @staticmethod
     def _entry_error(entry: models.RawTreeModel, reason: str) -> LedgerError:
@@ -567,8 +573,13 @@ def replace_directive(
     source: str,
     entry: models.RawTreeModel,
     change: Callable[[], None] | None,
+    *,
+    newline: str | None = None,
 ) -> str:
-    """Splice only the selected directive; all other bytes remain untouched."""
+    """Splice only the selected directive; all other bytes remain untouched.
+
+    `newline` is the journal's line ending when `source` is only a part of it.
+    """
     before = render(entry)
     position = entry.token_store.get_position(entry.first_token)
     lines = source.splitlines(keepends=True)
@@ -578,7 +589,7 @@ def replace_directive(
     if change is None:
         # Comments outlive the entry. Their raw text keeps the entry's indentation, and an
         # indented line with no directive above it is a syntax error in Beancount.
-        newline = "\r\n" if "\r\n" in source else "\n"
+        newline = newline or ("\r\n" if "\r\n" in source else "\n")
         after = newline.join(
             token.raw_text.lstrip()
             for token in entry.tokens
@@ -616,6 +627,42 @@ def transaction_lines(file: models.File) -> dict[int, int]:
             lines[id(token)] = line
         line += token.size.line
     return lines
+
+
+def source_index(file: models.File) -> SourceIndex:
+    """First lines of an accepted journal's entries, in one walk over the tokens."""
+    entries: list[tuple[models.RawTreeModel, int]] = []
+    for entry in file.raw_directives:
+        if isinstance(entry, (models.BlockComment, models.IgnoredLine)):
+            continue
+        first = next(t for t in entry.tokens if not isinstance(t, (*_LAYOUT, *_COMMENTS)))
+        entries.append((entry, id(first)))
+    wanted = {first for _entry, first in entries}
+    lines: dict[int, int] = {}
+    line = 1
+    for token in file.token_store:
+        if id(token) in wanted:
+            lines[id(token)] = line
+        line += token.size.line
+    headers: list[int] = []
+    transactions: list[int] = []
+    declarations: dict[str, int] = {}
+    budgets: set[int] = set()
+    options: list[tuple[str, int]] = []
+    for entry, first in entries:
+        line = lines[first]
+        headers.append(line)
+        if isinstance(entry, models.Transaction):
+            transactions.append(line)
+        elif isinstance(entry, models.Open):
+            declarations[entry.account] = line
+        elif isinstance(entry, models.Custom) and entry.type == "budget":
+            budgets.add(line)
+        elif isinstance(entry, models.Option):
+            options.append((entry.key, line))
+    return SourceIndex(
+        tuple(headers), tuple(transactions), declarations, frozenset(budgets), tuple(options)
+    )
 
 
 def transaction_time(timestamp: str) -> str:

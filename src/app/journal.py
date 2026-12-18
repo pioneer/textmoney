@@ -1,6 +1,8 @@
 """Single-file journal operations through the tested backup/conflict policy."""
 
 import asyncio
+import logging
+import time
 from collections.abc import Callable, MutableSequence, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime
@@ -51,14 +53,14 @@ from app.infrastructure.beancount_journal import (
     equity_declaration,
     open_account,
     open_category,
-    parse_budget,
     render,
-    replace_directive,
     transaction_fingerprint,
     transaction_text,
     transaction_time,
 )
 from app.infrastructure.engines import JournalReader, ReaderFactory, codec_reader
+from app.infrastructure.journal_rules import SourceIndex
+from app.infrastructure.source_edits import SourceEdits
 from app.storage import (
     AtomicFolder,
     Folder,
@@ -69,6 +71,8 @@ from app.storage import (
 )
 
 FILENAME = "textmoney.beancount"
+
+logger = logging.getLogger(__name__)
 
 
 def _assign(node: models.Posting, posting: Posting) -> None:
@@ -287,6 +291,8 @@ class Journal:
         self.storage = StorageSession(folder, missing_text="")
         self.ledger = Ledger()
         self.source = ""
+        # Where the entries of `source` start, from the read that produced `ledger`.
+        self._index: SourceIndex | None = None
         self.ready = False
         self.existed = False
         # Set only by `load`: a refused save does not make the open journal refused.
@@ -351,21 +357,26 @@ class Journal:
 
     async def delete_fingerprinted(self, fingerprint: str, expected_source: str) -> str | None:
         """Remove the only transaction with this content, or change nothing."""
+        self._require_ready()
+        if expected_source != self.source:
+            raise ConflictError("crud_stale")
+        identities = (await self.fingerprints()).get(fingerprint, ())
+        if len(identities) != 1:
+            raise ConflictError("crud_stale")
+        identity = identities[0]
 
-        def change(document: models.File) -> str:
-            matches = [
-                entry
-                for entry in document.raw_directives
-                if isinstance(entry, models.Transaction)
-                and transaction_fingerprint(entry) == fingerprint
-            ]
-            if len(matches) != 1:
+        def change(edits: SourceEdits) -> None:
+            original = self.ledger.transactions_by_id.get(identity)
+            if original is None:
                 raise ConflictError("crud_stale")
-            return replace_directive(self.source, matches[0], None)
+            entry = edits.transaction(identity, original)
+            if transaction_fingerprint(entry) != fingerprint:
+                raise ConflictError("crud_stale")
+            edits.change(entry, None)
 
         return await self._change(change, expected_source)
 
-    def _parse(self, source: str) -> Ledger:
+    def _read(self, source: str) -> tuple[Ledger, SourceIndex]:
         if self._reader is None:
             # The established reader is the codec itself: no second parser.
             self._reader = (
@@ -373,7 +384,11 @@ class Journal:
                 if self._reader_factory is codec_reader
                 else self._reader_factory(self.today)
             )
-        return replace(self._reader.parse(source), default_fee_category=self.default_fee_category)
+        ledger, index = self._reader.read(source)
+        return replace(ledger, default_fee_category=self.default_fee_category), index
+
+    def _parse(self, source: str) -> Ledger:
+        return self._read(source)[0]
 
     async def load(self) -> None:
         self.ready = False
@@ -390,7 +405,7 @@ class Journal:
                 "The journal disappeared. Restore it before reloading; forms retained."
             )
         try:
-            ledger = await asyncio.to_thread(self._parse, self.storage.draft)
+            ledger, index = await asyncio.to_thread(self._read, self.storage.draft)
         except LedgerError as exc:
             # A journal that never loaded has nothing to have changed from.
             if self.loaded_at is not None:
@@ -407,6 +422,7 @@ class Journal:
             self._compare_external(self.storage.draft, ledger)
         self.source = self.storage.draft
         self.ledger = ledger
+        self._index = index
         self.existed = exists
         self.loaded_at = datetime.now().astimezone()
         self.ready = True
@@ -516,9 +532,14 @@ class Journal:
         candidate = append(self.source, addition)
         return await self._commit(candidate)
 
-    async def _commit(self, candidate: str, *, require_atomic: bool = False) -> str | None:
+    async def _commit(
+        self, candidate: str, *, require_atomic: bool = False, prepared: float = 0.0
+    ) -> str | None:
+        """Check and write `candidate`; `prepared` is how long making it took."""
         self._require_ready()
-        ledger = await asyncio.to_thread(self._parse, candidate)
+        started = time.perf_counter()
+        ledger, index = await asyncio.to_thread(self._read, candidate)
+        checked = time.perf_counter()
         self.storage.draft = candidate
         try:
             backup = await self.storage.write(require_atomic=require_atomic)
@@ -526,47 +547,43 @@ class Journal:
             self.ready = False
             self.storage.loaded = False
             raise
+        written = time.perf_counter()
+        logger.info(
+            "Journal saved in %.2f s (changes %.2f s, check %.2f s, write %.2f s)",
+            prepared + written - started,
+            prepared,
+            checked - started,
+            written - checked,
+        )
         self.source = candidate
         self.ledger = ledger
+        self._index = index
         self.existed = True
         self.loaded_at = datetime.now().astimezone()
         return backup
 
+    async def _edit(self, operation: Callable[[SourceEdits], None]) -> str | None:
+        """Save what `operation` changes in the entries of the loaded source."""
+        self._require_ready()
+        source, index = self.source, self._index
+        assert index is not None, "a ready journal has an index"
+
+        def prepare() -> str:
+            edits = SourceEdits(source, index, self.codec.parser)
+            operation(edits)
+            return edits.result()
+
+        started = time.perf_counter()
+        candidate = await asyncio.to_thread(prepare)
+        return await self._commit(candidate, prepared=time.perf_counter() - started)
+
     async def _change(
-        self, operation: Callable[[models.File], str], expected_source: str
+        self, operation: Callable[[SourceEdits], None], expected_source: str
     ) -> str | None:
         self._require_ready()
         if expected_source != self.source:
             raise ConflictError("crud_stale")
-
-        def prepare() -> str:
-            return operation(self.codec.document(self.source))
-
-        return await self._commit(await asyncio.to_thread(prepare))
-
-    @staticmethod
-    def _transaction(document: models.File, identifier: str) -> models.Transaction:
-        entries = [
-            entry for entry in document.raw_directives if isinstance(entry, models.Transaction)
-        ]
-        try:
-            index = int(identifier.split("-")[1])
-            if not identifier.startswith("source-") or index < 0:
-                raise ValueError("invalid source position")
-            return entries[index]
-        except (ValueError, IndexError) as exc:
-            raise LedgerError("crud_transaction_readonly") from exc
-
-    @staticmethod
-    def _declaration(document: models.File, identifier: str) -> models.Open:
-        matches = [
-            entry
-            for entry in document.raw_directives
-            if isinstance(entry, models.Open) and entry.account == identifier
-        ]
-        if len(matches) != 1:
-            raise LedgerError("crud_missing")
-        return matches[0]
+        return await self._edit(operation)
 
     def _budget_definition(
         self, account: str, occurred: date, interval: str, amount: str, currency: str
@@ -600,21 +617,11 @@ class Journal:
         """New dated definitions preserve history; editing targets one captured directive."""
         budget = self._budget_definition(account, occurred, interval, amount, currency)
 
-        def change(document: models.File) -> str:
+        def change(edits: SourceEdits) -> None:
             if identifier is None:
-                return append(self.source, budget_text(budget))
-            entry = next(
-                (
-                    item
-                    for item in document.raw_directives
-                    if isinstance(item, models.Custom)
-                    and item.type == "budget"
-                    and parse_budget(item).id == identifier
-                ),
-                None,
-            )
-            if entry is None:
-                raise LedgerError("crud_missing")
+                edits.append(budget_text(budget))
+                return
+            entry = edits.budget(identifier)
 
             def update() -> None:
                 entry.date = budget.date
@@ -622,25 +629,13 @@ class Journal:
                 entry.values[1] = budget.interval
                 entry.values[2] = models.Amount.from_value(budget.amount, budget.currency)
 
-            return replace_directive(self.source, entry, update)
+            edits.change(entry, update)
 
         return await self._change(change, expected_source)
 
     async def delete_budget(self, identifier: str, expected_source: str) -> str | None:
-        def change(document: models.File) -> str:
-            entry = next(
-                (
-                    item
-                    for item in document.raw_directives
-                    if isinstance(item, models.Custom)
-                    and item.type == "budget"
-                    and parse_budget(item).id == identifier
-                ),
-                None,
-            )
-            if entry is None:
-                raise LedgerError("crud_missing")
-            return replace_directive(self.source, entry, None)
+        def change(edits: SourceEdits) -> None:
+            edits.change(edits.budget(identifier), None)
 
         return await self._change(change, expected_source)
 
@@ -650,16 +645,11 @@ class Journal:
             raise LedgerError("crud_record_date")
         return result
 
-    def _move_open_date(self, source: str, identifier: str, opened: date) -> str:
-        document = self.codec.document(source)
-        entry = self._declaration(document, identifier)
-        if entry.date <= opened:
-            return source
-        return replace_directive(
-            source,
-            entry,
-            lambda: setattr(entry, "date", opened),
-        )
+    @staticmethod
+    def _move_open_date(edits: SourceEdits, identifier: str, opened: date) -> None:
+        entry = edits.declaration(identifier)
+        if entry.date > opened:
+            edits.change(entry, lambda: setattr(entry, "date", opened))
 
     def expense_for_edit(self, identifier: str) -> Transaction:
         transaction = self.transaction_for_edit(identifier)
@@ -875,8 +865,8 @@ class Journal:
                 fee_mode=fee_mode,
             )
 
-        def edit(document: models.File) -> str:
-            entry = self._transaction(document, original.id)
+        def edit(edits: SourceEdits) -> None:
+            entry = edits.transaction(original.id, original)
             old_postings = [p for p in entry.postings if isinstance(p, models.Posting)]
             asset = next(
                 p for p in old_postings if p.account in {a.id for a in self.ledger.accounts}
@@ -953,8 +943,9 @@ class Journal:
                     desired.append(new_fee)
                 _arrange(entry.postings, desired)
 
-            result = replace_directive(self.source, entry, update)
-            return append(result, addition) if addition else result
+            edits.change(entry, update)
+            if addition:
+                edits.append(addition)
 
         return await self._change(edit, expected_source)
 
@@ -967,11 +958,9 @@ class Journal:
     async def delete_transaction(self, identifier: str, expected_source: str) -> str | None:
         if expected_source != self.source:
             raise ConflictError("crud_stale")
-        self.transaction_for_edit(identifier)
+        original = self.transaction_for_edit(identifier)
         return await self._change(
-            lambda document: replace_directive(
-                self.source, self._transaction(document, identifier), None
-            ),
+            lambda edits: edits.change(edits.transaction(identifier, original), None),
             expected_source,
         )
 
@@ -980,29 +969,19 @@ class Journal:
         if not values:
             raise LedgerError("crud_currencies")
 
-        def edit(document: models.File) -> str:
-            entries = [
-                entry
-                for entry in document.raw_directives
-                if isinstance(entry, models.Option) and entry.key == "operating_currency"
-            ]
-            source = self.source
-            # Work backwards so original token positions remain valid.
-            for index in range(len(entries) - 1, -1, -1):
-                entry = entries[index]
+        def edit(edits: SourceEdits) -> None:
+            entries = edits.options("operating_currency")
+            for index, entry in enumerate(entries):
                 if index < len(values):
 
                     def update(entry=entry, value=values[index]) -> None:
                         entry.value = value
 
-                    source = replace_directive(source, entry, update)
+                    edits.change(entry, update)
                 else:
-                    source = replace_directive(source, entry, None)
+                    edits.change(entry, None)
             for value in values[len(entries) :]:
-                source = append(
-                    source, render(models.Option.from_value("operating_currency", value))
-                )
-            return source
+                edits.append(render(models.Option.from_value("operating_currency", value)))
 
         return await self._change(edit, expected_source)
 
@@ -1046,18 +1025,17 @@ class Journal:
             balance = -balance
             old_balance = -old_balance if old_balance is not None else None
 
-        def edit(document: models.File) -> str:
-            entry = self._declaration(document, identifier)
+        def edit(edits: SourceEdits) -> None:
+            entry = edits.declaration(identifier)
 
             def update() -> None:
                 entry.meta["name"] = label
                 if not active or "textmoney-active" in entry.meta:
                     entry.meta["textmoney-active"] = active
 
-            source = replace_directive(self.source, entry, update)
+            edits.change(entry, update)
             if balance is None:
-                return source
-            # Reparse after the first splice; token positions may have changed.
+                return
             opening_transaction = next(
                 (
                     t
@@ -1080,14 +1058,13 @@ class Journal:
                 and effective_date != opening_transaction.date
             )
             if balance == old_balance and not date_changed:
-                return source
+                return
             if effective_date is not None and effective_date < account.opened:
                 raise LedgerError("crud_opening_before_account")
             if opening_transaction is not None:
                 if effective_date is not None and self.ledger.equity_opened is not None:
-                    source = self._move_open_date(source, EQUITY, effective_date)
-                document = self.codec.document(source)
-                transaction = self._transaction(document, opening_transaction.id)
+                    self._move_open_date(edits, EQUITY, effective_date)
+                transaction = edits.transaction(opening_transaction.id, opening_transaction)
                 opening_amount = balance
 
                 def update_opening() -> None:
@@ -1100,18 +1077,18 @@ class Journal:
                             opening_amount if posting.account == identifier else -opening_amount
                         )
 
-                return replace_directive(source, transaction, update_opening)
+                edits.change(transaction, update_opening)
+                return
             if balance == old_balance:
-                return source
+                return
             effective_date = self._new_record_date(effective_date, self.today())
             if effective_date < account.opened:
                 raise LedgerError("crud_opening_before_account")
             if self.ledger.equity_opened is None:
-                source = append(source, equity_declaration(effective_date))
+                edits.append(equity_declaration(effective_date))
             else:
-                source = self._move_open_date(source, EQUITY, effective_date)
-            return append(
-                source,
+                self._move_open_date(edits, EQUITY, effective_date)
+            edits.append(
                 transaction_text(
                     Transaction(
                         str(uuid4()),
@@ -1141,8 +1118,8 @@ class Journal:
     ) -> str | None:
         label = display_name(name)
 
-        def edit(document: models.File) -> str:
-            entry = self._declaration(document, identifier)
+        def edit(edits: SourceEdits) -> None:
+            entry = edits.declaration(identifier)
             if not identifier.startswith(("Expenses:", "Income:")):
                 raise LedgerError("crud_missing")
             effective_opened = entry.date
@@ -1168,7 +1145,7 @@ class Journal:
                 if opened is not None:
                     entry.date = effective_opened
 
-            return replace_directive(self.source, entry, update)
+            edits.change(entry, update)
 
         return await self._change(edit, expected_source)
 
@@ -1242,16 +1219,11 @@ class Journal:
         if any(p.account == identifier for t in self.ledger.transactions for p in t.postings):
             raise LedgerError("crud_has_history")
 
-        def edit(document: models.File) -> str:
-            entry = self._declaration(document, identifier)
-            for other in document.raw_directives:
-                if other is not entry and any(
-                    isinstance(token, (models.Account, models.EscapedString))
-                    and token.value == identifier
-                    for token in other.tokens
-                ):
-                    raise LedgerError("crud_referenced")
-            return replace_directive(self.source, entry, None)
+        def edit(edits: SourceEdits) -> None:
+            entry = edits.declaration(identifier)
+            if edits.referenced(identifier, entry):
+                raise LedgerError("crud_referenced")
+            edits.change(entry, None)
 
         return await self._change(edit, expected_source)
 
@@ -1284,7 +1256,7 @@ class Journal:
         if balance != ZERO and opening_date < opened:
             raise LedgerError("crud_opening_before_account")
         additions = [open_account(account)]
-        source = self.source
+        move_equity = False
         if account.currency not in self.ledger.operating_currencies:
             additions.insert(
                 0, render(models.Option.from_value("operating_currency", account.currency))
@@ -1293,7 +1265,7 @@ class Journal:
             if self.ledger.equity_opened is None:
                 additions.append(equity_declaration(opening_date))
             elif self.ledger.equity_opened > opening_date:
-                source = self._move_open_date(self.source, EQUITY, opening_date)
+                move_equity = True
             additions.append(
                 transaction_text(
                     Transaction(
@@ -1310,7 +1282,13 @@ class Journal:
                     )
                 )
             )
-        return await self._commit(append(source, "\n".join(additions)))
+
+        def edit(edits: SourceEdits) -> None:
+            if move_equity:
+                self._move_open_date(edits, EQUITY, opening_date)
+            edits.append("\n".join(additions))
+
+        return await self._edit(edit)
 
     async def create_category(
         self,
@@ -1424,6 +1402,7 @@ class Journal:
             )
         except ValueError as exc:
             raise LedgerError("crud_datetime") from exc
+        original: Transaction | None = None
         if related_expense is not None:
             if kind != "reimbursement":
                 raise LedgerError("incoming_reference")
@@ -1443,7 +1422,7 @@ class Journal:
             ledger, fee_amount, fee_category, day, default_fee_name
         )
         addition = ""
-        source = self.source
+        move_adjustments = False
         if kind == "adjustment" and ledger.adjustments_opened is None:
             ledger = replace(ledger, adjustments_opened=day)
             addition = render(models.Open.from_value(day, ADJUSTMENTS, [])) + "\n"
@@ -1452,7 +1431,7 @@ class Journal:
             and ledger.adjustments_opened is not None
             and ledger.adjustments_opened > day
         ):
-            source = self._move_open_date(source, ADJUSTMENTS, day)
+            move_adjustments = True
             ledger = replace(ledger, adjustments_opened=day)
         if lines is None:
             transaction = ledger.incoming(
@@ -1489,35 +1468,40 @@ class Journal:
         transaction = replace(
             transaction, narration=description_text(description), related_expense=related_expense
         )
-        if related_expense is not None:
-            entry = self._transaction(self.codec.document(source), related_expense)
-            link = (
-                next(
-                    (
-                        link
-                        for link in entry.links
-                        if not any(
-                            other.id != related_expense
-                            and other.kind == "expense"
-                            and link in other.links
-                            for other in self.ledger.transactions
-                        )
-                    ),
-                    None,
+
+        def edit(edits: SourceEdits) -> None:
+            added = transaction
+            if move_adjustments:
+                self._move_open_date(edits, ADJUSTMENTS, day)
+            if related_expense is not None:
+                assert original is not None
+                entry = edits.transaction(related_expense, original)
+                link = (
+                    next(
+                        (
+                            link
+                            for link in entry.links
+                            if not any(
+                                other.id != related_expense
+                                and other.kind == "expense"
+                                and link in other.links
+                                for other in self.ledger.transactions
+                            )
+                        ),
+                        None,
+                    )
+                    or f"textmoney-{uuid4()}"
                 )
-                or f"textmoney-{uuid4()}"
-            )
-            if link not in entry.links:
-                source = replace_directive(source, entry, lambda: entry.links.append(link))
-            transaction = replace(transaction, links=(link,))
-        return await self._commit(
-            append(
-                source,
+                if link not in entry.links:
+                    edits.change(entry, lambda: entry.links.append(link))
+                added = replace(added, links=(link,))
+            edits.append(
                 addition
                 + (fee_declaration + "\n" if fee_declaration else "")
-                + transaction_text(transaction),
+                + transaction_text(added)
             )
-        )
+
+        return await self._edit(edit)
 
     async def save_transfer(
         self,
@@ -1580,8 +1564,8 @@ class Journal:
         if original is None:
             return await self._save(addition + "\n" + transaction_text(updated))
 
-        def edit(document: models.File) -> str:
-            entry = self._transaction(document, original.id)
+        def edit(edits: SourceEdits) -> None:
+            entry = edits.transaction(original.id, original)
             details = self.transfer_details(original)
             old_postings = [p for p in entry.postings if isinstance(p, models.Posting)]
             old_source = next(
@@ -1653,8 +1637,9 @@ class Journal:
                     else:
                         entry.postings.remove(node)
 
-            result = replace_directive(self.source, entry, update)
-            return append(result, addition) if addition else result
+            edits.change(entry, update)
+            if addition:
+                edits.append(addition)
 
         return await self._change(edit, expected_source)
 

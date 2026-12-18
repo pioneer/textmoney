@@ -55,8 +55,9 @@ which copies remain protected.
 
 ## Validation and conflicts
 
-Before editing, the lossless parser must round-trip the source exactly. Candidate
-syntax and the supported accounting model are validated before storage changes.
+Before editing, the lossless parser must round-trip the text of each changed
+entry exactly. Candidate syntax and the supported accounting model are validated
+before storage changes.
 Only selected directives change; unrelated text and line endings are preserved.
 See [Supported journal format](journal-format.md).
 

@@ -12,6 +12,7 @@ import pytest
 from beancount import loader
 
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.engines import new_engine_status, reader_factory
 from app.journal import FILENAME, Journal
 
 HEADER = (
@@ -85,11 +86,24 @@ def official_errors(source: str) -> list[object]:
     return list(loader.load_string(source)[1])
 
 
+@pytest.mark.parametrize(
+    "engine",
+    [
+        False,
+        pytest.param(
+            True,
+            marks=pytest.mark.skipif(
+                new_engine_status() != "available", reason="needs the new accounting engine"
+            ),
+        ),
+    ],
+    ids=["codec", "ledgermill"],
+)
 @pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
 @pytest.mark.parametrize("blank_before", [True, False], ids=["blank-before", "no-blank-before"])
 @pytest.mark.parametrize("kind", list(ENTRIES))
 def test_deleting_an_entry_keeps_its_comments_and_a_valid_journal(
-    tmp_path: Path, kind: str, blank_before: bool, newline: str
+    tmp_path: Path, kind: str, blank_before: bool, newline: str, engine: bool
 ) -> None:
     entry, comments, delete = ENTRIES[kind]
     before = HEADER + ("\n" if blank_before else "")
@@ -99,7 +113,7 @@ def test_deleting_an_entry_keeps_its_comments_and_a_valid_journal(
     path.write_bytes(text.replace("\n", newline).encode())
 
     async def scenario() -> None:
-        journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), reader=reader_factory(engine))
         await journal.load()
         await delete(journal)
 

@@ -9,6 +9,7 @@ from typing import Literal, Protocol
 
 from app.domain.ledger import Ledger
 from app.infrastructure.beancount_journal import JournalCodec
+from app.infrastructure.journal_rules import SourceIndex
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +18,8 @@ NewEngineStatus = Literal["available", "missing", "broken"]
 
 class JournalReader(Protocol):
     def parse(self, text: str) -> Ledger: ...
+
+    def read(self, text: str) -> tuple[Ledger, SourceIndex]: ...
 
 
 type ReaderFactory = Callable[[Callable[[], date]], JournalReader]

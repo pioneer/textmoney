@@ -37,6 +37,7 @@ from app.domain.ledger import (
 )
 from app.infrastructure.journal_rules import (
     PRESERVED,
+    SourceIndex,
     arithmetic_error,
     budget_settings,
     check_balances,
@@ -447,17 +448,42 @@ class _Directives:
             raise LedgerError("This account type requires unsupported accounting semantics.")
 
 
+def _source_index(
+    spans: list[tuple[str, int, int]], others: list[Mapping[str, Any]], pragmas: list[_Pragma]
+) -> SourceIndex:
+    """First lines of an accepted journal's entries, as `beancount_journal.source_index` has."""
+    return SourceIndex(
+        tuple(sorted([line for _, line, _ in spans] + [pragma.line for pragma in pragmas])),
+        tuple(sorted(line for kind, line, _ in spans if kind == "transaction")),
+        {other["account"]: other["line"] for other in others if other["kind"] == "open"},
+        frozenset(
+            other["line"]
+            for other in others
+            if other["kind"] == "custom" and other["type"] == "budget"
+        ),
+        tuple(
+            (pragma.option[0] if pragma.option else "", pragma.line)
+            for pragma in pragmas
+            if pragma.kind == "option"
+        ),
+    )
+
+
 class LedgermillReader:
     def __init__(self, *, today: Callable[[], date] = date.today) -> None:
         self.today = today
 
     def parse(self, text: str) -> Ledger:
+        return self.read(text)[0]
+
+    def read(self, text: str) -> tuple[Ledger, SourceIndex]:
+        """The ledger, and where each entry of this text starts."""
         try:
             return self._parse(text)
         except ArithmeticError:
             raise arithmetic_error() from None
 
-    def _parse(self, text: str) -> Ledger:
+    def _parse(self, text: str) -> tuple[Ledger, SourceIndex]:
         if text.startswith(_BOM):
             raise syntax_error(1, 1)
         loaded = textmoney_engine.load_text(text, rows=True)
@@ -479,7 +505,8 @@ class LedgermillReader:
             raise syntax_error(*min(faults))
         rows = loaded.rows
         assert rows is not None, "a parsed journal has rows"
-        directives, clocks = self._walk(data, rows)
+        pragmas = _pragmas(data)
+        directives, clocks = self._walk(data, rows, pragmas)
         ledger = self._ledger(directives, clocks, rows)
         if failure := check_balances(ledger, self.today()):
             index, reason = failure
@@ -492,10 +519,12 @@ class LedgermillReader:
             if code == "engine-panic":
                 raise _engine_refusal(code, _STOPPED)
             raise _engine_refusal(code, f"{finding['message'].rstrip('.')} ({code}).", line)
-        return ledger
+        return ledger, _source_index(loaded.spans(0), rows["others"], pragmas)
 
     @staticmethod
-    def _walk(data: bytes, rows: Mapping[str, Any]) -> tuple[_Directives, dict[int, time]]:
+    def _walk(
+        data: bytes, rows: Mapping[str, Any], pragmas: list[_Pragma]
+    ) -> tuple[_Directives, dict[int, time]]:
         """Apply, in file order, everything that can refuse the journal before it is built."""
         # (directive start, rank, sequence, step). Within one transaction the calculations come
         # first, then the refused posting, then `time`.
@@ -528,7 +557,7 @@ class LedgermillReader:
                     reason = str(exc)
             raise entry_error("Transaction", line, reason)
 
-        for found in _pragmas(data):
+        for found in pragmas:
             steps.append((found.start, 0, 0, lambda found=found: pragma(found)))
         for other in rows["others"]:
             steps.append((other["span"][0], 0, 0, lambda other=other: directives.add(other)))

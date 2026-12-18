@@ -14,7 +14,7 @@ from beancount import loader
 from beancount.ops import summarize
 from fava.core import FavaLedger
 from form_controls import change, transaction_form
-from journal_fixtures import review_external_fixture
+from journal_fixtures import review_external_fixture, source_transaction
 from test_daily_summary import walk
 from test_icons import asset, store_at
 
@@ -1082,7 +1082,7 @@ def test_annotated_source_fee_retains_its_role_without_expense_annotation(tmp_pa
             )
         assert journal.codec is not None
         document = journal.codec.document(journal.source)
-        entry = journal._transaction(document, original.id)
+        entry = source_transaction(document, original.id)
         marked = [p for p in entry.postings if isinstance(p, models.Posting) and p.meta.get("role")]
         assert len(marked) == 1
         assert marked[0].account == "Assets:Dollar" and marked[0].number == -5

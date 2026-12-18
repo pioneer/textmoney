@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Iterable, Mapping, Set
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date, time
 from decimal import Decimal
 
@@ -35,6 +35,20 @@ _ENTRY_REASONS = {
         "declared accounts; complex booking requires the official engine."
     ),
 }
+
+
+@dataclass(frozen=True)
+class SourceIndex:
+    """Where the entries of an accepted text start, recorded by the reader for `source_edits`.
+
+    Lines count from 1 and end at `"\\n"` only, as both readers count them.
+    """
+
+    headers: tuple[int, ...]  # first line of every directive and `option` line, ascending
+    transactions: tuple[int, ...]  # first lines of transactions, in file order
+    declarations: Mapping[str, int]  # account -> first line of its `open`
+    budgets: frozenset[int]  # first lines of `custom "budget"` directives
+    options: tuple[tuple[str, int], ...]  # (key, line) of `option` lines, in file order
 
 
 def entry_error(kind: str, line: int, reason: str) -> JournalRefused:

@@ -484,7 +484,8 @@ REFUSED = "1970-01-01 open Assets:Cash EUR\n2026-02-01 close Assets:Cash\n"
 def test_load_remembers_a_refused_journal_until_it_loads(tmp_path: Path) -> None:
     async def scenario() -> None:
         path = tmp_path / FILENAME
-        path.write_text(REFUSED, encoding="utf-8")
+        # Bytes, so that Windows does not change the line endings.
+        path.write_bytes(REFUSED.encode())
         journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
         with pytest.raises(JournalRefused) as raised:
             await journal.load()

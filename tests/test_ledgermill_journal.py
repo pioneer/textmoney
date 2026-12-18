@@ -268,7 +268,13 @@ BASE_LINES = HEAD.count("\n")
             3,
             "The same metadata key is given twice.",
         ),
-        ("; " + "x" * 300_000 + "\n", 1, "This line is too long (over 256 KB)."),
+        # A short id: Windows limits the environment variable that pytest puts it in.
+        pytest.param(
+            "; " + "x" * 300_000 + "\n",
+            1,
+            "This line is too long (over 256 KB).",
+            id="line-over-256-KB",
+        ),
         (transaction(*GOOD, head='2026-1-3 * "Short date"'), 1, "Unsupported or invalid"),
         (transaction(*GOOD, head='2026-01-03 P "Flag"'), 1, "Unsupported or invalid"),
         (transaction("Expenses:Food 2. EUR", "Assets:Cash -2 EUR"), 2, "Unsupported or invalid"),

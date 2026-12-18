@@ -13,6 +13,21 @@ Translate = Callable[..., str]
 
 _FEE_ERRORS = {"fee", "fee_currency", "fee_mode"}
 
+# The order in which a person fills the form in: Amount first, then top to bottom.
+_FILL_ORDER = (
+    "amount",
+    "currency",
+    "account",
+    "category",
+    "destination",
+    "destination_amount",
+    "date",
+    "time",
+    "fee",
+    "fee_category",
+    "fee_currency",
+)
+
 
 class ReviewMarks:
     """Error states, the remaining-fields summary and notes for one review form.
@@ -63,6 +78,24 @@ class ReviewMarks:
         self._estimate = arrival_time(posted, draft.date, draft.time, zone)
         self.fee_note.visible = any(name in _FEE_ERRORS for name, _ in draft.errors)
         return draft.time or self._estimate or ""
+
+    def first_to_fill(self, gaps: tuple[Gap, ...]) -> ft.TextField | ft.Dropdown | None:
+        """The first field the user still has to fill in, or None when there is none.
+
+        The transaction type is a button group, not an input, so it is never chosen.
+        """
+        names = {gap.name for gap in gaps}
+        return next(
+            (
+                control
+                for name in _FILL_ORDER
+                if name in names
+                and (control := self._fields.get(name)) is not None
+                and control.visible is not False
+                and not control.disabled
+            ),
+            None,
+        )
 
     def show(self, gaps: tuple[Gap, ...]) -> None:
         problems = {gap.name: self._message(gap) for gap in gaps}

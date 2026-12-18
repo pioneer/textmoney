@@ -208,7 +208,15 @@ def show_dialog(
         register(content)
         if register_dynamic_inputs is not None:
             register_dynamic_inputs(register)
-        if inputs and not any(field.autofocus for field in inputs):
+        if (
+            inputs
+            and not any(field.autofocus for field in inputs)
+            # A dropdown the form chose to focus must not lose to the first input.
+            and not any(
+                isinstance(control, ft.Dropdown) and control.autofocus
+                for control in _controls(content)
+            )
+        ):
             inputs[0].autofocus = True
 
         async def cancel_key(event: ft.KeyDownEvent) -> None:

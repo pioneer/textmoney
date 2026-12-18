@@ -7527,6 +7527,10 @@ class FinanceView(ft.Row):
             marks.show(gaps)
             return gaps
 
+        def first_to_fill() -> ft.TextField | ft.Dropdown | None:
+            """The field a review still needs from the user, first in the form's order."""
+            return marks.first_to_fill(mark_gaps()) if marks is not None else None
+
         def hidden_by_advanced(gaps: tuple[Gap, ...]) -> bool:
             names = {"fee", "fee_category", "fee_currency", *(() if surface_time else ("time",))}
             return any(gap.name in names for gap in gaps)
@@ -8259,6 +8263,9 @@ class FinanceView(ft.Row):
                 when.clock.value = values["time"] or ""
                 configure()
                 open_filled_advanced()
+                # Closing the preview returns focus to the field held before it opened.
+                if (needed := first_to_fill()) is not None:
+                    self.page.run_task(needed.focus)
                 # Edits to fields the draft left alone are still the user's edits.
                 kept = {"reference", "fee_category"}
                 if draft.fee is None:
@@ -8455,6 +8462,8 @@ class FinanceView(ft.Row):
             )
         configure()
         open_filled_advanced()
+        if (needed := first_to_fill()) is not None and needed is not amount:
+            amount.autofocus, needed.autofocus = False, True
         # Taken once, so reopening after Back still tells the earlier edits apart.
         if review is not None and review.prefilled is None:
             review.prefilled = form_fields()

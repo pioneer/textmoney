@@ -1606,20 +1606,25 @@ def _save_review_rule(store: NotificationStore, *, name: str = "Revised", **valu
 
 
 def _open_review(
-    store: NotificationStore, journal: Journal, monkeypatch: pytest.MonkeyPatch
+    store: NotificationStore,
+    journal: Journal,
+    monkeypatch: pytest.MonkeyPatch,
+    **changes: str | None,
 ) -> tuple[FinanceView, MagicMock, ft.AlertDialog, NotificationReview]:
-    """Open the review of one suggested expense of 5 EUR."""
+    """Open the review of one suggested expense of 5 EUR; ``changes`` edit its rule."""
     store.set_mode("background")
     store.set_app_selected("bank.app", True)
+    values: dict[str, str | None] = {
+        "kind": "expense",
+        "amount": "5",
+        "account": "Assets:Cash",
+        "category": "Expenses:Food",
+        "date": "2026-11-20",
+        "time": "12:30",
+        **changes,
+    }
     _save_review_rule(
-        store,
-        name="Purchase",
-        kind="expense",
-        amount="5",
-        account="Assets:Cash",
-        category="Expenses:Food",
-        date="2026-11-20",
-        time="12:30",
+        store, name="Purchase", **{key: value for key, value in values.items() if value}
     )
     capture_background_notification(
         store,
@@ -1928,6 +1933,96 @@ def test_rule_application_shows_old_and_new_values_and_applies_exactly_those(
             texts = _dialog_texts(previews[1].form)
             assert "Amount: 9 → 11" in texts
             assert view.tr("notification_apply_replaces_edit") not in texts
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("changes", "focused"),
+    [
+        ({}, "amount"),
+        ({"category": None}, "category"),
+        ({"amount": None, "category": None}, "amount"),
+        ({"account": None, "category": None}, "account"),
+        ({"date": None}, "date"),
+    ],
+)
+def test_review_starts_on_the_first_field_the_suggestion_still_lacks(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    changes: dict[str, str | None],
+    focused: str,
+) -> None:
+    async def scenario() -> None:
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), today=lambda: date(2026, 11, 23))
+        await journal.load()
+        await journal.create_account("Cash", "Cash", "EUR", "100", opened=EPOCH)
+        await journal.create_category("Food", "Food", opened=EPOCH)
+        store = NotificationStore(tmp_path / "notifications.sqlite")
+        try:
+            _, _, dialog, _ = _open_review(store, journal, monkeypatch, **changes)
+            form = transaction_form(dialog)
+            fields = {
+                "amount": form.amount,
+                "account": form.account,
+                "category": form.category,
+                "date": form.when.occurred,
+            }
+            assert {name for name, field in fields.items() if field.autofocus} == {focused}
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("changes", "focused"),
+    [
+        ({"category": None}, "category"),
+        ({"amount": None, "category": None}, "amount"),
+        ({}, None),
+    ],
+)
+def test_applying_a_rule_focuses_the_first_field_still_needed(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    changes: dict[str, str | None],
+    focused: str | None,
+) -> None:
+    async def scenario() -> None:
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), today=lambda: date(2026, 11, 23))
+        await journal.load()
+        await journal.create_account("Cash", "Cash", "EUR", "100", opened=EPOCH)
+        await journal.create_category("Food", "Food", opened=EPOCH)
+        store = NotificationStore(tmp_path / "notifications.sqlite")
+        try:
+            view, page, dialog, _ = _open_review(
+                store, journal, monkeypatch, amount=None, category=None
+            )
+            form = transaction_form(dialog)
+            previews = _capture_applications(monkeypatch)
+            rule = {
+                "kind": "expense",
+                "amount": "9",
+                "account": "Assets:Cash",
+                "category": "Expenses:Food",
+                "date": "2026-11-21",
+                "time": "12:30",
+                **changes,
+            }
+            _save_review_rule(store, **{key: value for key, value in rule.items() if value})
+            _apply_open_rule(view, dialog, monkeypatch)
+            page.run_task.reset_mock()
+
+            await previews[0]._apply(MagicMock())
+
+            fields = {"amount": form.amount, "category": form.category}
+            if focused is None:
+                page.run_task.assert_not_called()
+            else:
+                page.run_task.assert_called_once_with(fields[focused].focus)
         finally:
             store.close()
 

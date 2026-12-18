@@ -1000,6 +1000,21 @@ def test_enter_respects_disabled_and_hidden_actions_or_inputs(
     asyncio.run(scenario())
 
 
+def test_a_dropdown_chosen_for_focus_keeps_it_over_the_first_input() -> None:
+    session = keyboard_session()
+    first, other = ft.TextField(), ft.Dropdown(autofocus=True)
+    dialog = ft.AlertDialog(
+        modal=True,
+        content=ft.Column([first, other]),
+        actions=[
+            ft.TextButton("Cancel", on_click=MagicMock()),
+            ft.TextButton("Save", on_click=MagicMock()),
+        ],
+    )
+    show_dialog(session.page, dialog)
+    assert not first.autofocus and other.autofocus
+
+
 @pytest.mark.parametrize("multiline", [False, True])
 def test_enter_submits_once_from_nested_inputs_and_keeps_native_controls(
     multiline: bool,

@@ -6,15 +6,22 @@ Lines count from 1 and end at `"\\n"` only, as both readers count them.
 import logging
 import re
 from bisect import bisect_left, bisect_right
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from autobean_refactor import models
 from autobean_refactor.parser import Parser
 from lark.exceptions import UnexpectedInput
 
-from app.domain.ledger import LedgerError, Transaction
-from app.infrastructure.beancount_journal import append, render, replace_directive
+from app.domain.budgets import Budget
+from app.domain.category_migration import CategoryMigration, migrated_category
+from app.domain.ledger import LedgerError, Transaction, account_path
+from app.infrastructure.beancount_journal import (
+    append,
+    parse_budget,
+    render,
+    replace_directive,
+)
 from app.infrastructure.journal_rules import SourceIndex
 
 logger = logging.getLogger(__name__)
@@ -74,8 +81,15 @@ class SourceEdits:
         self._starts: dict[int, int] = {}
         # Keyed by position in `index.headers`.
         self._chunks: dict[int, _Chunk] = {}
+        # Which position holds an entry given out here, by the entry's identity.
+        self._owners: dict[int, int] = {}
         self._changes: dict[int, str] = {}
         self._appends: list[str] = []
+
+    @property
+    def source(self) -> str:
+        """The text these edits apply to."""
+        return self._source
 
     def transaction(self, identifier: str, expected: Transaction) -> models.Transaction:
         try:
@@ -93,6 +107,10 @@ class SourceEdits:
         ):
             raise _lost("transaction", line)
         return entry
+
+    def declared(self, account: str) -> bool:
+        """Whether the journal opens this account; nothing is parsed."""
+        return account in self._index.declarations
 
     def declaration(self, account: str) -> models.Open:
         line = self._index.declarations.get(account)
@@ -129,12 +147,8 @@ class SourceEdits:
 
     def change(self, entry: models.RawTreeModel, update: Callable[[], None] | None) -> None:
         """Apply `update` to an entry given out here, or delete it when there is none."""
-        position = next(
-            position
-            for position, chunk in self._chunks.items()
-            if any(item is entry for item in _entries(chunk.file))
-        )
-        if position in self._changes:
+        position = self._owners.get(id(entry))
+        if position is None or position in self._changes:
             raise LedgerError("crud_lossless")
         self._changes[position] = replace_directive(
             self._chunks[position].text,
@@ -142,6 +156,28 @@ class SourceEdits:
             update,
             newline="\r\n" if "\r\n" in self._source else "\n",
         )
+
+    def mentioning(self, text: str) -> list[models.RawTreeModel]:
+        """The entries whose own text holds `text`, each once, in file order.
+
+        Comments and strings count: the caller decides what in an entry really names it.
+        """
+        found: list[models.RawTreeModel] = []
+        hit = self._source.find(text)
+        while hit >= 0:
+            position = self._position(bisect_right(self._offsets, hit))
+            if position < 0:
+                self._check_head()
+            else:
+                found.append(_entries(self._chunk(position, "directive").file)[0])
+            # Each text is visited once: carry on from where the next entry's text begins.
+            following = position + 1
+            if following < len(self._index.headers):
+                resume = self._offsets[self._start(following) - 1]
+            else:
+                resume = len(self._source)
+            hit = self._source.find(text, max(resume, hit + 1))
+        return found
 
     def append(self, text: str) -> None:
         self._appends.append(text)
@@ -156,12 +192,7 @@ class SourceEdits:
             if position in searched:
                 continue
             searched.add(position)
-            if position < 0:
-                end = self._start(0) if self._index.headers else None
-                text = self._source[: None if end is None else self._offsets[end - 1]]
-                file = self._parse(text, "head", 1)
-            else:
-                file = self._chunk(position, "directive").file
+            file = self._head() if position < 0 else self._chunk(position, "directive").file
             if any(
                 isinstance(token, (models.Account, models.EscapedString))
                 and token.value == identifier
@@ -232,6 +263,17 @@ class SourceEdits:
             return position + 1
         return position
 
+    def _head(self) -> models.File:
+        """The text before the first entry's own text."""
+        end = self._start(0) if self._index.headers else None
+        text = self._source[: None if end is None else self._offsets[end - 1]]
+        return self._parse(text, "head", 1)
+
+    def _check_head(self) -> None:
+        """The head of the file holds comments and headings; an entry there is out of step."""
+        if _entries(self._head()):
+            raise _lost("head", 1)
+
     def _parse(self, text: str, kind: str, line: int) -> models.File:
         try:
             file = self._parser.parse(text, models.File)
@@ -255,6 +297,7 @@ class SourceEdits:
         if len(_entries(file)) != 1:
             raise _lost(kind, headers[position])
         chunk = self._chunks[position] = _Chunk(start, text, file)
+        self._owners[id(_entries(file)[0])] = position
         return chunk
 
     def _entry(self, line: int, kind: str) -> tuple[int, models.RawTreeModel]:
@@ -263,3 +306,91 @@ class SourceEdits:
         if position == len(headers) or headers[position] != line:
             raise _lost(kind, line)
         return position, _entries(self._chunk(position, kind).file)[0]
+
+
+def category_migration(
+    edits: SourceEdits, budgets: Sequence[Budget], original: str, target: str
+) -> CategoryMigration:
+    """Move a category and everything under it, changing only the entries that name it.
+
+    `budgets` are the loaded journal's; a quoted budget account written with escapes does not
+    contain the name literally, so those are found through them.
+    """
+
+    def moves(identifier: str) -> bool:
+        return migrated_category(identifier, original, target) != identifier
+
+    root = original.split(":")[0]
+    if root not in {"Expenses", "Income"} or not edits.declared(original):
+        raise LedgerError("crud_missing")
+    if (
+        account_path(target, root) != target
+        or target.split(":")[0] != root
+        or target == original
+        or target.startswith(original + ":")
+    ):
+        raise LedgerError("category_migration_target_invalid")
+    parent = target.rsplit(":", 1)[0]
+    if parent != root and (
+        not edits.declared(parent)
+        or edits.declaration(parent).meta.get("textmoney-active") is False
+    ):
+        raise LedgerError("category_migration_target_invalid")
+    named = edits.mentioning(target) + [
+        edits.budget(budget.id)
+        for budget in budgets
+        if budget.account == target or budget.account.startswith(target + ":")
+    ]
+    for entry in named:
+        identifiers = [token.value for token in entry.tokens if isinstance(token, models.Account)]
+        identifiers += [value.value for value in _quoted_budget_account(entry)]
+        if any(
+            (identifier == target or identifier.startswith(target + ":")) and not moves(identifier)
+            for identifier in identifiers
+        ):
+            raise LedgerError("category_migration_collision")
+    affected = edits.mentioning(original) + [
+        edits.budget(budget.id) for budget in budgets if moves(budget.account)
+    ]
+    categories = transactions = counted_budgets = references = 0
+    for entry in {id(entry): entry for entry in affected}.values():
+        accounts = [
+            token
+            for token in entry.tokens
+            if isinstance(token, models.Account) and moves(token.value)
+        ]
+        quoted = [value for value in _quoted_budget_account(entry) if moves(value.value)]
+        if isinstance(entry, models.Open):
+            categories += moves(entry.account)
+        elif isinstance(entry, models.Transaction):
+            transactions += bool(accounts)
+        elif isinstance(entry, models.Custom) and entry.type == "budget":
+            counted_budgets += moves(parse_budget(entry).account)
+        if accounts or quoted:
+            references += len(accounts) + len(quoted)
+
+            def update(
+                accounts: list[models.Account] = accounts,
+                quoted: list[models.EscapedString] = quoted,
+            ) -> None:
+                for token in (*accounts, *quoted):
+                    token.value = migrated_category(token.value, original, target)
+
+            edits.change(entry, update)
+    return CategoryMigration(
+        original,
+        target,
+        edits.source,
+        edits.result(),
+        categories,
+        transactions,
+        counted_budgets,
+        references,
+    )
+
+
+def _quoted_budget_account(entry: models.RawTreeModel) -> list[models.EscapedString]:
+    """The account of a budget when it is written as a quoted string."""
+    if not isinstance(entry, models.Custom) or entry.type != "budget":
+        return []
+    return [value for value in entry.raw_values[:1] if isinstance(value, models.EscapedString)]

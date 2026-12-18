@@ -171,8 +171,9 @@ interactive Windows or power-loss validation. See [Testing](testing.md).
 
 ### Category migration
 
-Changing an existing category's code/parent is a guarded, whole-journal rewrite,
-not an ordinary display-name edit. See [the migration workflow](journal-format.md#moving-and-renaming-an-existing-category).
+Changing an existing category's code/parent is a guarded rewrite of every entry that
+names the branch, written as one atomic replacement of the file, not an ordinary
+display-name edit. See [the migration workflow](journal-format.md#moving-and-renaming-an-existing-category).
 Previewing and acknowledging never write. Confirmation regenerates and validates
 the source-bound plan, then requires an adapter with explicit atomic replacement
 support. Desktop uses the same verified backup, same-directory staging,

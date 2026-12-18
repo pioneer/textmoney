@@ -50,7 +50,6 @@ from app.infrastructure.beancount_journal import (
     JournalCodec,
     append,
     budget_text,
-    category_migration,
     equity_declaration,
     open_account,
     open_category,
@@ -62,7 +61,7 @@ from app.infrastructure.beancount_journal import (
 from app.infrastructure.engines import JournalReader, ReaderFactory, codec_reader
 from app.infrastructure.journal_rules import SourceIndex
 from app.infrastructure.leftover_comments import CommentRepair, comment_repair, leftover_lines
-from app.infrastructure.source_edits import SourceEdits
+from app.infrastructure.source_edits import SourceEdits, category_migration
 from app.storage import (
     AtomicFolder,
     Folder,
@@ -1245,18 +1244,56 @@ class Journal:
         if self.source != expected_source:
             raise ConflictError("crud_stale")
 
+        index = self._index
+        assert index is not None, "a ready journal has an index"
+        budgets = self.ledger.budgets
+
         def prepare() -> CategoryMigration:
-            plan = category_migration(self.codec.document(expected_source), identifier, target)
+            started = time.perf_counter()
+            plan = self._category_plan(expected_source, index, budgets, identifier, target)
+            checked = time.perf_counter()
             self._parse(plan.candidate)
+            logger.info(
+                "Category move reviewed in %.2f s (changes %.2f s, check %.2f s)",
+                time.perf_counter() - started,
+                checked - started,
+                time.perf_counter() - checked,
+            )
             return plan
 
         return await asyncio.to_thread(prepare)
 
+    def _category_plan(
+        self,
+        source: str,
+        index: SourceIndex,
+        budgets: Sequence[Budget],
+        identifier: str,
+        target: str,
+    ) -> CategoryMigration:
+        """The move of one category branch; only the entries that name it are parsed."""
+        edits = SourceEdits(source, index, self.codec.parser)
+        return category_migration(edits, budgets, identifier, target)
+
     async def migrate_category(self, plan: CategoryMigration) -> str | None:
-        reviewed = await self.plan_category_migration(plan.original, plan.target, plan.source)
+        self._require_ready()
+        if not self.category_migration_available:
+            raise StorageError("category_migration_atomic_required")
+        if self.source != plan.source:
+            raise ConflictError("crud_stale")
+        index = self._index
+        assert index is not None, "a ready journal has an index"
+        budgets = self.ledger.budgets
+        started = time.perf_counter()
+        # The reader checks the candidate once, in `_commit`, before anything is written.
+        reviewed = await asyncio.to_thread(
+            self._category_plan, plan.source, index, budgets, plan.original, plan.target
+        )
         if reviewed != plan:
             raise ConflictError("crud_stale")
-        backup = await self._commit(plan.candidate, require_atomic=True)
+        backup = await self._commit(
+            plan.candidate, require_atomic=True, prepared=time.perf_counter() - started
+        )
         self.default_fee_category = migrated_category(
             self.default_fee_category, plan.original, plan.target
         )

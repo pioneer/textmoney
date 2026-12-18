@@ -85,7 +85,7 @@ src/app/infrastructure/engine_text.py the engine's copy of a journal: same lines
 src/app/infrastructure/engines.py which of the two readers is used; the only importer of the second
 src/app/infrastructure/journal_rules.py rules and refusal texts both readers share
 src/app/infrastructure/leftover_comments.py indented comments an old deletion left without an entry; the one repair of a refused journal
-src/app/infrastructure/source_edits.py finds entries by recorded line and changes only their text
+src/app/infrastructure/source_edits.py finds entries by recorded line, changes only their text and moves category branches
 src/app/storage.py         shared read/backup/conflict/write policy and draft
 src/app/infrastructure/    desktop I/O and Android bridge transport
 extensions/finance-saf/    local Python/Dart service; existing native SAF libraries
@@ -109,11 +109,11 @@ base classes in anticipation of features.
 state/source snapshot without touching the journal load/save baseline. Folder and read
 generations discard stale results after a folder change or overlapping refresh.
 
-Category code/parent migrations are planned through the lossless journal codec,
-validated and rechecked against their reviewed source by `Journal`, then require
-the storage session's opt-in `AtomicFolder` capability. Desktop reuses its
-same-directory atomic replacement; Android SAF intentionally lacks that
-capability. There is no non-atomic migration fallback or new journal metadata.
+Category code/parent migrations are planned from the positions the chosen reader recorded:
+only the entries whose text names the branch, and the branch's budgets, are parsed and changed,
+and the chosen reader checks the whole result. `Journal` rechecks the plan against its reviewed
+source, then it requires the storage session's opt-in `AtomicFolder` capability. Desktop
+reuses its same-directory atomic replacement; Android SAF intentionally lacks that capability. There is no non-atomic migration fallback or new journal metadata.
 UI owns the multi-step warning/acknowledgement and remaps shared commission settings only
 after a verified journal commit, reporting any post-commit preference failure.
 
@@ -153,8 +153,8 @@ break, so lines need no mapping and columns are mapped back; the file and saves 
 A letter flag and a number ending in a point are named in their refusal.
 Both readers record where each entry starts. A save parses only the entries it
 changes, with `JournalCodec`'s parser, and the chosen reader checks the whole
-result before it is written. The duplicate index for imported notifications and
-category moves still parse the whole journal with `JournalCodec`.
+result before it is written. The duplicate index for imported notifications
+still parses the whole journal with `JournalCodec`.
 
 UI owns controls and navigation, not business decisions or raw HTTP/database
 calls. Every new or changed popup must follow the

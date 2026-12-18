@@ -272,3 +272,83 @@ def test_referenced_counts_accounts_and_strings_only(addition: str, referenced: 
         entry = edits.declaration("Expenses:Spare")
 
         assert edits.referenced("Expenses:Spare", entry) is referenced
+
+
+def test_declared_looks_in_the_index_and_parses_nothing() -> None:
+    class Unused:
+        def parse(self, *args: object) -> None:
+            raise AssertionError("nothing needs parsing")
+
+    reader = codec()
+    edits = SourceEdits(WRITTEN, reader.read(WRITTEN)[1], Unused())  # type: ignore[arg-type]
+
+    assert edits.declared("Expenses:Food")
+    assert not edits.declared("Expenses:Missing")
+    assert not edits.declared("Expenses")
+    assert edits.source == WRITTEN
+
+
+def test_mentioning_gives_each_entry_once_in_file_order() -> None:
+    source = (
+        HEAD
+        + "; Expenses:Spare above the note\n"
+        + '2026-01-02 note Assets:Cash "kept" ; Expenses:Spare\n'
+        + '2026-01-03 * "Expenses:Spare" ; Expenses:Spare\n'
+        + "  about: Expenses:Spare\n"
+        + "  Expenses:Spare  1 EUR\n"
+        + "  Assets:Cash  -1 EUR\n"
+        + '2026-01-04 note Assets:Cash "Expenses:Food"\n'
+    )
+    edits = edits_of(source)
+
+    found = edits.mentioning("Expenses:Spare")
+
+    assert [type(entry) for entry in found] == [models.Open, models.Note, models.Transaction]
+    assert found[0] is edits.declaration("Expenses:Spare")
+    assert len({id(entry) for entry in found}) == 3
+    assert edits.mentioning("Expenses:Spare") == found
+    assert edits.mentioning("Nothing:Here") == []
+    # Entries given out by `mentioning` are accepted by `change`.
+    edits.change(found[1], None)
+    assert "2026-01-02 note" not in edits.result()
+
+
+def test_a_hit_in_comments_before_the_first_entry_gives_nothing() -> None:
+    edits = edits_of("; Expenses:Spare\n\n" + HEAD)
+
+    found = edits.mentioning("Expenses:Spare")
+
+    assert [type(entry) for entry in found] == [models.Open]
+    assert found[0] is edits.declaration("Expenses:Spare")
+
+
+def test_a_head_that_holds_an_entry_is_out_of_step(caplog: pytest.LogCaptureFixture) -> None:
+    source = '; Expenses:Spare\noption "title" "Synthetic"\n' + HEAD
+    _ledger, index = codec().read(source)
+    edits = edits_of(source, replace(index, headers=index.headers[1:]))
+
+    with caplog.at_level(logging.WARNING), pytest.raises(LedgerError, match="crud_lossless"):
+        edits.mentioning("Expenses:Spare")
+
+    assert [record.levelname for record in caplog.records] == ["WARNING"]
+    for private in ("Expenses", "Synthetic", "title"):
+        assert private not in caplog.text
+
+
+def test_mentioning_refuses_text_that_does_not_parse_on_its_own() -> None:
+    source = (
+        HEAD
+        + '2026-01-02 open Assets:Other EUR\n  about: "x\n; y"\n2026-01-03 open Assets:Next EUR\n'
+    )
+
+    with pytest.raises(LedgerError, match="crud_lossless"):
+        edits_of(source).mentioning("Assets:Other")
+
+
+def test_an_entry_from_another_edit_is_refused() -> None:
+    edits = edits_of(WRITTEN)
+    foreign = edits_of(WRITTEN).declaration("Assets:Cash")
+
+    with pytest.raises(LedgerError, match="crud_lossless"):
+        edits.change(foreign, None)
+    assert edits.result() == WRITTEN

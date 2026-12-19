@@ -3298,6 +3298,18 @@ msgstr ""
 "La date de disponibilité de la catégorie ne peut pas suivre celle d’une "
 "catégorie enfant."
 
+#. Stable TextMoney key: ui.crud_opened_after_close; do not translate this identifier.
+msgid "ui.crud_opened_after_close"
+msgstr "Cette catégorie a été clôturée avant cette date. Choisissez une date antérieure ou égale au jour de la clôture."
+
+#. Stable TextMoney key: ui.error_after_close; do not translate this identifier.
+msgid "ui.error_after_close"
+msgstr "Ce compte ou cette catégorie a été clôturé avant la date de la transaction. Choisissez-en un autre, ou une date antérieure ou égale au jour de la clôture."
+
+#. Stable TextMoney key: ui.closed_label; do not translate this identifier.
+msgid "ui.closed_label"
+msgstr "Clôturé le {date}"
+
 msgid "ui.notification_source"
 msgstr "Notification source"
 

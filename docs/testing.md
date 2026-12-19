@@ -835,6 +835,18 @@ Use a copy of a journal.
    transaction a second line without an amount: the journal stays closed and the message names
    that transaction's line. Turn the switch off: the journal is refused with the established
    reader's own message.
+7. On a copy of a synthetic journal with a closed account with a zero balance, a closed account
+   with money left, a closed expense category and a closed income category, each used before its
+   closing day, turn the switch on: the journal opens, the file is unchanged, and Home leaves out
+   the zero-balance account and shows the other with "Closed <date>". Accounts and Categories show
+   all four as closed, and a category report for an earlier month shows the closed categories
+   with the label. New expense, income and transfer forms and the default account and fee category
+   settings do not offer them. Open an old expense that uses a closed account: it is still
+   selected and its description can be changed. Set its date to the day after the closing day: the
+   message explains it and the file is unchanged. Add an expense and edit another transaction:
+   every `close` line is unchanged. On a copy, add a transaction after a closing day by hand, or
+   `close Equity:Opening-Balances`: the journal stays closed and the message names the line. On a
+   phone, the "Closed <date>" captions wrap at 360 dp in Ukrainian and Russian.
 
 ## Refused journal checklist
 

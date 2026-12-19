@@ -125,6 +125,7 @@ _ERROR_KEYS: Final = {
     ): "error_duplicate_id",
     "Transaction needs at least two explicit postings.": "error_transaction_shape",
     "Transaction predates its account/category declaration.": "error_date_order",
+    "Transaction is dated after its account/category was closed.": "error_after_close",
     "Timestamp must include a timezone.": "error_invalid_journal",
     "Transaction IDs must be nonempty strings.": "error_invalid_journal",
     "File is not UTF-8. Draft retained; file not modified.": "error_utf8",

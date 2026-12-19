@@ -18,6 +18,7 @@ class CategoryReport:
     amounts: tuple[tuple[str, Decimal], ...]
     children: tuple["CategoryReport", ...] = ()
     active: bool = True
+    closed: date | None = None
 
     def amount(self, currency: str) -> Decimal:
         return dict(self.amounts).get(currency, ZERO)
@@ -65,6 +66,7 @@ class AccountBalance:
     currency: str
     opening: Decimal
     change: Decimal
+    closed: date | None = None
 
     @property
     def closing(self) -> Decimal:
@@ -91,10 +93,17 @@ def account_balances(ledger: Ledger, start: date, end: date) -> tuple[AccountBal
                     target[posting.account] += posting.amount
     return tuple(
         AccountBalance(
-            account.id, account.name, account.currency, opening[account.id], change[account.id]
+            account.id,
+            account.name,
+            account.currency,
+            opening[account.id],
+            change[account.id],
+            account.closed,
         )
         for account in sorted(accounts.values(), key=lambda item: (item.name, item.id))
-        if account.active or opening[account.id] or change[account.id]
+        if opening[account.id]
+        or change[account.id]
+        or (account.active and (account.closed is None or account.closed >= start))
     )
 
 
@@ -270,6 +279,7 @@ def period_report(
                 tuple(sorted(combined.items())),
                 descendants,
                 category.active if category else True,
+                category.closed if category else None,
             )
 
         top_level = sorted(

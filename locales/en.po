@@ -2853,6 +2853,18 @@ msgstr "The category availability date cannot be before its parent category."
 msgid "ui.crud_category_after_child"
 msgstr "The category availability date cannot be after a child category."
 
+#. Stable TextMoney key: ui.crud_opened_after_close; do not translate this identifier.
+msgid "ui.crud_opened_after_close"
+msgstr "This category was closed before that date. Choose a date on or before the day it was closed."
+
+#. Stable TextMoney key: ui.error_after_close; do not translate this identifier.
+msgid "ui.error_after_close"
+msgstr "This account or category was closed before the transaction's date. Choose another one, or a date on or before the day it was closed."
+
+#. Stable TextMoney key: ui.closed_label; do not translate this identifier.
+msgid "ui.closed_label"
+msgstr "Closed {date}"
+
 msgid "ui.notification_source"
 msgstr "Source notification"
 

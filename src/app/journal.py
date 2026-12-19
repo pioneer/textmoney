@@ -18,6 +18,7 @@ from app.domain.category_migration import CategoryMigration, migrated_category
 from app.domain.ledger import (
     ADJUSTMENTS,
     BANK_FEES,
+    CLOSED_REASON,
     DEFAULT_FEE_RULE,
     EPOCH,
     EQUITY,
@@ -1145,6 +1146,8 @@ class Journal:
                 return
             if effective_date is not None and effective_date < account.opened:
                 raise LedgerError("crud_opening_before_account")
+            if effective_date is not None and account.closed_by(effective_date):
+                raise LedgerError(CLOSED_REASON)
             if opening_transaction is not None:
                 if effective_date is not None and self.ledger.equity_opened is not None:
                     self._move_open_date(edits, EQUITY, effective_date)
@@ -1169,6 +1172,8 @@ class Journal:
             effective_date = self._new_record_date(effective_date, self.today())
             if effective_date < account.opened:
                 raise LedgerError("crud_opening_before_account")
+            if account.closed_by(effective_date):
+                raise LedgerError(CLOSED_REASON)
             if self.ledger.equity_opened is None:
                 edits.append(equity_declaration(effective_date))
             else:
@@ -1222,6 +1227,13 @@ class Journal:
                     for category in self.ledger.categories
                 ):
                     raise LedgerError("crud_category_after_child")
+                if any(
+                    category.id == identifier
+                    and category.closed is not None
+                    and effective_opened > category.closed
+                    for category in self.ledger.categories
+                ):
+                    raise LedgerError("crud_opened_after_close")
 
             def update() -> None:
                 entry.meta["name"] = label

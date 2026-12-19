@@ -155,7 +155,7 @@ def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, 
             account=source.currency,
             currency=currency,
         )
-    elif day is not None and day < source.opened:
+    elif (day is not None and day < source.opened) or source.closed_by(day or today):
         refuse("account", "notification_rule_error_account_date")
 
     if form.kind in {"expense", "income", "reimbursement"}:
@@ -167,7 +167,7 @@ def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, 
             or not ledger.category_active(category.id)
         ):
             refuse("category", "notification_gap_category")
-        elif day is not None and day < category.opened:
+        elif (day is not None and day < category.opened) or category.closed_by(day or today):
             refuse("category", "notification_rule_error_category_date")
 
     received: Decimal | None = None
@@ -176,7 +176,7 @@ def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, 
             refuse("destination", "notification_gap_account")
         elif source is not None and target.id == source.id:
             refuse("destination", "transfer_accounts")
-        elif day is not None and day < target.opened:
+        elif (day is not None and day < target.opened) or target.closed_by(day or today):
             refuse("destination", "notification_rule_error_account_date")
         if exchange:
             received, problem = _positive(form.destination_amount)
@@ -234,7 +234,7 @@ def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, 
             refuse("fee_category", "notification_gap_category")
     elif not fee_category.id.startswith("Expenses:") or not ledger.category_active(fee_category.id):
         refuse("fee_category", "notification_gap_category")
-    elif day is not None and day < fee_category.opened:
+    elif (day is not None and day < fee_category.opened) or fee_category.closed_by(day or today):
         refuse("fee_category", "notification_rule_error_category_date")
     if (
         source is not None

@@ -10,6 +10,10 @@ Transactions arrive from Rust as ready rows. The few other directives, and whate
 judge itself (calculations, unusual clocks, the refused transaction), are handled here in file
 order, so that the earliest problem in the file is the one reported.
 
+A `close` gives its account or category a closing day: that day still counts as open, and a later
+transaction is refused. Closing is separate from the Active setting. The two equity accounts that
+TextMoney writes to cannot be closed.
+
 An amount the journal leaves out is the engine's own: Rust takes it from Ledgermill's booking of the
 same text, so it is what Beancount works out. The file keeps it left out; `SourceIndex.filled` says
 which written posting each posting comes from, so that edits find their lines.
@@ -100,6 +104,10 @@ _DATED = re.compile(r"\d{4}[-/]\d{1,2}[-/]\d{1,2}[ \t]+(\S+)")
 # Directives that carry no account and no money the app needs beyond what is read above them.
 _SAFE = {"note", "event", "price", "commodity", "custom", "document"}
 _UNSUPPORTED = "Unsupported accounting semantics; use the official engine."
+_RESERVED_CLOSE = (
+    "TextMoney records opening balances and balance adjustments in this account, "
+    "so it must stay open."
+)
 _STOPPED = "Unsupported journal: the accounting engine stopped unexpectedly."
 _EXPRESSION = "Invalid monetary expression."
 _POSTING = "Posting inference and cost lots require the official engine."
@@ -395,6 +403,7 @@ class _Directives:
         self.budgets: list[Budget] = []
         self.prices: list[Price] = []
         self.budget_options: list[tuple[date, str, str]] = []
+        self.closes: list[tuple[str, date]] = []
         self.precisions: dict[str, int] = {}
         self.operating_currencies: list[str] = []
         self.equity_opened: date | None = None
@@ -419,8 +428,10 @@ class _Directives:
         name = kind.capitalize()
         line = directive["line"]
         try:
-            if kind in {"close", "balance", "pad"}:
+            if kind in {"balance", "pad"}:
                 raise LedgerError(_UNSUPPORTED)
+            if kind == "close" and directive["account"] in {EQUITY, ADJUSTMENTS}:
+                raise LedgerError(_RESERVED_CLOSE)
             if kind == "open":
                 self._check_open(directive)
             if kind == "custom" and directive["type"] == "budget":
@@ -449,7 +460,7 @@ class _Directives:
                     self.precisions[directive["currency"]] = int(str(_meta(directive, "precision")))
                 except ValueError:
                     raise LedgerError("Invalid commodity display precision.") from None
-            if kind == "open" or kind in _SAFE:
+            if kind == "open" or kind == "close" or kind in _SAFE:
                 amounts = _amounts(directive["meta"].values())
                 if kind == "custom":
                     amounts += _amounts(directive["values"])
@@ -459,6 +470,9 @@ class _Directives:
                     )
                 for sequence, (number, currency) in enumerate(amounts):
                     self.count_amount(currency, (directive["span"][0], sequence), number)
+            if kind == "close":
+                self.closes.append((directive["account"], date.fromisoformat(directive["date"])))
+                return
             if kind in _SAFE:
                 return
             if kind != "open":
@@ -512,6 +526,20 @@ class _Directives:
                 self.adjustments_opened = opened
         else:
             raise LedgerError("This account type requires unsupported accounting semantics.")
+
+
+def _closing_days(directives: _Directives) -> dict[str, date]:
+    """The day each account or category is closed, for a `close` that follows its `open`.
+
+    Any other `close` (an unknown account, a day before the `open`, a second one) is left for the
+    engine's own findings, which refuse the journal at that line.
+    """
+    opened = {item.id: item.opened for item in [*directives.accounts, *directives.categories]}
+    closed: dict[str, date] = {}
+    for account, day in directives.closes:
+        if account in opened and day >= opened[account] and account not in closed:
+            closed[account] = day
+    return closed
 
 
 def _source_index(
@@ -674,9 +702,10 @@ class LedgermillReader:
             for places, count in counts:
                 directives.count(currency, position, places, count)
         locale, fiscal_year_end, invert_income = budget_settings(directives.budget_options)
+        closed = _closing_days(directives)
         ledger = Ledger(
-            tuple(directives.accounts),
-            tuple(directives.categories),
+            tuple(replace(item, closed=closed.get(item.id)) for item in directives.accounts),
+            tuple(replace(item, closed=closed.get(item.id)) for item in directives.categories),
             (),
             directives.equity_opened,
             tuple(dict.fromkeys(directives.operating_currencies)),

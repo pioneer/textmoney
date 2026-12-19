@@ -1,7 +1,12 @@
 from datetime import date
 
 from app.domain.ledger import Account, Category, Ledger
-from app.ui.entity_labels import choice_suffixes, entity_display_name, ledger_names
+from app.ui.entity_labels import (
+    category_choices,
+    choice_suffixes,
+    entity_display_name,
+    ledger_names,
+)
 
 ROOTS = {
     "root_assets": "Assets",
@@ -81,3 +86,28 @@ def test_names_come_from_the_ledger_with_the_last_segment_as_fallback() -> None:
         "Expenses:Food": "Food",
     }
     assert entity_display_name("Assets:Bank:Card", "") == "Card"
+
+
+def test_category_choices_leave_out_a_category_closed_before_the_day() -> None:
+    ledger = Ledger(
+        categories=(
+            Category("Expenses:Food", "Food", date(2026, 1, 1)),
+            Category("Expenses:Gone", "Gone", date(2026, 1, 1), closed=date(2026, 3, 1)),
+            Category("Expenses:Later", "Later", date(2026, 1, 1), closed=date(2026, 12, 1)),
+        )
+    )
+
+    def ids(day: date, selected: str | None = None) -> list[str]:
+        return [
+            identifier
+            for identifier, _, _ in category_choices(ledger, selected=selected, today=day)
+        ]
+
+    assert ids(date(2026, 3, 1)) == ["Expenses:Food", "Expenses:Gone", "Expenses:Later"]
+    assert ids(date(2026, 3, 2)) == ["Expenses:Food", "Expenses:Later"]
+    # A selected category stays, so that an existing rule is not silently changed.
+    assert ids(date(2026, 3, 2), "Expenses:Gone") == [
+        "Expenses:Food",
+        "Expenses:Gone",
+        "Expenses:Later",
+    ]

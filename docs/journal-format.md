@@ -64,6 +64,12 @@ file. See [Category budgets](budgets.md) for intervals, precision and history.
 - An absent `textmoney-active` means active. Explicit boolean `TRUE` and `FALSE`
   remain supported; this is visibility/reactivation, not an accounting `close`.
   An inactive category parent makes its descendants unavailable for new entries.
+- With the new accounting engine, a `close` gives its account or category a closing date: the
+  closing day still counts as open, later transactions are refused, and the item is not offered
+  for new entries after it. The `close` line is read and kept as written, closing a parent does
+  not close its children, and a balance may remain. `Equity:Opening-Balances` and
+  `Equity:Balance-Adjustments` cannot be closed, because TextMoney records opening balances and
+  adjustments there. TextMoney does not write `close`.
 - Accounts/categories with history cannot be deleted; deactivate them instead.
   Children and other directive references can also prevent deletion.
 
@@ -390,7 +396,7 @@ Preservation of other custom data does not implement its external semantics.
 ## Unsupported accounting and failure behavior
 
 Includes, plugins, inherited tag/metadata context, `pad`/`balance` assertions,
-`close` directives, booking methods, inferred postings (with the established reader only: the new
+`close` directives (with the established reader only: the new engine reads them), booking methods, inferred postings (with the established reader only: the new
 engine works out left-out amounts), costs/lots, unsupported
 account types/options and unknown syntax block normal loading/saving. Invalid
 budgets or supported-accounting validation failures also block saving.

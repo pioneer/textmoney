@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 from collections.abc import Callable, Collection, Mapping
+from datetime import date
 
 from app.domain.ledger import Ledger
 
@@ -44,14 +45,15 @@ def category_choices(
     *,
     root: str | None = None,
     selected: str | None = None,
+    today: date,
 ) -> list[tuple[str, str, bool]]:
-    """Active categories in hierarchy order, retaining a selected category."""
+    """Categories open for new entries on ``today``, in hierarchy order, keeping a selected one."""
     categories = sorted(
         (
             category
             for category in ledger.categories
             if (root is None or category.id.startswith(root) or category.id == selected)
-            and (ledger.category_active(category.id) or category.id == selected)
+            and (ledger.category_usable(category.id, today) or category.id == selected)
         ),
         key=lambda category: category.id.split(":"),
     )

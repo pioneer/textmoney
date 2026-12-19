@@ -5,7 +5,7 @@ import re
 import sqlite3
 import time
 from collections import Counter, defaultdict
-from collections.abc import Awaitable, Callable, Collection
+from collections.abc import Awaitable, Callable, Collection, Iterable
 from concurrent.futures import Future
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
@@ -2198,19 +2198,30 @@ class FinanceView(ft.Row):
             self.operating_journal = self.journal
         self._set_fab_ready(True)
         balances = ledger.balances(today=self.journal.today())
-        grouped: dict[str, list[Account]] = defaultdict(list)
-        for account in ledger.accounts:
-            grouped[account.currency].append(account)
+        today = self.journal.today()
         currency_order = {
             currency: index for index, currency in enumerate(ledger.operating_currencies)
         }
-        currency_groups = [
-            (currency, sorted(accounts, key=lambda account: (account.name, account.id)))
-            for currency, accounts in sorted(
-                grouped.items(),
-                key=lambda item: (currency_order.get(item[0], len(currency_order)), item[0]),
-            )
-        ]
+
+        def by_currency(accounts: Iterable[Account]) -> list[tuple[str, list[Account]]]:
+            grouped: dict[str, list[Account]] = defaultdict(list)
+            for account in accounts:
+                grouped[account.currency].append(account)
+            return [
+                (currency, sorted(items, key=lambda account: (account.name, account.id)))
+                for currency, items in sorted(
+                    grouped.items(),
+                    key=lambda item: (currency_order.get(item[0], len(currency_order)), item[0]),
+                )
+            ]
+
+        currency_groups = by_currency(ledger.accounts)
+        # A closed account with nothing left on it is history, as in Fava: Home leaves it out.
+        home_groups = by_currency(
+            account
+            for account in ledger.accounts
+            if not (account.closed_by(today) and balances[account.id] == 0)
+        )
         self.home_balances.controls = [
             ft.Container(
                 width=250,
@@ -2229,6 +2240,7 @@ class FinanceView(ft.Row):
                                             self._entity_display_name(account.id, account.name)
                                         ),
                                     ),
+                                    *self._closed_caption(account),
                                     ft.Text(
                                         self._account_balance_text(
                                             account.id, balances[account.id], currency
@@ -2242,13 +2254,7 @@ class FinanceView(ft.Row):
                             if account.id.startswith("Liabilities:")
                             else ft.Row(
                                 [
-                                    self._entity_label(
-                                        account.id,
-                                        ft.Text(
-                                            self._entity_display_name(account.id, account.name),
-                                            expand=True,
-                                        ),
-                                    ),
+                                    self._home_account_name(account),
                                     ft.Text(
                                         format_amount(balances[account.id], self.language, currency)
                                     ),
@@ -2261,7 +2267,7 @@ class FinanceView(ft.Row):
                     spacing=10,
                 ),
             )
-            for currency, accounts in currency_groups
+            for currency, accounts in home_groups
         ] or [ft.Text(self.tr("home_no_accounts"))]
         self._render_operations_totals(ledger, balances)
         names = {
@@ -2637,6 +2643,8 @@ class FinanceView(ft.Row):
                     expand=True,
                 ),
             )
+            if status := self._status_label(item):
+                label = ft.Column([label, status], spacing=0, expand=True)
             balance = ft.Text(
                 self._account_balance_text(item.identifier, item.closing, item.currency),
                 weight=ft.FontWeight.W_500,
@@ -2744,11 +2752,8 @@ class FinanceView(ft.Row):
                 return None
             name = self._entity_display_name(item.identifier, item.name)
             label: ft.Control = self._entity_label(item.identifier, ft.Text(name))
-            if not item.active:
-                label = ft.Column(
-                    [label, ft.Text(self.tr("crud_inactive_label"), size=12)],
-                    spacing=0,
-                )
+            if status := self._status_label(item):
+                label = ft.Column([label, status], spacing=0)
             title = category_line(label, amount, item.identifier, name)
             if children:
                 return compact_tree_tile(ft.ExpansionTile(title=title, controls=children))
@@ -2840,8 +2845,8 @@ class FinanceView(ft.Row):
             ]
             if item and self.show_codes:
                 labels.append(self._code_caption(identifier))
-            if item and not item.active:
-                labels.append(ft.Text(self.tr("crud_inactive_label"), size=12))
+            if item and (status := self._status_label(item)):
+                labels.append(status)
             actions = self._entity_actions(item) if item else []
             row: ft.Control = ft.Row(
                 [
@@ -3106,14 +3111,39 @@ class FinanceView(ft.Row):
 
         return [item(action) for action in actions]
 
+    def _closed_caption(self, item: Account | Category) -> list[ft.Text]:
+        return [status] if item.closed is not None and (status := self._status_label(item)) else []
+
+    def _home_account_name(self, account: Account) -> ft.Control:
+        label = self._entity_label(
+            account.id,
+            ft.Text(self._entity_display_name(account.id, account.name), expand=True),
+        )
+        caption = self._closed_caption(account)
+        return ft.Column([label, *caption], spacing=0, expand=True) if caption else label
+
+    def _status_label(
+        self,
+        item: Account | Category | CategoryReport | AccountBalance,
+        size: int | None = 12,
+    ) -> ft.Text | None:
+        """ "Closed <date>" for an item with a `close`, else "Inactive" for one turned off."""
+        if item.closed is not None:
+            return ft.Text(
+                self.tr("closed_label", date=format_date(item.closed, self.language)), size=size
+            )
+        if not getattr(item, "active", True):
+            return ft.Text(self.tr("crud_inactive_label"), size=size)
+        return None
+
     def _entity_card(self, item: Account | Category, balance: Decimal | None = None) -> ft.Control:
         lines: list[ft.Control] = [
             ft.Text(self._entity_display_name(item.id, item.name), size=14),
         ]
         if self.show_codes:
             lines.append(self._code_caption(item.id))
-        if not item.active:
-            lines.append(ft.Text(self.tr("crud_inactive_label")))
+        if status := self._status_label(item, None):
+            lines.append(status)
         if isinstance(item, Account) and balance is not None:
             lines.append(
                 ft.Text(self._account_balance_text(item.id, balance, item.currency), size=14)
@@ -3427,7 +3457,12 @@ class FinanceView(ft.Row):
         ):
             return None
         return summary_content(
-            store, journal.ledger, self.tr, show_codes=self.show_codes, icon=self._entity_icon
+            store,
+            journal.ledger,
+            self.tr,
+            show_codes=self.show_codes,
+            icon=self._entity_icon,
+            today=journal.today(),
         )
 
     def _shared_defaults_labels(self) -> None:
@@ -6201,7 +6236,12 @@ class FinanceView(ft.Row):
         )
         regenerate = ft.TextButton(self.tr("code_suggestion_regenerate"), disabled=True)
         code_manual = False
-        inactive = tuple(item.id for item in journal.ledger.categories if not item.active)
+        today = journal.today()
+        inactive = tuple(
+            item.id
+            for item in journal.ledger.categories
+            if not item.active or item.closed_by(today)
+        )
 
         def eligible(identifier: str) -> bool:
             return fee_branches is None or (
@@ -6216,7 +6256,9 @@ class FinanceView(ft.Row):
             regenerate.disabled = not (code_manual and (category_name.value or "").strip())
             root = category_root.value or roots[0]
             parent_options = self._category_parent_options(
-                tuple(item for item in journal.ledger.categories if eligible(item.id)), root
+                tuple(item for item in journal.ledger.categories if eligible(item.id)),
+                root,
+                today,
             )
             category_parent.options = parent_options
             if category_parent.value not in {item.key for item in parent_options}:
@@ -6402,12 +6444,13 @@ class FinanceView(ft.Row):
         payee_value: str,
         original_when: DateTimeFields,
     ) -> None:
-        accounts = [item for item in journal.ledger.accounts if item.active]
+        today = journal.today()
+        accounts = [item for item in journal.ledger.accounts if item.usable(today)]
         currencies = {item.id: item.currency for item in accounts}
         categories = [
             (item.id, item.name)
             for item in sorted(journal.ledger.categories, key=lambda item: item.id.split(":"))
-            if journal.ledger.category_active(item.id)
+            if journal.ledger.category_usable(item.id, today)
             and item.id.startswith(("Expenses:", "Income:"))
         ]
         shared_kind = ft.Dropdown(
@@ -6981,8 +7024,11 @@ class FinanceView(ft.Row):
         original_lines = tuple(line.account for line in cashflow.visible_lines) if cashflow else ()
         initial_fee_category = journal.ledger.default_fee_category or None
         fee_branches = self.fee_preferences.branches
+        today = journal.today()
         inactive_categories = tuple(
-            item.id for item in journal.ledger.categories if not item.active
+            item.id
+            for item in journal.ledger.categories
+            if not item.active or item.closed_by(today)
         )
         creatable_fee_branches = tuple(
             branch
@@ -7053,7 +7099,8 @@ class FinanceView(ft.Row):
                 [
                     account
                     for account in journal.ledger.accounts
-                    if account.active or (original_asset and original_asset.account == account.id)
+                    if account.usable(today)
+                    or (original_asset and original_asset.account == account.id)
                 ]
             ),
         )
@@ -7827,7 +7874,7 @@ class FinanceView(ft.Row):
                         if item.id.startswith(root)
                         and (allowed is None or item.id in allowed)
                         and (
-                            journal.ledger.category_active(item.id)
+                            journal.ledger.category_usable(item.id, today)
                             or item.id == original_category
                             or item.id in original_lines
                         )
@@ -7937,7 +7984,7 @@ class FinanceView(ft.Row):
                     for item in journal.ledger.accounts
                     if item.id != account.value
                     and (
-                        item.active
+                        item.usable(today)
                         or item.id
                         in {
                             original_asset.account if original_asset else "",
@@ -7995,7 +8042,9 @@ class FinanceView(ft.Row):
                 if reference.value:
                     original = journal.expense_for_edit(reference.value)
                     visible = journal.ledger.cashflow_details(original, fee_rule).visible_lines
-                    usable = [p for p in visible if journal.ledger.category_active(p.account)]
+                    usable = [
+                        p for p in visible if journal.ledger.category_usable(p.account, today)
+                    ]
                     if len(usable) > 1 and review is None:
                         # A split expense is refunded line by line; the user trims it.
                         lines_on.add("reimbursement")
@@ -8718,6 +8767,7 @@ class FinanceView(ft.Row):
             icon.set_icon(self.icons.assets.get(identifier) if self.icons is not None else None)
             controls: list[ft.Control] = [
                 ft.Text(identifier, selectable=True, weight=ft.FontWeight.BOLD),
+                *self._closed_caption(item),
                 ft.Text(self.tr("crud_category_help" if category else "crud_account_help")),
                 name,
                 active,
@@ -8809,6 +8859,7 @@ class FinanceView(ft.Row):
                     if item.id != identifier and not item.id.startswith(identifier + ":")
                 ),
                 root,
+                journal.today(),
             ),
             value=":".join([root, *components[:-1]]) if len(components) > 1 else "",
         )
@@ -9539,13 +9590,13 @@ class FinanceView(ft.Row):
         )
 
     def _category_parent_options(
-        self, categories: tuple[Category, ...], root: str
+        self, categories: tuple[Category, ...], root: str, today: date
     ) -> list[ft.DropdownOption]:
         options = [ft.DropdownOption(key="", text=self.tr("category_parent_none"))]
         items = [
             item
             for item in sorted(categories, key=lambda item: item.id.split(":"))
-            if item.active and item.id.startswith(f"{root}:")
+            if item.active and not item.closed_by(today) and item.id.startswith(f"{root}:")
         ]
         labels = {item.id: self._entity_display_name(item.id, item.name) for item in items}
         suffixes = self._choice_suffixes(
@@ -9571,7 +9622,12 @@ class FinanceView(ft.Row):
             if self.journal is not None and self.journal.ready
             else ()
         )
-        options = self._category_parent_options(categories, root)
+        today = (
+            self.journal.today()
+            if self.journal is not None and self.journal.ready
+            else date.today()
+        )
+        options = self._category_parent_options(categories, root, today)
         self.category_parent.options = options
         if self.category_parent.value and self.category_parent.value not in {
             option.key for option in options
@@ -9691,10 +9747,11 @@ class FinanceView(ft.Row):
             self.default_account_original = self.default_account_id
             self.default_account_journal = journal
         accounts = journal.ledger.accounts if journal is not None else ()
-        active = {account.id for account in accounts if account.active}
+        today = journal.today() if journal is not None and ready else date.today()
+        active = {account.id for account in accounts if account.usable(today)}
         options = [ft.DropdownOption(key="", text=self.tr("default_account_none"))]
         options += self._account_options(
-            [account for account in accounts if account.active],
+            [account for account in accounts if account.usable(today)],
             use_dropdown_icon=False,
         )
         selected = self.default_account.value
@@ -9736,7 +9793,8 @@ class FinanceView(ft.Row):
                 raise ConflictError("crud_stale")
             selected = parse_default_account(self.default_account.value)
             if selected is not None and not any(
-                account.id == selected and account.active for account in journal.ledger.accounts
+                account.id == selected and account.usable(journal.today())
+                for account in journal.ledger.accounts
             ):
                 raise PreferencesError("default_account_unavailable")
             await self._save_shared_default("account", selected, self.default_account_heads)
@@ -9761,7 +9819,7 @@ class FinanceView(ft.Row):
                     selected != BANK_FEES
                     or any(c.id == BANK_FEES for c in journal.ledger.categories)
                 )
-                and not journal.ledger.category_active(selected)
+                and not journal.ledger.category_usable(selected, journal.today())
             ):
                 raise LedgerError("incoming_category")
             await self._save_shared_default("commission", settings, self.default_fee_heads)
@@ -9783,6 +9841,7 @@ class FinanceView(ft.Row):
     def _fee_category_options(
         self, journal: Journal, branches: tuple[str, ...], *, retained: str | None = None
     ) -> list[ft.DropdownOption]:
+        today = journal.today()
         items = {
             category.id: category.name
             for category in journal.ledger.categories
@@ -9790,7 +9849,7 @@ class FinanceView(ft.Row):
             and (
                 category.id == retained
                 or (
-                    journal.ledger.category_active(category.id)
+                    journal.ledger.category_usable(category.id, today)
                     and fee_category_in_branches(category.id, branches)
                 )
             )
@@ -9806,7 +9865,7 @@ class FinanceView(ft.Row):
                 None,
             )
             unavailable = identifier == retained and (
-                not journal.ledger.category_active(identifier)
+                not journal.ledger.category_usable(identifier, today)
                 or not fee_category_in_branches(identifier, branches)
             )
             if unavailable:

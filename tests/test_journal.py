@@ -708,7 +708,7 @@ def test_the_new_engine_refuses_a_save_and_a_load_without_changing_the_file(
         await journal.load()
         before = path.read_bytes()
         with pytest.raises(JournalRefused):
-            await journal._commit(journal.source + "2026-10-01 close Assets:Cash\n")
+            await journal._commit(journal.source + "2026-10-01 balance Assets:Cash 0 EUR\n")
         assert path.read_bytes() == before and journal.ready
 
         # Today's reader opens a bare heading mark; this one does not, and nor does Beancount.

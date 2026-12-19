@@ -14,7 +14,7 @@ from autobean_refactor import models
 from beancount import loader
 from journal_fixtures import source_transaction
 
-from app.domain.ledger import ADJUSTMENTS, BANK_FEES, JournalRefused, LedgerError
+from app.domain.ledger import ADJUSTMENTS, BANK_FEES, CLOSED_REASON, JournalRefused, LedgerError
 from app.domain.storage import ConflictError
 from app.infrastructure.beancount_journal import (
     JournalCodec,
@@ -1014,5 +1014,318 @@ def test_a_left_out_transaction_has_a_fingerprint_and_is_deleted_by_it(tmp_path:
         await journal.delete_fingerprinted(fingerprint, journal.source)
         assert stored(tmp_path) == replace_directive(before, entry, None)
         valid(stored(tmp_path))
+
+    asyncio.run(scenario())
+
+
+# A journal with closed accounts and categories, the `close` lines among the other entries.
+CLOSED_JOURNAL = (
+    JOURNAL.replace(
+        "2026-01-01 open Assets:Empty EUR\n",
+        "2026-01-01 open Assets:Empty EUR\n"
+        "2026-01-01 open Assets:Old EUR\n"
+        '2026-03-01 close Assets:Old ; closed with a comment\n  why: "moved"\n',
+        1,
+    )
+    .replace(
+        "2026-01-01 open Expenses:Home\n",
+        "2026-01-01 open Expenses:Home\n"
+        "2026-01-01 open Expenses:Gone\n"
+        "2026-01-01 open Expenses:Unused\n"
+        "2026-01-01 open Assets:Unused EUR\n"
+        "2026-02-01 close Assets:Unused\n"
+        "2026-02-01 close Expenses:Unused\n",
+        1,
+    )
+    .replace(
+        "* Operations\n",
+        "2026-03-01 close Expenses:Gone\n* Operations\n",
+        1,
+    )
+    + """
+2026-01-06 * "Opening balance"
+  Assets:Old  50.00 EUR
+  Equity:Opening-Balances  -50.00 EUR
+
+2026-02-10 * "Shop" "Old purchase"
+  Expenses:Food  5.00 EUR
+  Assets:Old  -5.00 EUR
+
+2026-02-12 * "Shop" "Gone purchase"
+  Expenses:Gone  3.00 EUR
+  Assets:Cash  -3.00 EUR
+
+2026-03-01 * "Shop" "Last day"
+  Expenses:Gone  1.00 EUR
+  Assets:Old  -1.00 EUR
+"""
+)
+
+
+def close_lines(source: str) -> list[str]:
+    return [line for line in source.splitlines(keepends=True) if " close " in line]
+
+
+CLOSE_LINES = close_lines(CLOSED_JOURNAL)
+
+CLOSED_OTHER_ENTRIES: list[tuple[str, Step]] = [
+    ("add expense", lambda j: j.add_expense("Assets:Bank", "Expenses:Home", "3", "", "2026-04-20")),
+    ("edit another transaction", edit("Lunch", "Assets:Bank", "Expenses:Home", "2")),
+    (
+        "edit a budget",
+        lambda j: j.save_budget(
+            "Expenses:Food",
+            date(2026, 1, 1),
+            "weekly",
+            "30",
+            "EUR",
+            j.source,
+            identifier=j.ledger.budgets[0].id,
+        ),
+    ),
+    ("rename an account", account("Assets:Cash", "Wallet", "500.00")),
+    (
+        "link a refund",
+        lambda j: j.add_incoming(
+            "Assets:Bank",
+            "Expenses:Home",
+            "2",
+            "",
+            "2026-04-20",
+            "reimbursement",
+            "Refund",
+            "2026-04-20T10:00:00",
+            named(j, "Lunch"),
+            j.source,
+        ),
+    ),
+    ("deactivate an account", account("Assets:Bank", "Bank", None, False)),
+    ("delete another transaction", lambda j: j.delete_transaction(named(j, "Lunch"), j.source)),
+]
+
+
+@NEW_ENGINE
+def test_a_journal_with_closed_items_opens_unchanged_and_balances_like_beancount(
+    tmp_path: Path,
+) -> None:
+    valid(CLOSED_JOURNAL)
+
+    async def scenario() -> None:
+        journal = await opened(tmp_path, CLOSED_JOURNAL, True)
+        assert journal.ready and stored(tmp_path) == CLOSED_JOURNAL
+        assert not (tmp_path / "backups").exists()
+        closed = {
+            item.id: item.closed
+            for item in (*journal.ledger.accounts, *journal.ledger.categories)
+            if item.closed
+        }
+        assert closed == {
+            "Assets:Old": date(2026, 3, 1),
+            "Expenses:Gone": date(2026, 3, 1),
+            "Assets:Unused": date(2026, 2, 1),
+            "Expenses:Unused": date(2026, 2, 1),
+        }
+        # 50 opening, 5 and 1 spent.
+        assert journal.ledger.balances(today=TODAY)["Assets:Old"] == Decimal("44.00")
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_saving_other_entries_leaves_every_close_line_as_written(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, CLOSED_JOURNAL, True)
+        for label, step in CLOSED_OTHER_ENTRIES:
+            before = stored(tmp_path)
+            await step(journal)
+            after = stored(tmp_path)
+            assert after != before, label
+            valid(after)
+            assert close_lines(after) == CLOSE_LINES, label
+            assert 'why: "moved"' in after, label
+            assert journal.ready, label
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_moving_another_branch_leaves_close_lines_alone(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, CLOSED_JOURNAL, True)
+        plan = await journal.plan_category_migration(
+            "Expenses:Spare", "Expenses:Home:Spare", journal.source
+        )
+        await journal.migrate_category(plan)
+        valid(stored(tmp_path))
+        assert close_lines(stored(tmp_path)) == CLOSE_LINES
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_moving_a_closed_category_renames_its_open_and_close_lines(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, CLOSED_JOURNAL, True)
+        plan = await journal.plan_category_migration(
+            "Expenses:Gone", "Expenses:Home:Gone", journal.source
+        )
+        await journal.migrate_category(plan)
+        after = stored(tmp_path)
+        valid(after)
+        assert "2026-01-01 open Expenses:Home:Gone\n" in after
+        assert "2026-03-01 close Expenses:Home:Gone\n" in after
+        assert "Expenses:Gone" not in after
+        assert journal.ready
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_an_old_transaction_on_a_closed_account_still_saves(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, CLOSED_JOURNAL, True)
+        original = journal.transaction_for_edit(named(journal, "Old purchase"))
+        await journal.edit_transaction(
+            original.id,
+            "Assets:Old",
+            "Expenses:Food",
+            "6",
+            "Shop",
+            "2026-03-01",
+            original.timestamp,
+            "Old purchase",
+            journal.source,
+        )
+        valid(stored(tmp_path))
+        assert close_lines(stored(tmp_path)) == CLOSE_LINES
+        assert journal.ledger.balances(today=TODAY)["Assets:Old"] == Decimal("43.00")
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+@pytest.mark.parametrize(
+    ("account_id", "category"),
+    [("Assets:Old", "Expenses:Food"), ("Assets:Cash", "Expenses:Gone")],
+)
+def test_a_transaction_cannot_move_after_the_closing_of_what_it_uses(
+    tmp_path: Path, account_id: str, category: str
+) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, CLOSED_JOURNAL, True)
+        before = stored(tmp_path)
+        step = edit("Old purchase", account_id, category, "5", occurred="2026-03-02")
+        with pytest.raises(LedgerError) as raised:
+            await step(journal)
+        assert str(raised.value) == CLOSED_REASON
+        assert stored(tmp_path) == before and journal.ready
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+@pytest.mark.parametrize(
+    "step",
+    [
+        lambda j: j.add_expense("Assets:Old", "Expenses:Food", "1", "", "2026-03-02"),
+        lambda j: j.add_expense("Assets:Cash", "Expenses:Gone", "1", "", "2026-03-02"),
+        lambda j: j.add_incoming("Assets:Old", "Income:Pay", "1", "", "2026-04-01", "income"),
+        lambda j: j.save_transfer(
+            "Assets:Cash",
+            "Assets:Old",
+            "1",
+            "0",
+            BANK_FEES,
+            "added",
+            "2026-04-01",
+            "2026-04-01T10:00:00",
+            "",
+            "",
+            j.source,
+        ),
+    ],
+    ids=["expense account", "expense category", "income", "transfer"],
+)
+def test_a_new_transaction_after_a_closing_is_refused_and_writes_nothing(
+    tmp_path: Path, step: Step
+) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, CLOSED_JOURNAL, True)
+        before = stored(tmp_path)
+        with pytest.raises(LedgerError) as raised:
+            await step(journal)
+        assert str(raised.value) == CLOSED_REASON
+        assert stored(tmp_path) == before and journal.ready
+        assert not (tmp_path / "backups").exists()
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_new_transaction_on_the_closing_day_is_saved(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, CLOSED_JOURNAL, True)
+        await journal.add_expense("Assets:Old", "Expenses:Gone", "1", "", "2026-03-01")
+        valid(stored(tmp_path))
+        assert close_lines(stored(tmp_path)) == CLOSE_LINES
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_the_opening_balance_of_a_closed_account_cannot_move_after_its_closing(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, CLOSED_JOURNAL, True)
+        before = stored(tmp_path)
+        with pytest.raises(LedgerError) as raised:
+            await account("Assets:Old", "Old", "50.00", on=date(2026, 4, 1))(journal)
+        assert str(raised.value) == CLOSED_REASON
+        # A new opening balance on a closed account without one, too.
+        with pytest.raises(LedgerError) as raised:
+            await account("Assets:Unused", "Unused", "9", on=date(2026, 4, 1))(journal)
+        assert str(raised.value) == CLOSED_REASON
+        assert stored(tmp_path) == before
+        # The amount alone still saves, on the day it already has.
+        await account("Assets:Old", "Old", "60.00")(journal)
+        valid(stored(tmp_path))
+        assert close_lines(stored(tmp_path)) == CLOSE_LINES
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_category_cannot_become_available_after_its_closing(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, CLOSED_JOURNAL, True)
+        before = stored(tmp_path)
+        with pytest.raises(LedgerError) as raised:
+            await journal.edit_category(
+                "Expenses:Gone", "Gone", True, journal.source, opened=date(2026, 3, 2)
+            )
+        assert str(raised.value) == "crud_opened_after_close"
+        assert stored(tmp_path) == before
+        await journal.edit_category("Expenses:Gone", "Gone", True, journal.source)
+        assert close_lines(stored(tmp_path)) == CLOSE_LINES
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_closed_item_cannot_be_deleted_while_its_close_line_names_it(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, CLOSED_JOURNAL, True)
+        before = stored(tmp_path)
+        for step, reason in (
+            (lambda: journal.delete_account("Assets:Old", journal.source), "crud_has_history"),
+            (lambda: journal.delete_category("Expenses:Gone", journal.source), "crud_has_history"),
+            (lambda: journal.delete_account("Assets:Unused", journal.source), "crud_referenced"),
+            (lambda: journal.delete_category("Expenses:Unused", journal.source), "crud_referenced"),
+        ):
+            with pytest.raises(LedgerError) as raised:
+                await step()
+            assert str(raised.value) == reason
+        assert stored(tmp_path) == before
 
     asyncio.run(scenario())

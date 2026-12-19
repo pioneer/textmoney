@@ -32,7 +32,7 @@ from app.domain.reporting import (
 )
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.journal import FILENAME, Journal
-from app.localization import date_input
+from app.localization import date_input, format_date
 from app.ui.finance import REPORT_TWO_COLUMN_MIN_WIDTH, FinanceView
 
 
@@ -1063,7 +1063,7 @@ def walk_texts(control: object) -> list[ft.Text]:
     found: list[ft.Text] = []
     if isinstance(control, ft.Text):
         found.append(control)
-    for attribute in ("controls", "content"):
+    for attribute in ("controls", "content", "title"):
         child = getattr(control, attribute, None)
         for item in child if isinstance(child, list) else [child]:
             if isinstance(item, ft.Control):
@@ -1128,3 +1128,76 @@ def test_net_result_shows_its_sign(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         assert net(usd) == "0.00 USD"
 
     asyncio.run(scenario())
+
+
+def test_account_balances_carry_closing_dates_and_leave_out_idle_closed_accounts() -> None:
+    ledger = balance_ledger()
+    closed = date(2025, 12, 31)
+    ledger = replace(
+        ledger,
+        accounts=(
+            *ledger.accounts,
+            Account("Assets:Gone", "Gone", "UAH", EPOCH, closed=closed),
+            Account("Assets:Kept", "Kept", "UAH", EPOCH, closed=closed),
+            Account("Assets:Recent", "Recent", "UAH", EPOCH, closed=date(2026, 1, 10)),
+        ),
+        transactions=(
+            *ledger.transactions,
+            transaction(
+                "kept-funds",
+                date(2025, 6, 1),
+                posting("Assets:Kept", "7"),
+                posting("Equity:Opening-Balances", "-7"),
+                kind="opening",
+            ),
+        ),
+    )
+
+    january = {item.identifier: item for item in account_balances(ledger, *JANUARY)}
+
+    # Closed before the period with nothing in it: left out. Money left on it keeps it in.
+    assert "Assets:Gone" not in january
+    assert january["Assets:Kept"].closed == closed
+    assert january["Assets:Kept"].closing == Decimal("7")
+    # Closed during the period: still shown.
+    assert january["Assets:Recent"].closed == date(2026, 1, 10)
+    assert january["Assets:Bank"].closed is None
+
+
+def test_category_reports_carry_closing_dates() -> None:
+    ledger = report_ledger()
+    ledger = replace(
+        ledger,
+        categories=tuple(
+            replace(c, closed=date(2026, 6, 1)) if c.id == "Expenses:Food" else c
+            for c in ledger.categories
+        ),
+    )
+
+    report = period_report(ledger, *JANUARY)
+
+    expenses = report.expense_categories
+    food = next(item for item in expenses if item.identifier == "Expenses:Food")
+    assert food.closed == date(2026, 6, 1)
+    assert all(item.closed is None for item in expenses if item.identifier != "Expenses:Food")
+
+
+def test_report_rows_show_closed_instead_of_inactive() -> None:
+    view = FinanceView()
+    closed = date(2026, 3, 1)
+    section = view._report_category_section(
+        "report_expense_categories",
+        (
+            CategoryReport(
+                "Expenses:Gone", "Gone", (("EUR", Decimal("5")),), active=False, closed=closed
+            ),
+        ),
+        (),
+        "EUR",
+        Decimal("5"),
+    )
+
+    values = [item.value for item in walk_texts(section)]
+
+    assert view.tr("closed_label", date=format_date(closed, view.language)) in values
+    assert view.tr("crud_inactive_label") not in values

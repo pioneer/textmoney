@@ -314,6 +314,16 @@ Beancount. Changing such a transaction in a form writes its amounts in full, on 
 sets, and keeps its comments, metadata, tags and links. The established reader still refuses these
 journals, and shares or currency bought at a recorded cost (`{...}`) stay refused either way.
 
+With the engine, an account or category may be closed with `close` (`2026-03-01 close Assets:Old`).
+It is shown as closed with its date, keeps its history and reports, and is not offered for new
+entries once its closing day is past. A transaction dated after the closing day is refused, in a
+form with a message and in a hand-written journal at its line; the closing day itself still counts
+as open. Closing a parent does not close its children, and a balance may stay on a closed account.
+Closing is separate from the Active setting, which only hides an item and can be turned back on.
+The `close` lines are never changed when other entries are edited, and Beancount's own rules apply
+to a `close` of an account that was never opened, dated before its `open`, or given twice (the
+journal stays closed at that line). The established reader still refuses `close`.
+
 A journal the established reader opens gives the same accounts, categories, transactions, budgets,
 prices and balances with the engine, and `check-compat` compares both on the fixture. A heading on
 the first line, dates such as `2026-1-2` or `2026/01/02`, other backslash escapes such as `\q` in
@@ -331,6 +341,7 @@ closed, unchanged, with the line named:
 | A letter used as a flag, such as `P`, or a number ending in a decimal point, such as `2.` | Refused on purpose, with its own message |
 | A date whose year has more than four digits, such as `02026-01-03` | #143 |
 | An unindented comment between an entry's first line and its indented lines | Beancount refuses it too |
+| `close` of `Equity:Opening-Balances` or `Equity:Balance-Adjustments` | Refused on purpose: TextMoney records opening balances and adjustments there |
 | A line over 256 KB | |
 | Numbers over 28 digits, and calculations too large to evaluate | |
 | A transaction that leaves out an amount Beancount cannot work out, such as two postings without amounts in one currency | Beancount refuses it too; the message says a left-out amount cannot be worked out from the other postings (#138) |

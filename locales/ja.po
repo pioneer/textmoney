@@ -2836,6 +2836,18 @@ msgstr "カテゴリの利用開始日は、親カテゴリより前にできま
 msgid "ui.crud_category_after_child"
 msgstr "カテゴリの利用開始日は、子カテゴリより後にできません。"
 
+#. Stable TextMoney key: ui.crud_opened_after_close; do not translate this identifier.
+msgid "ui.crud_opened_after_close"
+msgstr "このカテゴリはその日付より前に閉鎖されています。閉鎖日以前の日付を選んでください。"
+
+#. Stable TextMoney key: ui.error_after_close; do not translate this identifier.
+msgid "ui.error_after_close"
+msgstr "この口座またはカテゴリは取引日より前に閉鎖されています。別の口座またはカテゴリを選ぶか、閉鎖日以前の日付を選んでください。"
+
+#. Stable TextMoney key: ui.closed_label; do not translate this identifier.
+msgid "ui.closed_label"
+msgstr "{date}に閉鎖"
+
 msgid "ui.notification_source"
 msgstr "元の通知"
 

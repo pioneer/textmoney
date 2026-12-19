@@ -740,7 +740,7 @@ class NotificationRuleEditor:
                 ]
             elif field in ("account", "destination") and self.ledger is not None:
                 accounts = sorted(
-                    (account for account in self.ledger.accounts if account.active),
+                    (account for account in self.ledger.accounts if account.usable(self.today())),
                     key=lambda account: account.id.split(":"),
                 )
                 labels = {
@@ -774,7 +774,9 @@ class NotificationRuleEditor:
                 kind_mode, kind_value = self.mappings["kind"]
                 fixed_kind = kind_value.value if kind_mode.value == "fixed" else None
                 root = {"expense": "Expenses:", "income": "Income:"}.get(str(fixed_kind or ""))
-                choices = category_choices(self.ledger, root=root, selected=selected_value)
+                choices = category_choices(
+                    self.ledger, root=root, selected=selected_value, today=self.today()
+                )
                 labels = {identifier: label for identifier, label, _ in choices}
                 suffixes = self._suffixes(
                     labels, {identifier for identifier, _, ambiguous in choices if ambiguous}

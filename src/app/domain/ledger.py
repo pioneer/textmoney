@@ -18,6 +18,7 @@ ADJUSTMENTS = "Equity:Balance-Adjustments"
 BANK_FEES = "Expenses:Bank-Fees"
 ZERO = Decimal("0")
 MAX_AMOUNT = Decimal("999999999999.99")
+CLOSED_REASON = "Transaction is dated after its account/category was closed."
 
 
 class LedgerError(Exception):
@@ -116,10 +117,18 @@ class Account:
     currency: str
     opened: date
     active: bool = True
+    closed: date | None = None
 
     @property
     def liability(self) -> bool:
         return self.id.startswith("Liabilities:")
+
+    def closed_by(self, day: date) -> bool:
+        """Whether a `close` bars this account on `day`; the closing day itself is still open."""
+        return self.closed is not None and day > self.closed
+
+    def usable(self, day: date) -> bool:
+        return self.active and not self.closed_by(day)
 
 
 @dataclass(frozen=True)
@@ -128,6 +137,10 @@ class Category:
     name: str
     opened: date
     active: bool = True
+    closed: date | None = None
+
+    def closed_by(self, day: date) -> bool:
+        return self.closed is not None and day > self.closed
 
 
 @dataclass(frozen=True)
@@ -458,6 +471,12 @@ class Ledger:
             if identifier == c.id or identifier.startswith(c.id + ":")
         )
 
+    def category_usable(self, identifier: str, day: date) -> bool:
+        """Active, and not itself closed before `day`; a parent's `close` is not inherited."""
+        return self.category_active(identifier) and not any(
+            c.closed_by(day) for c in self.categories if c.id == identifier
+        )
+
     def balances(
         self, *, today: date | None = None, negative_assets: set[str] | None = None
     ) -> dict[str, Decimal]:
@@ -493,17 +512,18 @@ class Ledger:
                         raise LedgerError(
                             "Posting references an undeclared account. Create accounts explicitly."
                         )
+                    item = accounts.get(posting.account) or categories.get(posting.account)
                     opened = (
-                        accounts[posting.account].opened
-                        if posting.account in accounts
-                        else categories[posting.account].opened
-                        if posting.account in categories
+                        item.opened
+                        if item is not None
                         else self.adjustments_opened
                         if posting.account == ADJUSTMENTS
                         else self.equity_opened
                     )
                     if opened is None or transaction.date < opened:
                         raise LedgerError("Transaction predates its account/category declaration.")
+                    if item is not None and item.closed_by(transaction.date):
+                        raise LedgerError(CLOSED_REASON)
                     weight, currency = posting.amount, posting.currency
                     if posting.total_price is not None or posting.unit_price is not None:
                         if posting.total_price is not None and posting.unit_price is not None:

@@ -177,7 +177,6 @@ REFUSED = [
     "2026-02-30 open Assets:B EUR\n",
     '2026-01-03 * "cut off',
     "2026-01-03 open",
-    "2026-01-03 close Assets:Cash\n",
     "2026-01-03 balance Assets:Cash 0 EUR\n",
     "2026-01-03 pad Assets:Cash Equity:Opening-Balances\n",
     '2026-01-03 query "q" "SELECT 1"\n',
@@ -268,8 +267,8 @@ def test_positions_are_the_same_down_to_the_column(text: str) -> None:
 @pytest.mark.parametrize(
     "faults",
     [
-        ("2026-01-03 close Assets:Cash\n", transaction(*COST)),
-        (transaction(*COST), "2026-01-03 close Assets:Cash\n"),
+        ("2026-01-03 balance Assets:Cash 0 EUR\n", transaction(*COST)),
+        (transaction(*COST), "2026-01-03 balance Assets:Cash 0 EUR\n"),
         (transaction('time: "25:00"', *GOOD), "2026-01-03 open Assets:Cash EUR\n"),
         (transaction('time: "25:00"', *GOOD), transaction(*COST)),
         ('include "x"\n', transaction('time: "25:00"', *GOOD)),
@@ -538,7 +537,7 @@ def no_other_reader(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_reading_never_uses_the_other_reader(no_other_reader: None) -> None:
     assert candidate(HEAD + ENTRY).transactions
-    refusal(candidate, HEAD + "2026-01-03 close Assets:Cash\n")
+    refusal(candidate, HEAD + "2026-01-03 balance Assets:Cash 0 EUR\n")
     refusal(candidate, HEAD + "nonsense\n")
 
 
@@ -875,3 +874,146 @@ def test_lines_that_work_out_to_nothing_leave_a_transaction_the_domain_refuses()
 
     assert error.line == BASE_LINES + 1
     assert error.reason == "Transaction needs at least two explicit postings."
+
+
+CLOSED = (
+    "2026-01-01 open Assets:Old EUR\n"
+    "2026-01-01 open Expenses:Gone\n"
+    "2026-01-01 open Income:Gone\n"
+    + transaction("Assets:Old 100 EUR", "Income:Gone -100 EUR", head='2026-01-05 * "Pay"')
+    + transaction("Expenses:Gone 10 EUR", "Assets:Old -10 EUR", head='2026-03-01 * "Last day"')
+    # A balance may stay on the account; notes and budgets may follow the closing.
+    + "2026-03-01 close Assets:Old\n"
+    + "2026-03-01 close Expenses:Gone\n"
+    + "2026-03-01 close Income:Gone\n  note: 1.234 EUR\n"
+    + '2026-04-01 note Assets:Old "Statement"\n'
+    + '2026-04-01 custom "budget" Expenses:Gone "monthly" 5 EUR\n'
+)
+
+
+def test_closed_accounts_and_categories_open_with_the_balances_beancount_gives() -> None:
+    text = HEAD + CLOSED
+    assert loader.load_string(text)[1] == []
+
+    ledger = candidate(text)
+
+    assert {item.id: item.closed for item in [*ledger.accounts, *ledger.categories]} == {
+        "Assets:Cash": None,
+        "Assets:Usd": None,
+        "Assets:Old": date(2026, 3, 1),
+        "Expenses:Food": None,
+        "Income:Pay": None,
+        "Expenses:Gone": date(2026, 3, 1),
+        "Income:Gone": date(2026, 3, 1),
+    }
+    beancount = sum(
+        posting.units.number
+        for entry in loader.load_string(text)[0]
+        if isinstance(entry, data.Transaction)
+        for posting in entry.postings
+        if posting.account == "Assets:Old" and posting.units and posting.units.number
+    )
+    assert ledger.balances(today=TODAY)["Assets:Old"] == beancount == Decimal("90")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # `close` before `open` in the file, the dates in order.
+        "2026-01-02 close Assets:B\n2026-01-01 open Assets:B EUR\n",
+        # The same day.
+        "2026-01-01 open Assets:B EUR\n2026-01-01 close Assets:B\n",
+        '2026-01-01 open Assets:B EUR\n2026-02-01 close Assets:B\n  why: "moved"\n',
+    ],
+)
+def test_a_close_may_come_anywhere_in_the_file(text: str) -> None:
+    journal = HEAD + text
+    assert loader.load_string(journal)[1] == []
+
+    ledger = candidate(journal)
+
+    assert next(item for item in ledger.accounts if item.id == "Assets:B").closed is not None
+
+
+def test_a_close_counts_for_display_precision_like_an_open() -> None:
+    closed = HEAD + "2026-01-01 open Assets:B EUR\n2026-01-02 close Assets:B\n  note: 1.234 EUR\n"
+    opened = HEAD + "2026-01-01 open Assets:B EUR\n  note: 1.234 EUR\n2026-01-02 close Assets:B\n"
+
+    assert candidate(closed).currency_precisions == candidate(opened).currency_precisions
+
+
+def test_a_transaction_after_the_closing_day_is_refused_at_its_line() -> None:
+    text = HEAD + "2026-01-02 close Assets:Cash\n" + transaction(*GOOD, head='2026-01-03 * "Shop"')
+    assert [e.message for e in loader.load_string(text)[1]] != []
+
+    error = refusal(candidate, text)
+
+    assert str(error) == (
+        f"Line {BASE_LINES + 2} (Transaction directive): Transaction is dated after its "
+        f"account/category was closed. {KEPT}"
+    )
+    assert error.line == BASE_LINES + 2
+
+
+@pytest.mark.parametrize(
+    ("addition", "code"),
+    [
+        ("2026-01-02 close Assets:Missing\n", "close-without-open"),
+        ("2026-01-01 close Assets:B\n2026-01-02 open Assets:B EUR\n", "close-without-open"),
+        (
+            "2026-01-01 open Assets:B EUR\n2026-01-02 close Assets:B\n2026-01-03 close Assets:B\n",
+            "duplicate-close",
+        ),
+    ],
+)
+def test_a_close_that_does_not_follow_its_open_is_left_to_the_engine(
+    addition: str, code: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    text = HEAD + addition
+
+    with caplog.at_level(logging.DEBUG):
+        error = refusal(candidate, text)
+
+    assert f"({code})" in str(error)
+    assert error.line is not None and text.splitlines()[error.line - 1].split()[1] == "close"
+    assert code in caplog.text and "Гаманець" not in caplog.text
+
+
+def test_opening_a_closed_account_again_is_refused() -> None:
+    text = HEAD + "2026-01-02 close Assets:Cash\n2026-01-03 open Assets:Cash EUR\n"
+
+    error = refusal(candidate, text)
+
+    assert error.reason == "Duplicate account declaration."
+    assert error.line == BASE_LINES + 2
+
+
+@pytest.mark.parametrize("account", ["Equity:Opening-Balances", "Equity:Balance-Adjustments"])
+def test_the_equity_accounts_textmoney_writes_to_cannot_be_closed(account: str) -> None:
+    text = HEAD + "2026-01-01 open Equity:Balance-Adjustments\n" + f"2026-02-01 close {account}\n"
+
+    error = refusal(candidate, text)
+
+    assert error.line == BASE_LINES + 2
+    assert error.reason == (
+        "TextMoney records opening balances and balance adjustments in this account, "
+        "so it must stay open."
+    )
+    # The earliest fault in the file still wins.
+    earlier = HEAD + f"2026-02-01 close {account}\n" + transaction(*COST)
+    assert refusal(candidate, earlier).line == BASE_LINES + 1
+
+
+def test_close_lines_are_in_the_source_index() -> None:
+    text = HEAD + CLOSED
+
+    index = LedgermillReader(today=today).read(text)[1]
+
+    closes = [n for n, line in enumerate(text.splitlines(), 1) if " close " in line]
+    assert set(closes) <= set(index.headers)
+
+
+def test_the_established_reader_still_refuses_close() -> None:
+    error = refusal(current, HEAD + "2026-01-03 close Assets:Cash\n")
+
+    assert error.line == BASE_LINES + 1

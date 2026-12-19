@@ -2800,6 +2800,18 @@ msgstr "分类可用日期不能早于其父分类。"
 msgid "ui.crud_category_after_child"
 msgstr "分类可用日期不能晚于子分类。"
 
+#. Stable TextMoney key: ui.crud_opened_after_close; do not translate this identifier.
+msgid "ui.crud_opened_after_close"
+msgstr "此分类在该日期之前已关闭。请选择不晚于关闭当天的日期。"
+
+#. Stable TextMoney key: ui.error_after_close; do not translate this identifier.
+msgid "ui.error_after_close"
+msgstr "此账户或分类在交易日期之前已关闭。请选择其他账户或分类，或选择不晚于关闭当天的日期。"
+
+#. Stable TextMoney key: ui.closed_label; do not translate this identifier.
+msgid "ui.closed_label"
+msgstr "已于{date}关闭"
+
 msgid "ui.notification_source"
 msgstr "来源通知"
 

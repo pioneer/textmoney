@@ -318,6 +318,9 @@ authored transactions have no editor/deleter; see [format limits](journal-format
 Accounts/categories with history can be deactivated and reactivated without
 losing records. Deleting one with history, or a category with children, opens an
 explanation instead of its editor: choose **Edit** to change its Active checkbox.
+An account or category that the journal has closed (a Beancount `close` line) shows **Closed** with
+its date and keeps its history and reports, but is not offered for new entries; Home leaves a
+closed account out once its balance is zero.
 Cancel or Escape leaves it unchanged. Unused items have a permanent-deletion
 confirmation. A display-name edit does not rename posting codes; guarded desktop
 [category migration](journal-format.md#moving-and-renaming-an-existing-category)
@@ -428,7 +431,8 @@ faster engine that is still being tested. It is off by default and applies to th
 device only. Balances, budgets and transactions stay the same, and nothing in the
 journal changes when you switch. If a journal does not open with it, the app says
 which line is the problem; turn the switch off to open the journal as before. It also opens
-journals where an amount is left out for Beancount to work out, and shows the worked-out amount;
+journals with closed accounts and journals where an amount is left out for Beancount to work out,
+and shows the worked-out amount;
 the file keeps it left out until you change that transaction in TextMoney, which then writes its
 amounts.
 

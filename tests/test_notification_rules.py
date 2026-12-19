@@ -551,3 +551,63 @@ def test_full_size_notification_extracts_every_capture() -> None:
     }
     assert pattern.match(" \n" + text[:-4] + "\n ") is not None
     assert time.perf_counter() - started < 1.0
+
+
+def _closing_rule(date_value: Value | None) -> Rule:
+    return Rule(
+        "Card",
+        "bank.app",
+        "suggest",
+        body=Pattern.parse("Paid {amount} {currency} on {date}"),
+        mapping=TransactionMapping(
+            kind=Value("expense"),
+            amount=Value("amount", captured=True),
+            currency=Value("currency", captured=True),
+            account=Value("Assets:Bank"),
+            category=Value("Expenses:Food"),
+            date=date_value,
+            date_format="%d.%m.%Y",
+            currency_symbols=(("€", "EUR"),),
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("sample", "unavailable"),
+    [
+        ("Paid 5 € on 01.11.2026", False),
+        ("Paid 5 € on 02.11.2026", True),
+    ],
+)
+def test_preview_refuses_accounts_and_categories_closed_before_the_date(
+    sample: str, unavailable: bool
+) -> None:
+    closing = date(2026, 11, 1)
+    ledger = Ledger(
+        accounts=(Account("Assets:Bank", "Bank", "EUR", date(2020, 1, 1), closed=closing),),
+        categories=(Category("Expenses:Food", "Food", date(2020, 1, 1), closed=closing),),
+    )
+    match = first_match((_closing_rule(Value("date", captured=True)),), "bank.app", None, sample)
+    assert match is not None
+
+    draft = preview_transaction(match, ledger, today=date(2026, 11, 23))
+
+    assert {field for field, _ in draft.errors} == (
+        {"account", "category"} if unavailable else set()
+    )
+    assert all("not open on this date" in message for _, message in draft.errors)
+
+
+def test_preview_without_a_date_judges_closing_against_today() -> None:
+    ledger = Ledger(
+        accounts=(
+            Account("Assets:Bank", "Bank", "EUR", date(2020, 1, 1), closed=date(2026, 11, 1)),
+        ),
+        categories=(Category("Expenses:Food", "Food", date(2020, 1, 1)),),
+    )
+    match = first_match((_closing_rule(None),), "bank.app", None, "Paid 5 € on 02.11.2026")
+    assert match is not None
+
+    draft = preview_transaction(match, ledger, today=date(2026, 11, 23))
+
+    assert ("account", "Account is not open on this date.") in draft.errors

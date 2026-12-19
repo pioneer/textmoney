@@ -3248,6 +3248,18 @@ msgstr ""
 "A data de disponibilidade da categoria não pode ser posterior à de uma "
 "subcategoria."
 
+#. Stable TextMoney key: ui.crud_opened_after_close; do not translate this identifier.
+msgid "ui.crud_opened_after_close"
+msgstr "Esta categoria foi encerrada antes dessa data. Escolha uma data igual ou anterior ao dia do encerramento."
+
+#. Stable TextMoney key: ui.error_after_close; do not translate this identifier.
+msgid "ui.error_after_close"
+msgstr "Esta conta ou categoria foi encerrada antes da data da transação. Escolha outra ou uma data igual ou anterior ao dia do encerramento."
+
+#. Stable TextMoney key: ui.closed_label; do not translate this identifier.
+msgid "ui.closed_label"
+msgstr "Encerrada em {date}"
+
 msgid "ui.notification_source"
 msgstr "Notificação de origem"
 

@@ -3361,6 +3361,18 @@ msgstr ""
 "Das Verfügbarkeitsdatum der Kategorie darf nicht nach dem einer "
 "Unterkategorie liegen."
 
+#. Stable TextMoney key: ui.crud_opened_after_close; do not translate this identifier.
+msgid "ui.crud_opened_after_close"
+msgstr "Diese Kategorie wurde vor diesem Datum geschlossen. Wählen Sie ein Datum bis einschließlich zum Tag der Schließung."
+
+#. Stable TextMoney key: ui.error_after_close; do not translate this identifier.
+msgid "ui.error_after_close"
+msgstr "Dieses Konto oder diese Kategorie wurde vor dem Datum der Buchung geschlossen. Wählen Sie ein anderes Konto oder eine andere Kategorie oder ein Datum bis einschließlich zum Tag der Schließung."
+
+#. Stable TextMoney key: ui.closed_label; do not translate this identifier.
+msgid "ui.closed_label"
+msgstr "Geschlossen am {date}"
+
 msgid "ui.notification_source"
 msgstr "Ursprüngliche Benachrichtigung"
 

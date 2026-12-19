@@ -2861,6 +2861,18 @@ msgstr "Дата доступності категорії не може бут�
 msgid "ui.crud_category_after_child"
 msgstr "Дата доступності категорії не може бути пізнішою за дату дочірньої категорії."
 
+#. Stable TextMoney key: ui.crud_opened_after_close; do not translate this identifier.
+msgid "ui.crud_opened_after_close"
+msgstr "Цю категорію закрито раніше за цю дату. Виберіть дату не пізніше дня закриття."
+
+#. Stable TextMoney key: ui.error_after_close; do not translate this identifier.
+msgid "ui.error_after_close"
+msgstr "Цей рахунок або категорію закрито раніше за дату операції. Виберіть інший рахунок чи категорію або дату не пізніше дня закриття."
+
+#. Stable TextMoney key: ui.closed_label; do not translate this identifier.
+msgid "ui.closed_label"
+msgstr "Закрито {date}"
+
 msgid "ui.notification_source"
 msgstr "Початкове сповіщення"
 

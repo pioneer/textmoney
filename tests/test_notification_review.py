@@ -580,3 +580,79 @@ def test_field_changes_compares_unreadable_amounts_as_text() -> None:
     assert field_changes({"amount": "abc"}, {"amount": "5"}, None, names=names) == (
         FieldChange("amount", "abc", "5", False),
     )
+
+
+CLOSED = date(2026, 11, 1)
+CLOSED_LEDGER = replace(
+    LEDGER,
+    accounts=tuple(replace(a, closed=CLOSED) for a in LEDGER.accounts),
+    categories=tuple(replace(c, closed=CLOSED) for c in LEDGER.categories)
+    + (Category("Expenses:Fees", "Fees", OPENED, closed=CLOSED),),
+)
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        (
+            {"occurred": date(2026, 11, 2)},
+            [
+                ("account", "notification_rule_error_account_date"),
+                ("category", "notification_rule_error_category_date"),
+            ],
+        ),
+        ({"occurred": CLOSED}, []),
+        # With no date the draft is judged on today.
+        (
+            {"occurred": None, "date_text": ""},
+            [
+                ("account", "notification_rule_error_account_date"),
+                ("category", "notification_rule_error_category_date"),
+                ("date", "notification_gap_date"),
+            ],
+        ),
+        (
+            {
+                "kind": "transfer",
+                "category": None,
+                "destination": "Assets:Bank",
+                "occurred": date(2026, 11, 2),
+            },
+            [
+                ("account", "notification_rule_error_account_date"),
+                ("destination", "notification_rule_error_account_date"),
+            ],
+        ),
+        (
+            {"fee_enabled": True, "fee": "1", "fee_category": "Expenses:Fees", "occurred": CLOSED},
+            [],
+        ),
+    ],
+)
+def test_closed_accounts_and_categories_are_gaps_after_their_closing_day(
+    changes: dict, expected: list[tuple[str, str]]
+) -> None:
+    form = replace(EXPENSE, **changes)
+
+    gaps = [(gap.name, gap.message) for gap in review_gaps(form, CLOSED_LEDGER, today=TODAY)]
+
+    assert gaps == expected
+
+
+def test_a_fee_category_closed_before_the_date_is_a_gap() -> None:
+    form = replace(
+        EXPENSE,
+        fee_enabled=True,
+        fee="1",
+        fee_category="Expenses:Fees",
+        occurred=date(2026, 11, 2),
+    )
+    ledger = replace(
+        CLOSED_LEDGER,
+        accounts=LEDGER.accounts,
+        categories=(Category("Expenses:Food", "Food", OPENED), CLOSED_LEDGER.categories[-1]),
+    )
+
+    gaps = [(gap.name, gap.message) for gap in review_gaps(form, ledger, today=TODAY)]
+
+    assert gaps == [("fee_category", "notification_rule_error_category_date")]

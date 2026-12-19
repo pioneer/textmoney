@@ -701,7 +701,9 @@ def preview_transaction(match: Match, ledger: Ledger, *, today: date) -> Draft:
         account = next((item for item in ledger.accounts if item.id == identifier), None)
         if account is None or not account.active:
             errors.append((field, "Account is missing or inactive in the selected journal."))
-        elif transaction_date is not None and transaction_date < account.opened:
+        elif (
+            transaction_date is not None and transaction_date < account.opened
+        ) or account.closed_by(transaction_date or today):
             errors.append((field, "Account is not open on this date."))
         elif field == "account" and currency is not None and account.currency != currency:
             errors.append((field, "Account currency does not match the extracted currency."))
@@ -793,7 +795,9 @@ def preview_transaction(match: Match, ledger: Ledger, *, today: date) -> Draft:
             or (root is not None and not category.startswith(root))
         ):
             errors.append(("category", "Category is unavailable for this transaction type."))
-        elif transaction_date is not None and transaction_date < category_entry.opened:
+        elif (
+            transaction_date is not None and transaction_date < category_entry.opened
+        ) or category_entry.closed_by(transaction_date or today):
             errors.append(("category", "Category is not open on this date."))
 
     payee = value("payee", mapping.payee)

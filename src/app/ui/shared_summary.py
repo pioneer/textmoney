@@ -2,6 +2,7 @@
 
 from collections import Counter
 from collections.abc import Callable, Mapping
+from datetime import date
 
 import flet as ft
 
@@ -30,6 +31,7 @@ def summary_content(
     *,
     show_codes: bool,
     icon: Callable[[str], ft.Control | None],
+    today: date,
 ) -> ft.Column:
     """The published account, fee category and fee branches, or every conflicting choice."""
     accounts = {account.id: account for account in ledger.accounts}
@@ -127,7 +129,7 @@ def summary_content(
                 value,
                 account_labels[value],
                 account_suffixes.get(value),
-                available=account is not None and account.active,
+                available=account is not None and account.usable(today),
             )
         ]
 
@@ -142,7 +144,7 @@ def summary_content(
                 category_labels[default],
                 category_suffixes.get(default),
                 # The built-in fee category is declared when a fee first uses it.
-                available=ledger.category_active(default)
+                available=ledger.category_usable(default, today)
                 or (default == BANK_FEES and default not in categories),
             ),
             caption(tr("shared_settings_fee_offered")),
@@ -154,7 +156,7 @@ def summary_content(
                 and fee_category_in_branches(BANK_FEES, (branch,))
             )
             available = available or any(
-                fee_category_in_branches(item, (branch,)) and ledger.category_active(item)
+                fee_category_in_branches(item, (branch,)) and ledger.category_usable(item, today)
                 for item in categories
             )
             controls.append(

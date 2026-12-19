@@ -3,6 +3,8 @@
 import asyncio
 import json
 from collections.abc import Iterator
+from dataclasses import replace
+from datetime import date
 from hashlib import sha256
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -159,6 +161,33 @@ def test_missing_and_inactive_references_are_reported(
         ):
             expected = view.tr("default_account_unavailable_choice", identifier=name)
             assert (f"{expected} ({code})" if show_codes else expected) in shown
+
+    asyncio.run(scenario())
+
+
+def test_closed_references_are_reported_like_inactive_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, _ = await view_of(tmp_path, monkeypatch)
+        assert view.journal
+        ledger = view.journal.ledger
+        closed = date(2020, 1, 1)
+        view.journal.ledger = replace(
+            ledger,
+            accounts=tuple(
+                replace(a, closed=closed) if a.id == "Assets:Bank:Example" else a
+                for a in ledger.accounts
+            ),
+            categories=tuple(
+                replace(c, closed=closed) if c.id == "Expenses:Services:Charges" else c
+                for c in ledger.categories
+            ),
+        )
+        shown = summary_lines(view)
+        for name in ("Everyday card (USD)", "Card charges"):
+            expected = view.tr("default_account_unavailable_choice", identifier=name)
+            assert any(line.startswith(expected) for line in shown), name
 
     asyncio.run(scenario())
 

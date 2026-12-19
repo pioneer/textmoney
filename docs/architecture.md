@@ -151,6 +151,9 @@ The reader gives the engine a copy from `engine_text`: a first-line heading blan
 padded, uncommon escapes and the operating currency written the engine's way. It keeps every line
 break, so lines need no mapping and columns are mapped back; the file and saves never see it.
 A letter flag and a number ending in a point are named in their refusal.
+A `close` gives its account or category a closing date (`Account.closed`, `Category.closed`);
+`Ledger.balances` refuses a transaction after it, and forms, settings and notification drafts judge
+availability against today. The engine's own findings refuse a `close` that does not follow its `open`.
 An amount a journal leaves out is taken from the engine's own booking of the same text, found by its
 line, so it is what Beancount works out; the file keeps it left out. The source index records which
 written posting each posting comes from, so that an edit finds the lines of such a transaction, and

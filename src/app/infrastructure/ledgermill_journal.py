@@ -9,6 +9,10 @@ The engine reads a copy prepared by `engine_text`: the same lines, a few tokens 
 Transactions arrive from Rust as ready rows. The few other directives, and whatever Rust does not
 judge itself (calculations, unusual clocks, the refused transaction), are handled here in file
 order, so that the earliest problem in the file is the one reported.
+
+An amount the journal leaves out is the engine's own: Rust takes it from Ledgermill's booking of the
+same text, so it is what Beancount works out. The file keeps it left out; `SourceIndex.filled` says
+which written posting each posting comes from, so that edits find their lines.
 """
 
 import logging
@@ -99,7 +103,7 @@ _UNSUPPORTED = "Unsupported accounting semantics; use the official engine."
 _STOPPED = "Unsupported journal: the accounting engine stopped unexpectedly."
 _EXPRESSION = "Invalid monetary expression."
 _POSTING = "Posting inference and cost lots require the official engine."
-_PRICE = "Exchange prices need explicit amounts and currencies."
+_MISSING = "A left-out amount cannot be worked out from the other postings."
 _LETTER_FLAG = "A letter is used as a flag. Use * or ! instead."
 _TRAILING_POINT = "A number ends with a decimal point. Write it as 2 or 2.00, not 2."
 # What may stand before a flag: a posting's indentation, or a transaction's date.
@@ -511,7 +515,10 @@ class _Directives:
 
 
 def _source_index(
-    spans: list[tuple[str, int, int]], others: list[Mapping[str, Any]], pragmas: list[_Pragma]
+    spans: list[tuple[str, int, int]],
+    others: list[Mapping[str, Any]],
+    pragmas: list[_Pragma],
+    filled: list[tuple[int, tuple[int, ...]]],
 ) -> SourceIndex:
     """First lines of an accepted journal's entries, as `beancount_journal.source_index` has."""
     return SourceIndex(
@@ -528,6 +535,7 @@ def _source_index(
             for pragma in pragmas
             if pragma.kind == "option"
         ),
+        dict(filled),
     )
 
 
@@ -593,7 +601,7 @@ class LedgermillReader:
             if code == "engine-panic":
                 raise _engine_refusal(code, _STOPPED)
             raise _engine_refusal(code, f"{finding['message'].rstrip('.')} ({code}).", line)
-        return ledger, _source_index(loaded.spans(0), rows["others"], pragmas)
+        return ledger, _source_index(loaded.spans(0), rows["others"], pragmas, rows["filled"])
 
     @staticmethod
     def _walk(
@@ -623,7 +631,12 @@ class LedgermillReader:
         def refuse(line: int, code: str, detail: str) -> None:
             if code == "internal":
                 raise _engine_refusal("internal", _STOPPED)
-            reason = _PRICE if code == "price" else _POSTING
+            if code == "missing":
+                logger.warning(
+                    "The accounting engine refused the journal (missing-amount, line %s)", line
+                )
+                raise entry_error("Transaction", line, _MISSING)
+            reason = _POSTING
             if code == "currency":
                 try:
                     currency_code(detail)

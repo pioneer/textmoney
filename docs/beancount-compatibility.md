@@ -305,6 +305,15 @@ engine** opens journals with it; it is off by default. Changes are written the s
 reader: only the changed entries are parsed again, and the chosen reader checks the whole result.
 **Run Beancount diagnostics** also checks it, on synthetic journals built in the code.
 
+With the engine, a transaction may leave out one amount, a posting's currency, or a price's number
+or currency, as Beancount allows (`Assets:Cash` with no amount, `Expenses:Food 4.50`,
+`Assets:Cash EUR`, `-10 USD @ EUR`, `USD @ 0.92 EUR`). TextMoney shows the amounts Beancount works
+out and counts them in balances, reports and budgets, and opening or changing other entries never
+writes them into the file. A posting that works out to exactly zero is not a posting, as in
+Beancount. Changing such a transaction in a form writes its amounts in full, on the lines the form
+sets, and keeps its comments, metadata, tags and links. The established reader still refuses these
+journals, and shares or currency bought at a recorded cost (`{...}`) stay refused either way.
+
 A journal the established reader opens gives the same accounts, categories, transactions, budgets,
 prices and balances with the engine, and `check-compat` compares both on the fixture. A heading on
 the first line, dates such as `2026-1-2` or `2026/01/02`, other backslash escapes such as `\q` in
@@ -324,6 +333,9 @@ closed, unchanged, with the line named:
 | An unindented comment between an entry's first line and its indented lines | Beancount refuses it too |
 | A line over 256 KB | |
 | Numbers over 28 digits, and calculations too large to evaluate | |
+| A transaction that leaves out an amount Beancount cannot work out, such as two postings without amounts in one currency | Beancount refuses it too; the message says a left-out amount cannot be worked out from the other postings (#138) |
+| One posting without an amount in a transaction that uses several currencies and has no exchange price | Beancount splits it into one posting per currency; TextMoney refuses it as it refuses the same transaction written out in full (#148) |
+| A transaction that balances only within Beancount's tolerance, such as `1.5 EUR` and `2.25 EUR` with the rest left out | Refused as when the amounts are written, since TextMoney wants an exact balance |
 | `\0`–`\7`, `\u`, `\v` or `\x` in quoted text, or a backslash at the end of a line inside quoted text | The engine reads the first as other characters; Beancount refuses the last |
 
 Both readers refuse the rest alike. The wording can differ: an unknown account type or a word such

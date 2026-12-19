@@ -9,6 +9,9 @@
 //!   leaves out and TextMoney needs: byte spans of every directive and posting, metadata, tags,
 //!   links, and the non-transaction directives (`open`, `close`, `custom`, ...).
 //!
+//! Transaction rows (`rows.rs`) are built from the syntax pass, except that an amount a journal
+//! leaves out is taken from the booked view of the same text.
+//!
 //! Numbers cross the boundary as decimal strings and are never floats. Spans are UTF-8 byte
 //! offsets into the text as given; the Python side converts or slices bytes.
 
@@ -1007,7 +1010,11 @@ fn load(
                 // The row builder must not take the process down either: a panic is a refusal.
                 (true, [source], [file]) if file.ok => Some(
                     std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        rows::build_rows(source.content.as_bytes(), file)
+                        rows::build_rows(
+                            source.content.as_bytes(),
+                            file,
+                            panic.is_none().then_some(&ledger),
+                        )
                     }))
                     .unwrap_or_else(|_| rows::RowsData::internal()),
                 ),

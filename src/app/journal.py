@@ -929,7 +929,9 @@ class Journal:
 
         def edit(edits: SourceEdits) -> None:
             entry = edits.transaction(original.id, original)
-            old_postings = [p for p in entry.postings if isinstance(p, models.Posting)]
+            # One written posting per posting of the transaction, as a left-out amount may
+            # make a line stand for several postings or none.
+            old_postings = edits.postings(original.id, entry)
             asset = next(
                 p for p in old_postings if p.account in {a.id for a in self.ledger.accounts}
             )
@@ -1147,17 +1149,18 @@ class Journal:
                 if effective_date is not None and self.ledger.equity_opened is not None:
                     self._move_open_date(edits, EQUITY, effective_date)
                 transaction = edits.transaction(opening_transaction.id, opening_transaction)
+                opening_nodes = edits.postings(opening_transaction.id, transaction)
                 opening_amount = balance
 
                 def update_opening() -> None:
                     if effective_date is not None:
                         transaction.date = effective_date
-                    for posting in transaction.postings:
-                        if not isinstance(posting, models.Posting):
-                            continue
+                    for posting in opening_nodes:
                         posting.number = (
                             opening_amount if posting.account == identifier else -opening_amount
                         )
+                        if posting.currency is None:
+                            posting.currency = account.currency
 
                 edits.change(transaction, update_opening)
                 return
@@ -1709,13 +1712,12 @@ class Journal:
         def edit(edits: SourceEdits) -> None:
             entry = edits.transaction(original.id, original)
             details = self.transfer_details(original)
-            old_postings = [p for p in entry.postings if isinstance(p, models.Posting)]
+            old_postings = edits.postings(original.id, entry)
+            # `transfer_details` hands out the transaction's own postings.
             old_source = next(
-                p
-                for p in old_postings
-                if p.account == details.source.account
-                and p.number == details.source.amount
-                and (not details.exchange or p.price is not None)
+                node
+                for posting, node in zip(original.postings, old_postings, strict=True)
+                if posting is details.source
             )
             fees = [p for p in old_postings if p.account.startswith("Expenses:")]
             extra = [

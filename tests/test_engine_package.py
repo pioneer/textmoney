@@ -80,3 +80,69 @@ def test_shipped_notices_match_the_locked_components() -> None:
     assert f"lazy_format {lazy_format}\nLicence: MPL-2.0" in text
     assert f"Source code: https://crates.io/crates/lazy_format/{lazy_format}." in text
     assert "Mozilla Public License Version 2.0" in text
+
+
+LEFT_OUT = (
+    "2026-01-01 open Assets:Cash EUR\n2026-01-01 open Assets:Usd USD\n"
+    "2026-01-01 open Expenses:Food\n"
+)
+
+
+def rows_of(body: str) -> dict:
+    rows = textmoney_engine.load_text(LEFT_OUT + body, rows=True).rows
+    assert rows is not None
+    return rows
+
+
+def test_rows_fill_in_a_left_out_amount_and_say_where_it_came_from() -> None:
+    rows = rows_of('2026-01-02 * "c"\n  Expenses:Food 1.50 EUR\n  Assets:Cash\n')
+
+    assert rows["refusal"] is None
+    assert rows["filled"] == [(0, (0, 1))]
+    postings = rows["transactions"][0][5]
+    assert [(p[0], p[1], p[2]) for p in postings] == [
+        ("Expenses:Food", Decimal("1.50"), "EUR"),
+        ("Assets:Cash", Decimal("-1.50"), "EUR"),
+    ]
+
+
+def test_rows_of_a_journal_without_left_out_amounts_have_no_origins() -> None:
+    rows = rows_of('2026-01-02 * "c"\n  Expenses:Food 1.50 EUR\n  Assets:Cash -1.50 EUR\n')
+
+    assert rows["refusal"] is None
+    assert rows["filled"] == []
+
+
+def test_a_line_worked_out_as_zero_has_no_row_and_one_standing_for_several_has_several() -> None:
+    zero = rows_of(
+        '2026-01-02 * "c"\n  Expenses:Food 1 EUR\n  Expenses:Food -1 EUR\n  Assets:Cash\n'
+    )
+    several = rows_of(
+        '2026-01-02 * "c"\n  Expenses:Food 1 EUR\n  Expenses:Food 2 USD\n  Assets:Cash\n'
+    )
+
+    assert zero["filled"] == [(0, (0, 1))]
+    assert several["filled"] == [(0, (0, 1, 2, 2))]
+
+
+def test_a_left_out_amount_after_another_transaction_is_found_by_its_line() -> None:
+    rows = rows_of(
+        '2026-01-02 * "a"\n  Expenses:Food 1 EUR\n  Assets:Cash -1 EUR\n'
+        '2026-01-03 * "b"\n  Assets:Cash\n  Expenses:Food 2 EUR\n'
+    )
+
+    assert rows["filled"] == [(1, (0, 1))]
+    assert rows["transactions"][1][5][0][1] == Decimal("-2")
+
+
+@pytest.mark.parametrize(
+    ("body", "code"),
+    [
+        ('2026-01-02 * "c"\n  Expenses:Food\n  Assets:Cash\n', "missing"),
+        ('2026-01-02 * "c"\n  Expenses:Food 1 EUR {}\n  Assets:Cash\n', "posting"),
+    ],
+)
+def test_a_transaction_that_cannot_be_read_is_refused_with_a_code(body: str, code: str) -> None:
+    refusal = rows_of(body)["refusal"]
+
+    assert refusal is not None and refusal[2] == code

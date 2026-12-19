@@ -51,17 +51,48 @@ def _entries(file: models.File) -> list[models.RawTreeModel]:
     ]
 
 
-def _matches(entry: models.Transaction, expected: Transaction) -> bool:
-    postings = [
-        (posting.account, (posting.currency or "").upper())
-        for posting in entry.postings
-        if isinstance(posting, models.Posting)
-    ]
+def _nodes(entry: models.Transaction) -> list[models.Posting]:
+    return [posting for posting in entry.postings if isinstance(posting, models.Posting)]
+
+
+def _lines_match(
+    nodes: Sequence[models.Posting], expected: Transaction, origins: tuple[int, ...] | None
+) -> bool:
+    """Whether the written postings are the transaction's postings.
+
+    Without `origins` each posting has its own written one, with the same account and currency.
+    With them (a transaction with a left-out amount) `origins[i]` is the written posting that
+    posting `i` comes from. A posting written in full stands for exactly one posting. One that
+    leaves out its number or currency may stand for several (several currencies) or none (worked
+    out as zero), and a currency it does write must be the posting's.
+    """
+    if origins is None:
+        return [(node.account, (node.currency or "").upper()) for node in nodes] == [
+            (posting.account, posting.currency) for posting in expected.postings
+        ]
+    if len(origins) != len(expected.postings) or not all(0 <= at < len(nodes) for at in origins):
+        return False
+    for at, posting in zip(origins, expected.postings, strict=True):
+        node = nodes[at]
+        if node.account != posting.account:
+            return False
+        if node.currency is not None and node.currency.upper() != posting.currency:
+            return False
+    return all(
+        origins.count(at) == 1
+        for at, node in enumerate(nodes)
+        if node.number is not None and node.currency is not None
+    )
+
+
+def _matches(
+    entry: models.Transaction, expected: Transaction, origins: tuple[int, ...] | None
+) -> bool:
     return (
         entry.date == expected.date
         and (entry.payee or "") == expected.payee
         and (entry.narration or "") == expected.narration
-        and postings == [(posting.account, posting.currency) for posting in expected.postings]
+        and _lines_match(_nodes(entry), expected, origins)
     )
 
 
@@ -91,22 +122,40 @@ class SourceEdits:
         """The text these edits apply to."""
         return self._source
 
-    def transaction(self, identifier: str, expected: Transaction) -> models.Transaction:
+    def _ordinal(self, identifier: str) -> int:
+        """The position of a transaction among the transactions, from its identifier."""
         try:
             number = int(identifier.split("-")[1])
-            if not identifier.startswith("source-") or number < 0:
+            if not identifier.startswith("source-") or not 0 <= number < len(
+                self._index.transactions
+            ):
                 raise ValueError("invalid source position")
-            line = self._index.transactions[number]
         except (ValueError, IndexError) as exc:
             raise LedgerError("crud_transaction_readonly") from exc
+        return number
+
+    def transaction(self, identifier: str, expected: Transaction) -> models.Transaction:
+        number = self._ordinal(identifier)
+        line = self._index.transactions[number]
         position, entry = self._entry(line, "transaction")
         if (
             identifier.rsplit("-", 1)[-1] != str(self._chunks[position].start)
             or not isinstance(entry, models.Transaction)
-            or not _matches(entry, expected)
+            or not _matches(entry, expected, self._index.filled.get(number))
         ):
             raise _lost("transaction", line)
         return entry
+
+    def postings(self, identifier: str, entry: models.Transaction) -> list[models.Posting]:
+        """The written postings of a transaction given out here, one per posting of its domain
+        transaction and in its order.
+
+        A written posting that stands for several postings repeats, and one worked out as zero
+        is absent; both only happen when the transaction leaves an amount out.
+        """
+        nodes = _nodes(entry)
+        origins = self._index.filled.get(self._ordinal(identifier))
+        return nodes if origins is None else [nodes[at] for at in origins]
 
     def declared(self, account: str) -> bool:
         """Whether the journal opens this account; nothing is parsed."""

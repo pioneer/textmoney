@@ -11,6 +11,11 @@
 //! Python as text: arithmetic expressions (`expressions`) and unusual clocks (`times`). What it
 //! refuses is named (`refusal`), so there is no second way of reading a journal.
 //!
+//! An amount the journal leaves out (a whole amount, a currency, a price's number or currency) is
+//! not worked out here: it is taken from Ledgermill's own booking of the same text, so the rows
+//! hold what Beancount works out. The booked posting is found by its line, which both passes
+//! share; `filled` says which written posting each posting of such a transaction comes from.
+//!
 //! Numbers stay exact decimal text and become `Decimal`; there is no floating point anywhere.
 
 use std::collections::{BTreeMap, HashMap};
@@ -18,7 +23,9 @@ use std::collections::{BTreeMap, HashMap};
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyString, PyTuple};
 
-use super::{DirectiveSyntax, Field, FileSyntax, Value, directive_item, line_of};
+use super::{
+    DirectiveSyntax, Field, FileSyntax, PostingSyntax, Value, directive_item, engine_name, line_of,
+};
 
 /// Beancount's `Decimal` context precision: a negated literal with more digits would be rounded.
 const CONTEXT_DIGITS: usize = 28;
@@ -42,6 +49,9 @@ pub struct TxRow {
     links: Vec<String>,
     tags: Vec<String>,
     postings: Vec<PostRow>,
+    /// Only for a transaction with a left-out amount: for each posting, the position of the
+    /// written posting it comes from.
+    origins: Option<Vec<usize>>,
 }
 
 /// Decimal places seen for one currency: first position `(directive start, amount sequence)` and
@@ -69,8 +79,8 @@ pub struct Time {
     text: String,
 }
 
-/// The first refused transaction. The codes are `posting`, `currency` (with the currency as
-/// `detail`), `price` and `internal`.
+/// The first refused transaction. The codes are `posting` (a cost), `currency` (with the currency
+/// as `detail`), `missing` (a left-out amount that cannot be worked out) and `internal`.
 pub struct Refusal {
     start: usize,
     line: usize,
@@ -84,6 +94,9 @@ pub struct RowsData {
     places: Vec<Places>,
     expressions: Vec<Expression>,
     times: Vec<Time>,
+    /// For each transaction with a left-out amount, its index in `transactions` and the origin of
+    /// each of its postings (see `TxRow::origins`).
+    filled: Vec<(usize, Vec<usize>)>,
     refusal: Option<Refusal>,
 }
 
@@ -259,29 +272,142 @@ impl Counter {
     }
 }
 
-/// The refusals of the postings, in the order the domain checks them. On failure also the number
-/// of postings up to and including the refused one.
-fn check_postings(directive: &DirectiveSyntax) -> Result<(), (usize, &'static str, String)> {
+/// Whether a posting leaves out its number or currency, or a part of its price.
+fn incomplete(posting: &PostingSyntax) -> bool {
+    posting.number.is_none()
+        || posting.currency.is_none()
+        || matches!(&posting.price, Some((_, number, currency)) if number.is_none() || currency.is_none())
+}
+
+/// The refusals of the postings, in the order the domain checks them, and whether any posting
+/// leaves something out. On failure also the number of postings up to and including the refused
+/// one.
+fn check_postings(directive: &DirectiveSyntax) -> Result<bool, (usize, &'static str, String)> {
     for (index, posting) in directive.postings.iter().enumerate() {
         let refused = |code, detail: &str| Err((index + 1, code, detail.to_owned()));
-        let (Some(_), Some(currency), None) = (&posting.number, &posting.currency, &posting.cost)
-        else {
+        if posting.cost.is_some() {
             return refused("posting", "");
-        };
-        if !domain_currency(currency) {
+        }
+        if let Some(currency) = &posting.currency
+            && !domain_currency(currency)
+        {
             return refused("currency", currency);
         }
-        match &posting.price {
-            None => {}
-            Some((_, Some(_), Some(rate_currency))) => {
-                if !domain_currency(rate_currency) {
-                    return refused("currency", rate_currency);
-                }
-            }
-            Some(_) => return refused("price", ""),
+        if let Some((_, _, Some(rate_currency))) = &posting.price
+            && !domain_currency(rate_currency)
+        {
+            return refused("currency", rate_currency);
         }
     }
-    Ok(())
+    Ok(directive.postings.iter().any(incomplete))
+}
+
+/// The booked transactions of the file by their first line, built when a transaction with a
+/// left-out amount is first met, so an ordinary journal pays nothing.
+struct Booking<'a> {
+    ledger: Option<&'a ledgermill::Ledger>,
+    by_line: Option<HashMap<usize, &'a ledgermill::Transaction>>,
+}
+
+enum Booked<'a> {
+    /// The engine pass did not run normally (a panic or an oversized line).
+    Unavailable,
+    /// Booking failed: the missing amount cannot be worked out.
+    Missing,
+    Found(&'a ledgermill::Transaction),
+}
+
+impl<'a> Booking<'a> {
+    fn find(&mut self, line: usize) -> Booked<'a> {
+        let Some(ledger) = self.ledger else {
+            return Booked::Unavailable;
+        };
+        let by_line = self.by_line.get_or_insert_with(|| {
+            let name = engine_name(0);
+            ledger
+                .transactions()
+                .iter()
+                .filter(|transaction| transaction.source.file == name)
+                .map(|transaction| (transaction.source.line as usize, transaction))
+                .collect()
+        });
+        by_line
+            .get(&line)
+            .map_or(Booked::Missing, |&transaction| Booked::Found(transaction))
+    }
+}
+
+/// An arithmetic expression among the first `checked` postings is handed to Python, which
+/// reports one it cannot evaluate before any refusal made here.
+fn push_expressions(directive: &DirectiveSyntax, counter: &mut Counter, checked: usize) {
+    for posting in directive.postings.iter().take(checked) {
+        let price = posting.price.as_ref().and_then(|price| price.1.as_ref());
+        for text in posting.number.iter().chain(price) {
+            if plain_number(text).is_none() {
+                counter.amount("", text);
+            }
+        }
+    }
+}
+
+/// The rows of one left-out posting: the booked postings on its line, in the engine's order.
+/// There are none when it was worked out as exactly zero, and several when it stands for several
+/// currencies. What is written in full is counted for the display places as a written amount is;
+/// what the engine worked out never is.
+fn filled_rows(
+    posting: &PostingSyntax,
+    line: usize,
+    booked: &ledgermill::Transaction,
+    counter: &mut Counter,
+) -> Result<Vec<PostRow>, (&'static str, String)> {
+    if let (Some(number), Some(currency)) = (&posting.number, &posting.currency) {
+        counter.amount(currency, number);
+    }
+    if let Some((_, Some(rate), Some(rate_currency))) = &posting.price {
+        counter.amount(rate_currency, rate);
+    }
+    let mut rows = Vec::new();
+    for item in booked
+        .postings
+        .iter()
+        .filter(|item| item.line.map(|at| at as usize) == Some(line))
+    {
+        let [amount] = item.amounts.as_slice() else {
+            return Err(("internal", String::new()));
+        };
+        if amount.lot.is_some() {
+            return Err(("posting", String::new()));
+        }
+        if !domain_currency(&amount.commodity) {
+            return Err(("currency", amount.commodity.clone()));
+        }
+        let (mut total, mut unit, mut price_currency) = (None, None, None);
+        match &amount.cost {
+            None => {}
+            Some(ledgermill::Cost::Unit { amount: price }) => {
+                unit = Some(price.quantity.clone());
+                price_currency = Some(price.commodity.clone());
+            }
+            Some(ledgermill::Cost::Total { amount: price }) => {
+                total = Some(price.quantity.clone());
+                price_currency = Some(price.commodity.clone());
+            }
+        }
+        if let Some(rate_currency) = &price_currency
+            && !domain_currency(rate_currency)
+        {
+            return Err(("currency", rate_currency.clone()));
+        }
+        rows.push(PostRow {
+            account: posting.account.clone(),
+            number: amount.quantity.clone(),
+            currency: amount.commodity.clone(),
+            total,
+            unit,
+            price_currency,
+        });
+    }
+    Ok(rows)
 }
 
 fn transaction_row(
@@ -289,33 +415,52 @@ fn transaction_row(
     starts: &[usize],
     directive: &DirectiveSyntax,
     counter: &mut Counter,
+    booking: &mut Booking<'_>,
     index: usize,
     times: &mut Vec<Time>,
 ) -> Result<TxRow, (&'static str, String)> {
     counter.begin(directive.start);
     // All postings come before metadata and `time`.
-    if let Err((checked, code, detail)) = check_postings(directive) {
-        // A calculation that cannot be evaluated, met before the refusal, is reported instead.
-        for posting in directive.postings.iter().take(checked) {
-            let price = posting.price.as_ref().and_then(|price| price.1.as_ref());
-            for text in posting.number.iter().chain(price) {
-                if plain_number(text).is_none() {
-                    counter.amount("", text);
-                }
-            }
+    let left_out = match check_postings(directive) {
+        Ok(left_out) => left_out,
+        Err((checked, code, detail)) => {
+            // A calculation that cannot be evaluated, met before the refusal, is reported instead.
+            push_expressions(directive, counter, checked);
+            return Err((code, detail));
         }
-        return Err((code, detail));
-    }
+    };
+    let booked = if left_out {
+        match booking.find(line_of(starts, directive.start)) {
+            Booked::Unavailable => return Err(("internal", String::new())),
+            Booked::Missing => {
+                push_expressions(directive, counter, directive.postings.len());
+                return Err(("missing", String::new()));
+            }
+            Booked::Found(transaction) => Some(transaction),
+        }
+    } else {
+        None
+    };
     counter.meta(&directive.meta);
     let text_field = |name: &str| match directive.fields.iter().find(|(key, _)| *key == name) {
         Some((_, Field::Text(text))) => text.clone(),
         _ => String::new(),
     };
     let mut postings = Vec::with_capacity(directive.postings.len());
-    for posting in &directive.postings {
+    let mut origins = booked.map(|_| Vec::new());
+    for (position, posting) in directive.postings.iter().enumerate() {
         counter.meta(&posting.meta);
+        if let (Some(transaction), Some(origins)) = (booked, origins.as_mut())
+            && incomplete(posting)
+        {
+            let line = line_of(starts, posting.start);
+            let rows = filled_rows(posting, line, transaction, counter)?;
+            origins.extend(rows.iter().map(|_| position));
+            postings.extend(rows);
+            continue;
+        }
         let (Some(number), Some(currency)) = (&posting.number, &posting.currency) else {
-            return Err(("posting", String::new()));
+            return Err(("internal", String::new()));
         };
         let number = counter.amount(currency, number);
         let (mut total, mut unit, mut price_currency) = (None, None, None);
@@ -328,6 +473,9 @@ fn transaction_row(
                 unit = Some(rate);
             }
         }
+        if let Some(origins) = origins.as_mut() {
+            origins.push(position);
+        }
         postings.push(PostRow {
             account: posting.account.clone(),
             number,
@@ -336,6 +484,19 @@ fn transaction_row(
             unit,
             price_currency,
         });
+    }
+    if let Some(transaction) = booked {
+        // Every booked posting must stand on a written posting's line: the two passes agree.
+        let lines: Vec<usize> = directive
+            .postings
+            .iter()
+            .map(|posting| line_of(starts, posting.start))
+            .collect();
+        let known =
+            |item: &ledgermill::Posting| item.line.is_some_and(|at| lines.contains(&(at as usize)));
+        if !transaction.postings.iter().all(known) {
+            return Err(("internal", String::new()));
+        }
     }
     let mut clock = (0, 0, 0);
     let mut has_time = false;
@@ -364,12 +525,14 @@ fn transaction_row(
         links: directive.links.clone(),
         tags: directive.tags.clone(),
         postings,
+        origins,
     })
 }
 
 /// Everything that needs no Python: ordered, validated transaction rows and decimal places, up
-/// to the first refused transaction.
-pub fn build_rows(data: &[u8], file: &FileSyntax) -> RowsData {
+/// to the first refused transaction. `booked` is the engine's view of the same text, which gives
+/// the amounts a journal leaves out; `None` when the engine pass did not run normally.
+pub fn build_rows(data: &[u8], file: &FileSyntax, booked: Option<&ledgermill::Ledger>) -> RowsData {
     let mut directives: Vec<&DirectiveSyntax> = file
         .directives
         .iter()
@@ -383,8 +546,13 @@ pub fn build_rows(data: &[u8], file: &FileSyntax) -> RowsData {
         start: 0,
         sequence: 0,
     };
+    let mut booking = Booking {
+        ledger: booked,
+        by_line: None,
+    };
     let mut transactions = Vec::with_capacity(directives.len());
     let mut times = Vec::new();
+    let mut filled = Vec::new();
     let mut refusal = None;
     for directive in directives {
         let index = transactions.len();
@@ -393,10 +561,16 @@ pub fn build_rows(data: &[u8], file: &FileSyntax) -> RowsData {
             &file.line_starts,
             directive,
             &mut counter,
+            &mut booking,
             index,
             &mut times,
         ) {
-            Ok(row) => transactions.push(row),
+            Ok(mut row) => {
+                if let Some(origins) = row.origins.take() {
+                    filled.push((index, origins));
+                }
+                transactions.push(row);
+            }
             Err((code, detail)) => {
                 refusal = Some(Refusal {
                     start: directive.start,
@@ -429,6 +603,7 @@ pub fn build_rows(data: &[u8], file: &FileSyntax) -> RowsData {
         places,
         expressions,
         times,
+        filled,
         refusal,
     }
 }
@@ -509,7 +684,9 @@ impl<'py> Shared<'py> {
 /// postings, links, tags, has_time; a posting is the argument list of the domain's `Posting`,
 /// with the text of an expression where a number is one), `places` (currency, first position,
 /// `(places, count)` pairs), `expressions` (currency, position, text), `times` (transaction
-/// index, directive start, value type, text), `refusal` (`None` or start, line, code, detail),
+/// index, directive start, value type, text), `filled` (for each transaction with a left-out
+/// amount, its index and, for each of its postings, the position of the written posting it comes
+/// from), `refusal` (`None` or start, line, code, detail),
 /// and `others`, the remaining directives in the `syntax()` dict form (they are few, and Python
 /// applies the same rules).
 pub fn materialise<'py>(
@@ -582,6 +759,11 @@ pub fn materialise<'py>(
         times.append((item.transaction, item.start, item.kind, item.text.as_str()))?;
     }
     result.set_item("times", times)?;
+    let filled = PyList::empty(py);
+    for (index, origins) in &rows.filled {
+        filled.append((*index, PyTuple::new(py, origins)?))?;
+    }
+    result.set_item("filled", filled)?;
     let refusal = rows
         .refusal
         .as_ref()

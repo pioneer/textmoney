@@ -352,3 +352,116 @@ def test_an_entry_from_another_edit_is_refused() -> None:
     with pytest.raises(LedgerError, match="crud_lossless"):
         edits.change(foreign, None)
     assert edits.result() == WRITTEN
+
+
+FULL = (
+    HEAD
+    + '2026-01-02 * "Shop"\n  Expenses:Food  1 EUR ; note\n  Assets:Cash  -1 EUR\n'
+    + '2026-01-03 * "Last"\n  Expenses:Food  2 EUR\n  Assets:Cash  -2 EUR\n'
+)
+
+
+def left_out_edits(source: str, filled: dict[int, tuple[int, ...]]) -> tuple[SourceEdits, str]:
+    """Edits of `source`, where the last transaction leaves amounts out, and its identity."""
+    ledger, index = codec().read(FULL)
+    return edits_of(source, replace(index, filled=filled)), ledger.transactions[1].id
+
+
+def test_a_left_out_line_is_the_posting_it_stands_for() -> None:
+    source = FULL.replace("Assets:Cash  -2 EUR", "Assets:Cash")
+    ledger = codec().read(FULL)[0]
+    edits, identity = left_out_edits(source, {1: (0, 1)})
+
+    entry = edits.transaction(identity, ledger.transactions[1])
+
+    assert [node.account for node in edits.postings(identity, entry)] == [
+        "Expenses:Food",
+        "Assets:Cash",
+    ]
+
+
+def test_a_line_worked_out_as_zero_is_not_one_of_the_postings() -> None:
+    source = FULL.replace("  Assets:Cash  -2 EUR\n", "  Assets:Cash  -2 EUR\n  Expenses:Spare\n")
+    ledger = codec().read(FULL)[0]
+    edits, identity = left_out_edits(source, {1: (0, 1)})
+
+    entry = edits.transaction(identity, ledger.transactions[1])
+
+    assert [node.account for node in edits.postings(identity, entry)] == [
+        "Expenses:Food",
+        "Assets:Cash",
+    ]
+    assert len(entry.postings) == 3
+
+
+def test_without_a_record_of_left_out_amounts_every_line_is_a_posting() -> None:
+    source = FULL.replace("Assets:Cash  -2 EUR", "Assets:Cash")
+    ledger = codec().read(FULL)[0]
+    edits = edits_of(source, codec().read(FULL)[1])
+
+    # The index of a journal without left-out amounts cannot match a line without a currency.
+    with pytest.raises(LedgerError, match="crud_lossless"):
+        edits.transaction(ledger.transactions[1].id, ledger.transactions[1])
+    plain = edits_of(FULL)
+    entry = plain.transaction(ledger.transactions[1].id, ledger.transactions[1])
+    assert [node.account for node in plain.postings(ledger.transactions[1].id, entry)] == [
+        "Expenses:Food",
+        "Assets:Cash",
+    ]
+
+
+@pytest.mark.parametrize(
+    "filled",
+    [
+        {1: (0, 2)},  # a written line is not there
+        {1: (0, 1, 1)},  # more postings than the transaction has
+        {1: (1, 0)},  # the postings of another account
+        {1: (0,)},  # fewer postings than the transaction has
+        {1: (0, 0)},  # a line written in full cannot stand for two postings
+    ],
+    ids=["missing-line", "too-many", "swapped", "too-few", "repeated-written-line"],
+)
+def test_origins_that_do_not_fit_the_text_are_refused(filled: dict[int, tuple[int, ...]]) -> None:
+    ledger = codec().read(FULL)[0]
+    edits, identity = left_out_edits(FULL, filled)
+
+    with pytest.raises(LedgerError, match="crud_lossless"):
+        edits.transaction(identity, ledger.transactions[1])
+
+
+SAME = (
+    HEAD
+    + '2026-01-03 * "Same"\n  Expenses:Food  2 EUR\n  Expenses:Food  -1 EUR\n'
+    + "  Assets:Cash  -1 EUR\n"
+)
+
+
+@pytest.mark.parametrize(
+    ("filled", "found"),
+    [((0, 1, 2), True), ((0, 0, 2), False), ((1, 1, 2), False)],
+    ids=["each-once", "first-twice", "second-twice"],
+)
+def test_a_line_written_in_full_is_one_posting_exactly(
+    filled: tuple[int, ...], found: bool
+) -> None:
+    ledger, index = codec().read(SAME)
+    edits = edits_of(
+        SAME.replace("Assets:Cash  -1 EUR", "Assets:Cash"), replace(index, filled={0: filled})
+    )
+    identity = ledger.transactions[0].id
+
+    if found:
+        edits.transaction(identity, ledger.transactions[0])
+    else:
+        with pytest.raises(LedgerError, match="crud_lossless"):
+            edits.transaction(identity, ledger.transactions[0])
+
+
+def test_a_written_currency_must_be_the_postings_currency() -> None:
+    ledger = codec().read(FULL)[0]
+    edits, identity = left_out_edits(
+        FULL.replace("Assets:Cash  -2 EUR", "Assets:Cash USD"), {1: (0, 1)}
+    )
+
+    with pytest.raises(LedgerError, match="crud_lossless"):
+        edits.transaction(identity, ledger.transactions[1])

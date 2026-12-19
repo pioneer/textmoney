@@ -115,8 +115,11 @@ It is blocked on Android SAF, not silently replaced by a non-atomic write.
 
 ## Transactions and editing
 
-Transactions require explicit, balanced postings in declared accounts/categories
-and cannot predate their declarations. Posting amounts use Decimal, with at most
+Transactions require balanced postings in declared accounts/categories
+and cannot predate their declarations. An amount may be left out (a posting's number or currency,
+or a price's number or currency) only when the journal is opened with the
+[new engine](beancount-compatibility.md#accounting-engine-in-the-apps), which works it out as
+Beancount does; the established reader refuses it. Posting amounts use Decimal, with at most
 12 integer digits and two fractional digits. App transaction forms accept
 positive amounts and dates from `1970-01-01` through today, using the selected
 default clock timezone.
@@ -387,7 +390,8 @@ Preservation of other custom data does not implement its external semantics.
 ## Unsupported accounting and failure behavior
 
 Includes, plugins, inherited tag/metadata context, `pad`/`balance` assertions,
-`close` directives, booking methods, inferred postings, costs/lots, unsupported
+`close` directives, booking methods, inferred postings (with the established reader only: the new
+engine works out left-out amounts), costs/lots, unsupported
 account types/options and unknown syntax block normal loading/saving. Invalid
 budgets or supported-accounting validation failures also block saving.
 There is no automatic conversion to the supported subset or silent data removal.

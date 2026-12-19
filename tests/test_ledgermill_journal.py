@@ -3,6 +3,7 @@
 import logging
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -10,6 +11,8 @@ from typing import Any
 
 import pytest
 import textmoney_engine
+from beancount import loader
+from beancount.core import data
 
 from app.domain.ledger import JournalRefused, Ledger
 from app.infrastructure.beancount_journal import JournalCodec
@@ -44,6 +47,7 @@ def transaction(*lines: str, head: str = '2026-01-03 * "Shop"') -> str:
 
 
 GOOD = ("Expenses:Food 1 EUR", "Assets:Cash -1 EUR")
+COST = ("Expenses:Food 1 EUR {2 USD}", "Assets:Cash -1 EUR")
 
 
 def current(text: str) -> Ledger:
@@ -141,14 +145,9 @@ def test_constructs_read_the_same(addition: str) -> None:
 
 # Every journal here is refused by both readers, with the same message.
 REFUSED = [
-    transaction("Expenses:Food", "Assets:Cash -1 EUR"),
-    transaction("Expenses:Food 1", "Assets:Cash -1 EUR"),
     transaction("Expenses:Food 1 EUR {2 USD}", "Assets:Cash -1 EUR"),
     transaction("Expenses:Food 1 HOOL", "Assets:Cash -1 HOOL"),
     transaction("Expenses:Food 1 EUR @ 2 HOOL", "Assets:Cash -1 EUR"),
-    transaction("Expenses:Food 1 EUR @", "Assets:Cash -1 EUR"),
-    transaction("Expenses:Food 1 EUR @ USD", "Assets:Cash -1 EUR"),
-    transaction("Expenses:Food 1 EUR @ 2", "Assets:Cash -1 EUR"),
     transaction(*GOOD, head='0000-01-01 * "Year zero"'),
     "0000-01-01 open Assets:B EUR\n",
     transaction("dd: 0000-01-01", *GOOD),
@@ -269,13 +268,13 @@ def test_positions_are_the_same_down_to_the_column(text: str) -> None:
 @pytest.mark.parametrize(
     "faults",
     [
-        ("2026-01-03 close Assets:Cash\n", transaction("Expenses:Food", "Assets:Cash -1 EUR")),
-        (transaction("Expenses:Food", "Assets:Cash -1 EUR"), "2026-01-03 close Assets:Cash\n"),
+        ("2026-01-03 close Assets:Cash\n", transaction(*COST)),
+        (transaction(*COST), "2026-01-03 close Assets:Cash\n"),
         (transaction('time: "25:00"', *GOOD), "2026-01-03 open Assets:Cash EUR\n"),
-        (transaction('time: "25:00"', *GOOD), transaction("Expenses:Food", "Assets:Cash -1 EUR")),
+        (transaction('time: "25:00"', *GOOD), transaction(*COST)),
         ('include "x"\n', transaction('time: "25:00"', *GOOD)),
         # Within one transaction all postings come before `time`.
-        (transaction('time: "25:00"', "Expenses:Food", "Assets:Cash -1 EUR"), ""),
+        (transaction('time: "25:00"', *COST), ""),
     ],
 )
 def test_the_earliest_problem_in_the_file_wins(faults: tuple[str, str]) -> None:
@@ -579,6 +578,7 @@ class _RowsFailed:
             "expressions": [],
             "times": [],
             "refusal": (0, 0, "internal", ""),
+            "filled": [],
             "others": [],
         }
 
@@ -656,3 +656,222 @@ def test_what_beancount_reports_as_an_error_is_refused(addition: str, code: str)
 
     assert error.line and error.line > BASE_LINES
     assert error.reason.endswith(f"({code}).")
+
+
+# Journals that leave an amount out for Beancount to work out, each beside the same transaction
+# with the amounts written where they were left out.
+LEFT_OUT = [
+    (
+        ("Expenses:Food 12.30 EUR", "Assets:Cash"),
+        ("Expenses:Food 12.30 EUR", "Assets:Cash -12.30 EUR"),
+    ),
+    (
+        ("Assets:Cash", "Expenses:Food 12.30 EUR"),
+        ("Assets:Cash -12.30 EUR", "Expenses:Food 12.30 EUR"),
+    ),
+    (
+        ("Expenses:Food", "Assets:Cash -1.00 EUR"),
+        ("Expenses:Food 1.00 EUR", "Assets:Cash -1.00 EUR"),
+    ),
+    (("Expenses:Food 1", "Assets:Cash -1 EUR"), ("Expenses:Food 1 EUR", "Assets:Cash -1 EUR")),
+    (("Expenses:Food 1 EUR", "Assets:Cash EUR"), ("Expenses:Food 1 EUR", "Assets:Cash -1 EUR")),
+    (
+        ("Assets:Usd -10.00 USD @ EUR", "Assets:Cash 9.20 EUR"),
+        ("Assets:Usd -10.00 USD @ 0.92 EUR", "Assets:Cash 9.20 EUR"),
+    ),
+    (
+        ("Assets:Usd -10 USD @@ EUR", "Assets:Cash 9 EUR"),
+        ("Assets:Usd -10 USD @ 0.9 EUR", "Assets:Cash 9 EUR"),
+    ),
+    (
+        ("Assets:Usd -10.00 USD @ 0.92", "Assets:Cash 9.20 EUR"),
+        ("Assets:Usd -10.00 USD @ 0.92 EUR", "Assets:Cash 9.20 EUR"),
+    ),
+    (
+        ("Assets:Usd USD @ 0.92 EUR", "Assets:Cash -9.20 EUR"),
+        ("Assets:Usd 10.00 USD @ 0.92 EUR", "Assets:Cash -9.20 EUR"),
+    ),
+    (
+        ("Assets:Usd -10.00 USD @ 0.92 EUR", "Assets:Cash"),
+        ("Assets:Usd -10.00 USD @ 0.92 EUR", "Assets:Cash 9.20 EUR"),
+    ),
+    (
+        ("Expenses:Food (10/4) EUR", "Assets:Cash"),
+        ("Expenses:Food (10/4) EUR", "Assets:Cash -(10/4) EUR"),
+    ),
+    # Worked out as exactly zero: Beancount drops the line.
+    (
+        ("Expenses:Food 1.00 EUR", "Expenses:Food -1.00 EUR", "Assets:Cash"),
+        ("Expenses:Food 1.00 EUR", "Expenses:Food -1.00 EUR"),
+    ),
+]
+
+
+def beancount_totals(text: str) -> dict[str, Decimal]:
+    entries, errors, _ = loader.load_string(text)
+    assert [error.message for error in errors] == []
+    totals: dict[str, Decimal] = {}
+    for entry in entries:
+        if isinstance(entry, data.Transaction):
+            for posting in entry.postings:
+                assert posting.units is not None and posting.units.number is not None
+                totals[posting.account] = totals.get(posting.account, Decimal(0)) + (
+                    posting.units.number
+                )
+    return totals
+
+
+@pytest.mark.parametrize(("left_out", "written"), LEFT_OUT)
+def test_left_out_amounts_read_like_the_same_amounts_written_out(
+    left_out: tuple[str, ...], written: tuple[str, ...]
+) -> None:
+    text = HEAD + ENTRY + transaction(*left_out)
+    full = HEAD + ENTRY + transaction(*written)
+
+    actual, expected = candidate(text), candidate(full)
+
+    # What is written counts for a currency's display places; what is worked out does not.
+    assert replace(actual, currency_precisions=()) == replace(expected, currency_precisions=())
+    assert replace(current(full), currency_precisions=()) == replace(
+        expected, currency_precisions=()
+    )
+    totals = beancount_totals(text)
+    assert actual.balances(today=TODAY) == {
+        account: totals.get(account, Decimal(0)) for account in actual.balances(today=TODAY)
+    }
+    # The old reader still refuses the journal as written.
+    with pytest.raises(JournalRefused):
+        current(text)
+
+
+def test_a_line_worked_out_as_zero_is_no_posting() -> None:
+    text = HEAD + transaction("Expenses:Food 1.00 EUR", "Expenses:Food -1.00 EUR", "Assets:Cash")
+
+    assert [p.account for p in candidate(text).transactions[0].postings] == ["Expenses:Food"] * 2
+
+
+def test_worked_out_amounts_do_not_count_for_display_places() -> None:
+    left_out = candidate(HEAD + transaction("Assets:Usd -8 USD @@ EUR", "Assets:Cash 1.00 EUR"))
+    written = candidate(HEAD + transaction("Assets:Usd -8 USD @ 0.125 EUR", "Assets:Cash 1.00 EUR"))
+
+    # The unit price 0.125 is worked out in one and written in the other.
+    assert left_out.transactions == written.transactions
+    assert dict(left_out.currency_precisions)["EUR"] == 2
+    assert dict(written.currency_precisions)["EUR"] == 3
+
+
+def test_the_index_says_which_written_posting_each_posting_comes_from() -> None:
+    zero = transaction("Expenses:Food 1.00 EUR", "Expenses:Food -1.00 EUR", "Assets:Cash")
+    last = transaction("Expenses:Food 2.00 EUR", "Assets:Cash")
+    first = transaction("Assets:Cash", "Expenses:Food 3.00 EUR")
+
+    _, index = LedgermillReader(today=today).read(HEAD + zero + last + first)
+    _, plain = LedgermillReader(today=today).read(HEAD + ENTRY + transaction(*GOOD))
+
+    assert dict(index.filled) == {0: (0, 1), 1: (0, 1), 2: (0, 1)}
+    assert dict(plain.filled) == {}
+
+
+def test_the_index_skips_a_line_worked_out_as_zero_and_lists_every_other_one() -> None:
+    text = HEAD + transaction("Expenses:Food 1.00 EUR", "Assets:Cash -1.00 EUR", "Expenses:Food")
+
+    _, index = LedgermillReader(today=today).read(text)
+
+    assert dict(index.filled) == {0: (0, 1)}
+
+
+MISSING = "A left-out amount cannot be worked out from the other postings."
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ("Expenses:Food", "Assets:Cash"),
+        ("Assets:Usd 10 USD @ EUR", "Assets:Cash"),
+        ("Expenses:Food", "Assets:Cash", "Assets:Usd -1 USD"),
+    ],
+)
+def test_what_cannot_be_worked_out_is_refused_at_the_transaction(
+    lines: tuple[str, ...], caplog: pytest.LogCaptureFixture
+) -> None:
+    text = HEAD + ENTRY + transaction(*lines)
+
+    with caplog.at_level(logging.DEBUG):
+        error = refusal(candidate, text)
+
+    assert str(error) == f"Line {BASE_LINES + 5} (Transaction directive): {MISSING} {KEPT}"
+    assert error.line == BASE_LINES + 5
+    assert error.reason == MISSING
+    assert "missing-amount" in caplog.text and str(BASE_LINES + 5) in caplog.text
+    assert "Гаманець" not in caplog.text and "Assets:Usd" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ("Expenses:Food 1 EUR {}", "Assets:Cash"),
+        ("Expenses:Food 1 EUR {2 USD}", "Assets:Cash"),
+        ("Expenses:Food 1 EUR {2 USD}", "Assets:Cash -1 EUR"),
+    ],
+)
+def test_costs_stay_refused_with_or_without_left_out_amounts(lines: tuple[str, ...]) -> None:
+    text = HEAD + ENTRY + transaction(*lines)
+
+    error = refusal(candidate, text)
+
+    assert str(error) == (
+        f"Line {BASE_LINES + 5} (Transaction directive): "
+        f"Posting inference and cost lots require the official engine. {KEPT}"
+    )
+
+
+def test_a_line_that_stands_for_several_currencies_is_refused_like_the_written_form() -> None:
+    left_out = HEAD + transaction("Expenses:Food", "Assets:Cash -1.00 EUR", "Assets:Usd -2.00 USD")
+    written = HEAD + transaction(
+        "Expenses:Food 1.00 EUR",
+        "Expenses:Food 2.00 USD",
+        "Assets:Cash -1.00 EUR",
+        "Assets:Usd -2.00 USD",
+    )
+
+    expected = refusal(candidate, written)
+    actual = refusal(candidate, left_out)
+
+    assert actual.reason == expected.reason
+    assert str(actual).startswith(f"Line {BASE_LINES + 1} (Transaction directive): Unbalanced")
+
+
+def test_a_balance_within_the_tolerance_is_refused_like_the_written_form() -> None:
+    left_out = HEAD + transaction("Expenses:Food 1.5 EUR", "Expenses:Food 2.25 EUR", "Assets:Cash")
+    written = HEAD + transaction(
+        "Expenses:Food 1.5 EUR", "Expenses:Food 2.25 EUR", "Assets:Cash -3.8 EUR"
+    )
+
+    assert str(refusal(candidate, left_out)) == str(refusal(candidate, written))
+    assert str(refusal(candidate, left_out)).startswith(
+        f"Line {BASE_LINES + 1} (Transaction directive): Unbalanced"
+    )
+
+
+@pytest.mark.parametrize("text", ["Expenses:Food 1 EUR @ USD", "Expenses:Food 1 EUR @ 2"])
+def test_a_price_that_cannot_be_worked_out_is_refused_with_its_line(text: str) -> None:
+    journal = HEAD + transaction(text, "Assets:Cash -1 EUR")
+
+    assert refusal(candidate, journal).line == BASE_LINES + 1
+    assert refusal(current, journal).line == BASE_LINES + 1
+
+
+def test_the_old_reader_still_refuses_left_out_amounts_with_its_own_message() -> None:
+    error = refusal(current, HEAD + transaction("Expenses:Food", "Assets:Cash -1 EUR"))
+
+    assert error.reason == "Posting inference and cost lots require the official engine."
+
+
+def test_lines_that_work_out_to_nothing_leave_a_transaction_the_domain_refuses() -> None:
+    # Beancount accepts it, with no postings; the domain wants two.
+    text = HEAD + transaction("Assets:Cash EUR", "Expenses:Food USD")
+
+    error = refusal(candidate, text)
+
+    assert error.line == BASE_LINES + 1
+    assert error.reason == "Transaction needs at least two explicit postings."

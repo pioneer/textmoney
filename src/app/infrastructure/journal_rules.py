@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Iterable, Mapping, Set
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, time
 from decimal import Decimal
 
@@ -49,6 +49,10 @@ class SourceIndex:
     declarations: Mapping[str, int]  # account -> first line of its `open`
     budgets: frozenset[int]  # first lines of `custom "budget"` directives
     options: tuple[tuple[str, int], ...]  # (key, line) of `option` lines, in file order
+    # Position of a transaction in `transactions` -> for each of its postings, the position of the
+    # written posting it comes from. Only transactions with a left-out amount have an entry; for
+    # any other there is one written posting per posting, in order.
+    filled: Mapping[int, tuple[int, ...]] = field(default_factory=dict)
 
 
 def entry_error(kind: str, line: int, reason: str) -> JournalRefused:

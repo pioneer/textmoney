@@ -427,7 +427,10 @@ not replace the displayed snapshot.
 faster engine that is still being tested. It is off by default and applies to this
 device only. Balances, budgets and transactions stay the same, and nothing in the
 journal changes when you switch. If a journal does not open with it, the app says
-which line is the problem; turn the switch off to open the journal as before.
+which line is the problem; turn the switch off to open the journal as before. It also opens
+journals where an amount is left out for Beancount to work out, and shows the worked-out amount;
+the file keeps it left out until you change that transaction in TextMoney, which then writes its
+amounts.
 
 The app version/build appear in the Settings header and in **About**.
 Translation maintenance is documented in [localization](localization.md).

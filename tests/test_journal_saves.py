@@ -4,6 +4,7 @@ import asyncio
 import itertools
 from collections.abc import Awaitable, Callable
 from datetime import date, datetime, tzinfo
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -17,6 +18,7 @@ from app.domain.ledger import ADJUSTMENTS, BANK_FEES, JournalRefused, LedgerErro
 from app.domain.storage import ConflictError
 from app.infrastructure.beancount_journal import (
     JournalCodec,
+    render,
     replace_directive,
     transaction_fingerprint,
 )
@@ -685,3 +687,332 @@ def test_save_durations_are_logged_without_journal_text(
     assert message.startswith("Journal saved in ")
     assert "changes" in message and "check" in message and "write" in message
     assert "Lunch" not in message
+
+
+# Journals that leave amounts out for Beancount to work out. Only the new engine opens them.
+LEFT_OUT_JOURNAL = """option "operating_currency" "EUR"
+
+2026-01-01 open Assets:Cash EUR
+  name: "Cash"
+2026-01-01 open Assets:Bank EUR
+2026-01-05 open Equity:Opening-Balances
+2026-01-01 open Expenses:Food
+2026-01-01 open Expenses:Home
+2026-01-01 open Income:Pay
+2026-01-01 custom "budget" Expenses:Food "monthly" 100.00 EUR
+
+* Operations
+
+2026-01-05 * "Opening balance"
+  Assets:Cash  500.00 EUR
+  Equity:Opening-Balances
+
+; lunch comment
+2026-01-10 * "Cafe" "Lunch" #trip ^keep ; header note
+  time: "12:30"
+  custom-key: "kept"
+  Expenses:Food  10.00 EUR ; posting note
+  Assets:Cash
+
+2026-01-11 * "Shop" "Category"
+  Expenses:Food
+  Assets:Cash  -4.50 EUR
+
+2026-01-12 * "Shop" "Plain number"
+  Expenses:Food  4.50
+  Assets:Cash  -4.50 EUR
+
+2026-01-13 * "Shop" "Only currency"
+  Expenses:Food  3.00 EUR
+  Assets:Cash  EUR
+
+2026-01-14 * "Shop" "Zero line"
+  Expenses:Food  6.00 EUR
+  Assets:Cash  -6.00 EUR
+  Expenses:Home
+
+2026-01-15 * "Move"
+  Assets:Bank
+  Assets:Cash  20.00 EUR
+
+2026-01-16 * "Shop" "Other"
+  Expenses:Food  1.00 EUR
+  Assets:Cash  -1.00 EUR
+
+2026-01-17 * "Shop" "Split"
+  Expenses:Food  4.00 EUR
+  Expenses:Home
+  Assets:Cash  -10.00 EUR
+
+2026-01-18 * "Work" "Pay"
+  Assets:Bank
+  Income:Pay  -100.00 EUR
+
+2026-01-19 * "Shop" "Refund"
+  Assets:Cash
+  Expenses:Food  -2.00 EUR
+"""
+# The lines that leave something out, and how many there are of each.
+LEFT_OUT_LINES = {
+    "  Equity:Opening-Balances\n": 1,
+    "  Assets:Cash\n": 2,
+    "  Expenses:Food\n": 1,
+    "  Expenses:Food  4.50\n": 1,
+    "  Assets:Cash  EUR\n": 1,
+    "  Expenses:Home\n": 2,
+    "  Assets:Bank\n": 2,
+}
+# Which of them belong to which transaction.
+LEFT_OUT_OF = {
+    "Opening balance": ["  Equity:Opening-Balances\n"],
+    "Lunch": ["  Assets:Cash\n"],
+    "Category": ["  Expenses:Food\n"],
+    "Plain number": ["  Expenses:Food  4.50\n"],
+    "Only currency": ["  Assets:Cash  EUR\n"],
+    "Zero line": ["  Expenses:Home\n"],
+    "Move": ["  Assets:Bank\n"],
+    "Split": ["  Expenses:Home\n"],
+    "Pay": ["  Assets:Bank\n"],
+    "Refund": ["  Assets:Cash\n"],
+}
+
+
+def left_out_lines(source: str) -> dict[str, int]:
+    text = "\n" + source.replace("\r\n", "\n")
+    return {line: text.count("\n" + line) for line in LEFT_OUT_LINES}
+
+
+async def opened_left_out(directory: Path, newline: str = "\n") -> Journal:
+    return await opened(directory, LEFT_OUT_JOURNAL.replace("\n", newline), True)
+
+
+def parsed(source: str) -> models.File:
+    """The text as written, with no accounting: the reader refuses left-out amounts."""
+    return JournalCodec(today=lambda: TODAY).parser.parse(source, models.File)
+
+
+def written_postings(source: str, narration: str) -> list[tuple[str, Any, str | None]]:
+    entry = next(
+        e
+        for e in parsed(source).raw_directives
+        if isinstance(e, models.Transaction) and (e.narration or e.payee) == narration
+    )
+    return [
+        (p.account, p.number, p.currency) for p in entry.postings if isinstance(p, models.Posting)
+    ]
+
+
+@NEW_ENGINE
+@NEWLINES
+def test_a_journal_with_left_out_amounts_opens_and_is_not_written(
+    tmp_path: Path, newline: str
+) -> None:
+    text = LEFT_OUT_JOURNAL.replace("\n", newline)
+    valid(text)
+
+    async def scenario() -> None:
+        journal = await opened_left_out(tmp_path, newline)
+        assert journal.ready and journal.refusal is None
+        assert stored(tmp_path) == text
+        assert not (tmp_path / "backups").exists()
+        postings = {
+            t.narration: [(p.account, p.amount, p.currency) for p in t.postings]
+            for t in journal.ledger.transactions
+        }
+        assert postings["Lunch"] == [
+            ("Expenses:Food", Decimal("10.00"), "EUR"),
+            ("Assets:Cash", Decimal("-10.00"), "EUR"),
+        ]
+        assert postings["Category"][0] == ("Expenses:Food", Decimal("4.50"), "EUR")
+        assert postings["Plain number"][0] == ("Expenses:Food", Decimal("4.50"), "EUR")
+        assert postings["Only currency"][1] == ("Assets:Cash", Decimal("-3.00"), "EUR")
+        assert [p[0] for p in postings["Zero line"]] == ["Expenses:Food", "Assets:Cash"]
+        assert postings["Move"][0] == ("Assets:Bank", Decimal("-20.00"), "EUR")
+        assert postings["Opening balance"][1] == (
+            "Equity:Opening-Balances",
+            Decimal("-500.00"),
+            "EUR",
+        )
+
+    asyncio.run(scenario())
+
+
+OTHER_ENTRIES: list[tuple[str, Step]] = [
+    ("add expense", lambda j: j.add_expense("Assets:Bank", "Expenses:Home", "3", "", "2026-01-20")),
+    ("edit another transaction", edit("Other", "Assets:Bank", "Expenses:Home", "2")),
+    ("delete another transaction", lambda j: j.delete_transaction(named(j, "Other"), j.source)),
+    (
+        "edit a budget",
+        lambda j: j.save_budget(
+            "Expenses:Food",
+            date(2026, 1, 1),
+            "weekly",
+            "30",
+            "EUR",
+            j.source,
+            identifier=j.ledger.budgets[0].id,
+        ),
+    ),
+    ("rename an account", account("Assets:Cash", "Wallet", "500.00")),
+    ("deactivate an account", account("Assets:Bank", "Bank", None, False)),
+    (
+        "link a refund to a left-out expense",
+        lambda j: j.add_incoming(
+            "Assets:Cash",
+            "Expenses:Food",
+            "2",
+            "",
+            "2026-01-20",
+            "reimbursement",
+            "Refund",
+            "2026-01-20T10:00:00",
+            named(j, "Lunch"),
+            j.source,
+        ),
+    ),
+]
+
+
+@NEW_ENGINE
+def test_saving_another_entry_leaves_every_left_out_line_as_written(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened_left_out(tmp_path)
+        for label, step in OTHER_ENTRIES:
+            before = stored(tmp_path)
+            await step(journal)
+            after = stored(tmp_path)
+            assert after != before, label
+            assert after == journal.source, label
+            valid(after)
+            assert left_out_lines(after) == LEFT_OUT_LINES, label
+            assert journal.ready, label
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_moving_a_category_branch_leaves_left_out_amounts_left_out(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened_left_out(tmp_path)
+        before = stored(tmp_path)
+        plan = await journal.plan_category_migration("Expenses:Food", "Expenses:Meals", before)
+        await journal.migrate_category(plan)
+        after = stored(tmp_path)
+        valid(after)
+        assert after == before.replace("Expenses:Food", "Expenses:Meals")
+        assert after.count("\n  Expenses:Meals\n") == 1
+        assert "\n  Expenses:Meals  4.50\n" in after
+        assert journal.ready
+
+    asyncio.run(scenario())
+
+
+FORM_EDITS: dict[str, Step] = {
+    "Lunch": edit("Lunch", "Assets:Cash", "Expenses:Food", "11.00"),
+    "Category": edit("Category", "Assets:Cash", "Expenses:Home", "4.50"),
+    "Plain number": edit("Plain number", "Assets:Cash", "Expenses:Food", "5"),
+    "Only currency": edit("Only currency", "Assets:Cash", "Expenses:Food", "3.50"),
+    "Zero line": edit("Zero line", "Assets:Cash", "Expenses:Food", "7"),
+    "Move": transfer("Move", "Assets:Cash", "25", "0"),
+    "Split": edit(
+        "Split",
+        "Assets:Cash",
+        "Expenses:Food",
+        "10",
+        lines=[("Expenses:Home", "7"), ("Expenses:Food", "3")],
+    ),
+    "Pay": edit("Pay", "Assets:Bank", "Income:Pay", "120"),
+    "Refund": edit("Refund", "Assets:Cash", "Expenses:Food", "3"),
+    "Opening balance": account("Assets:Cash", "Cash", "600"),
+}
+
+
+@NEW_ENGINE
+@pytest.mark.parametrize("narration", list(FORM_EDITS))
+def test_editing_a_left_out_transaction_writes_its_amounts_and_keeps_the_rest(
+    tmp_path: Path, narration: str
+) -> None:
+    async def scenario() -> None:
+        journal = await opened_left_out(tmp_path)
+        before = stored(tmp_path)
+        await FORM_EDITS[narration](journal)
+        after = stored(tmp_path)
+        valid(after)
+        assert after == journal.source and journal.ready
+        # Every other transaction still leaves out what it left out.
+        expected = dict(LEFT_OUT_LINES)
+        for line in LEFT_OUT_OF[narration]:
+            if narration != "Zero line":
+                expected[line] -= 1
+        assert left_out_lines(after) == expected
+        written = written_postings(after, narration)
+        if narration == "Zero line":
+            # The line worked out as zero is not one the form knows; it stays as written.
+            assert [p[0] for p in written] == ["Expenses:Food", "Assets:Cash", "Expenses:Home"]
+            written = written[:2]
+        assert all(number is not None and currency is not None for _, number, currency in written)
+        # Nothing else changed: every other transaction is in the text as it was written.
+        for entry in parsed(before).raw_directives:
+            if isinstance(entry, models.Transaction) and (entry.narration or "") != narration:
+                assert render(entry) in after
+        assert "; lunch comment" in after and "^keep" in after
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_changing_only_the_description_still_writes_the_amounts(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened_left_out(tmp_path)
+        original = journal.transaction_for_edit(named(journal, "Lunch"))
+        await journal.edit_transaction(
+            original.id,
+            "Assets:Cash",
+            "Expenses:Food",
+            "10.00",
+            original.payee,
+            original.date.isoformat(),
+            original.timestamp,
+            "Late lunch",
+            journal.source,
+        )
+        after = stored(tmp_path)
+        valid(after)
+        assert [(a, n, c) for a, n, c in written_postings(after, "Late lunch")] == [
+            ("Expenses:Food", Decimal("10.00"), "EUR"),
+            ("Assets:Cash", Decimal("-10.00"), "EUR"),
+        ]
+        for kept in ("#trip ^keep", "; header note", 'custom-key: "kept"', "; posting note"):
+            assert kept in after
+        assert 'time: "12:30"' in after
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_deleting_a_left_out_transaction_removes_exactly_its_text(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened_left_out(tmp_path)
+        before = stored(tmp_path)
+        entry = source_transaction(parsed(before), named(journal, "Lunch"))
+        await journal.delete_transaction(named(journal, "Lunch"), journal.source)
+        assert stored(tmp_path) == replace_directive(before, entry, None)
+        valid(stored(tmp_path))
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_left_out_transaction_has_a_fingerprint_and_is_deleted_by_it(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened_left_out(tmp_path)
+        before = stored(tmp_path)
+        identifier = named(journal, "Zero line")
+        entry = source_transaction(parsed(before), identifier)
+        fingerprint = transaction_fingerprint(entry)
+        assert (identifier,) == (await journal.fingerprints())[fingerprint]
+        await journal.delete_fingerprinted(fingerprint, journal.source)
+        assert stored(tmp_path) == replace_directive(before, entry, None)
+        valid(stored(tmp_path))
+
+    asyncio.run(scenario())

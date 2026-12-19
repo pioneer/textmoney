@@ -825,6 +825,16 @@ Use a copy of a journal.
    `2026-1-2` and `\q` in a description, turn the switch on: the same balances and
    text, and the file is unchanged. Change a transaction's flag to `P`, or an amount to
    `2.`: the message names the line and says what is wrong.
+6. On a copy of a synthetic journal with an expense whose account line has no amount, one
+   whose category line has no amount, a line with a number but no currency and an exchange
+   written `-10.00 USD @ EUR`, turn the switch on: the journal opens, and Home balances, the
+   transactions list, a category report and a budget show the worked-out amounts (`bean-query`
+   or Fava on the desktop copy agree). The file is unchanged. Add an expense and edit another
+   transaction: the left-out lines stay left out. Change only the description of one left-out
+   expense: its amounts are now written and `uv run bean-check` on the copy passes. Give one
+   transaction a second line without an amount: the journal stays closed and the message names
+   that transaction's line. Turn the switch off: the journal is refused with the established
+   reader's own message.
 
 ## Refused journal checklist
 

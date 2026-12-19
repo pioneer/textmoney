@@ -151,6 +151,10 @@ The reader gives the engine a copy from `engine_text`: a first-line heading blan
 padded, uncommon escapes and the operating currency written the engine's way. It keeps every line
 break, so lines need no mapping and columns are mapped back; the file and saves never see it.
 A letter flag and a number ending in a point are named in their refusal.
+An amount a journal leaves out is taken from the engine's own booking of the same text, found by its
+line, so it is what Beancount works out; the file keeps it left out. The source index records which
+written posting each posting comes from, so that an edit finds the lines of such a transaction, and
+a form edit writes the amounts it assigns in full.
 Both readers record where each entry starts. A save parses only the entries it
 changes, with `JournalCodec`'s parser, and the chosen reader checks the whole
 result before it is written. The duplicate index for imported notifications

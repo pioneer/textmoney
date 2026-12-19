@@ -10,8 +10,18 @@ from mcp.client.stdio import stdio_client
 async def main() -> None:
     server = StdioServerParameters(
         command="uv",
-        args=["run", "flet", "mcp"],
-        env=os.environ | {"FLET_MCP_ENABLE_API": "1", "FLET_MCP_ENABLE_CLI": "1"},
+        args=["run", "--locked", "--no-sync", "flet", "mcp"],
+        env=os.environ
+        | {
+            "FLET_MCP_ENABLE_API": "1",
+            "FLET_MCP_ENABLE_ICONS": "1",
+            "FLET_MCP_ENABLE_CLI": "1",
+            "FLET_MCP_ENABLE_EXAMPLES": "1",
+            "FLET_MCP_ENABLE_DOCS": "1",
+            "FASTMCP_CHECK_FOR_UPDATES": "off",
+            "FASTMCP_SHOW_SERVER_BANNER": "false",
+            "FASTMCP_LOG_LEVEL": "WARNING",
+        },
     )
     async with stdio_client(server) as (read, write), ClientSession(read, write) as session:
         await session.initialize()

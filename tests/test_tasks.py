@@ -1602,6 +1602,40 @@ def test_flet_runtime_tooling_and_native_extension_pins_stay_aligned() -> None:
     } == dict.fromkeys(packages, version)
 
 
+def test_agent_flet_mcp_configs_stay_aligned() -> None:
+    env = {
+        "FLET_MCP_ENABLE_API": "1",
+        "FLET_MCP_ENABLE_ICONS": "1",
+        "FLET_MCP_ENABLE_CLI": "1",
+        "FLET_MCP_ENABLE_EXAMPLES": "1",
+        "FLET_MCP_ENABLE_DOCS": "1",
+        "FASTMCP_CHECK_FOR_UPDATES": "off",
+        "FASTMCP_SHOW_SERVER_BANNER": "false",
+        "FASTMCP_LOG_LEVEL": "WARNING",
+    }
+    args = ["run", "--locked", "--no-sync", "flet", "mcp"]
+
+    claude = json.loads((tasks.ROOT / ".mcp.json").read_text(encoding="utf-8"))["mcpServers"][
+        "flet"
+    ]
+    assert claude == {"type": "stdio", "command": "uv", "args": args, "env": env}
+
+    opencode = json.loads((tasks.ROOT / "opencode.json").read_text(encoding="utf-8"))
+    assert opencode["mcp"]["servers"]["flet"] == {
+        "type": "local",
+        "command": ["uv", *args],
+        "environment": env,
+    }
+
+    codex = tomllib.loads((tasks.ROOT / ".codex/config.toml").read_text(encoding="utf-8"))
+    assert codex["mcp_servers"]["flet"] == {
+        "command": "uv",
+        "args": args,
+        "startup_timeout_sec": 30,
+        "env": env,
+    }
+
+
 def test_previous_release_build_number_refuses_an_already_published_tag(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

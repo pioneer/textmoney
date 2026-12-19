@@ -16,13 +16,22 @@ JNI 1.2.0 was retracted after causing an Android startup crash, and
 `jni_flutter` 1.1.0 requires JNI 1.2.0 or later. See
 [flet-dev/flet#7105](https://github.com/flet-dev/flet/issues/7105).
 
-[.mcp.json](../.mcp.json) configures Copilot's `flet` stdio server with
-`uv run flet mcp`. Run `uv sync` and start Copilot from the repository root so
-`uv` finds the project; the configuration does not set a working directory.
-Trust the workspace/server when prompted. API, icon, example, documentation, and
-CLI tool groups are enabled with the server's verified environment flags.
-To verify the connection, ask Copilot to call `get_api("Button", member="on_click")`.
-Other agents can use the same stdio command and flags; no credentials are required.
+[.mcp.json](../.mcp.json), [opencode.json](../opencode.json), and
+[.codex/config.toml](../.codex/config.toml) configure the `flet` stdio server with
+`uv run --locked --no-sync flet mcp`. Run `uv sync --locked` first and start agents
+from the repository root so `uv` finds the project; the configurations do not set
+a working directory and skip syncing on launch so concurrent agents do not
+contend on the environment lock. They also disable FastMCP's update request,
+startup banner, and informational stderr logging. Claude Code and Copilot CLI
+read `.mcp.json`; approve the project server when prompted in Claude Code (on this
+checkout it is allowed in the ignored `.claude/settings.local.json`). OpenCode
+reads `opencode.json` and Codex reads `.codex/config.toml` in a trusted project.
+API, icon, example, documentation, and CLI tool groups are enabled with the
+server's verified environment flags. To verify a connection, call
+`get_api("Button", member="on_click")` or run `uv run inv verify-flet`.
+If an agent runtime exposes no local MCP tools, use the installed Flet 1.1.4
+package and report that fallback briefly instead of treating the unavailable
+tool as an unresolved error.
 
 Before implementing a Flet change:
 

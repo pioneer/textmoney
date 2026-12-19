@@ -114,7 +114,9 @@ A ticket is read by a person first. Short is the default.
   They may exist only on the maintainer's machine; if they do, read them first and
   save new findings and plans there too.
 - Verify Flet behaviour through the Flet MCP or the installed package; keep the
-  MCP requirement above for exact APIs.
+  MCP requirement above for exact APIs. Agent configurations live in `.mcp.json`,
+  `opencode.json`, and `.codex/config.toml`. If a runtime exposes no MCP tools,
+  use the installed package as the fallback and mention it briefly.
 - Use synthetic data only; never copy data from attached screenshots into files.
   Do not make real AI provider calls.
 - While working, run only affected tests. Run `uv run inv check` once at the end,

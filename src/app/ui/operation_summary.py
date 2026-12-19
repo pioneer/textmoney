@@ -94,6 +94,7 @@ def operation_row(
     stack_label: str = "",
     split_badge: str = "",
     total: str | None = None,
+    note: str = "",
 ) -> ft.Row:
     """Leading artwork, then the name beside the amount, then the route.
 
@@ -105,6 +106,7 @@ def operation_row(
     overlapping tiles in place of `leading`; `stack_label` is what they read as.
     `split_badge` marks the `leading` tile as part of a split and is its label.
     `total` is the whole payment, in small text under the amount.
+    `note` is one more small line after the route, for what the row is rather than where it goes.
     """
     image = entity_icon(leading, size=LEADING_ICON_SIZE) if leading else None
     stacked = stack_tiles(leading_stack, entity_icon, stack_label)
@@ -208,6 +210,10 @@ def operation_row(
             lines.append(fee_line)
         if route is not None and name:
             lines.append(route_line(route))
+    if note:
+        shown = text(note, DETAIL_SIZE)
+        shown.color = ft.Colors.ON_SURFACE_VARIANT
+        lines.append(shown)
     tile: list[ft.Control] = []
     if stacked is not None:
         tile.append(stacked)

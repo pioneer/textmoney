@@ -154,6 +154,12 @@ A letter flag and a number ending in a point are named in their refusal.
 A `close` gives its account or category a closing date (`Account.closed`, `Category.closed`);
 `Ledger.balances` refuses a transaction after it, and forms, settings and notification drafts judge
 availability against today. The engine's own findings refuse a `close` that does not follow its `open`.
+A `pad` is read as the transaction the engine adds for it: Rust hands the paddings over as rows
+(found by the pad's line in the engine's booking), and the reader appends them after the written
+transactions as read-only `"padding"` transactions with a `Padding` (pad and balance lines, expected
+amount) and the id `pad-line-{line}-{currency}`. They are never written, `Journal._editable` refuses
+them, and they stay out of the notification duplicate scan and the external-change counts. A pad that
+adds nothing is refused at its line, and `Journal._commit` names that line in the journal as it is.
 A `balance` is read as a `BalanceCheck` on `Ledger.balance_checks`, and only the new engine reads it. The
 engine's `assertion-failed` findings mark checks as failing (with the balance it worked out) instead of
 refusing the journal; its other findings about a `balance` still refuse it at the line. The dialog's

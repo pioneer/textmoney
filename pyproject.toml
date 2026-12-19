@@ -43,7 +43,7 @@ dev = [
     "telethon>=1.40,<2",
     "py-spy>=0.4.4",
     "pytest-xdist>=3.6,<4",
-    "textmoney-engine==0.3.0+textmoney.3",
+    "textmoney-engine==0.3.0+textmoney.4",
 ]
 
 [tool.ruff]
@@ -93,7 +93,7 @@ agent = ["codex", "exec", "--sandbox", "read-only", "--output-last-message", "{o
 impeller = false
 # The accounting engine is not in [project].dependencies: web, macOS and iOS do not have it.
 # `uv run inv build-*` builds its wheel first; see engine/README.md.
-dependencies = ["textmoney-engine==0.3.0+textmoney.3"]
+dependencies = ["textmoney-engine==0.3.0+textmoney.4"]
 
 [tool.flet.dev_packages]
 finance-saf = "extensions/finance-saf"
@@ -106,10 +106,10 @@ res_dir = "platform/android/res"
 adaptive_icon_background = "#E0F8EF"
 # Parsers and Babel open grammar/locale data using real __file__-relative paths.
 extract_packages = ["autobean_refactor", "beancount_parser", "lark", "babel"]
-dependencies = ["textmoney-engine==0.3.0+textmoney.3"]
+dependencies = ["textmoney-engine==0.3.0+textmoney.4"]
 
 [tool.flet.windows]
-dependencies = ["textmoney-engine==0.3.0+textmoney.3"]
+dependencies = ["textmoney-engine==0.3.0+textmoney.4"]
 
 [tool.flet.android.manifest_application]
 fullBackupContent = "@xml/textmoney_backup"

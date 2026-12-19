@@ -74,6 +74,8 @@ def test_all_locales_have_a_nonempty_translation_for_each_ui_key() -> None:
                 number=1,
                 rate="1 USD = 42 UAH",
                 start="10 UAH",
+                pad_line=3,
+                balance_line=7,
                 change="+5 UAH",
                 now="10 UAH",
                 after="15 UAH",
@@ -828,3 +830,22 @@ def test_opening_transaction_label_is_localized_without_rewriting_source(languag
     assert isinstance(title, ft.Text)
     assert translate(language, "kind_opening") in title.value
     assert transaction.narration == "Opening balance"
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_a_pad_that_adds_nothing_names_its_line_in_the_form(language: str) -> None:
+    message = (
+        "Line 12 (Pad directive): This pad adds nothing: no later balance check of its account "
+        "needs it. Original bytes preserved; saving blocked."
+    )
+
+    shown = localized_error(language, message)
+
+    assert shown == translate(language, "error_pad_unused", line=12)
+    assert "12" in shown and "Line 12" not in shown
+
+
+def test_other_lines_of_the_journal_are_unchanged_by_the_pad_message() -> None:
+    message = "Line 3 (Pad directive): Something else. Original bytes preserved; saving blocked."
+
+    assert localized_error("en", message) == f"{translate('en', 'error_unsupported')}\n\n{message}"

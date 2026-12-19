@@ -407,7 +407,8 @@ Preservation of other custom data does not implement its external semantics.
 ## Unsupported accounting and failure behavior
 
 Includes, plugins, inherited tag/metadata context, `pad` directives, `balance` assertions
-(with the established reader only: the new engine reads them),
+(with the established reader only: the new engine reads them, and a `pad` as the transaction
+it works out),
 `close` directives (with the established reader only: the new engine reads them), booking methods, inferred postings (with the established reader only: the new
 engine works out left-out amounts), costs/lots, unsupported
 account types/options and unknown syntax block normal loading/saving. Invalid

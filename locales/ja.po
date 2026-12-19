@@ -2844,6 +2844,22 @@ msgstr "このカテゴリはその日付より前に閉鎖されています。
 msgid "ui.error_after_close"
 msgstr "この口座またはカテゴリは取引日より前に閉鎖されています。別の口座またはカテゴリを選ぶか、閉鎖日以前の日付を選んでください。"
 
+#. Stable TextMoney key: ui.kind_padding; do not translate this identifier.
+msgid "ui.kind_padding"
+msgstr "残高チェックのために補完"
+
+#. Stable TextMoney key: ui.padding_badge; do not translate this identifier.
+msgid "ui.padding_badge"
+msgstr "自動計算"
+
+#. Stable TextMoney key: ui.padding_details; do not translate this identifier.
+msgid "ui.padding_details"
+msgstr "この金額は計算されたもので、ファイルには書かれていません。{pad_line} 行目の pad が、{balance_line} 行目の残高チェックのとおり {date} に {account} が {amount} になるよう不足分を追加します。変更するにはファイルのこれらの行を変更してください。"
+
+#. Stable TextMoney key: ui.error_pad_unused; do not translate this identifier.
+msgid "ui.error_pad_unused"
+msgstr "この変更を行うと、{line} 行目の pad が補う金額がなくなり、Beancount ではエラーになります。何も保存されていません。先にファイルのその行を削除または変更してください。"
+
 #. Stable TextMoney key: ui.closed_label; do not translate this identifier.
 msgid "ui.closed_label"
 msgstr "{date}に閉鎖"

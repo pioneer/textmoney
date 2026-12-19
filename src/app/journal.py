@@ -30,6 +30,7 @@ from app.domain.ledger import (
     DEFAULT_FEE_RULE,
     EPOCH,
     EQUITY,
+    UNUSED_PAD_REASON,
     ZERO,
     Account,
     CashflowDetails,
@@ -69,7 +70,7 @@ from app.infrastructure.beancount_journal import (
     transaction_time,
 )
 from app.infrastructure.engines import JournalReader, ReaderFactory, codec_reader
-from app.infrastructure.journal_rules import SourceIndex
+from app.infrastructure.journal_rules import SourceIndex, entry_error
 from app.infrastructure.leftover_comments import CommentRepair, comment_repair, leftover_lines
 from app.infrastructure.source_edits import SourceEdits, category_migration
 from app.storage import (
@@ -84,6 +85,25 @@ from app.storage import (
 FILENAME = "textmoney.beancount"
 
 logger = logging.getLogger(__name__)
+
+
+def _unused_pad_in_source(refused: JournalRefused, source: str, candidate: str) -> JournalRefused:
+    """A refusal of a pad that would add nothing, naming the line in the journal as it is now.
+
+    The engine counts lines in the changed text, which may hold new entries above the pad. The pad
+    line itself is never changed by a save, so it is found again by its text.
+    """
+    line = refused.line
+    if refused.reason != UNUSED_PAD_REASON or line is None:
+        return refused
+    lines = candidate.split("\n")
+    if not 0 < line <= len(lines):
+        return refused
+    before = lines[: line - 1].count(lines[line - 1])
+    same = [number for number, text in enumerate(source.split("\n"), 1) if text == lines[line - 1]]
+    if before >= len(same):
+        return refused
+    return entry_error("Pad", same[before], UNUSED_PAD_REASON)
 
 
 def _assign(node: models.Posting, posting: Posting) -> None:
@@ -468,11 +488,16 @@ class Journal:
             self.external_summary[f"{label}_changed"] = sum(
                 before[key] != after[key] for key in before.keys() & after.keys()
             )
+        # A calculated padding is not a change the file made: its `pad` line is, if it changed.
         before_transactions = [
-            replace(item, id="", related_expense=None) for item in self.ledger.transactions
+            replace(item, id="", related_expense=None)
+            for item in self.ledger.transactions
+            if item.kind != "padding"
         ]
         after_transactions = [
-            replace(item, id="", related_expense=None) for item in ledger.transactions
+            replace(item, id="", related_expense=None)
+            for item in ledger.transactions
+            if item.kind != "padding"
         ]
         for kind, old_sequence, new_sequence in (
             ("transactions", before_transactions, after_transactions),
@@ -513,7 +538,7 @@ class Journal:
                 continue
             if current:
                 self.recovery_valid = True
-                self.recovery_transactions = len(ledger.transactions)
+                self.recovery_transactions = sum(t.kind != "padding" for t in ledger.transactions)
             else:
                 self.recovery_backup_valid = state.backup_verified
 
@@ -601,7 +626,10 @@ class Journal:
         """
         self._require_ready()
         started = time.perf_counter()
-        ledger, index = await asyncio.to_thread(self._read, candidate)
+        try:
+            ledger, index = await asyncio.to_thread(self._read, candidate)
+        except JournalRefused as refused:
+            raise _unused_pad_in_source(refused, self.source, candidate) from None
         if verify is not None:
             verify(ledger)
         failing = failing_keys(self.ledger)
@@ -844,7 +872,9 @@ class Journal:
     def _editable(
         self, transaction: Transaction, accounts: set[str], categories: set[str]
     ) -> Transaction:
-        if any(p.unit_price is not None for p in transaction.postings):
+        if transaction.kind == "padding" or any(
+            p.unit_price is not None for p in transaction.postings
+        ):
             raise LedgerError("crud_transaction_readonly")
         if transaction.kind == "transfer":
             self.transfer_details(transaction)

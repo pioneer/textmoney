@@ -4,6 +4,7 @@ Never skipped: ``uv sync`` installs the package. Synthetic journals only.
 """
 
 import tomllib
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -146,3 +147,76 @@ def test_a_transaction_that_cannot_be_read_is_refused_with_a_code(body: str, cod
     refusal = rows_of(body)["refusal"]
 
     assert refusal is not None and refusal[2] == code
+
+
+PADDED = (
+    "2026-01-01 open Equity:Opening-Balances\n2026-01-01 open Expenses:Food\n"
+    "2026-01-01 open Income:Pay\n"
+)
+
+
+def paddings_of(body: str) -> list[tuple]:
+    rows = textmoney_engine.load_text(LEFT_OUT + PADDED + body, rows=True).rows
+    assert rows is not None and rows["refusal"] is None
+    return rows["paddings"]
+
+
+def test_rows_hand_over_what_a_pad_adds_as_the_engine_gives_it() -> None:
+    padded = paddings_of(
+        "2026-01-01 pad Assets:Cash Equity:Opening-Balances\n"
+        '2026-01-05 * "c"\n  Expenses:Food 4.50 EUR\n  Assets:Cash -4.50 EUR\n'
+        "2026-01-10 balance Assets:Cash 100.123 EUR\n"
+    )
+
+    assert padded == [
+        (
+            7,
+            date(2026, 1, 1),
+            "Assets:Cash",
+            Decimal("104.623"),
+            "Equity:Opening-Balances",
+            Decimal("-104.623"),
+            "EUR",
+            11,
+        )
+    ]
+
+
+def test_a_padding_may_be_negative() -> None:
+    padded = paddings_of(
+        "2026-01-01 pad Assets:Cash Equity:Opening-Balances\n"
+        '2026-01-02 * "c"\n  Assets:Cash 50 EUR\n  Income:Pay -50 EUR\n'
+        "2026-01-10 balance Assets:Cash 20 EUR\n"
+    )
+
+    assert [(row[3], row[5]) for row in padded] == [(Decimal("-30"), Decimal("30"))]
+
+
+def test_each_pad_is_a_row_in_date_order() -> None:
+    padded = paddings_of(
+        "2026-01-01 pad Assets:Cash Equity:Opening-Balances\n"
+        "2026-01-10 balance Assets:Cash 100 EUR\n"
+        "2026-01-11 pad Assets:Bank Equity:Opening-Balances\n"
+        "2026-01-20 balance Assets:Bank 7 EUR\n"
+    )
+
+    assert [(row[0], row[1], row[2]) for row in padded] == [
+        (7, date(2026, 1, 1), "Assets:Cash"),
+        (9, date(2026, 1, 11), "Assets:Bank"),
+    ]
+
+
+def test_a_journal_without_a_pad_has_no_paddings_and_a_pad_that_adds_nothing_has_none() -> None:
+    assert paddings_of('2026-01-02 * "c"\n  Expenses:Food 1 EUR\n  Assets:Cash -1 EUR\n') == []
+    assert paddings_of("2026-01-01 pad Assets:Cash Equity:Opening-Balances\n") == []
+
+
+def test_a_pad_with_a_commodity_the_domain_refuses_is_a_named_refusal() -> None:
+    body = (
+        "2026-01-01 pad Assets:Cash Equity:Opening-Balances\n"
+        "2026-01-10 balance Assets:Cash 5 EURO\n"
+    )
+    rows = textmoney_engine.load_text(LEFT_OUT + PADDED + body, rows=True).rows
+
+    assert rows is not None
+    assert rows["refusal"] is not None and rows["refusal"][2:] == ("currency", "EURO")

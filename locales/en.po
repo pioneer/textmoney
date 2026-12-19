@@ -2861,6 +2861,22 @@ msgstr "This category was closed before that date. Choose a date on or before th
 msgid "ui.error_after_close"
 msgstr "This account or category was closed before the transaction's date. Choose another one, or a date on or before the day it was closed."
 
+#. Stable TextMoney key: ui.kind_padding; do not translate this identifier.
+msgid "ui.kind_padding"
+msgstr "Filled in for a balance check"
+
+#. Stable TextMoney key: ui.padding_badge; do not translate this identifier.
+msgid "ui.padding_badge"
+msgstr "Calculated"
+
+#. Stable TextMoney key: ui.padding_details; do not translate this identifier.
+msgid "ui.padding_details"
+msgstr "This amount is calculated, not written in the file. The pad on line {pad_line} adds what {account} needs to hold {amount} on {date}, as the balance check on line {balance_line} says. Change those lines in the file to change it."
+
+#. Stable TextMoney key: ui.error_pad_unused; do not translate this identifier.
+msgid "ui.error_pad_unused"
+msgstr "This change leaves the pad on line {line} with nothing to fill in, which Beancount reports as an error. Nothing was saved. Remove or change that line in the file first."
+
 #. Stable TextMoney key: ui.closed_label; do not translate this identifier.
 msgid "ui.closed_label"
 msgstr "Closed {date}"

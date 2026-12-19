@@ -41,6 +41,7 @@ from app.domain.ledger import (
     ADJUSTMENTS,
     BANK_FEES,
     EPOCH,
+    EQUITY,
     Account,
     Category,
     JournalRefused,
@@ -3987,11 +3988,15 @@ class FinanceView(ft.Row):
             "income": "kind_income",
             "reimbursement": "kind_reimbursement",
             "adjustment": "kind_adjustment",
+            "padding": "kind_padding",
         }.get(transaction.kind, "kind_external")
+        padding = transaction.kind == "padding"
         # A payee names an operation that has no description.
         summary = transaction_title(transaction)
         display = (
-            self.tr(kind_key) if transaction.kind == "opening" else summary or self.tr(kind_key)
+            self.tr(kind_key)
+            if transaction.kind in {"opening", "padding"}
+            else summary or self.tr(kind_key)
         )
         outgoing = [p for p in transaction.postings if p.amount < 0]
         incoming = [p for p in transaction.postings if p.amount > 0]
@@ -4047,13 +4052,16 @@ class FinanceView(ft.Row):
                 names.get(
                     outgoing[0].account,
                     self.tr(
-                        "kind_adjustment" if transaction.kind == "adjustment" else "kind_opening"
+                        "kind_adjustment"
+                        if transaction.kind == "adjustment"
+                        or (padding and outgoing[0].account == ADJUSTMENTS)
+                        else "kind_opening"
                     ),
                 ),
             )
             target = self._entity_display_name(
                 incoming[0].account,
-                names.get(incoming[0].account, self.tr("kind_external")),
+                names.get(incoming[0].account, self._equity_label(incoming[0].account, padding)),
             )
             if transaction.kind == "opening":
                 opened_account = next(
@@ -4077,7 +4085,9 @@ class FinanceView(ft.Row):
             )
         leading_identifier = ""
         if simple:
-            if transaction.kind in {"transfer", "opening"}:
+            if padding:
+                leading_identifier = transaction.postings[0].account
+            elif transaction.kind in {"transfer", "opening"}:
                 leading_identifier = target_identifier
             elif transaction.kind in {"expense", "income", "reimbursement"}:
                 leading_identifier = next(
@@ -4136,7 +4146,7 @@ class FinanceView(ft.Row):
             if transfer and transfer.exchange
             else None
         )
-        has_summary = simple and transaction.kind != "opening" and bool(summary)
+        has_summary = simple and transaction.kind not in {"opening", "padding"} and bool(summary)
         if simple:
             direction = cashflow.kind if cashflow else transaction.kind
             movement = abs(cashflow.account.amount) if cashflow else incoming[0].amount
@@ -4168,7 +4178,18 @@ class FinanceView(ft.Row):
             else None
         )
         actions: list[ft.Control] = []
-        if not read_only:
+        if padding and not read_only:
+            # Calculated by the engine from the file's `pad` and `balance` lines: only Details.
+            actions = [
+                ft.IconButton(
+                    icon=ft.Icons.INFO_OUTLINE,
+                    icon_size=20,
+                    tooltip=self.tr("details"),
+                    data=transaction.id,
+                    on_click=self._edit_transaction,
+                )
+            ]
+        elif not read_only:
             edit = ft.IconButton(
                 icon=ft.Icons.EDIT_OUTLINED,
                 icon_size=20,
@@ -4212,7 +4233,7 @@ class FinanceView(ft.Row):
         if compact and inline_actions:
             inline_actions = [self._item_overflow(display, inline_actions)]
         content: ft.Control = operation_row(
-            name=summary if has_summary else "" if simple else title,
+            name=display if padding else summary if has_summary else "" if simple else title,
             amount=amount,
             route=Route(source, target, source_identifier, target_identifier) if simple else None,
             leading=leading_identifier,
@@ -4232,6 +4253,7 @@ class FinanceView(ft.Row):
             else "",
             split_badge=badge,
             total=total,
+            note=self.tr("padding_badge") if padding else "",
         )
         if self._mobile_item_actions and not read_only:
             content = self._item_menu(content, display, actions)
@@ -6176,6 +6198,84 @@ class FinanceView(ft.Row):
             save,
         )
 
+    def _equity_label(self, account: str, padding: bool) -> str:
+        """What an equity account that is no account of the journal reads as."""
+        if padding and account == ADJUSTMENTS:
+            return self.tr("kind_adjustment")
+        if padding and account == EQUITY:
+            return self.tr("kind_opening")
+        return self.tr("kind_external")
+
+    def _display_names(self, journal: Journal) -> dict[str, str]:
+        names = {
+            account.id: self._entity_display_name(account.id, account.name)
+            for account in journal.ledger.accounts
+        }
+        names.update(
+            {
+                category.id: self._entity_display_name(category.id, category.name)
+                for category in journal.ledger.categories
+            }
+        )
+        return names
+
+    def _posting_details(self, posting: Posting, names: dict[str, str]) -> str:
+        account = self._entity_display_name(posting.account, names.get(posting.account, ""))
+        description = f"{account}: {format_amount(posting.amount, self.language, posting.currency)}"
+        if posting.unit_price is not None and posting.price_currency is not None:
+            price = format_amount(posting.unit_price, self.language, posting.price_currency)
+            description += f" @ {price}"
+        elif posting.total_price is not None and posting.price_currency is not None:
+            price = format_amount(posting.total_price, self.language, posting.price_currency)
+            description += f" @@ {price}"
+        return description
+
+    def _padding_details(self, journal: Journal, transaction: Transaction) -> None:
+        """Explain an amount a `pad` calculates: it is not in the file and cannot be changed."""
+        padding = transaction.padding
+        assert padding is not None, "a padding transaction says where it comes from"
+        names = {
+            EQUITY: self.tr("kind_opening"),
+            ADJUSTMENTS: self.tr("kind_adjustment"),
+            **self._display_names(journal),
+        }
+        account = transaction.postings[0]
+        show_dialog(
+            self.page,
+            ft.AlertDialog(
+                title=self.tr("details"),
+                scrollable=True,
+                content=ft.Column(
+                    [
+                        ft.Text(
+                            self.tr(
+                                "padding_details",
+                                pad_line=padding.pad_line,
+                                account=names.get(account.account, account.account),
+                                amount=format_amount(
+                                    padding.expected, self.language, account.currency
+                                ),
+                                date=format_date(padding.balance_date, self.language),
+                                balance_line=padding.balance_line,
+                            ),
+                            selectable=True,
+                        ),
+                        ft.Text(
+                            f"{self.tr('date')}: {format_date(transaction.date, self.language)}"
+                        ),
+                        *[
+                            self._entity_label(
+                                posting.account, ft.Text(self._posting_details(posting, names))
+                            )
+                            for posting in transaction.postings
+                        ],
+                    ],
+                    tight=True,
+                ),
+                actions=[ft.TextButton(self.tr("crud_cancel"), on_click=self._dismiss)],
+            ),
+        )
+
     def _edit_transaction(self, event: ft.Event[ft.IconButton]) -> None:
         try:
             journal = self._require_journal()
@@ -6198,37 +6298,10 @@ class FinanceView(ft.Row):
                             raise
                     else:
                         return
-                names = {
-                    account.id: self._entity_display_name(account.id, account.name)
-                    for account in journal.ledger.accounts
-                }
-                names.update(
-                    {
-                        category.id: self._entity_display_name(category.id, category.name)
-                        for category in journal.ledger.categories
-                    }
-                )
-
-                def posting_details(posting: Posting) -> str:
-                    account = self._entity_display_name(
-                        posting.account, names.get(posting.account, "")
-                    )
-                    description = (
-                        f"{account}: "
-                        f"{format_amount(posting.amount, self.language, posting.currency)}"
-                    )
-                    if posting.unit_price is not None and posting.price_currency is not None:
-                        price = format_amount(
-                            posting.unit_price, self.language, posting.price_currency
-                        )
-                        description += f" @ {price}"
-                    elif posting.total_price is not None and posting.price_currency is not None:
-                        price = format_amount(
-                            posting.total_price, self.language, posting.price_currency
-                        )
-                        description += f" @@ {price}"
-                    return description
-
+                if transaction.kind == "padding":
+                    self._padding_details(journal, transaction)
+                    return
+                names = self._display_names(journal)
                 show_dialog(
                     self.page,
                     ft.AlertDialog(
@@ -6270,7 +6343,8 @@ class FinanceView(ft.Row):
                                 ),
                                 *[
                                     self._entity_label(
-                                        posting.account, ft.Text(posting_details(posting))
+                                        posting.account,
+                                        ft.Text(self._posting_details(posting, names)),
                                     )
                                     for posting in transaction.postings
                                 ],

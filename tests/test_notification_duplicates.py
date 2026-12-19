@@ -437,3 +437,15 @@ def test_transfers_read_from_a_journal_match_on_either_side() -> None:
 
     assert [(match.days_apart, match.time_difference_minutes) for match in arrived] == [(-1, 5)]
     assert [match.transfer_accounts for match in exchanged] == [("Assets:Cash", "Assets:Travel")]
+
+
+def test_a_padding_is_never_offered_as_a_match() -> None:
+    padding = _entry(
+        "pad-line-3-EUR",
+        Posting("Assets:Cash", Decimal("5"), "EUR"),
+        Posting("Equity:Opening-Balances", Decimal("-5"), "EUR"),
+        kind="padding",
+    )
+
+    assert _matched_ids((padding,), _draft("5")) == []
+    assert _matched_ids((padding, _purchase("real", days=0)), _draft("5")) == ["real"]

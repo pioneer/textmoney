@@ -22,6 +22,7 @@ from app.infrastructure.notification_store import Evaluation
 from app.localization import translate
 from app.ui.finance import FinanceView
 from app.ui.notification_draft import draft_lines
+from app.ui.operation_summary import Route, operation_row
 
 OPENED = date(2020, 1, 1)
 LEDGER = Ledger(
@@ -393,3 +394,13 @@ def test_source_widens_unless_an_amount_shares_the_route_line(with_name: bool) -
     )
     source, destination = route.controls
     assert (source.expand, destination.expand) == ((2, 3) if with_name else (1, 2))
+
+
+def test_a_note_adds_one_small_line_and_none_leaves_the_row_alone() -> None:
+    def shown(note: str) -> list[str]:
+        row = operation_row(
+            name="Name", amount=ft.Text("1.00 EUR"), route=Route("A", "B"), note=note
+        )
+        return [item.value or "" for item in walk(row) if isinstance(item, ft.Text)]
+
+    assert shown("Calculated") == [*shown(""), "Calculated"]

@@ -16,6 +16,9 @@
 //! hold what Beancount works out. The booked posting is found by its line, which both passes
 //! share; `filled` says which written posting each posting of such a transaction comes from.
 //!
+//! A `pad` writes no amount either: the transaction that fills it comes from Ledgermill's booking
+//! too, found by the pad's line, and is handed over as a padding row after the written ones.
+//!
 //! Numbers stay exact decimal text and become `Decimal`; there is no floating point anywhere.
 
 use std::collections::{BTreeMap, HashMap};
@@ -88,9 +91,24 @@ pub struct Refusal {
     detail: String,
 }
 
+/// The transaction Ledgermill adds for a `pad`: the padded account gains `number`, the source
+/// account `source_number`, both as the engine gives them (never negated here), and `balance_line`
+/// is the check that needed it.
+pub struct PadRow {
+    pad_line: usize,
+    date: (i32, u8, u8),
+    account: String,
+    number: String,
+    source: String,
+    source_number: String,
+    currency: String,
+    balance_line: usize,
+}
+
 #[derive(Default)]
 pub struct RowsData {
     transactions: Vec<TxRow>,
+    paddings: Vec<PadRow>,
     places: Vec<Places>,
     expressions: Vec<Expression>,
     times: Vec<Time>,
@@ -335,6 +353,87 @@ impl<'a> Booking<'a> {
             .get(&line)
             .map_or(Booked::Missing, |&transaction| Booked::Found(transaction))
     }
+}
+
+/// The transactions Ledgermill added for the `pad` directives of the file, in the engine's order.
+/// A journal without a `pad` pays nothing. A pad that added none is the engine's finding
+/// (`unused-pad`), not a row.
+fn padding_rows(
+    file: &FileSyntax,
+    booked: Option<&ledgermill::Ledger>,
+) -> Result<Vec<PadRow>, Refusal> {
+    let pads: Vec<(usize, usize)> = file
+        .directives
+        .iter()
+        .filter(|directive| directive.kind == "pad")
+        .map(|directive| (directive.start, line_of(&file.line_starts, directive.start)))
+        .collect();
+    if pads.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (first_start, first_line) = pads[0];
+    let internal = Refusal {
+        start: first_start,
+        line: first_line,
+        code: "internal",
+        detail: String::new(),
+    };
+    let Some(ledger) = booked else {
+        return Err(internal);
+    };
+    let name = engine_name(0);
+    let starts: HashMap<usize, usize> = pads.iter().map(|&(start, line)| (line, start)).collect();
+    let mut rows = Vec::new();
+    for transaction in ledger.transactions() {
+        let line = transaction.source.line as usize;
+        let Some(&start) = starts.get(&line) else {
+            continue;
+        };
+        if transaction.source.file != name || transaction.flag.as_deref() != Some("P") {
+            continue;
+        }
+        let refuse = |code: &'static str, detail: String| Refusal {
+            start,
+            line,
+            code,
+            detail,
+        };
+        let [first, second] = transaction.postings.as_slice() else {
+            return Err(refuse("internal", String::new()));
+        };
+        let ([one], [other]) = (first.amounts.as_slice(), second.amounts.as_slice()) else {
+            return Err(refuse("internal", String::new()));
+        };
+        if one.cost.is_some()
+            || other.cost.is_some()
+            || one.lot.is_some()
+            || other.lot.is_some()
+            || one.commodity != other.commodity
+            || first.line != second.line
+        {
+            return Err(refuse("internal", String::new()));
+        }
+        let Some(balance_line) = first.line else {
+            return Err(refuse("internal", String::new()));
+        };
+        if !domain_currency(&one.commodity) {
+            return Err(refuse("currency", one.commodity.clone()));
+        }
+        let Ok(date) = parse_date(&transaction.date) else {
+            return Err(refuse("internal", String::new()));
+        };
+        rows.push(PadRow {
+            pad_line: line,
+            date,
+            account: first.account.clone(),
+            number: one.quantity.clone(),
+            source: second.account.clone(),
+            source_number: other.quantity.clone(),
+            currency: one.commodity.clone(),
+            balance_line: balance_line as usize,
+        });
+    }
+    Ok(rows)
 }
 
 /// An arithmetic expression among the first `checked` postings is handed to Python, which
@@ -582,6 +681,13 @@ pub fn build_rows(data: &[u8], file: &FileSyntax, booked: Option<&ledgermill::Le
             }
         }
     }
+    let mut paddings = Vec::new();
+    if refusal.is_none() {
+        match padding_rows(file, booked) {
+            Ok(rows) => paddings = rows,
+            Err(failure) => refusal = Some(failure),
+        }
+    }
     let Counter {
         mut places,
         order,
@@ -600,6 +706,7 @@ pub fn build_rows(data: &[u8], file: &FileSyntax, booked: Option<&ledgermill::Le
         .collect();
     RowsData {
         transactions,
+        paddings,
         places,
         expressions,
         times,
@@ -686,7 +793,9 @@ impl<'py> Shared<'py> {
 /// `(places, count)` pairs), `expressions` (currency, position, text), `times` (transaction
 /// index, directive start, value type, text), `filled` (for each transaction with a left-out
 /// amount, its index and, for each of its postings, the position of the written posting it comes
-/// from), `refusal` (`None` or start, line, code, detail),
+/// from), `paddings` (one tuple per transaction Ledgermill adds for a `pad`, after the written
+/// ones: pad line, date, account, number, source account, source number, currency and the line of
+/// the balance check that needed it), `refusal` (`None` or start, line, code, detail),
 /// and `others`, the remaining directives in the `syntax()` dict form (they are few, and Python
 /// applies the same rules).
 pub fn materialise<'py>(
@@ -743,6 +852,23 @@ pub fn materialise<'py>(
         transactions.append(item)?;
     }
     result.set_item("transactions", transactions)?;
+    let paddings = PyList::empty(py);
+    for item in &rows.paddings {
+        paddings.append(PyTuple::new(
+            py,
+            [
+                item.pad_line.into_pyobject(py)?.into_any(),
+                shared.date(item.date)?,
+                shared.text(&item.account).into_any(),
+                shared.decimal(&item.number)?,
+                shared.text(&item.source).into_any(),
+                shared.decimal(&item.source_number)?,
+                shared.text(&item.currency).into_any(),
+                item.balance_line.into_pyobject(py)?.into_any(),
+            ],
+        )?)?;
+    }
+    result.set_item("paddings", paddings)?;
     let places = PyList::empty(py);
     for item in &rows.places {
         let counts: Vec<(u32, u64)> = item.counts.iter().map(|(&k, &v)| (k, v)).collect();

@@ -3306,6 +3306,22 @@ msgstr "Cette catégorie a été clôturée avant cette date. Choisissez une dat
 msgid "ui.error_after_close"
 msgstr "Ce compte ou cette catégorie a été clôturé avant la date de la transaction. Choisissez-en un autre, ou une date antérieure ou égale au jour de la clôture."
 
+#. Stable TextMoney key: ui.kind_padding; do not translate this identifier.
+msgid "ui.kind_padding"
+msgstr "Complété pour un contrôle de solde"
+
+#. Stable TextMoney key: ui.padding_badge; do not translate this identifier.
+msgid "ui.padding_badge"
+msgstr "Calculé"
+
+#. Stable TextMoney key: ui.padding_details; do not translate this identifier.
+msgid "ui.padding_details"
+msgstr "Ce montant est calculé ; il n’est pas écrit dans le fichier. L’entrée pad de la ligne {pad_line} ajoute ce qu’il faut à {account} pour contenir {amount} le {date}, comme l’indique le contrôle de solde de la ligne {balance_line}. Modifiez ces lignes dans le fichier pour le changer."
+
+#. Stable TextMoney key: ui.error_pad_unused; do not translate this identifier.
+msgid "ui.error_pad_unused"
+msgstr "Avec cette modification, l’entrée pad de la ligne {line} n’aurait plus rien à compléter, ce que Beancount signale comme une erreur. Rien n’a été enregistré. Supprimez ou modifiez d’abord cette ligne dans le fichier."
+
 #. Stable TextMoney key: ui.closed_label; do not translate this identifier.
 msgid "ui.closed_label"
 msgstr "Clôturé le {date}"

@@ -1760,3 +1760,195 @@ def test_changing_an_older_entry_saves_and_names_the_checks_it_breaks(tmp_path: 
         assert journal.ledger.balance_checks[0].failed
 
     asyncio.run(scenario())
+
+
+# --- Pad --------------------------------------------------------------------------------------
+
+PAD_JOURNAL = """option "operating_currency" "EUR"
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Equity:Opening-Balances
+2026-01-01 open Expenses:Food
+2026-01-01 open Expenses:Misc
+2026-01-01 open Income:Pay
+
+2026-01-01 pad Assets:Cash Equity:Opening-Balances
+
+2026-01-05 * "Lunch"
+  Expenses:Food  10.00 EUR
+  Assets:Cash  -10.00 EUR
+
+2026-01-06 * "Salary"
+  Assets:Cash  30.00 EUR
+  Income:Pay  -30.00 EUR
+
+2026-01-10 balance Assets:Cash 100.00 EUR
+
+2026-02-01 * "Later"
+  Expenses:Misc  2.00 EUR
+  Assets:Cash  -2.00 EUR
+"""
+PAD_LINES = [
+    "2026-01-01 pad Assets:Cash Equity:Opening-Balances",
+    "2026-01-10 balance Assets:Cash 100.00 EUR",
+]
+
+
+def padding_of(journal: Journal) -> Any:
+    (padding,) = [t for t in journal.ledger.transactions if t.kind == "padding"]
+    return padding
+
+
+@NEW_ENGINE
+def test_saving_another_entry_before_the_check_recalculates_the_padding_and_writes_none(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, PAD_JOURNAL, True)
+        assert padding_of(journal).postings[0].amount == Decimal("80.00")
+
+        await edit("Lunch", "Assets:Cash", "Expenses:Food", "15.00")(journal)
+
+        after = stored(tmp_path)
+        valid(after)
+        assert after == journal.source
+        assert all(line in after.splitlines() for line in PAD_LINES)
+        assert padding_of(journal).postings[0].amount == Decimal("85.00")
+        assert journal.ledger.balances(today=TODAY)["Assets:Cash"] == Decimal("98.00")
+
+        await journal.delete_transaction(named(journal, "Salary"), journal.source)
+
+        valid(stored(tmp_path))
+        assert all(line in stored(tmp_path).splitlines() for line in PAD_LINES)
+        assert padding_of(journal).postings[0].amount == Decimal("115.00")
+        assert "115" not in stored(tmp_path)
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_padding_cannot_be_edited_or_deleted(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, PAD_JOURNAL, True)
+        before, saved = stored(tmp_path), backups(tmp_path)
+        identifier = padding_of(journal).id
+
+        for step in (
+            lambda: journal.delete_transaction(identifier, journal.source),
+            lambda: journal.edit_transaction(
+                identifier,
+                "Assets:Cash",
+                "Expenses:Food",
+                "5",
+                "",
+                "2026-01-01",
+                "2026-01-01T00:00:00",
+                "",
+                journal.source,
+            ),
+        ):
+            with pytest.raises(LedgerError) as raised:
+                await step()
+            assert str(raised.value) == "crud_transaction_readonly"
+        with pytest.raises(LedgerError, match="crud_transaction_readonly"):
+            journal.transaction_for_edit(identifier)
+
+        assert stored(tmp_path) == before
+        assert backups(tmp_path) == saved
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_change_that_leaves_a_pad_with_nothing_to_fill_is_refused_and_writes_nothing(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, PAD_JOURNAL, True)
+        before, saved = stored(tmp_path), backups(tmp_path)
+        pad_line = before.splitlines().index(PAD_LINES[0]) + 1
+
+        # Cash held 100 on the 10th with the padding of 80; an opening balance of 80 does the same.
+        with pytest.raises(JournalRefused) as raised:
+            await journal.edit_account(
+                "Assets:Cash", "Cash", "80", True, journal.source, opening_date=date(2026, 1, 1)
+            )
+
+        assert raised.value.line == pad_line
+        assert "Pad directive" in str(raised.value)
+        assert stored(tmp_path) == before
+        assert backups(tmp_path) == saved
+        assert journal.ready
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_an_opening_balance_that_still_leaves_something_to_fill_shrinks_the_padding(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, PAD_JOURNAL, True)
+        assert journal.opening_balance("Assets:Cash") == Decimal("0")
+
+        await journal.edit_account(
+            "Assets:Cash", "Cash", "30", True, journal.source, opening_date=date(2026, 1, 1)
+        )
+
+        valid(stored(tmp_path))
+        assert padding_of(journal).postings[0].amount == Decimal("50.00")
+        assert journal.opening_balance("Assets:Cash") == Decimal("30.00")
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_moving_a_category_a_pad_names_renames_the_pad_line(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        text = PAD_JOURNAL.replace(
+            "2026-01-01 pad Assets:Cash Equity:Opening-Balances",
+            "2026-01-01 pad Assets:Cash Expenses:Misc",
+        )
+        journal = await opened(tmp_path, text, True)
+        before = stored(tmp_path)
+        plan = await journal.plan_category_migration("Expenses:Misc", "Expenses:Other", before)
+
+        await journal.migrate_category(plan)
+
+        after = stored(tmp_path)
+        valid(after)
+        assert "2026-01-01 pad Assets:Cash Expenses:Other" in after.splitlines()
+        assert after == before.replace("Expenses:Misc", "Expenses:Other")
+        assert padding_of(journal).postings[1].account == "Expenses:Other"
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_an_account_a_pad_names_cannot_be_deleted(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, PAD_JOURNAL, True)
+        before = stored(tmp_path)
+
+        with pytest.raises(LedgerError, match="crud_has_history"):
+            await journal.delete_account("Assets:Cash", journal.source)
+
+        assert stored(tmp_path) == before
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_journal_with_a_pad_is_refused_by_the_established_engine(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        tmp_path.mkdir(exist_ok=True)
+        (tmp_path / FILENAME).write_bytes(PAD_JOURNAL.encode())
+        journal = Journal(
+            DesktopFolder(str(tmp_path), FILENAME),
+            today=lambda: TODAY,
+            reader=reader_factory(False),
+        )
+
+        with pytest.raises(JournalRefused):
+            await journal.load()
+
+    asyncio.run(scenario())

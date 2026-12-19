@@ -6,7 +6,7 @@ build-backend = "maturin"
 name = "textmoney-engine"
 # `+textmoney.N`: PyPI refuses local versions, so nobody can publish a package our exact pin
 # would accept. Raise N whenever the Rust or Python code of this package changes.
-version = "0.3.0+textmoney.3"
+version = "0.3.0+textmoney.4"
 description = "TextMoney's accounting engine: a Python binding over pinned upstream Ledgermill"
 requires-python = ">=3.13"
 license = "MIT"

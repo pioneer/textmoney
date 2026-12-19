@@ -334,7 +334,22 @@ line, as Beancount reports them as errors. The **Check balance** dialog asks for
 before it writes a line, which is stricter than Beancount's tolerance: a later one-unit change to
 the history of a check written with two decimals still passes. Its figure is worked out in Python
 with the same rules; the engine reads the candidate journal before anything is written, and a
-disagreement writes nothing. `pad` stays refused, and the established reader still refuses `balance`.
+disagreement writes nothing. The established reader still refuses `balance`.
+
+With the engine, a `pad` line is read as Beancount reads it: it fills the gap between an account's
+transactions and the next `balance` check of that account (often an opening balance), and the account
+holds what the check says. The amount appears in the account's history on the pad's day as **Filled in
+for a balance check**, marked **Calculated**. It is worked out by the engine on every read, never written
+to the file, and cannot be edited or deleted; **Details** names the `pad` and `balance` lines, which are
+changed in the file. The `pad` and `balance` lines stay as written when other entries are edited. A
+`pad` that fills nothing (no later check of its account, a check that already holds, a second `pad`
+before the same check, a `pad` on the day of its check) closes the journal at the `pad` line, as
+Beancount reports it, and so does a change in TextMoney that would leave one with nothing to fill.
+A padding is refused like any other transaction when it is dated before the account's `open`, after
+its `close`, or in the future, and has the same two-decimal limit. Changing an earlier transaction
+changes the calculated amount, so the check still passes: a transaction missing before the check
+therefore stays unnoticed. TextMoney does not add, edit or remove `pad` lines. The established reader
+still refuses `pad`.
 
 A journal the established reader opens gives the same accounts, categories, transactions, budgets,
 prices and balances with the engine, and `check-compat` compares both on the fixture. A heading on

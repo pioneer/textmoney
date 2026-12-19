@@ -2635,7 +2635,7 @@ dev = [
 
 [[package]]
 name = "textmoney-engine"
-version = "0.3.0+textmoney.3"
+version = "0.3.0+textmoney.4"
 source = { directory = "engine" }
 
 [[package]]

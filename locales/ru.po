@@ -2870,6 +2870,22 @@ msgstr "Эта категория закрыта раньше этой даты.
 msgid "ui.error_after_close"
 msgstr "Этот счёт или категория закрыты раньше даты операции. Выберите другой счёт или категорию либо дату не позже дня закрытия."
 
+#. Stable TextMoney key: ui.kind_padding; do not translate this identifier.
+msgid "ui.kind_padding"
+msgstr "Дополнено для проверки баланса"
+
+#. Stable TextMoney key: ui.padding_badge; do not translate this identifier.
+msgid "ui.padding_badge"
+msgstr "Рассчитано"
+
+#. Stable TextMoney key: ui.padding_details; do not translate this identifier.
+msgid "ui.padding_details"
+msgstr "Эта сумма рассчитана и не записана в файле. Запись pad в строке {pad_line} добавляет недостающее, чтобы {date} в «{account}» было {amount}, как указано в проверке баланса в строке {balance_line}. Чтобы изменить сумму, измените эти строки в файле."
+
+#. Stable TextMoney key: ui.error_pad_unused; do not translate this identifier.
+msgid "ui.error_pad_unused"
+msgstr "После этого изменения записи pad в строке {line} нечего будет дополнять, а Beancount считает это ошибкой. Ничего не сохранено. Сначала удалите или измените эту строку в файле."
+
 #. Stable TextMoney key: ui.closed_label; do not translate this identifier.
 msgid "ui.closed_label"
 msgstr "Закрыто {date}"

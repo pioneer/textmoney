@@ -15,7 +15,7 @@ from beancount import loader
 from beancount.core import data
 
 from app.domain.balance_checks import balance_before, passes
-from app.domain.ledger import JournalRefused, Ledger
+from app.domain.ledger import UNUSED_PAD_REASON, JournalRefused, Ledger, Padding
 from app.infrastructure.beancount_journal import JournalCodec
 from app.infrastructure.engine_text import engine_text
 from app.infrastructure.ledgermill_journal import LedgermillReader, _original_column
@@ -178,7 +178,6 @@ REFUSED = [
     "2026-02-30 open Assets:B EUR\n",
     '2026-01-03 * "cut off',
     "2026-01-03 open",
-    "2026-01-03 pad Assets:Cash Equity:Opening-Balances\n",
     '2026-01-03 query "q" "SELECT 1"\n',
     "2026-01-03 open Assets:Cash EUR\n",
     '2026-01-03 open Assets:B EUR "STRICT"\n',
@@ -267,8 +266,6 @@ def test_positions_are_the_same_down_to_the_column(text: str) -> None:
 @pytest.mark.parametrize(
     "faults",
     [
-        ("2026-01-03 pad Assets:Cash Equity:Opening-Balances\n", transaction(*COST)),
-        (transaction(*COST), "2026-01-03 pad Assets:Cash Equity:Opening-Balances\n"),
         (transaction('time: "25:00"', *GOOD), "2026-01-03 open Assets:Cash EUR\n"),
         (transaction('time: "25:00"', *GOOD), transaction(*COST)),
         ('include "x"\n', transaction('time: "25:00"', *GOOD)),
@@ -1259,3 +1256,223 @@ def test_balance_amounts_count_for_a_currency_s_decimal_places() -> None:
     text = HEAD + "2026-01-01 open Assets:Gold GLD\n2026-01-02 balance Assets:Gold 1.250 GLD\n"
 
     assert dict(candidate(text).currency_precisions)["GLD"] == 3
+
+
+# --- Pad ----------------------------------------------------------------------------------------
+
+PAD_HEAD = """2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:Bank EUR
+2026-01-01 open Equity:Opening-Balances
+2026-01-01 open Equity:Balance-Adjustments
+2026-01-01 open Expenses:Misc
+2026-01-01 open Income:Pay
+"""
+PAD = "2026-01-01 pad Assets:Cash Equity:Opening-Balances\n"
+SPEND = transaction("Expenses:Misc 4.50 EUR", "Assets:Cash -4.50 EUR", head='2026-01-05 * "Shop"')
+CHECK = "2026-01-10 balance Assets:Cash 100.12 EUR\n"
+PADDED = PAD_HEAD + PAD + "\n" + SPEND + "\n" + CHECK
+
+
+PADS_THAT_OPEN = {
+    "fills the gap to the check": PADDED,
+    "a negative padding": PAD_HEAD
+    + PAD
+    + transaction("Assets:Cash 50 EUR", "Income:Pay -50 EUR", head='2026-01-02 * "Pay"')
+    + "2026-01-10 balance Assets:Cash 20 EUR\n",
+    "a category as the source": PAD_HEAD + "2026-01-01 pad Assets:Cash Expenses:Misc\n" + CHECK,
+    "the adjustment account as the source": PAD_HEAD
+    + "2026-01-01 pad Assets:Cash Equity:Balance-Adjustments\n"
+    + CHECK,
+    "each pad fills its own check": PAD_HEAD
+    + PAD
+    + "2026-01-10 balance Assets:Cash 100.12 EUR\n"
+    + "2026-01-11 pad Assets:Cash Equity:Opening-Balances\n"
+    + transaction("Assets:Cash 20 EUR", "Income:Pay -20 EUR", head='2026-01-12 * "Pay"')
+    + "2026-01-20 balance Assets:Cash 90 EUR\n",
+    "two accounts": PADDED
+    + "2026-01-01 pad Assets:Bank Equity:Opening-Balances\n"
+    + "2026-01-10 balance Assets:Bank -12.30 EUR\n",
+}
+
+
+@pytest.mark.parametrize("text", PADS_THAT_OPEN.values(), ids=PADS_THAT_OPEN)
+def test_a_pad_opens_with_the_balances_beancount_gives(text: str) -> None:
+    ledger = candidate(text)
+
+    expected = beancount_totals(text)
+    actual = ledger.balances(today=TODAY)
+    assert actual
+    for account, total in actual.items():
+        assert total == expected.get(account, Decimal(0)), account
+    assert any(t.kind == "padding" for t in ledger.transactions)
+    assert not any(check.failed for check in ledger.balance_checks)
+
+
+def test_a_padding_is_a_read_only_transaction_after_the_written_ones() -> None:
+    ledger = candidate(PADDED)
+
+    written, padding = ledger.transactions
+    assert written.id == f"source-0-line-{PADDED.splitlines().index('2026-01-05 * "Shop"') + 1}"
+    pad_line = PADDED.splitlines().index(PAD.strip()) + 1
+    check_line = PADDED.splitlines().index(CHECK.strip()) + 1
+    assert padding.id == f"pad-line-{pad_line}-EUR"
+    assert padding.kind == "padding"
+    assert padding.date == date(2026, 1, 1)
+    assert padding.timestamp == "2026-01-01T00:00:00"
+    assert (padding.payee, padding.narration, padding.has_time) == ("", "", False)
+    assert [(p.account, p.amount, p.currency) for p in padding.postings] == [
+        ("Assets:Cash", Decimal("104.62"), "EUR"),
+        ("Equity:Opening-Balances", Decimal("-104.62"), "EUR"),
+    ]
+    assert padding.padding == Padding(pad_line, check_line, date(2026, 1, 10), Decimal("100.12"))
+
+
+def test_paddings_come_in_date_order_after_every_written_transaction() -> None:
+    text = PADDED + "2026-01-11 pad Assets:Bank Equity:Opening-Balances\n"
+    text += "2026-01-20 balance Assets:Bank 7 EUR\n"
+    text += transaction("Assets:Bank 1 EUR", "Income:Pay -1 EUR", head='2026-01-30 * "Late"')
+
+    kinds = [t.kind for t in candidate(text).transactions]
+
+    assert kinds[-2:] == ["padding", "padding"] and "padding" not in kinds[:-2]
+    assert [t.date for t in candidate(text).transactions[-2:]] == [
+        date(2026, 1, 1),
+        date(2026, 1, 11),
+    ]
+
+
+def pad_error(text: str) -> JournalRefused:
+    return refusal(candidate, text)
+
+
+PAD_LINE = PAD_HEAD.count("\n") + 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # No check follows.
+        PAD_HEAD + PAD,
+        # The check already holds.
+        PAD_HEAD
+        + PAD
+        + transaction("Assets:Cash 20 EUR", "Income:Pay -20 EUR", head='2026-01-02 * "Pay"')
+        + "2026-01-10 balance Assets:Cash 20 EUR\n",
+        # A second pad before the check: the first one adds nothing.
+        PAD_HEAD + PAD + "2026-01-02 pad Assets:Cash Equity:Opening-Balances\n" + CHECK,
+        # A check made at the start of the pad's own day.
+        PAD_HEAD + PAD + "2026-01-01 balance Assets:Cash 5 EUR\n",
+        # Only another account is checked.
+        PAD_HEAD + PAD + "2026-01-10 balance Assets:Bank 5 EUR\n",
+    ],
+    ids=["no check", "check holds", "second pad", "same day", "other account"],
+)
+def test_a_pad_that_adds_nothing_is_refused_at_its_line(text: str) -> None:
+    error = pad_error(text)
+
+    assert error.line == PAD_LINE
+    assert error.reason == UNUSED_PAD_REASON
+    assert str(error) == (f"Line {PAD_LINE} (Pad directive): {UNUSED_PAD_REASON} {KEPT}")
+
+
+def test_a_pad_after_today_is_refused_at_its_line() -> None:
+    text = (
+        PAD_HEAD
+        + "2027-01-01 pad Assets:Cash Equity:Opening-Balances\n"
+        + "2027-01-10 balance Assets:Cash 5 EUR\n"
+    )
+
+    error = pad_error(text)
+
+    assert (error.line, error.reason) == (
+        PAD_LINE,
+        "Future-dated transactions are not supported in MVP 0.1.",
+    )
+    assert str(error).startswith(f"Line {PAD_LINE} (Pad directive): ")
+
+
+def test_a_pad_before_its_account_opens_is_refused_at_its_line() -> None:
+    text = PAD_HEAD + "2025-12-01 pad Assets:Cash Equity:Opening-Balances\n" + CHECK
+
+    error = pad_error(text)
+
+    assert error.line == PAD_LINE
+    assert error.reason == "Transaction predates its account/category declaration."
+
+
+def test_a_pad_after_its_account_closes_is_refused_at_its_line() -> None:
+    text = (
+        PAD_HEAD
+        + "2026-02-01 close Assets:Cash\n"
+        + "2026-03-01 pad Assets:Cash Equity:Opening-Balances\n"
+        + "2026-03-10 balance Assets:Cash 5 EUR\n"
+    )
+
+    error = pad_error(text)
+
+    assert error.line == PAD_LINE + 1
+    assert error.reason == "Transaction is dated after its account/category was closed."
+
+
+def test_a_padding_with_more_than_two_decimals_is_refused_like_a_written_amount() -> None:
+    text = PAD_HEAD + PAD + "2026-01-10 balance Assets:Cash 100.123 EUR\n"
+
+    error = pad_error(text)
+
+    assert error.line == PAD_LINE
+    assert str(error).startswith(f"Line {PAD_LINE} (Pad directive): Amounts must be")
+
+
+def test_a_pad_with_a_currency_the_account_does_not_allow_is_refused_at_its_line() -> None:
+    text = PAD_HEAD + PAD + "2026-01-10 balance Assets:Cash 5 USD\n"
+
+    error = pad_error(text)
+
+    assert error.line == PAD_LINE
+    assert str(error).startswith(f"Line {PAD_LINE} (Pad directive): ")
+
+
+def test_padding_amounts_do_not_change_the_display_places() -> None:
+    plain = PAD_HEAD + SPEND + CHECK
+    with_pad = PADDED
+
+    assert candidate(with_pad).currency_precisions == candidate(plain).currency_precisions
+
+
+def test_a_pad_counts_the_amounts_of_its_metadata_like_an_open() -> None:
+    padded = PAD_HEAD + PAD.rstrip() + "\n  note: 1.234 EUR\n" + CHECK
+    opened = (
+        PAD_HEAD.replace(
+            "2026-01-01 open Assets:Bank EUR", "2026-01-01 open Assets:Bank EUR\n  note: 1.234 EUR"
+        )
+        + PAD
+        + CHECK
+    )
+
+    assert candidate(padded).currency_precisions == candidate(opened).currency_precisions
+
+
+def test_the_source_index_has_the_pad_line_as_a_header_and_not_a_transaction() -> None:
+    _, index = LedgermillReader(today=today).read(PADDED)
+
+    pad_line = PADDED.splitlines().index(PAD.strip()) + 1
+    assert pad_line in index.headers
+    assert pad_line not in index.transactions
+    assert len(index.transactions) == 1
+
+
+def test_the_established_reader_still_refuses_pad() -> None:
+    error = refusal(current, PADDED)
+
+    assert error.line == PAD_LINE
+
+
+def test_the_earliest_problem_wins_over_a_pad_that_adds_nothing() -> None:
+    pad = "2026-01-03 pad Assets:Cash Equity:Opening-Balances\n"
+    cost = refusal(current, HEAD + transaction(*COST)).reason
+
+    first = refusal(candidate, HEAD + pad + transaction(*COST))
+    second = refusal(candidate, HEAD + transaction(*COST) + pad)
+
+    assert (first.line, first.reason) == (BASE_LINES + 1, UNUSED_PAD_REASON)
+    assert (second.line, second.reason) == (BASE_LINES + 1, cost)

@@ -10,7 +10,8 @@
 //!   links, and the non-transaction directives (`open`, `close`, `custom`, ...).
 //!
 //! Transaction rows (`rows.rs`) are built from the syntax pass, except that an amount a journal
-//! leaves out is taken from the booked view of the same text.
+//! leaves out is taken from the booked view of the same text. The rows also carry the
+//! transactions Ledgermill adds for `pad` directives.
 //!
 //! Numbers cross the boundary as decimal strings and are never floats. Spans are UTF-8 byte
 //! offsets into the text as given; the Python side converts or slices bytes.

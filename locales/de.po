@@ -3369,6 +3369,22 @@ msgstr "Diese Kategorie wurde vor diesem Datum geschlossen. Wählen Sie ein Datu
 msgid "ui.error_after_close"
 msgstr "Dieses Konto oder diese Kategorie wurde vor dem Datum der Buchung geschlossen. Wählen Sie ein anderes Konto oder eine andere Kategorie oder ein Datum bis einschließlich zum Tag der Schließung."
 
+#. Stable TextMoney key: ui.kind_padding; do not translate this identifier.
+msgid "ui.kind_padding"
+msgstr "Für eine Saldoprüfung ergänzt"
+
+#. Stable TextMoney key: ui.padding_badge; do not translate this identifier.
+msgid "ui.padding_badge"
+msgstr "Berechnet"
+
+#. Stable TextMoney key: ui.padding_details; do not translate this identifier.
+msgid "ui.padding_details"
+msgstr "Dieser Betrag ist berechnet und steht nicht in der Datei. Der pad-Eintrag in Zeile {pad_line} ergänzt, was {account} braucht, um am {date} {amount} zu enthalten, wie die Saldoprüfung in Zeile {balance_line} vorgibt. Ändern Sie diese Zeilen in der Datei, um den Betrag zu ändern."
+
+#. Stable TextMoney key: ui.error_pad_unused; do not translate this identifier.
+msgid "ui.error_pad_unused"
+msgstr "Nach dieser Änderung hätte der pad-Eintrag in Zeile {line} nichts mehr zu ergänzen, was Beancount als Fehler meldet. Es wurde nichts gespeichert. Entfernen oder ändern Sie zuerst diese Zeile in der Datei."
+
 #. Stable TextMoney key: ui.closed_label; do not translate this identifier.
 msgid "ui.closed_label"
 msgstr "Geschlossen am {date}"

@@ -168,7 +168,8 @@ def notification_duplicates(
 
     matches: list[DuplicateMatch] = []
     for transaction in ledger.transactions:
-        if not earliest <= transaction.date <= latest:
+        # A padding is calculated for a balance check, not a movement a bank reported.
+        if transaction.kind == "padding" or not earliest <= transaction.date <= latest:
             continue
         sides = _sides(ledger, transaction)
         pairs = [

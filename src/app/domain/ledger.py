@@ -20,6 +20,7 @@ BANK_FEES = "Expenses:Bank-Fees"
 ZERO = Decimal("0")
 MAX_AMOUNT = Decimal("999999999999.99")
 CLOSED_REASON = "Transaction is dated after its account/category was closed."
+UNUSED_PAD_REASON = "This pad adds nothing: no later balance check of its account needs it."
 
 
 class LedgerError(Exception):
@@ -366,6 +367,16 @@ class TransferDetails:
 
 
 @dataclass(frozen=True)
+class Padding:
+    """Where a calculated `pad` transaction comes from; lines count from 1."""
+
+    pad_line: int
+    balance_line: int
+    balance_date: date
+    expected: Decimal
+
+
+@dataclass(frozen=True)
 class Transaction:
     id: str
     date: date
@@ -379,6 +390,7 @@ class Transaction:
     links: tuple[str, ...] = ()
     tags: tuple[str, ...] = ()
     has_time: bool = False
+    padding: Padding | None = None
 
 
 @dataclass(frozen=True)

@@ -862,6 +862,21 @@ Use a copy of a journal.
    and the dialog rows wrap; the ripple stays inside the row's icon buttons and the menu entry;
    scrolling the list does not trigger a button; Back closes the date picker, then the dialog.
 
+9. On a copy of a synthetic journal, with the switch on, open Cash on 1 Jan with
+   `pad Assets:Cash Equity:Opening-Balances`, add a few expenses and a
+   `balance Assets:Cash 100.00 EUR` on 10 Jan; add a second account with a negative padding and
+   a category as a pad source. The journal opens, and Home and Accounts show the balances `bean-check`
+   shows. Cash's Operations shows **Filled in for a balance check**, **Opening balance → Cash**,
+   **Calculated** and the amount without a sign. On a phone, tapping the row ripples inside it and
+   opens a menu with only **Details**; scrolling across it opens nothing. On the desktop (wide and
+   narrow) there is only the info button. **Details** names the right `pad` line, account, amount,
+   date and `balance` line, and Escape or Enter close it. Edit an expense dated before 10 Jan: it
+   saves, the padding changes, and the file differs only in that expense. Set Cash's opening
+   balance to exactly what makes the check hold: the save is refused with a message naming the
+   `pad` line, and the file is unchanged. On a copy, add a second `pad` before the first check by
+   hand: the journal stays closed and the refused view marks the first `pad` line. Turn the switch
+   off: the journal is refused as before.
+
 ## Refused journal checklist
 
 Use a disposable synthetic journal of more than 1,000 lines whose fault, such as

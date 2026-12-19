@@ -15,6 +15,10 @@ which marks the check instead of refusing the journal: a journal that fails a ch
 user's to open and fix. The engine's other findings about a `balance` (an account not yet open, a
 currency the account does not declare, two different amounts for one day) are refused at the line.
 
+A `pad` adds the transaction Ledgermill works out for it, as Beancount does. It is a read-only
+`"padding"` transaction after the written ones, with the pad's own line behind its id, and is never
+written to the file. A pad that adds nothing is refused at its line.
+
 A `close` gives its account or category a closing day: that day still counts as open, and a later
 transaction is refused. Closing is separate from the Active setting. The two equity accounts that
 TextMoney writes to cannot be closed.
@@ -41,11 +45,13 @@ from app.domain.budgets import Budget, Price, interval_name
 from app.domain.ledger import (
     ADJUSTMENTS,
     EQUITY,
+    UNUSED_PAD_REASON,
     Account,
     Category,
     JournalRefused,
     Ledger,
     LedgerError,
+    Padding,
     Posting,
     Transaction,
     account_path,
@@ -448,8 +454,6 @@ class _Directives:
         name = kind.capitalize()
         line = directive["line"]
         try:
-            if kind == "pad":
-                raise LedgerError(_UNSUPPORTED)
             if kind == "close" and directive["account"] in {EQUITY, ADJUSTMENTS}:
                 raise LedgerError(_RESERVED_CLOSE)
             if kind == "open":
@@ -482,7 +486,7 @@ class _Directives:
                     raise LedgerError("Invalid commodity display precision.") from None
             if kind == "balance":
                 self.checks.append(_check(directive))
-            if kind == "open" or kind == "close" or kind == "balance" or kind in _SAFE:
+            if kind in {"open", "close", "balance", "pad"} or kind in _SAFE:
                 amounts = _amounts(directive["meta"].values())
                 if kind == "balance":
                     amounts.insert(
@@ -499,7 +503,7 @@ class _Directives:
             if kind == "close":
                 self.closes.append((directive["account"], date.fromisoformat(directive["date"])))
                 return
-            if kind == "balance" or kind in _SAFE:
+            if kind in {"balance", "pad"} or kind in _SAFE:
                 return
             if kind != "open":
                 raise LedgerError("This directive requires unsupported accounting semantics.")
@@ -679,10 +683,15 @@ class LedgermillReader:
         rows = loaded.rows
         assert rows is not None, "a parsed journal has rows"
         pragmas = _pragmas(data)
-        directives, clocks = self._walk(data, rows, pragmas)
+        unused = {f["line"] for f in findings if f["code"] == "unused-pad"}
+        directives, clocks = self._walk(data, rows, pragmas, unused)
         ledger = self._ledger(directives, clocks, rows)
         if failure := check_balances(ledger, self.today()):
             index, reason = failure
+            if index >= len(rows["transactions"]):
+                padding = ledger.transactions[index].padding
+                assert padding is not None, "only a padding follows the written transactions"
+                raise entry_error("Pad", padding.pad_line, reason)
             lines = sorted(
                 (start, line) for kind, line, start in loaded.spans(0) if kind == "transaction"
             )
@@ -697,9 +706,12 @@ class LedgermillReader:
 
     @staticmethod
     def _walk(
-        data: bytes, rows: Mapping[str, Any], pragmas: list[_Pragma]
+        data: bytes, rows: Mapping[str, Any], pragmas: list[_Pragma], unused: set[int]
     ) -> tuple[_Directives, dict[int, time]]:
-        """Apply, in file order, everything that can refuse the journal before it is built."""
+        """Apply, in file order, everything that can refuse the journal before it is built.
+
+        `unused` holds the lines of the pads the engine found to add nothing.
+        """
         # (directive start, rank, sequence, step). Within one transaction the calculations come
         # first, then the refused posting, then `time`.
         steps: list[tuple[int, int, int, Callable[[], None]]] = []
@@ -720,6 +732,12 @@ class LedgermillReader:
                 line = data.count(b"\n", 0, start) + 1
                 raise entry_error("Transaction", line, str(exc)) from None
 
+        def unused_pad(line: int) -> None:
+            logger.warning("The accounting engine refused the journal (unused-pad, line %s)", line)
+            raise entry_error("Pad", line, UNUSED_PAD_REASON)
+
+        pad_lines = {other["line"] for other in rows["others"] if other["kind"] == "pad"}
+
         def refuse(line: int, code: str, detail: str) -> None:
             if code == "internal":
                 raise _engine_refusal("internal", _STOPPED)
@@ -734,12 +752,14 @@ class LedgermillReader:
                     currency_code(detail)
                 except LedgerError as exc:
                     reason = str(exc)
-            raise entry_error("Transaction", line, reason)
+            raise entry_error("Pad" if line in pad_lines else "Transaction", line, reason)
 
         for found in pragmas:
             steps.append((found.start, 0, 0, lambda found=found: pragma(found)))
         for other in rows["others"]:
             steps.append((other["span"][0], 0, 0, lambda other=other: directives.add(other)))
+            if other["kind"] == "pad" and other["line"] in unused:
+                steps.append((other["span"][0], 0, 0, lambda line=other["line"]: unused_pad(line)))
         for currency, position, source in rows["expressions"]:
             steps.append(
                 (
@@ -819,4 +839,25 @@ class LedgermillReader:
                     transaction, kind=infer_transaction_kind(transaction, ledger, known)
                 )
             transactions.append(transaction)
-        return replace(ledger, transactions=resolve_related_expenses(ledger, transactions))
+        transactions = list(resolve_related_expenses(ledger, transactions))
+        checks = {check.line: check for check in ledger.balance_checks}
+        for pad_line, occurred, account, number, source, source_number, currency, at in rows[
+            "paddings"
+        ]:
+            check = checks[at]
+            transactions.append(
+                Transaction(
+                    f"pad-line-{pad_line}-{currency}",
+                    occurred,
+                    f"{occurred.isoformat()}T00:00:00",
+                    "",
+                    "",
+                    (
+                        Posting(account, number, currency),
+                        Posting(source, source_number, currency),
+                    ),
+                    "padding",
+                    padding=Padding(pad_line, at, check.date, check.amount),
+                )
+            )
+        return replace(ledger, transactions=tuple(transactions))

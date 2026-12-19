@@ -324,6 +324,9 @@ explanation instead of its editor: choose **Edit** to change its Active checkbox
 An account or category that the journal has closed (a Beancount `close` line) shows **Closed** with
 its date and keeps its history and reports, but is not offered for new entries; Home leaves a
 closed account out once its balance is zero.
+An amount that a `pad` line in the journal fills in for a balance check is shown as **Filled in for
+a balance check** with **Calculated**. It has no Edit or Delete: **Details** explains it, and it
+changes only by changing the `pad` or `balance` lines in the file.
 Cancel or Escape leaves it unchanged. Unused items have a permanent-deletion
 confirmation. A display-name edit does not rename posting codes; guarded desktop
 [category migration](journal-format.md#moving-and-renaming-an-existing-category)

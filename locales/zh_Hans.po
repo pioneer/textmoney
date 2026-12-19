@@ -2808,6 +2808,22 @@ msgstr "此分类在该日期之前已关闭。请选择不晚于关闭当天的
 msgid "ui.error_after_close"
 msgstr "此账户或分类在交易日期之前已关闭。请选择其他账户或分类，或选择不晚于关闭当天的日期。"
 
+#. Stable TextMoney key: ui.kind_padding; do not translate this identifier.
+msgid "ui.kind_padding"
+msgstr "为余额核对补足"
+
+#. Stable TextMoney key: ui.padding_badge; do not translate this identifier.
+msgid "ui.padding_badge"
+msgstr "自动计算"
+
+#. Stable TextMoney key: ui.padding_details; do not translate this identifier.
+msgid "ui.padding_details"
+msgstr "此金额是计算得出的，并未写在文件中。第 {pad_line} 行的 pad 会补足差额，使 {account} 在 {date} 的余额为 {amount}，与第 {balance_line} 行的余额核对一致。如需更改，请修改文件中的这些行。"
+
+#. Stable TextMoney key: ui.error_pad_unused; do not translate this identifier.
+msgid "ui.error_pad_unused"
+msgstr "此更改会使第 {line} 行的 pad 无可补足，Beancount 会将其报告为错误。未保存任何内容。请先在文件中删除或修改该行。"
+
 #. Stable TextMoney key: ui.closed_label; do not translate this identifier.
 msgid "ui.closed_label"
 msgstr "已于{date}关闭"

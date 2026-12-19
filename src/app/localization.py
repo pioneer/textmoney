@@ -1,6 +1,7 @@
 """Gettext-backed localization and locale-aware display formatting."""
 
 import gettext
+import re
 from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from functools import cache
@@ -10,7 +11,7 @@ from typing import Final
 from babel.core import Locale
 from babel.numbers import format_decimal
 
-from app.domain.ledger import LedgerError
+from app.domain.ledger import UNUSED_PAD_REASON, LedgerError
 from app.timekeeping import local_datetime
 
 LOCALE_DIR: Final = Path(__file__).with_name("locale")
@@ -18,6 +19,9 @@ DOMAIN: Final = "textmoney"
 
 
 # English is listed first; every other language follows alphabetically by code.
+_UNUSED_PAD: Final = re.compile(
+    rf"Line (?P<line>\d+) \(Pad directive\): {re.escape(UNUSED_PAD_REASON)}"
+)
 _LANGUAGE_ORDER: Final = {"en": 0}
 
 
@@ -218,6 +222,8 @@ def system_language(locales: tuple[str, ...] | list[str]) -> str:
 
 
 def localized_error(language: str, message: str) -> str:
+    if unused := _UNUSED_PAD.match(message):
+        return translate(language, "error_pad_unused", line=unused["line"])
     if message.startswith("Line "):
         return f"{translate(language, 'error_unsupported')}\n\n{message}"
     key = message if message in catalog_keys()["en"] else _ERROR_KEYS.get(message)

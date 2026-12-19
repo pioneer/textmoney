@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.34-alpha12\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-19 05:37+0200\n"
-"PO-Revision-Date: 2026-12-19 05:37+0200\n"
+"POT-Creation-Date: 2026-12-19 06:28+0200\n"
+"PO-Revision-Date: 2026-12-19 06:28+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -2776,6 +2776,22 @@ msgstr ""
 #. Stable TextMoney key: ui.error_after_close; do not translate this
 #. identifier.
 msgid "ui.error_after_close"
+msgstr ""
+
+#. Stable TextMoney key: ui.kind_padding; do not translate this identifier.
+msgid "ui.kind_padding"
+msgstr ""
+
+#. Stable TextMoney key: ui.padding_badge; do not translate this identifier.
+msgid "ui.padding_badge"
+msgstr ""
+
+#. Stable TextMoney key: ui.padding_details; do not translate this identifier.
+msgid "ui.padding_details"
+msgstr ""
+
+#. Stable TextMoney key: ui.error_pad_unused; do not translate this identifier.
+msgid "ui.error_pad_unused"
 msgstr ""
 
 #. Stable TextMoney key: ui.closed_label; do not translate this identifier.

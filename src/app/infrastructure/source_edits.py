@@ -183,6 +183,19 @@ class SourceEdits:
             raise _lost("budget", int(number))
         return entry
 
+    def balance(self, identifier: str) -> models.Balance:
+        prefix, _, number = identifier.rpartition("-")
+        if (
+            prefix != "balance-line"
+            or not number.isdigit()
+            or int(number) not in self._index.balances
+        ):
+            raise LedgerError("crud_missing")
+        _position, entry = self._entry(int(number), "balance")
+        if not isinstance(entry, models.Balance):
+            raise _lost("balance", int(number))
+        return entry
+
     def options(self, key: str) -> list[models.Option]:
         found: list[models.Option] = []
         for name, line in self._index.options:

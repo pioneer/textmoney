@@ -24,6 +24,11 @@ from notification_bridge import NotificationBridge
 from popup_keyboard import ScreenMenuBackScope
 
 from app.config import APP_NAME
+from app.domain.balance_checks import (
+    BalanceCheck,
+    caption_check,
+    failing_checks,
+)
 from app.domain.category_migration import CategoryMigration, migrated_category
 from app.domain.code_suggestions import (
     CodeCandidate,
@@ -139,6 +144,7 @@ from app.shared_defaults import DefaultValue, SharedDefaults, SharedDefaultsErro
 from app.storage import Folder, RecoveryRequired, StorageError
 from app.timekeeping import local_datetime, named_zone
 from app.ui.ai_settings import AISettingsPanel
+from app.ui.balance_checks import BalanceCheckDialog
 from app.ui.budgets import BudgetView
 from app.ui.datetime_fields import DateTimeFields
 from app.ui.dialogs import EditorDialog, deletion_title, show_dialog
@@ -546,6 +552,7 @@ class FinanceView(ft.Row):
         self._browser_back_waiter: asyncio.Event | None = None
         self._browser_history: BrowserHistory | None = None
         self.message_key = "no_folder"
+        self.message_values: dict[str, object] = {}
         self.error_message: str | None = None
         self.diagnostics_visible = False
         self.startup_complete = False
@@ -569,6 +576,8 @@ class FinanceView(ft.Row):
         self.folder_label = ft.Text("", selectable=True)
         self.access = ft.Text("")
         self.balance_warning = ft.Text("", color=ft.Colors.ERROR, visible=False)
+        self.check_warning = ft.Text("", color=ft.Colors.ERROR, visible=False)
+        self._account_checks: dict[str, tuple[BalanceCheck, ...]] = {}
         self.external_notice = ft.Column(spacing=4, visible=False)
         self.conflict_copy_notice = ft.Text("", selectable=True, visible=False)
         self.account_root = ft.Dropdown(
@@ -1028,6 +1037,9 @@ class FinanceView(ft.Row):
                     padding=ft.Padding.symmetric(horizontal=20), content=self.balance_warning
                 ),
                 ft.Container(
+                    padding=ft.Padding.symmetric(horizontal=20), content=self.check_warning
+                ),
+                ft.Container(
                     padding=ft.Padding.symmetric(horizontal=20), content=self.external_notice
                 ),
                 ft.Container(
@@ -1127,16 +1139,25 @@ class FinanceView(ft.Row):
             self._ai_settings = AISettings(self.preferences, SecureStorage())
         return self._ai_settings
 
-    def _set_message(self, key: str) -> None:
+    def _set_message(self, key: str, **values: object) -> None:
+        """Show a status message. A value may be a function of no arguments, asked each time the
+        message is drawn, so that a change of language is followed by what it formats."""
         self.message_key = key
+        self.message_values = values
         self.error_message = None
         self._refresh_message()
+
+    def _message_values(self) -> dict[str, object]:
+        return {
+            name: value() if callable(value) else value
+            for name, value in self.message_values.items()
+        }
 
     def _refresh_message(self) -> None:
         self.message.value = (
             localized_error(self.language, self.error_message)
             if self.error_message is not None
-            else self.tr(self.message_key)
+            else self.tr(self.message_key, **self._message_values())
         )
         problem = (
             self.error_message is not None
@@ -1146,6 +1167,8 @@ class FinanceView(ft.Row):
                 "backups_saved_warning",
                 "notification_journal_mismatch",
                 "notification_state_error",
+                "saved_check_failed_one",
+                "saved_check_failed_many",
             }
         )
         if problem:
@@ -1184,6 +1207,7 @@ class FinanceView(ft.Row):
         )
 
     def _set_error(self, exc: Exception) -> None:
+        self.message_values = {}
         if isinstance(exc, NotificationJournalMismatch):
             self.message_key = "notification_journal_mismatch"
             self.error_message = None
@@ -2155,6 +2179,9 @@ class FinanceView(ft.Row):
         self.fee_category_settings.disabled = not ready
         self.balance_warning.visible = False
         self.balance_warning.value = ""
+        self.check_warning.visible = False
+        self.check_warning.value = ""
+        self._account_checks = {}
         self._sync_operations_filters()
         if not ready or self.journal is None:
             self.account_list.controls = [ft.Text(self.tr("accounts_empty"))]
@@ -2178,6 +2205,7 @@ class FinanceView(ft.Row):
             + " "
             + ", ".join(a.name for a in ledger.accounts if a.id in warnings)
         )
+        self._refresh_checks(ledger)
         if self.default_fee_journal is not self.journal or (
             self.default_fee.value == self.default_fee_original
             and self.fee_branches_draft == self.fee_branches_original
@@ -2900,6 +2928,7 @@ class FinanceView(ft.Row):
                 on_click=self._show_entity_operations,
                 style=ft.ButtonStyle(visual_density=ft.VisualDensity.COMPACT),
             ),
+            *self._check_balance_actions(item),
             ft.IconButton(
                 icon=ft.Icons.EDIT_OUTLINED,
                 tooltip=self.tr("crud_edit"),
@@ -2919,6 +2948,105 @@ class FinanceView(ft.Row):
                 on_click=self._delete_entity,
             ),
         ]
+
+    def _check_balance_actions(self, item: Account | Category) -> list[ft.Control]:
+        """Comparing with the real balance needs the engine that judges the checks."""
+        if not isinstance(item, Account) or not self._new_engine_used():
+            return []
+        if self.journal is None or not self.journal.ready:
+            return []
+        return [
+            ft.IconButton(
+                icon=ft.Icons.FACT_CHECK_OUTLINED,
+                tooltip=self.tr("balance_check_action"),
+                data=("account", item.id),
+                icon_size=20,
+                on_click=self._check_balance,
+                style=ft.ButtonStyle(visual_density=ft.VisualDensity.COMPACT),
+            )
+        ]
+
+    def _check_balance(self, event: ft.Event[ft.IconButton]) -> None:
+        try:
+            journal = self._require_journal()
+            _, identifier = event.control.data
+            account = next(
+                (item for item in journal.ledger.accounts if item.id == identifier), None
+            )
+            if account is None:
+                raise LedgerError("crud_missing")
+            BalanceCheckDialog(
+                self,
+                journal,
+                account,
+                self._entity_display_name(account.id, account.name),
+                compact=lambda: self.screen_class == ScreenClass.COMPACT,
+            ).open()
+        except LedgerError as exc:
+            self._error(exc, notify=True)
+
+    def _check_name(self, ledger: Ledger, identifier: str) -> str:
+        for item in (*ledger.accounts, *ledger.categories):
+            if item.id == identifier:
+                return self._entity_display_name(item.id, item.name)
+        return identifier
+
+    def _check_difference(self, check: BalanceCheck) -> str:
+        assert check.shown_difference is not None, "only a failing check has a difference"
+        return format_signed_amount(check.shown_difference, self.language, check.currency)
+
+    def _failing_checks_text(self, ledger: Ledger, failing: tuple[BalanceCheck, ...]) -> str:
+        if len(failing) == 1:
+            check = failing[0]
+            return self.tr(
+                "balance_check_failing_one",
+                name=self._check_name(ledger, check.account),
+                date=format_date(check.end_of, self.language),
+                difference=self._check_difference(check),
+            )
+        return self.tr(
+            "balance_check_failing_many",
+            names=self._failing_names(ledger, failing),
+        )
+
+    def _failing_names(self, ledger: Ledger, failing: tuple[BalanceCheck, ...]) -> str:
+        return ", ".join(
+            dict.fromkeys(self._check_name(ledger, check.account) for check in failing)
+        )
+
+    def _refresh_checks(self, ledger: Ledger) -> None:
+        """Group the checks by account for the rows; name the failing ones above every screen."""
+        self._account_checks = self._grouped_checks(ledger)
+        failing = failing_checks(ledger)
+        self.check_warning.visible = bool(failing)
+        self.check_warning.value = self._failing_checks_text(ledger, failing) if failing else ""
+
+    @staticmethod
+    def _grouped_checks(ledger: Ledger) -> dict[str, tuple[BalanceCheck, ...]]:
+        grouped: dict[str, list[BalanceCheck]] = {}
+        for check in ledger.balance_checks:
+            grouped.setdefault(check.account, []).append(check)
+        return {
+            account: tuple(sorted(checks, key=lambda c: (c.date, c.line), reverse=True))
+            for account, checks in grouped.items()
+        }
+
+    def _check_caption(self, item: Account) -> ft.Text | None:
+        check = caption_check(self._account_checks.get(item.id, ()))
+        if check is None:
+            return None
+        date_text = format_date(check.end_of, self.language)
+        if check.failed:
+            return ft.Text(
+                self.tr(
+                    "balance_check_failed_caption",
+                    date=date_text,
+                    difference=self._check_difference(check),
+                ),
+                size=12,
+                color=ft.Colors.ERROR,
+            )
+        return ft.Text(self.tr("balance_check_passed_caption", date=date_text), size=12)
 
     def _account_balance_text(self, identifier: str, balance: Decimal, currency: str) -> str:
         if not identifier.startswith("Liabilities:"):
@@ -3148,6 +3276,8 @@ class FinanceView(ft.Row):
             lines.append(
                 ft.Text(self._account_balance_text(item.id, balance, item.currency), size=14)
             )
+        if isinstance(item, Account) and (caption := self._check_caption(item)) is not None:
+            lines.append(caption)
         actions = self._entity_actions(item)
         content: ft.Control = ft.Row(
             [
@@ -5658,10 +5788,25 @@ class FinanceView(ft.Row):
     def _saved(self, backup: str | None) -> None:
         warning = self.journal is not None and bool(self.journal.storage.cleanup_error)
         key = "backups_saved_warning" if warning else "saved_backup" if backup else "saved_new"
-        self._set_message(key)
+        values: dict[str, object] = {}
+        failed = self.journal.new_check_failures if self.journal is not None and not warning else ()
+        if failed and self.journal is not None:
+            ledger = self.journal.ledger
+            if len(failed) == 1:
+                key = "saved_check_failed_one"
+                check = failed[0]
+                values = {
+                    "name": self._check_name(ledger, check.account),
+                    "date": lambda: format_date(check.end_of, self.language),
+                    "difference": lambda: self._check_difference(check),
+                }
+            else:
+                key = "saved_check_failed_many"
+                values = {"names": self._failing_names(ledger, failed)}
+        self._set_message(key, **values)
         inbox = self._open_inbox() if self._inbox_shown() else None
         if inbox is not None and not warning:
-            inbox.snackbar.show(self.tr(key))
+            inbox.snackbar.show(self.tr(key, **self._message_values()))
 
     async def _backup_cleanup_changed(self, event: ft.Event[ft.Checkbox]) -> None:
         enabled = bool(event.control.value)

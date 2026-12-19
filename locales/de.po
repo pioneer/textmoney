@@ -6065,3 +6065,99 @@ msgstr "Diese Einstellung konnte nicht gespeichert werden."
 
 msgid "ui.update_open_failed"
 msgstr "Der Link konnte nicht geöffnet werden."
+
+msgid "ui.balance_check_action"
+msgstr "Saldo abgleichen"
+
+msgid "ui.balance_check_title"
+msgstr "Saldo abgleichen: {account}"
+
+msgid "ui.balance_check_change_title"
+msgstr "Saldoabgleich ändern: {account}"
+
+msgid "ui.balance_check_day"
+msgstr "Saldo am Ende von"
+
+msgid "ui.balance_check_actual"
+msgstr "Tatsächlicher Saldo"
+
+msgid "ui.balance_check_actual_debt"
+msgstr "Tatsächliche Schuld"
+
+msgid "ui.balance_check_calculated"
+msgstr "Saldo in TextMoney: {amount}"
+
+msgid "ui.balance_check_calculated_debt"
+msgstr "Schuld in TextMoney: {amount}"
+
+msgid "ui.balance_check_matches"
+msgstr "Stimmt überein"
+
+msgid "ui.balance_check_difference"
+msgstr "Differenz: {difference}"
+
+msgid "ui.balance_check_find"
+msgstr "Suchen Sie fehlende oder doppelte Einträge und gleichen Sie dann erneut ab."
+
+msgid "ui.balance_check_show_transactions"
+msgstr "Buchungen anzeigen"
+
+msgid "ui.balance_check_today_note"
+msgstr "Einträge, die Sie später für heute hinzufügen, lassen diesen Abgleich fehlschlagen."
+
+msgid "ui.balance_check_replaces"
+msgstr "Ersetzt den Abgleich zum Ende von {date}."
+
+msgid "ui.balance_check_save"
+msgstr "Abgleich speichern"
+
+msgid "ui.balance_check_earlier"
+msgstr "Frühere Abgleiche"
+
+msgid "ui.balance_check_more"
+msgstr "Mehr anzeigen"
+
+msgid "ui.balance_check_end_of"
+msgstr "Ende von {date}"
+
+msgid "ui.balance_check_change"
+msgstr "Ändern"
+
+msgid "ui.balance_check_delete"
+msgstr "Saldoabgleich zum Ende von {date} löschen?"
+
+msgid "ui.balance_check_delete_body"
+msgstr "Die Zeile wird aus dem Journal entfernt. Buchungen bleiben unverändert."
+
+msgid "ui.balance_check_passed_caption"
+msgstr "Saldo abgeglichen zum Ende von {date}"
+
+msgid "ui.balance_check_failed_caption"
+msgstr "Abgleich zum Ende von {date}: {difference}"
+
+msgid "ui.balance_check_failing_one"
+msgstr "Ein Saldoabgleich stimmt nicht: {name} (Ende von {date}, {difference})."
+
+msgid "ui.balance_check_failing_many"
+msgstr "Saldoabgleiche stimmen nicht: {names}."
+
+msgid "ui.saved_check_failed_one"
+msgstr "Gespeichert und geprüft. Der Saldoabgleich von {name} zum Ende von {date} weicht jetzt um {difference} ab."
+
+msgid "ui.saved_check_failed_many"
+msgstr "Gespeichert und geprüft. Diese Saldoabgleiche stimmen jetzt nicht: {names}."
+
+msgid "ui.balance_check_mismatch"
+msgstr "Der tatsächliche Saldo weicht von TextMoney ab. Nichts wurde gespeichert."
+
+msgid "ui.balance_check_date"
+msgstr "Wählen Sie einen Tag zwischen der Kontoeröffnung und heute."
+
+msgid "ui.balance_check_amount"
+msgstr "Geben Sie einen Betrag wie 120.50 ein, oder -120.50 unter null."
+
+msgid "ui.balance_check_taken"
+msgstr "Für diesen Tag gibt es schon einen Abgleich des Kontos. Ändern Sie diesen."
+
+msgid "ui.balance_check_engine"
+msgstr "Saldoabgleiche brauchen die Einstellung „Journale mit der neuen Engine öffnen“."

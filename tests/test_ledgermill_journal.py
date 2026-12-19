@@ -14,6 +14,7 @@ import textmoney_engine
 from beancount import loader
 from beancount.core import data
 
+from app.domain.balance_checks import balance_before, passes
 from app.domain.ledger import JournalRefused, Ledger
 from app.infrastructure.beancount_journal import JournalCodec
 from app.infrastructure.engine_text import engine_text
@@ -177,7 +178,6 @@ REFUSED = [
     "2026-02-30 open Assets:B EUR\n",
     '2026-01-03 * "cut off',
     "2026-01-03 open",
-    "2026-01-03 balance Assets:Cash 0 EUR\n",
     "2026-01-03 pad Assets:Cash Equity:Opening-Balances\n",
     '2026-01-03 query "q" "SELECT 1"\n',
     "2026-01-03 open Assets:Cash EUR\n",
@@ -267,8 +267,8 @@ def test_positions_are_the_same_down_to_the_column(text: str) -> None:
 @pytest.mark.parametrize(
     "faults",
     [
-        ("2026-01-03 balance Assets:Cash 0 EUR\n", transaction(*COST)),
-        (transaction(*COST), "2026-01-03 balance Assets:Cash 0 EUR\n"),
+        ("2026-01-03 pad Assets:Cash Equity:Opening-Balances\n", transaction(*COST)),
+        (transaction(*COST), "2026-01-03 pad Assets:Cash Equity:Opening-Balances\n"),
         (transaction('time: "25:00"', *GOOD), "2026-01-03 open Assets:Cash EUR\n"),
         (transaction('time: "25:00"', *GOOD), transaction(*COST)),
         ('include "x"\n', transaction('time: "25:00"', *GOOD)),
@@ -537,7 +537,7 @@ def no_other_reader(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_reading_never_uses_the_other_reader(no_other_reader: None) -> None:
     assert candidate(HEAD + ENTRY).transactions
-    refusal(candidate, HEAD + "2026-01-03 balance Assets:Cash 0 EUR\n")
+    refusal(candidate, HEAD + "2026-01-03 pad Assets:Cash Equity:Opening-Balances\n")
     refusal(candidate, HEAD + "nonsense\n")
 
 
@@ -1017,3 +1017,245 @@ def test_the_established_reader_still_refuses_close() -> None:
     error = refusal(current, HEAD + "2026-01-03 close Assets:Cash\n")
 
     assert error.line == BASE_LINES + 1
+
+
+# --- Balance checks ---------------------------------------------------------------------------
+
+COINS = "2026-01-01 open Assets:Cash:Coins EUR\n2026-01-01 open Assets:Card USD\n"
+CHECKED = (
+    HEAD
+    + COINS
+    + transaction("Assets:Cash 100 EUR", "Income:Pay -100 EUR", head='2026-01-05 * "Pay"')
+    + transaction("Assets:Cash:Coins 5.50 EUR", "Income:Pay -5.50 EUR", head='2026-01-06 * "Coins"')
+    + transaction("Expenses:Food 12 EUR", "Assets:Cash -12 EUR", head='2026-01-08 * "Lunch"')
+    + transaction("Assets:Card 40 USD", "Income:Pay -40 USD", head='2026-01-05 * "Dollars"')
+)
+
+
+def failing_lines(text: str) -> list[int]:
+    """The lines official Beancount reports as failed checks."""
+    entries, errors, _ = loader.load_string(text)
+    assert not [e for e in errors if "Balance failed" not in e.message], errors
+    return sorted(e.source["lineno"] for e in errors)
+
+
+PARITY = [
+    "2026-01-05 balance Assets:Cash 0 EUR",
+    "2026-01-05 balance Assets:Cash 100 EUR",
+    "2026-01-06 balance Assets:Cash 100 EUR",
+    "2026-01-06 balance Assets:Cash 99 EUR",
+    "2026-01-07 balance Assets:Cash 105.50 EUR",
+    "2026-01-07 balance Assets:Cash 105.49 EUR",
+    "2026-01-07 balance Assets:Cash 105.48 EUR",
+    "2026-01-07 balance Assets:Cash 105.51 EUR",
+    "2026-01-07 balance Assets:Cash 105.52 EUR",
+    "2026-01-07 balance Assets:Cash 105 EUR",
+    "2026-01-07 balance Assets:Cash 105.5 EUR",
+    "2026-01-07 balance Assets:Cash 105.4 ~ 0.2 EUR",
+    "2026-01-07 balance Assets:Cash 105.0 ~ 0.2 EUR",
+    "2026-01-07 balance Assets:Cash 105.50 ~ 0 EUR",
+    "2026-01-07 balance Assets:Cash:Coins 5.50 EUR",
+    "2026-01-07 balance Assets:Cash:Coins 105.50 EUR",
+    "2026-01-07 balance Assets:Cash (100 + 5.5) EUR",
+    "2026-01-07 balance Assets:Cash (100 + 6) EUR",
+    "2026-01-07 balance Assets:Cash 88 EUR\n  note: 3.000 EUR",
+    "2026-01-09 balance Assets:Cash 93.50 EUR",
+    "2026-01-09 balance Assets:Cash 100 EUR",
+    "2026-01-09 balance Assets:Card 40 USD",
+    "2026-01-06 balance Assets:Card 40 USD",
+    "2026-01-06 balance Assets:Card 0 USD",
+    "2026-01-09 balance Expenses:Food 12 EUR",
+    "2026-01-09 balance Expenses:Food 0 EUR",
+    "2026-01-09 balance Income:Pay -105.50 EUR",
+    "2026-01-09 balance Equity:Opening-Balances 0 EUR",
+    "2027-06-01 balance Assets:Cash 1 EUR",
+    "2026-01-09 balance Assets:Cash 93.50 EUR\n2026-01-09 balance Assets:Cash 93.50 EUR",
+    "2026-01-01 balance Assets:Cash 0 EUR",
+]
+
+
+@pytest.mark.parametrize("check", PARITY)
+def test_balance_checks_fail_where_official_beancount_says_they_fail(check: str) -> None:
+    text = CHECKED + check + "\n"
+    ledger = candidate(text)
+
+    assert [item.line for item in ledger.balance_checks if item.failed] == failing_lines(text)
+    # The dialog's own arithmetic agrees with the engine on every check.
+    for item in ledger.balance_checks:
+        before = balance_before(ledger, item.account, item.currency, item.date)
+        assert passes(item.amount, item.tolerance, before) is not item.failed, item
+        if item.failed:
+            assert item.calculated == before
+            assert item.difference == before - item.amount
+
+
+def test_a_check_is_read_with_its_amount_tolerance_and_line() -> None:
+    text = CHECKED + (
+        "2026-01-07 balance Assets:Cash 105.50 EUR\n"
+        "2026-01-08 balance Assets:Cash 105.4 ~ 0.2 EUR\n"
+        "2026-01-07 balance Assets:Cash (100 + 5.5) EUR\n"
+        "2026-01-09 balance Assets:Cash 93.50 EUR\n"
+        '  note: "kept"\n'
+    )
+    first = CHECKED.count("\n") + 1
+
+    ledger = candidate(text)
+
+    assert [
+        (c.id, c.account, c.date, c.amount, c.currency, c.tolerance) for c in ledger.balance_checks
+    ] == [
+        (f"balance-line-{first}", "Assets:Cash", date(2026, 1, 7), Decimal("105.50"), "EUR", None),
+        (
+            f"balance-line-{first + 1}",
+            "Assets:Cash",
+            date(2026, 1, 8),
+            Decimal("105.4"),
+            "EUR",
+            Decimal("0.2"),
+        ),
+        (
+            f"balance-line-{first + 2}",
+            "Assets:Cash",
+            date(2026, 1, 7),
+            Decimal("105.5"),
+            "EUR",
+            None,
+        ),
+        (
+            f"balance-line-{first + 3}",
+            "Assets:Cash",
+            date(2026, 1, 9),
+            Decimal("93.50"),
+            "EUR",
+            None,
+        ),
+    ]
+    assert not any(item.failed for item in ledger.balance_checks)
+    index = LedgermillReader(today=today).read(text)[1]
+    assert index.balances == frozenset({first, first + 1, first + 2, first + 3})
+    assert all(line in index.headers for line in index.balances)
+
+
+def test_a_failing_check_opens_with_the_balance_the_engine_worked_out() -> None:
+    text = CHECKED + "2026-01-07 balance Assets:Cash 90 EUR\n"
+
+    (check,) = candidate(text).balance_checks
+
+    assert check.failed
+    assert (check.calculated, check.difference) == (Decimal("105.50"), Decimal("15.50"))
+    assert check.shown_difference == Decimal("-15.50")
+
+
+def test_a_check_on_a_category_or_equity_account_opens_and_can_fail() -> None:
+    text = CHECKED + (
+        "2026-01-09 balance Expenses:Food 0 EUR\n"
+        "2026-01-09 balance Equity:Opening-Balances 0 EUR\n"
+        "2026-01-10 balance Expenses:Food 12 EUR\n"
+    )
+
+    checks = candidate(text).balance_checks
+
+    assert [(c.account, c.failed) for c in checks] == [
+        ("Expenses:Food", True),
+        ("Equity:Opening-Balances", False),
+        ("Expenses:Food", False),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("check", "code"),
+    [
+        ("2025-12-31 balance Assets:Cash 0 EUR", "account-not-open"),
+        ("2026-01-07 balance Assets:Missing 0 EUR", "account-not-open"),
+        ("2026-01-07 balance Assets:Cash 0 USD", "currency-not-allowed"),
+        (
+            "2026-01-07 balance Assets:Cash 1 EUR\n2026-01-07 balance Assets:Cash 2 EUR",
+            "duplicate-assertion",
+        ),
+    ],
+)
+def test_a_check_beancount_calls_an_error_refuses_the_journal_at_its_line(
+    check: str, code: str
+) -> None:
+    text = CHECKED + check + "\n"
+
+    error = refusal(candidate, text)
+
+    assert f"({code})" in str(error)
+    assert error.line is not None
+    assert error.line >= CHECKED.count("\n") + 1
+
+
+def test_a_check_on_the_day_its_account_opens_is_fine() -> None:
+    text = CHECKED + "2026-01-01 balance Assets:Cash 0 EUR\n"
+
+    assert candidate(text).balance_checks[0].failed is False
+
+
+def test_a_negative_tolerance_is_refused_as_a_syntax_error() -> None:
+    error = refusal(candidate, CHECKED + "2026-01-07 balance Assets:Cash 1 ~ -0.5 EUR\n")
+
+    assert error.line == CHECKED.count("\n") + 1
+    assert "invalid Beancount syntax" in str(error)
+
+
+def test_a_check_in_an_invalid_currency_code_is_refused_at_its_line() -> None:
+    error = refusal(candidate, CHECKED + "2026-01-07 balance Assets:Cash 1 eur\n")
+
+    assert error.line == CHECKED.count("\n") + 1
+
+
+def test_the_established_reader_still_refuses_a_balance() -> None:
+    error = refusal(current, CHECKED + "2026-01-07 balance Assets:Cash 105.50 EUR\n")
+
+    assert error.line == CHECKED.count("\n") + 1
+    assert error.reason == "Unsupported accounting semantics; use the official engine."
+
+
+def test_a_failure_that_names_no_check_refuses_instead_of_being_ignored(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    real = textmoney_engine.load_text
+
+    class Stray:
+        def __init__(self, loaded: Any) -> None:
+            self.loaded = loaded
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self.loaded, name)
+
+        def findings(self) -> list[dict[str, Any]]:
+            stray = {
+                "code": "assertion-failed",
+                "severity": "error",
+                "line": 1,
+                "column": None,
+                "message": "x",
+                "details": '{"accumulated":"123456.78","difference":"1","expected":"1"}',
+            }
+            return [*self.loaded.findings(), stray]
+
+    monkeypatch.setattr(textmoney_engine, "load_text", lambda *a, **k: Stray(real(*a, **k)))
+    caplog.set_level(logging.INFO)
+
+    error = refusal(candidate, CHECKED + "2026-01-07 balance Assets:Cash 105.50 EUR\n")
+
+    assert error.reason == "Unsupported journal: the accounting engine stopped unexpectedly."
+    assert "123456.78" not in caplog.text
+    assert "assertion-unmatched" in caplog.text
+
+
+def test_failing_checks_are_logged_by_count_and_line_only(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.INFO)
+
+    candidate(CHECKED + "2026-01-07 balance Assets:Cash 90.12 EUR\n")
+
+    assert "1 balance checks fail" in caplog.text
+    assert "90.12" not in caplog.text
+    assert "Assets:Cash" not in caplog.text
+
+
+def test_balance_amounts_count_for_a_currency_s_decimal_places() -> None:
+    text = HEAD + "2026-01-01 open Assets:Gold GLD\n2026-01-02 balance Assets:Gold 1.250 GLD\n"
+
+    assert dict(candidate(text).currency_precisions)["GLD"] == 3

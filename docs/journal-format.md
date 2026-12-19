@@ -70,6 +70,17 @@ file. See [Category budgets](budgets.md) for intervals, precision and history.
   not close its children, and a balance may remain. `Equity:Opening-Balances` and
   `Equity:Balance-Adjustments` cannot be closed, because TextMoney records opening balances and
   adjustments there. TextMoney does not write `close`.
+- With the new accounting engine, a `balance` line is a balance check: the account (and its
+  sub-accounts) must hold that amount of that currency at the start of the day written, counting
+  transactions dated before that day. The engine judges it by Beancount's rules (the written `~`
+  tolerance, else one unit of the last written decimal place), and a failing check opens and is
+  shown. A check before its account opens, in a currency it does not declare, or with a different
+  amount than another check of the same account, currency and day refuses the journal at that
+  line. Lines are read and kept as written, including checks on categories and other accounts.
+  **Check balance** writes `YYYY-MM-DD balance Assets:Name 187.60 EUR` with no tolerance: the day is
+  the day after the one the user picked, and the number has the currency's decimal places (a
+  liability's debt is written as a negative amount). Changing a check updates its date and number
+  only, so metadata, comments and a hand-written `~` stay. Deleting one removes its entry.
 - Accounts/categories with history cannot be deleted; deactivate them instead.
   Children and other directive references can also prevent deletion.
 
@@ -395,7 +406,8 @@ Preservation of other custom data does not implement its external semantics.
 
 ## Unsupported accounting and failure behavior
 
-Includes, plugins, inherited tag/metadata context, `pad`/`balance` assertions,
+Includes, plugins, inherited tag/metadata context, `pad` directives, `balance` assertions
+(with the established reader only: the new engine reads them),
 `close` directives (with the established reader only: the new engine reads them), booking methods, inferred postings (with the established reader only: the new
 engine works out left-out amounts), costs/lots, unsupported
 account types/options and unknown syntax block normal loading/saving. Invalid

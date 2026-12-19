@@ -10,6 +10,11 @@ Transactions arrive from Rust as ready rows. The few other directives, and whate
 judge itself (calculations, unusual clocks, the refused transaction), are handled here in file
 order, so that the earliest problem in the file is the one reported.
 
+A `balance` becomes a `BalanceCheck`. Whether it passes is the engine's finding, `assertion-failed`,
+which marks the check instead of refusing the journal: a journal that fails a check is still the
+user's to open and fix. The engine's other findings about a `balance` (an account not yet open, a
+currency the account does not declare, two different amounts for one day) are refused at the line.
+
 A `close` gives its account or category a closing day: that day still counts as open, and a later
 transaction is refused. Closing is separate from the Active setting. The two equity accounts that
 TextMoney writes to cannot be closed.
@@ -19,10 +24,11 @@ same text, so it is what Beancount works out. The file keeps it left out; `Sourc
 which written posting each posting comes from, so that edits find their lines.
 """
 
+import json
 import logging
 import re
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time
 from decimal import Decimal
@@ -30,6 +36,7 @@ from typing import Any
 
 import textmoney_engine
 
+from app.domain.balance_checks import BalanceCheck
 from app.domain.budgets import Budget, Price, interval_name
 from app.domain.ledger import (
     ADJUSTMENTS,
@@ -394,6 +401,18 @@ def _budget(directive: Mapping[str, Any]) -> Budget:
     )
 
 
+def _check(directive: Mapping[str, Any]) -> BalanceCheck:
+    tolerance = directive["tolerance"]
+    return BalanceCheck(
+        f"balance-line-{directive['line']}",
+        directive["account"],
+        date.fromisoformat(directive["date"]),
+        textmoney_engine.number(directive["number"]),
+        currency_code(directive["currency"]),
+        None if tolerance is None else textmoney_engine.number(tolerance),
+    )
+
+
 class _Directives:
     """Everything but the transactions, gathered in file order."""
 
@@ -401,6 +420,7 @@ class _Directives:
         self.accounts: list[Account] = []
         self.categories: list[Category] = []
         self.budgets: list[Budget] = []
+        self.checks: list[BalanceCheck] = []
         self.prices: list[Price] = []
         self.budget_options: list[tuple[date, str, str]] = []
         self.closes: list[tuple[str, date]] = []
@@ -428,7 +448,7 @@ class _Directives:
         name = kind.capitalize()
         line = directive["line"]
         try:
-            if kind in {"balance", "pad"}:
+            if kind == "pad":
                 raise LedgerError(_UNSUPPORTED)
             if kind == "close" and directive["account"] in {EQUITY, ADJUSTMENTS}:
                 raise LedgerError(_RESERVED_CLOSE)
@@ -460,8 +480,14 @@ class _Directives:
                     self.precisions[directive["currency"]] = int(str(_meta(directive, "precision")))
                 except ValueError:
                     raise LedgerError("Invalid commodity display precision.") from None
-            if kind == "open" or kind == "close" or kind in _SAFE:
+            if kind == "balance":
+                self.checks.append(_check(directive))
+            if kind == "open" or kind == "close" or kind == "balance" or kind in _SAFE:
                 amounts = _amounts(directive["meta"].values())
+                if kind == "balance":
+                    amounts.insert(
+                        0, (textmoney_engine.number(directive["number"]), directive["currency"])
+                    )
                 if kind == "custom":
                     amounts += _amounts(directive["values"])
                 elif kind == "price":
@@ -473,7 +499,7 @@ class _Directives:
             if kind == "close":
                 self.closes.append((directive["account"], date.fromisoformat(directive["date"])))
                 return
-            if kind in _SAFE:
+            if kind == "balance" or kind in _SAFE:
                 return
             if kind != "open":
                 raise LedgerError("This directive requires unsupported accounting semantics.")
@@ -528,6 +554,40 @@ class _Directives:
             raise LedgerError("This account type requires unsupported accounting semantics.")
 
 
+def _with_failures(ledger: Ledger, failures: Sequence[Mapping[str, Any]]) -> Ledger:
+    """Mark the checks the engine found failing, with the balance it worked out.
+
+    A failure that names no check, or whose details are unreadable, is not left out quietly: the
+    journal is refused instead.
+    """
+    if not failures:
+        return ledger
+    failing: dict[int, tuple[Decimal, Decimal]] = {}
+    lines = {check.line for check in ledger.balance_checks}
+    for failure in failures:
+        try:
+            details = json.loads(failure["details"])
+            found = (
+                textmoney_engine.number(details["accumulated"]),
+                textmoney_engine.number(details["difference"]),
+            )
+        except (KeyError, TypeError, ValueError, ArithmeticError):
+            raise _engine_refusal("assertion-unmatched", _STOPPED) from None
+        if failure["line"] not in lines or failure["line"] in failing:
+            raise _engine_refusal("assertion-unmatched", _STOPPED)
+        failing[failure["line"]] = found
+    logger.info("%d balance checks fail (lines %s)", len(failing), sorted(failing))
+    return replace(
+        ledger,
+        balance_checks=tuple(
+            replace(check, calculated=failing[check.line][0], difference=failing[check.line][1])
+            if check.line in failing
+            else check
+            for check in ledger.balance_checks
+        ),
+    )
+
+
 def _closing_days(directives: _Directives) -> dict[str, date]:
     """The day each account or category is closed, for a `close` that follows its `open`.
 
@@ -564,6 +624,7 @@ def _source_index(
             if pragma.kind == "option"
         ),
         dict(filled),
+        frozenset(other["line"] for other in others if other["kind"] == "balance"),
     )
 
 
@@ -593,7 +654,9 @@ class LedgermillReader:
         parsed, errors = loaded.syntax_status(0)
         if not parsed:
             raise _syntax_refusal(loaded, text, original, prepared, errors)
-        findings = [f for f in loaded.findings() if f["severity"] == "error"]
+        found = [f for f in loaded.findings() if f["severity"] == "error"]
+        findings = [f for f in found if f["code"] != "assertion-failed"]
+        failures = [f for f in found if f["code"] == "assertion-failed"]
         # What only the accounting pass or this module rejects is still a syntax fault, and comes
         # before any accounting rule.
         faults = [*_unread_faults(original), *_comment_faults(original)]
@@ -629,6 +692,7 @@ class LedgermillReader:
             if code == "engine-panic":
                 raise _engine_refusal(code, _STOPPED)
             raise _engine_refusal(code, f"{finding['message'].rstrip('.')} ({code}).", line)
+        ledger = _with_failures(ledger, failures)
         return ledger, _source_index(loaded.spans(0), rows["others"], pragmas, rows["filled"])
 
     @staticmethod
@@ -711,6 +775,7 @@ class LedgermillReader:
             tuple(dict.fromkeys(directives.operating_currencies)),
             directives.adjustments_opened,
             budgets=tuple(directives.budgets),
+            balance_checks=tuple(directives.checks),
             prices=tuple(directives.prices),
             currency_precisions=currency_precisions(
                 {

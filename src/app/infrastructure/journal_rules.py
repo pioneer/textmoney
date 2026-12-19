@@ -53,6 +53,7 @@ class SourceIndex:
     # written posting it comes from. Only transactions with a left-out amount have an entry; for
     # any other there is one written posting per posting, in order.
     filled: Mapping[int, tuple[int, ...]] = field(default_factory=dict)
+    balances: frozenset[int] = frozenset()  # first lines of `balance` directives
 
 
 def entry_error(kind: str, line: int, reason: str) -> JournalRefused:

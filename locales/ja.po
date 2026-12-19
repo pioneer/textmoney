@@ -5171,3 +5171,99 @@ msgstr "この設定を保存できませんでした。"
 
 msgid "ui.update_open_failed"
 msgstr "リンクを開けませんでした。"
+
+msgid "ui.balance_check_action"
+msgstr "残高を照合"
+
+msgid "ui.balance_check_title"
+msgstr "残高の照合: {account}"
+
+msgid "ui.balance_check_change_title"
+msgstr "照合を変更: {account}"
+
+msgid "ui.balance_check_day"
+msgstr "この日の終わりの残高"
+
+msgid "ui.balance_check_actual"
+msgstr "実際の残高"
+
+msgid "ui.balance_check_actual_debt"
+msgstr "実際の負債"
+
+msgid "ui.balance_check_calculated"
+msgstr "TextMoney の残高: {amount}"
+
+msgid "ui.balance_check_calculated_debt"
+msgstr "TextMoney の負債: {amount}"
+
+msgid "ui.balance_check_matches"
+msgstr "一致"
+
+msgid "ui.balance_check_difference"
+msgstr "差額: {difference}"
+
+msgid "ui.balance_check_find"
+msgstr "漏れや重複した記録を探してから、もう一度照合してください。"
+
+msgid "ui.balance_check_show_transactions"
+msgstr "取引を表示"
+
+msgid "ui.balance_check_today_note"
+msgstr "今日の分を後から追加すると、この照合は失敗します。"
+
+msgid "ui.balance_check_replaces"
+msgstr "{date} の終わりの照合を置き換えます。"
+
+msgid "ui.balance_check_save"
+msgstr "照合を保存"
+
+msgid "ui.balance_check_earlier"
+msgstr "過去の照合"
+
+msgid "ui.balance_check_more"
+msgstr "さらに表示"
+
+msgid "ui.balance_check_end_of"
+msgstr "{date} の終わり"
+
+msgid "ui.balance_check_change"
+msgstr "変更"
+
+msgid "ui.balance_check_delete"
+msgstr "{date} の終わりの照合を削除しますか？"
+
+msgid "ui.balance_check_delete_body"
+msgstr "この行がジャーナルから削除されます。取引は変わりません。"
+
+msgid "ui.balance_check_passed_caption"
+msgstr "{date} の終わりに照合済み"
+
+msgid "ui.balance_check_failed_caption"
+msgstr "{date} の終わりの照合: {difference}"
+
+msgid "ui.balance_check_failing_one"
+msgstr "残高の照合が一致しません: {name}（{date} の終わり、{difference}）"
+
+msgid "ui.balance_check_failing_many"
+msgstr "一致しない残高照合: {names}"
+
+msgid "ui.saved_check_failed_one"
+msgstr "保存して確認しました。{name} の {date} の終わりの照合に {difference} の差が出ています。"
+
+msgid "ui.saved_check_failed_many"
+msgstr "保存して確認しました。一致しなくなった照合: {names}"
+
+msgid "ui.balance_check_mismatch"
+msgstr "実際の残高が TextMoney と異なります。何も保存されていません。"
+
+msgid "ui.balance_check_date"
+msgstr "口座の開設日から今日までの日を選んでください。"
+
+msgid "ui.balance_check_amount"
+msgstr "120.50 のように入力してください。マイナスは -120.50。"
+
+msgid "ui.balance_check_taken"
+msgstr "この口座にはその日の照合がすでにあります。そちらを変更してください。"
+
+msgid "ui.balance_check_engine"
+msgstr "残高の照合には「新しいエンジンで帳簿を開く」が必要です。"

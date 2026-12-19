@@ -64,6 +64,9 @@ transactions offer details rather than editing, and deletion stays unavailable.
 Accounts/categories with history still cannot be deleted; use Edit to change
 their active state.
 
+On an account, **Check balance** opens the [balance check](#check-an-accounts-balance)
+when the new engine is on; it appears with the other account actions.
+
 Windows/Linux retain their familiar inline action icons/buttons, including in
 narrow windows. Mobile action presentation is platform-based, not width-based,
 so Android keeps tap menus in landscape and on tablets. iOS selects mobile
@@ -393,6 +396,45 @@ other filters keep whole transactions in the summary.
 See [reporting](reporting.md) for calculations and report scope.
 
 ![Monthly report with currency-specific totals and category breakdowns](screenshots/reports-desktop.png)
+
+## Check an account's balance
+
+A journal whose entries balance can still miss a transaction or hold one twice. A **balance
+check** compares what TextMoney holds for an account with the real balance (the bank app, a
+statement, the wallet) and keeps the comparison in the journal, so a later change that breaks it
+is noticed. Balance checks need **Settings → Advanced → Open journals with the new engine**;
+without it the action is not shown.
+
+On **Accounts**, choose **Check balance** on an account (on a phone, tap the account and choose it
+from the menu). Pick the day and type the actual balance **at the end of that day**; today is
+preselected. A debt is typed as the amount owed (**Actual debt**), and a minus sign means below
+zero, or a credit on a debt. TextMoney shows its own balance for that day and the difference:
+
+- **Matches** enables **Save check**. The check is saved as a standard Beancount line dated the
+  day after the one you picked, because Beancount checks the balance at the start of the day
+  written (`2026-12-20 balance Assets:Wallet 187.60 EUR` for the end of 19 December). Entries
+  added later for the checked day make a check for today fail; the dialog says so.
+- A **difference** means nothing is saved. Find the missing or duplicate entries, then check
+  again. **Show transactions** opens the account's transactions up to that day.
+
+A day that already has a check for the account is replaced instead of getting a second line; the
+dialog says so first. The dialog lists the account's **earlier checks**, newest first, five at a
+time, with **Change** (day and amount) and **Delete** (after a confirmation). Notes and tolerance
+written by hand on a line are kept when it is changed.
+
+The account's row shows its last check, or the latest one that fails, in the error colour with the
+difference. A line above every screen names the checks that fail, so a journal changed on another
+device or in an editor shows them as soon as it is opened. When you change an older entry so that
+a check no longer holds, the change is saved and the message says which check differs and by how
+much. Fix the entry (or the check) to clear it.
+
+Checks written by hand open too, including checks on categories, which are named in the warning
+line when they fail. A check is judged as Beancount judges it: the check passes when the balance is
+within one unit of the last written decimal place (`187.60` allows 0.01) or the written `~`
+tolerance. TextMoney asks for an exact match when it writes a check. Journals with a balance check
+before the account opens, in a currency the account does not declare, or with two different
+amounts for one account and day stay closed at that line. Turning the new engine off closes a
+journal that has balance checks.
 
 ## Adjust appearance and display settings
 

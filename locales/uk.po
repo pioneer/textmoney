@@ -5129,3 +5129,99 @@ msgstr "Не вдалося зберегти це налаштування."
 
 msgid "ui.update_open_failed"
 msgstr "Не вдалося відкрити посилання."
+
+msgid "ui.balance_check_action"
+msgstr "Звірити баланс"
+
+msgid "ui.balance_check_title"
+msgstr "Звірка балансу: {account}"
+
+msgid "ui.balance_check_change_title"
+msgstr "Змінити звірку: {account}"
+
+msgid "ui.balance_check_day"
+msgstr "Баланс на кінець дня"
+
+msgid "ui.balance_check_actual"
+msgstr "Фактичний баланс"
+
+msgid "ui.balance_check_actual_debt"
+msgstr "Фактичний борг"
+
+msgid "ui.balance_check_calculated"
+msgstr "Баланс у TextMoney: {amount}"
+
+msgid "ui.balance_check_calculated_debt"
+msgstr "Борг у TextMoney: {amount}"
+
+msgid "ui.balance_check_matches"
+msgstr "Збігається"
+
+msgid "ui.balance_check_difference"
+msgstr "Різниця: {difference}"
+
+msgid "ui.balance_check_find"
+msgstr "Знайдіть пропущені чи повторені записи й звірте ще раз."
+
+msgid "ui.balance_check_show_transactions"
+msgstr "Показати операції"
+
+msgid "ui.balance_check_today_note"
+msgstr "Записи за сьогодні, додані пізніше, зламають цю звірку."
+
+msgid "ui.balance_check_replaces"
+msgstr "Це замінить звірку на кінець {date}."
+
+msgid "ui.balance_check_save"
+msgstr "Зберегти звірку"
+
+msgid "ui.balance_check_earlier"
+msgstr "Попередні звірки"
+
+msgid "ui.balance_check_more"
+msgstr "Показати ще"
+
+msgid "ui.balance_check_end_of"
+msgstr "Кінець {date}"
+
+msgid "ui.balance_check_change"
+msgstr "Змінити"
+
+msgid "ui.balance_check_delete"
+msgstr "Видалити звірку на кінець {date}?"
+
+msgid "ui.balance_check_delete_body"
+msgstr "Рядок буде видалено з журналу. Операції не зміняться."
+
+msgid "ui.balance_check_passed_caption"
+msgstr "Баланс звірено на кінець {date}"
+
+msgid "ui.balance_check_failed_caption"
+msgstr "Звірка на кінець {date}: {difference}"
+
+msgid "ui.balance_check_failing_one"
+msgstr "Звірка балансу не збігається: {name} (кінець {date}, {difference})."
+
+msgid "ui.balance_check_failing_many"
+msgstr "Звірки балансу не збігаються: {names}."
+
+msgid "ui.saved_check_failed_one"
+msgstr "Збережено й перевірено. Звірка {name} на кінець {date} тепер розходиться на {difference}."
+
+msgid "ui.saved_check_failed_many"
+msgstr "Збережено й перевірено. Звірки тепер не збігаються: {names}."
+
+msgid "ui.balance_check_mismatch"
+msgstr "Фактичний баланс відрізняється від балансу в TextMoney. Нічого не збережено."
+
+msgid "ui.balance_check_date"
+msgstr "Виберіть день від відкриття рахунку до сьогодні."
+
+msgid "ui.balance_check_amount"
+msgstr "Введіть суму, наприклад 120.50, або -120.50 для мінуса."
+
+msgid "ui.balance_check_taken"
+msgstr "Для цього дня вже є звірка рахунку. Змініть її."
+
+msgid "ui.balance_check_engine"
+msgstr "Для звірки балансу ввімкніть «Відкривати журнали новим рушієм»."

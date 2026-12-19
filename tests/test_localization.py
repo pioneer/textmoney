@@ -65,6 +65,7 @@ def test_all_locales_have_a_nonempty_translation_for_each_ui_key() -> None:
                 debited="105 USD",
                 credited="4200 UAH",
                 amount="100 UAH",
+                difference="+5 UAH",
                 principal="100 USD",
                 gross="4200 UAH",
                 total="105 USD",

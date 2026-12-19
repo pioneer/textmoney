@@ -5,7 +5,7 @@ import logging
 import time
 from collections.abc import Callable, MutableSequence, Sequence
 from dataclasses import dataclass, replace
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from difflib import SequenceMatcher, unified_diff
 from enum import StrEnum
@@ -13,6 +13,14 @@ from uuid import uuid4
 
 from autobean_refactor import models
 
+from app.domain.balance_checks import (
+    BalanceCheck,
+    RunningBalance,
+    failing_checks,
+    failing_keys,
+    on_day,
+    written_amount,
+)
 from app.domain.budgets import Budget, budget_amount, budget_currency, interval_name
 from app.domain.category_migration import CategoryMigration, migrated_category
 from app.domain.ledger import (
@@ -50,6 +58,7 @@ from app.domain.storage import ConflictError
 from app.infrastructure.beancount_journal import (
     JournalCodec,
     append,
+    balance_text,
     budget_text,
     equity_declaration,
     open_account,
@@ -310,6 +319,8 @@ class Journal:
         self.recovery_backup_valid = False
         self.recovery_transactions = 0
         self.default_fee_category = BANK_FEES
+        # Checks that fail after the last save but did not before it.
+        self.new_check_failures: tuple[BalanceCheck, ...] = ()
         self.external_changes = ""
         self.external_summary: dict[str, int] = {}
         self.loaded_at: datetime | None = None
@@ -397,6 +408,7 @@ class Journal:
     async def load(self) -> None:
         self.ready = False
         self.refusal = None
+        self.new_check_failures = ()
         try:
             exists = await self.storage.read()
         except RecoveryRequired:
@@ -576,12 +588,24 @@ class Journal:
         return await self._commit(candidate)
 
     async def _commit(
-        self, candidate: str, *, require_atomic: bool = False, prepared: float = 0.0
+        self,
+        candidate: str,
+        *,
+        require_atomic: bool = False,
+        prepared: float = 0.0,
+        verify: Callable[[Ledger], None] | None = None,
     ) -> str | None:
-        """Check and write `candidate`; `prepared` is how long making it took."""
+        """Check and write `candidate`; `prepared` is how long making it took.
+
+        `verify` sees the ledger read from `candidate` and may refuse it before anything is written.
+        """
         self._require_ready()
         started = time.perf_counter()
         ledger, index = await asyncio.to_thread(self._read, candidate)
+        if verify is not None:
+            verify(ledger)
+        failing = failing_keys(self.ledger)
+        newly = tuple(check for check in failing_checks(ledger) if check.key not in failing)
         checked = time.perf_counter()
         self.storage.draft = candidate
         try:
@@ -601,11 +625,16 @@ class Journal:
         self.source = candidate
         self.ledger = ledger
         self._index = index
+        self.new_check_failures = newly
         self.existed = True
         self.loaded_at = datetime.now().astimezone()
         return backup
 
-    async def _edit(self, operation: Callable[[SourceEdits], None]) -> str | None:
+    async def _edit(
+        self,
+        operation: Callable[[SourceEdits], None],
+        verify: Callable[[Ledger], None] | None = None,
+    ) -> str | None:
         """Save what `operation` changes in the entries of the loaded source."""
         self._require_ready()
         source, index = self.source, self._index
@@ -618,15 +647,18 @@ class Journal:
 
         started = time.perf_counter()
         candidate = await asyncio.to_thread(prepare)
-        return await self._commit(candidate, prepared=time.perf_counter() - started)
+        return await self._commit(candidate, prepared=time.perf_counter() - started, verify=verify)
 
     async def _change(
-        self, operation: Callable[[SourceEdits], None], expected_source: str
+        self,
+        operation: Callable[[SourceEdits], None],
+        expected_source: str,
+        verify: Callable[[Ledger], None] | None = None,
     ) -> str | None:
         self._require_ready()
         if expected_source != self.source:
             raise ConflictError("crud_stale")
-        return await self._edit(operation)
+        return await self._edit(operation, verify)
 
     def _budget_definition(
         self, account: str, occurred: date, interval: str, amount: str, currency: str
@@ -679,6 +711,88 @@ class Journal:
     async def delete_budget(self, identifier: str, expected_source: str) -> str | None:
         def change(edits: SourceEdits) -> None:
             edits.change(edits.budget(identifier), None)
+
+        return await self._change(change, expected_source)
+
+    async def save_balance_check(
+        self,
+        account: str,
+        end_of: date,
+        actual: str,
+        expected_source: str,
+        *,
+        identifier: str | None = None,
+    ) -> str | None:
+        """Write a check that the account holds `actual` at the end of `end_of`, or change one.
+
+        The check is dated the next day, as Beancount looks at the start of the day written. It is
+        saved only if TextMoney's balance is exactly the amount, and only if the engine, which
+        judges every later read, agrees. A new check for a day that already holds one changes that
+        line.
+        """
+        self._require_ready()
+        if expected_source != self.source:
+            raise ConflictError("crud_stale")
+        if self._reader_factory is codec_reader:
+            raise LedgerError("balance_check_engine")
+        item = next((item for item in self.ledger.accounts if item.id == account), None)
+        if item is None:
+            raise LedgerError("crud_missing")
+        if not item.opened <= end_of <= self.today():
+            raise LedgerError("balance_check_date")
+        places = dict(self.ledger.currency_precisions).get(item.currency, 2)
+        amount = written_amount(actual, liability=item.liability, places=places)
+        written_day = end_of + timedelta(days=1)
+        same = on_day(self.ledger, account, item.currency, written_day)
+        if identifier is None:
+            if len(same) > 1:
+                raise LedgerError("balance_check_taken")
+            target = same[0].id if same else None
+        else:
+            if not any(
+                check.id == identifier and check.account == account
+                for check in self.ledger.balance_checks
+            ):
+                raise LedgerError("crud_missing")
+            if any(check.id != identifier for check in same):
+                raise LedgerError("balance_check_taken")
+            target = identifier
+        if RunningBalance(self.ledger, account, item.currency).before(written_day) != amount:
+            raise LedgerError("balance_check_mismatch")
+
+        def change(edits: SourceEdits) -> None:
+            if target is None:
+                edits.append(balance_text(written_day, account, amount, item.currency))
+                return
+            entry = edits.balance(target)
+
+            def update() -> None:
+                if entry.date != written_day:
+                    entry.date = written_day
+                if entry.number != amount:
+                    entry.number = amount
+
+            edits.change(entry, update)
+
+        def verify(candidate: Ledger) -> None:
+            if not any(
+                check.account == account
+                and check.currency == item.currency
+                and check.date == written_day
+                and check.amount == amount
+                and not check.failed
+                for check in candidate.balance_checks
+            ):
+                logger.warning(
+                    "The engine does not agree with a balance check that was to be saved"
+                )
+                raise LedgerError("balance_check_mismatch")
+
+        return await self._change(change, expected_source, verify)
+
+    async def delete_balance_check(self, identifier: str, expected_source: str) -> str | None:
+        def change(edits: SourceEdits) -> None:
+            edits.change(edits.balance(identifier), None)
 
         return await self._change(change, expected_source)
 

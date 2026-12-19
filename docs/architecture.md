@@ -154,6 +154,12 @@ A letter flag and a number ending in a point are named in their refusal.
 A `close` gives its account or category a closing date (`Account.closed`, `Category.closed`);
 `Ledger.balances` refuses a transaction after it, and forms, settings and notification drafts judge
 availability against today. The engine's own findings refuse a `close` that does not follow its `open`.
+A `balance` is read as a `BalanceCheck` on `Ledger.balance_checks`, and only the new engine reads it. The
+engine's `assertion-failed` findings mark checks as failing (with the balance it worked out) instead of
+refusing the journal; its other findings about a `balance` still refuse it at the line. The dialog's
+live figure comes from `balance_before` / `RunningBalance` (same rules, no reload), and `Journal.save_balance_check`
+reads the candidate with the engine before writing (`_commit(verify=...)`) and writes nothing if the new check does
+not pass there. `Journal.new_check_failures` holds the checks a save made fail, for the status message.
 An amount a journal leaves out is taken from the engine's own booking of the same text, found by its
 line, so it is what Beancount works out; the file keeps it left out. The source index records which
 written posting each posting comes from, so that an edit finds the lines of such a transaction, and

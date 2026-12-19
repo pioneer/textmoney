@@ -1329,3 +1329,434 @@ def test_a_closed_item_cannot_be_deleted_while_its_close_line_names_it(tmp_path:
         assert stored(tmp_path) == before
 
     asyncio.run(scenario())
+
+
+# --- Balance checks ---------------------------------------------------------------------------
+
+CHECKS_JOURNAL = """option "operating_currency" "EUR"
+2026-01-01 open Assets:Cash EUR
+  name: "Cash"
+2026-01-01 open Assets:Spare EUR
+2026-01-01 open Liabilities:Card EUR
+  name: "Card"
+2026-01-01 open Equity:Opening-Balances
+2026-01-01 open Expenses:Food
+2026-01-01 open Expenses:Home
+2026-01-05 * "Opening"
+  Assets:Cash  187.60 EUR
+  Equity:Opening-Balances  -187.60 EUR
+2026-01-10 * "Lunch"
+  Expenses:Food  10.00 EUR
+  Assets:Cash  -10.00 EUR
+2026-02-01 * "Card spend"
+  Expenses:Food  520.00 EUR
+  Liabilities:Card  -520.00 EUR
+"""
+LUNCH_CHECK = "2026-01-11 balance Assets:Cash 177.60 EUR\n"
+
+
+def balance_lines(source: str) -> list[str]:
+    return [line for line in source.splitlines(keepends=True) if " balance " in line]
+
+
+async def with_checks(directory: Path, extra: str = "", engine: bool = True) -> Journal:
+    return await opened(directory, CHECKS_JOURNAL + extra, engine)
+
+
+@NEW_ENGINE
+def test_a_new_check_is_written_as_a_standard_balance_line_dated_the_next_day(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path)
+        before = stored(tmp_path)
+
+        await journal.save_balance_check("Assets:Cash", date(2026, 1, 10), "177.6", journal.source)
+
+        assert stored(tmp_path) == before + "\n" + LUNCH_CHECK
+        valid(stored(tmp_path))
+        (check,) = journal.ledger.balance_checks
+        assert (check.account, check.date, check.amount, check.failed) == (
+            "Assets:Cash",
+            date(2026, 1, 11),
+            Decimal("177.60"),
+            False,
+        )
+        assert journal.new_check_failures == ()
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_check_for_today_is_written_for_tomorrow(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path)
+        await journal.save_balance_check("Assets:Cash", TODAY, "177.60", journal.source)
+        assert stored(tmp_path).endswith("2026-06-02 balance Assets:Cash 177.60 EUR\n")
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_check_that_does_not_match_writes_nothing(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path)
+        before, saved = stored(tmp_path), backups(tmp_path)
+
+        for actual in ("177.5", "177.59", "177.61", "0", "-177.60"):
+            with pytest.raises(LedgerError, match="balance_check_mismatch"):
+                await journal.save_balance_check(
+                    "Assets:Cash", date(2026, 1, 10), actual, journal.source
+                )
+
+        assert stored(tmp_path) == before
+        assert backups(tmp_path) == saved
+        assert journal.ledger.balance_checks == ()
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+@pytest.mark.parametrize(
+    ("account", "end_of", "actual", "reason"),
+    [
+        ("Assets:Cash", date(2025, 12, 31), "0", "balance_check_date"),
+        ("Assets:Cash", date(2026, 6, 2), "177.60", "balance_check_date"),
+        ("Assets:Cash", date(2026, 1, 10), "abc", "balance_check_amount"),
+        ("Assets:Cash", date(2026, 1, 10), "", "balance_check_amount"),
+        ("Assets:Cash", date(2026, 1, 10), "1.234", "balance_check_amount"),
+        ("Assets:Cash", date(2026, 1, 10), "1e3", "balance_check_amount"),
+        ("Expenses:Food", date(2026, 1, 10), "10", "crud_missing"),
+        ("Assets:Nothing", date(2026, 1, 10), "0", "crud_missing"),
+    ],
+)
+def test_a_check_with_a_bad_day_amount_or_account_is_refused(
+    tmp_path: Path, account: str, end_of: date, actual: str, reason: str
+) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path)
+        before = stored(tmp_path)
+        with pytest.raises(LedgerError, match=reason):
+            await journal.save_balance_check(account, end_of, actual, journal.source)
+        assert stored(tmp_path) == before
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_the_day_an_account_opens_can_be_checked(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path)
+        await journal.save_balance_check("Assets:Spare", date(2026, 1, 1), "0", journal.source)
+        assert stored(tmp_path).endswith("2026-01-02 balance Assets:Spare 0.00 EUR\n")
+        valid(stored(tmp_path))
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_debt_is_written_as_a_negative_balance(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path)
+
+        await journal.save_balance_check(
+            "Liabilities:Card", date(2026, 2, 1), "520", journal.source
+        )
+
+        assert stored(tmp_path).endswith("2026-02-02 balance Liabilities:Card -520.00 EUR\n")
+        valid(stored(tmp_path))
+        with pytest.raises(LedgerError, match="balance_check_mismatch"):
+            await journal.save_balance_check(
+                "Liabilities:Card", date(2026, 2, 1), "-520", journal.source
+            )
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_the_amount_is_written_with_the_currency_s_decimal_places(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path)
+        await journal.save_balance_check("Assets:Spare", date(2026, 1, 10), "0", journal.source)
+        assert stored(tmp_path).endswith(" balance Assets:Spare 0.00 EUR\n")
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_new_check_for_a_day_that_has_one_changes_that_line(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        extra = '\n2026-01-11 balance Assets:Cash 177.61 ~ 0.05 EUR\n  note: "kept"\n; after\n'
+        journal = await with_checks(tmp_path, extra)
+        assert not journal.ledger.balance_checks[0].failed
+
+        await journal.save_balance_check("Assets:Cash", date(2026, 1, 10), "177.60", journal.source)
+
+        assert stored(tmp_path) == CHECKS_JOURNAL + (
+            '\n2026-01-11 balance Assets:Cash 177.60 ~ 0.05 EUR\n  note: "kept"\n; after\n'
+        )
+        assert len(journal.ledger.balance_checks) == 1
+        valid(stored(tmp_path))
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_check_that_already_says_it_is_not_written_again(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path, "\n" + LUNCH_CHECK)
+        before = stored(tmp_path)
+        await journal.save_balance_check("Assets:Cash", date(2026, 1, 10), "177.60", journal.source)
+        assert stored(tmp_path) == before
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_several_checks_on_one_day_are_not_replaced(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path, "\n" + LUNCH_CHECK + LUNCH_CHECK)
+        before = stored(tmp_path)
+        with pytest.raises(LedgerError, match="balance_check_taken"):
+            await journal.save_balance_check(
+                "Assets:Cash", date(2026, 1, 10), "177.60", journal.source
+            )
+        assert stored(tmp_path) == before
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_check_changes_its_day_and_keeps_its_notes_and_tolerance(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        extra = '\n2026-02-01 balance Assets:Cash 177.60 ~ 0.05 EUR ; kept\n  note: "kept"\n'
+        journal = await with_checks(tmp_path, extra)
+        (check,) = journal.ledger.balance_checks
+
+        await journal.save_balance_check(
+            "Assets:Cash", date(2026, 1, 10), "177.60", journal.source, identifier=check.id
+        )
+
+        assert stored(tmp_path) == CHECKS_JOURNAL + (
+            '\n2026-01-11 balance Assets:Cash 177.60 ~ 0.05 EUR ; kept\n  note: "kept"\n'
+        )
+        valid(stored(tmp_path))
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_check_cannot_change_onto_a_day_another_check_holds(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        extra = "\n" + LUNCH_CHECK + "2026-02-01 balance Assets:Cash 177.60 EUR\n"
+        journal = await with_checks(tmp_path, extra)
+        later = next(c for c in journal.ledger.balance_checks if c.date == date(2026, 2, 1))
+        before = stored(tmp_path)
+
+        with pytest.raises(LedgerError, match="balance_check_taken"):
+            await journal.save_balance_check(
+                "Assets:Cash", date(2026, 1, 10), "177.60", journal.source, identifier=later.id
+            )
+        with pytest.raises(LedgerError, match="crud_missing"):
+            await journal.save_balance_check(
+                "Assets:Spare", date(2026, 1, 10), "0", journal.source, identifier=later.id
+            )
+        with pytest.raises(LedgerError, match="crud_missing"):
+            await journal.save_balance_check(
+                "Assets:Cash", date(2026, 1, 10), "177.60", journal.source, identifier="nothing"
+            )
+        assert stored(tmp_path) == before
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_deleting_a_check_removes_only_its_lines(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        extra = (
+            "\n2026-01-11 balance Assets:Cash 177.60 EUR\n  note: 1\n"
+            "; between\n"
+            "2026-02-01 balance Assets:Cash 177.60 EUR\n"
+        )
+        journal = await with_checks(tmp_path, extra)
+        first = next(c for c in journal.ledger.balance_checks if c.date == date(2026, 1, 11))
+
+        await journal.delete_balance_check(first.id, journal.source)
+
+        # Blank lines around a removed entry are as for any other directive.
+        removed = {"2026-01-11 balance Assets:Cash 177.60 EUR", "  note: 1"}
+        assert [line for line in stored(tmp_path).splitlines() if line.strip()] == [
+            line
+            for line in (CHECKS_JOURNAL + extra).splitlines()
+            if line.strip() and line not in removed
+        ]
+        valid(stored(tmp_path))
+        with pytest.raises(LedgerError, match="crud_missing"):
+            await journal.delete_balance_check(first.id, journal.source)
+        with pytest.raises(LedgerError, match="crud_missing"):
+            await journal.delete_balance_check("balance-line-1", journal.source)
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_a_journal_changed_since_the_dialog_opened_is_a_conflict(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path, "\n" + LUNCH_CHECK)
+        before = stored(tmp_path)
+        check = journal.ledger.balance_checks[0]
+        with pytest.raises(ConflictError, match="crud_stale"):
+            await journal.save_balance_check(
+                "Assets:Cash", date(2026, 1, 10), "177.60", before + "\n; moved\n"
+            )
+        with pytest.raises(ConflictError, match="crud_stale"):
+            await journal.delete_balance_check(check.id, before + "\n; moved\n")
+        assert stored(tmp_path) == before
+
+    asyncio.run(scenario())
+
+
+def test_the_established_reader_cannot_save_a_check(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path, engine=False)
+        before = stored(tmp_path)
+        with pytest.raises(LedgerError, match="balance_check_engine"):
+            await journal.save_balance_check(
+                "Assets:Cash", date(2026, 1, 10), "177.60", journal.source
+            )
+        assert stored(tmp_path) == before
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_the_engine_has_the_last_word_on_a_new_check(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    class Agreeing:
+        """A balance that always agrees with what was typed, as a divergent calculation would."""
+
+        def __init__(self, *_: object) -> None:
+            pass
+
+        def before(self, _day: date) -> Decimal:
+            return Decimal("100.00")
+
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path)
+        before, saved = stored(tmp_path), backups(tmp_path)
+        monkeypatch.setattr("app.journal.RunningBalance", Agreeing)
+
+        with pytest.raises(LedgerError, match="balance_check_mismatch"):
+            await journal.save_balance_check(
+                "Assets:Cash", date(2026, 1, 10), "100", journal.source
+            )
+
+        assert stored(tmp_path) == before
+        assert backups(tmp_path) == saved
+        assert journal.ledger.balance_checks == ()
+        assert "100" not in caplog.text
+
+    asyncio.run(scenario())
+
+
+CHECK_ENTRIES: list[tuple[str, Step]] = [
+    ("add expense", lambda j: j.add_expense("Assets:Cash", "Expenses:Home", "3", "", "2026-01-20")),
+    ("edit a transaction", edit("Lunch", "Assets:Cash", "Expenses:Home", "10")),
+    (
+        "delete a transaction",
+        lambda j: j.delete_transaction(named(j, "Card spend"), j.source),
+    ),
+    (
+        "create an account",
+        lambda j: j.create_account("Bank", "Bank", "EUR", "5"),
+    ),
+]
+
+
+@NEW_ENGINE
+@pytest.mark.parametrize(
+    ("label", "step"), CHECK_ENTRIES, ids=[label for label, _ in CHECK_ENTRIES]
+)
+def test_other_saves_leave_the_balance_lines_as_written(
+    tmp_path: Path, label: str, step: Step
+) -> None:
+    async def scenario() -> None:
+        extra = (
+            "\n2026-01-11 balance Assets:Cash 177.61 ~ 0.05 EUR ; kept\n"
+            "2026-01-11   balance   Expenses:Food   10   EUR\n"
+            '2026-03-01 balance Assets:Spare 0 EUR\n  note: "kept"\n'
+        )
+        journal = await with_checks(tmp_path, extra)
+        lines = balance_lines(stored(tmp_path))
+        assert len(lines) == 3
+
+        await step(journal)
+
+        assert balance_lines(stored(tmp_path)) == lines, label
+        assert len(journal.ledger.balance_checks) == 3
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_moving_a_category_renames_the_account_of_its_checks(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path, "\n2026-03-01 balance Expenses:Home 0 EUR\n")
+        plan = await journal.plan_category_migration(
+            "Expenses:Home", "Expenses:House", journal.source
+        )
+
+        await journal.migrate_category(plan)
+
+        assert balance_lines(stored(tmp_path)) == ["2026-03-01 balance Expenses:House 0 EUR\n"]
+        valid(stored(tmp_path))
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_an_account_only_a_check_names_cannot_be_deleted(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path, "\n2026-03-01 balance Assets:Spare 0 EUR\n")
+        before = stored(tmp_path)
+        with pytest.raises(LedgerError, match="crud_referenced"):
+            await journal.delete_account("Assets:Spare", journal.source)
+        assert stored(tmp_path) == before
+
+    asyncio.run(scenario())
+
+
+@NEW_ENGINE
+def test_changing_an_older_entry_saves_and_names_the_checks_it_breaks(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        journal = await with_checks(tmp_path, "\n" + LUNCH_CHECK)
+        assert journal.new_check_failures == ()
+
+        await edit("Lunch", "Assets:Cash", "Expenses:Food", "12")(journal)
+
+        (failure,) = journal.new_check_failures
+        assert (failure.account, failure.end_of, failure.shown_difference) == (
+            "Assets:Cash",
+            date(2026, 1, 10),
+            Decimal("2.00"),
+        )
+        assert [c.failed for c in journal.ledger.balance_checks] == [True]
+        valid_text = stored(tmp_path)
+        assert LUNCH_CHECK in valid_text
+
+        # Another save that leaves it failing does not report it as new.
+        await journal.add_expense("Assets:Spare", "Expenses:Home", "1", "", "2026-01-20")
+        assert journal.new_check_failures == ()
+
+        await edit("Lunch", "Assets:Cash", "Expenses:Food", "10")(journal)
+        assert journal.new_check_failures == ()
+        assert [c.failed for c in journal.ledger.balance_checks] == [False]
+
+        await edit("Lunch", "Assets:Cash", "Expenses:Food", "12")(journal)
+        assert journal.new_check_failures
+        await journal.load()
+        assert journal.new_check_failures == ()
+        assert journal.ledger.balance_checks[0].failed
+
+    asyncio.run(scenario())

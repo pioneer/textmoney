@@ -500,6 +500,11 @@ def budget_text(budget: Budget) -> str:
     )
 
 
+def balance_text(day: date, account: str, amount: Decimal, currency: str) -> str:
+    """A `balance` line as the app writes it: the amount as given, with no tolerance."""
+    return render(models.Balance.from_value(day, account, amount, None, currency))
+
+
 def replace_directive(
     source: str,
     entry: models.RawTreeModel,

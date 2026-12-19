@@ -10,6 +10,7 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING, Literal
 
 if TYPE_CHECKING:
+    from app.domain.balance_checks import BalanceCheck
     from app.domain.budgets import Budget, Price
 
 EPOCH = date(1970, 1, 1)
@@ -419,6 +420,7 @@ class Ledger:
     budget_locale: str | None = None
     fiscal_year_end: str = "12-31"
     invert_income: bool = False
+    balance_checks: tuple["BalanceCheck", ...] = ()
 
     @cached_property
     def transactions_by_id(self) -> Mapping[str, Transaction]:

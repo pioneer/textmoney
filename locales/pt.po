@@ -5859,3 +5859,99 @@ msgstr "Não foi possível salvar esta configuração."
 
 msgid "ui.update_open_failed"
 msgstr "Não foi possível abrir o link."
+
+msgid "ui.balance_check_action"
+msgstr "Conferir saldo"
+
+msgid "ui.balance_check_title"
+msgstr "Conferir saldo: {account}"
+
+msgid "ui.balance_check_change_title"
+msgstr "Alterar conferência: {account}"
+
+msgid "ui.balance_check_day"
+msgstr "Saldo no fim de"
+
+msgid "ui.balance_check_actual"
+msgstr "Saldo real"
+
+msgid "ui.balance_check_actual_debt"
+msgstr "Dívida real"
+
+msgid "ui.balance_check_calculated"
+msgstr "Saldo no TextMoney: {amount}"
+
+msgid "ui.balance_check_calculated_debt"
+msgstr "Dívida no TextMoney: {amount}"
+
+msgid "ui.balance_check_matches"
+msgstr "Confere"
+
+msgid "ui.balance_check_difference"
+msgstr "Diferença: {difference}"
+
+msgid "ui.balance_check_find"
+msgstr "Encontre os lançamentos que faltam ou estão duplicados e confira de novo."
+
+msgid "ui.balance_check_show_transactions"
+msgstr "Mostrar transações"
+
+msgid "ui.balance_check_today_note"
+msgstr "Lançamentos de hoje adicionados depois farão esta conferência falhar."
+
+msgid "ui.balance_check_replaces"
+msgstr "Substitui a conferência do fim de {date}."
+
+msgid "ui.balance_check_save"
+msgstr "Salvar conferência"
+
+msgid "ui.balance_check_earlier"
+msgstr "Conferências anteriores"
+
+msgid "ui.balance_check_more"
+msgstr "Mostrar mais"
+
+msgid "ui.balance_check_end_of"
+msgstr "Fim de {date}"
+
+msgid "ui.balance_check_change"
+msgstr "Alterar"
+
+msgid "ui.balance_check_delete"
+msgstr "Excluir a conferência do fim de {date}?"
+
+msgid "ui.balance_check_delete_body"
+msgstr "A linha é removida do diário. As transações não mudam."
+
+msgid "ui.balance_check_passed_caption"
+msgstr "Saldo conferido no fim de {date}"
+
+msgid "ui.balance_check_failed_caption"
+msgstr "Conferência do fim de {date}: {difference}"
+
+msgid "ui.balance_check_failing_one"
+msgstr "Uma conferência de saldo não confere: {name} (fim de {date}, {difference})."
+
+msgid "ui.balance_check_failing_many"
+msgstr "Conferências de saldo que não conferem: {names}."
+
+msgid "ui.saved_check_failed_one"
+msgstr "Salvo e verificado. A conferência de {name} no fim de {date} agora difere em {difference}."
+
+msgid "ui.saved_check_failed_many"
+msgstr "Salvo e verificado. Agora não conferem: {names}."
+
+msgid "ui.balance_check_mismatch"
+msgstr "O saldo real difere do TextMoney. Nada foi salvo."
+
+msgid "ui.balance_check_date"
+msgstr "Escolha um dia entre a abertura da conta e hoje."
+
+msgid "ui.balance_check_amount"
+msgstr "Digite um valor como 120.50, ou -120.50 abaixo de zero."
+
+msgid "ui.balance_check_taken"
+msgstr "Esta conta já tem uma conferência nesse dia. Altere essa."
+
+msgid "ui.balance_check_engine"
+msgstr "As conferências de saldo exigem “Abrir diários com o novo motor”."

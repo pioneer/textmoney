@@ -847,6 +847,20 @@ Use a copy of a journal.
    every `close` line is unchanged. On a copy, add a transaction after a closing day by hand, or
    `close Equity:Opening-Balances`: the journal stays closed and the message names the line. On a
    phone, the "Closed <date>" captions wrap at 360 dp in Ukrainian and Russian.
+8. On a copy of a synthetic journal, with the switch on, choose **Check balance** on an account
+   (on a phone, tap the row and choose it from the menu). Today is preselected, with the note about
+   entries added later. Type TextMoney's balance: **Matches**; **Save check** adds one `balance`
+   line dated tomorrow and `uv run bean-check` on the copy passes. Type another amount: the
+   difference, **Save check** disabled and **Show transactions** opening the account up to that
+   day; nothing is written. For a credit card, **Actual debt** writes a negative number. Edit an
+   older expense so that a check fails: the status names it, and the row and the warning line
+   show it on every screen; change it back and they go. In the dialog **Change** one earlier check
+   and **Delete** another: only those lines change. Change a check's amount by hand in the desktop
+   copy: the app reloads and shows the failure. Add a check before the account opens: the journal
+   stays closed at that line. Turn the switch off: the journal is refused and there is no
+   **Check balance**. On a phone at 360 dp in Ukrainian and Russian, the captions, the warning line
+   and the dialog rows wrap; the ripple stays inside the row's icon buttons and the menu entry;
+   scrolling the list does not trigger a button; Back closes the date picker, then the dialog.
 
 ## Refused journal checklist
 

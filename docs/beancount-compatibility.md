@@ -324,6 +324,18 @@ The `close` lines are never changed when other entries are edited, and Beancount
 to a `close` of an account that was never opened, dated before its `open`, or given twice (the
 journal stays closed at that line). The established reader still refuses `close`.
 
+With the engine, a `balance` line is a balance check, judged by the engine with Beancount's rules: it
+looks at transactions dated before the written day, counts sub-accounts, only the check's currency
+and a tolerance of the written `~` or one unit of the last written decimal place. A check that fails
+does not close the journal: it is shown on the account, in the warning line above the screens and
+after a change that breaks it. A check before its account's `open`, in a currency the account does
+not declare, or two different amounts for one account, currency and day, close the journal at that
+line, as Beancount reports them as errors. The **Check balance** dialog asks for an exact match
+before it writes a line, which is stricter than Beancount's tolerance: a later one-unit change to
+the history of a check written with two decimals still passes. Its figure is worked out in Python
+with the same rules; the engine reads the candidate journal before anything is written, and a
+disagreement writes nothing. `pad` stays refused, and the established reader still refuses `balance`.
+
 A journal the established reader opens gives the same accounts, categories, transactions, budgets,
 prices and balances with the engine, and `check-compat` compares both on the fixture. A heading on
 the first line, dates such as `2026-1-2` or `2026/01/02`, other backslash escapes such as `\q` in
@@ -342,6 +354,8 @@ closed, unchanged, with the line named:
 | A date whose year has more than four digits, such as `02026-01-03` | #143 |
 | An unindented comment between an entry's first line and its indented lines | Beancount refuses it too |
 | `close` of `Equity:Opening-Balances` or `Equity:Balance-Adjustments` | Refused on purpose: TextMoney records opening balances and adjustments there |
+| A `balance` with a negative tolerance, such as `~ -0.5` | Refused as a syntax error at its line; Beancount reads it and always fails the check |
+| Two `balance` lines for one account, currency and day with different amounts | Beancount reports an error; the journal stays closed at the later line |
 | A line over 256 KB | |
 | Numbers over 28 digits, and calculations too large to evaluate | |
 | A transaction that leaves out an amount Beancount cannot work out, such as two postings without amounts in one currency | Beancount refuses it too; the message says a left-out amount cannot be worked out from the other postings (#138) |

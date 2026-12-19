@@ -15,6 +15,9 @@ and limitations; the guides are the source of truth when details change.
   Selection-only menus hide codes unless needed to distinguish duplicate names
   under the same parent.
   Accounts and categories with history can be deactivated and reactivated.
+  With the new accounting engine, an account's balance can be checked against the real one and
+  saved as a standard Beancount `balance` line; failing checks are shown on the account and above
+  every screen (see [balance checks](user-guide.md#check-an-accounts-balance)).
   See [the user guide](user-guide.md#add-accounts-categories-and-opening-balances),
   [icons](entity-icons.md) and [journal format](journal-format.md).
 - **Transactions:** Record expenses, income, reimbursements, balance

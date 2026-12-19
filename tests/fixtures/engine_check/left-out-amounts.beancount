@@ -1,0 +1,23 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:Wallet USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Expenses:Fees
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+
+2026-01-02 * "Whole amount left out"
+  Assets:Cash 100 EUR
+  Income:Salary
+
+2026-01-03 * "Currency left out"
+  Expenses:Food 4.50
+  Assets:Cash EUR
+
+2026-01-04 * "Price number left out"
+  Assets:Cash -10 EUR @ USD
+  Assets:Wallet 11 USD
+
+2026-01-05 * "Split with one amount left out"
+  Expenses:Food 3 EUR
+  Expenses:Fees 1.25 EUR
+  Assets:Cash

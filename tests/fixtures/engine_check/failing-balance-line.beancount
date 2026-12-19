@@ -1,0 +1,9 @@
+2026-01-01 open Assets:Bank EUR
+2026-01-01 open Income:Salary
+
+2026-01-02 * "Salary"
+  Assets:Bank 100 EUR
+  Income:Salary
+
+2026-01-03 balance Assets:Bank 99 EUR
+2026-01-03 balance Assets:Bank 100 ~ 0.5 EUR

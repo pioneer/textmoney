@@ -1,0 +1,15 @@
+2026-01-01 open Assets:Old EUR
+2026-01-01 open Assets:New EUR
+2026-01-01 open Expenses:Food
+2026-01-01 open Equity:Opening-Balances
+
+2026-01-02 * "Opening"
+  Assets:Old 50 EUR
+  Equity:Opening-Balances
+
+2026-02-01 * "Move the money on the closing day"
+  Assets:Old -50 EUR
+  Assets:New 50 EUR
+
+2026-02-01 close Assets:Old
+2026-03-01 close Expenses:Food

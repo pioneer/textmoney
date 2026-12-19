@@ -1,0 +1,19 @@
+; Tabs, trailing blanks and comments in odd places.
+2026-01-01 open	Assets:Cash	EUR   
+2026-01-01 open Expenses:Food ; closing comment
+2026-01-01 open Income:Salary
+
+2026-01-02 * "Tab indented"
+	Expenses:Food 3 EUR
+	Assets:Cash
+
+2026-01-03 * "Comment lines inside"
+  ; between postings
+  Expenses:Food 3 EUR   
+    ; deeper comment
+  Assets:Cash
+
+   
+2026-01-04 * "After a blank line with spaces"
+  Assets:Cash 10 EUR
+  Income:Salary

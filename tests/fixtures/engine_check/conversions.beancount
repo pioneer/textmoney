@@ -1,0 +1,24 @@
+2026-01-01 open Assets:Euro EUR
+2026-01-01 open Assets:Dollar USD
+2026-01-01 open Assets:Hryvnia UAH
+2026-01-01 open Equity:Opening-Balances
+
+2026-01-02 * "Opening"
+  Assets:Euro 1000 EUR
+  Equity:Opening-Balances
+
+2026-01-03 * "Unit price"
+  Assets:Euro -100 EUR @ 1.0825 USD
+  Assets:Dollar 108.25 USD
+
+2026-01-04 * "Total price"
+  Assets:Euro -100 EUR @@ 4400 UAH
+  Assets:Hryvnia 4400 UAH
+
+2026-01-05 * "Price directive and commodity"
+  Assets:Dollar -8.25 USD @ 40 UAH
+  Assets:Hryvnia 330 UAH
+
+2026-01-05 price USD 40 UAH
+2026-01-05 commodity USD
+  name: "US dollar"

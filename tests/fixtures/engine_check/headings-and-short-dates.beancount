@@ -1,0 +1,14 @@
+* Accounts
+option "operating_currency" "EUR"
+2026-1-1 open Assets:Cash EUR
+2026/01/01 open Expenses:Food
+2026-01-01 open Income:Salary
+
+** January
+2026-1-5 * "Short date"
+  Expenses:Food 4.50 EUR
+  Assets:Cash -4.50 EUR
+
+2026/01/06 ! "Slashes and a flag"
+  Assets:Cash 100 EUR
+  Income:Salary

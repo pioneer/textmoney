@@ -1,0 +1,25 @@
+option "title" "Synthetic"
+2026-01-01 open Assets:Cash EUR
+  name: "Wallet"
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+
+2026-01-02 * "Cafe" "Lunch" #food ^receipt-1
+  time: "12:30"
+  note: "Said hello"
+  count: 3
+  ratio: 2.5
+  day: 2026-01-02
+  flag: TRUE
+  where: Expenses:Food
+  Expenses:Food 12 EUR
+    detail: "posting metadata"
+  Assets:Cash -12 EUR ; trailing comment
+
+2026-01-03 txn "No payee"
+  Assets:Cash 10 EUR
+  Income:Salary
+; a comment between entries
+2026-01-04 * ""
+  Assets:Cash 1 EUR
+  Income:Salary

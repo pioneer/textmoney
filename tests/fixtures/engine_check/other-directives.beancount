@@ -1,0 +1,9 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Expenses:Food
+2026-01-02 note Assets:Cash "A note"
+2026-01-02 event "location" "Somewhere"
+2026-01-02 document Assets:Cash "receipt.pdf"
+2026-01-02 query "food" "SELECT account"
+2026-01-02 custom "budget" Expenses:Food "monthly" 100.00 EUR
+2026-01-02 custom "note" "free text" 42 TRUE 2026-01-02 Assets:Cash
+2026-01-03 price EUR 1.1 USD

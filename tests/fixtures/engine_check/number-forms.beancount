@@ -1,0 +1,11 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Expenses:Food
+2026-01-02 * "Twelve integer digits"
+  Expenses:Food 123456789012.34 EUR
+  Assets:Cash -123456789012.34 EUR
+2026-01-03 * "Plus sign and trailing zeros"
+  Expenses:Food +3.100 EUR
+  Assets:Cash -3.1 EUR
+2026-01-04 * "No decimals, one decimal"
+  Expenses:Food 5 EUR
+  Assets:Cash -5.0 EUR

@@ -1,0 +1,21 @@
+option "operating_currency" "EUR"
+2026-01-01 open Assets:Cash:EUR EUR
+2026-01-01 open Assets:Cash:USD USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances
+
+2026-01-02 * "Same day 1"
+  Assets:Cash:EUR 100 EUR
+  Income:Salary
+2026-01-02 * "Same day 2"
+  Assets:Cash:USD 100 USD
+  Income:Salary
+2026-01-02 * "Same day 3"
+  Expenses:Food 10 EUR
+  Assets:Cash:EUR -10 EUR
+2026-01-02 * "Same day 4"
+  Expenses:Food 20 USD
+  Assets:Cash:USD -20 USD
+2026-01-02 balance Assets:Cash:EUR 0 EUR
+2026-01-03 balance Assets:Cash:EUR 90 EUR

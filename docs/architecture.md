@@ -93,6 +93,7 @@ extensions/notification-bridge/ Android notification listener and manual-check t
 extensions/popup-keyboard/ dropdown/dialog Escape and Android Back compatibility
 engine/                   Rust binding over pinned Ledgermill; never imports app
 tools/engine_build.py     engine wheels for Android, Linux and Windows builds; licence notices
+tools/engine_check.py     the shipped engine against official Beancount; run by hand, not by `check`
 src/app/notices/          generated licence notices that ship with the app
 assets/                   canonical maintained assets
 tests/                    non-GUI behavior and task contract tests

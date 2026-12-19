@@ -19,3 +19,5 @@ Beancount diagnostics** checks it.
 2. After a dependency change run `uv run inv engine-notices` and commit
    `src/app/notices/engine.txt`.
 3. Run `uv lock`.
+4. Run the [accounting engine checks](../docs/testing.md#accounting-engine-checks) against
+   official Beancount and settle every new difference they report.

@@ -1,0 +1,6 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Expenses:Food
+
+2026-01-02 * "Windows line endings"
+  Expenses:Food 3 EUR
+  Assets:Cash

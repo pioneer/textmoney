@@ -1,0 +1,11 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Expenses:Food
+2026-01-02 * "Café Ünïcode" "Naïve — “quotes”"
+  Expenses:Food 3 EUR
+  Assets:Cash
+2026-01-03 * "Escapes" "A \"quoted\" word and a \\ backslash"
+  Expenses:Food 3 EUR
+  Assets:Cash
+2026-01-04 * "Cyrillic" "Кава з молоком"
+  Expenses:Food 3 EUR
+  Assets:Cash

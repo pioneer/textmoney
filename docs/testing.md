@@ -98,6 +98,58 @@ nothing there is part of `uv run inv check`. The workflow `.github/workflows/led
 builds the binding and runs the experiment tests on Windows and Linux when the experiment
 changes or on demand; it is not a required check.
 
+## Accounting engine checks
+
+`uv run inv engine-check` compares the engine that ships in the apps with official Beancount 3
+(the oracle, installed as a development dependency). It is not part of `uv run inv check`: a full
+run takes about half an hour. The experiment's own comparison (`experiments/ledgermill`) covers
+only the copy of the engine it built; this one loads the installed `textmoney_engine` package, and
+the app's own reader on top of it, on synthetic journals:
+
+- seeded random journals with plain and left-out amounts, calculations, several currencies,
+  prices, `balance`, `pad`, `close`, metadata, tags, links and, in some, lots and amounts beyond
+  two decimals, which TextMoney refuses but the engine must still get right;
+- a small random edit (a deleted, doubled, swapped or reworded line) of half of them, which often
+  leaves a journal Beancount still reads, with other balances;
+- the hand-written journals in `tests/fixtures/engine_check`, and the compatibility fixture.
+
+**Run it** when `engine/` changes, when the `textmoney-engine` or Ledgermill version changes
+(`engine/README.md`, step 4), when `engine_text.py` or `ledgermill_journal.py` change how a journal
+reaches the engine, and before a release that includes any of them. Use a new seed each time and
+write it in the commit or the ticket.
+
+```sh
+uv run inv engine-check --count 500000 --seed 20261220 --workers 6   # about 20 minutes on 6 cores
+uv run inv engine-check                                               # 3,000 journals, seconds
+uv run inv engine-check --replay 20261220:4711                        # print one journal
+```
+
+Each journal is read by Beancount, by the engine on the copy the app gives it, and by the app's
+reader. The report counts the outcomes for the engine and for the app separately:
+
+- `same`: the same verdict, the same postings, the same failing balance checks;
+- `known`: a difference listed in `KNOWN` in `tools/engine_check.py`, each with its reason: lots bought
+  on one day sold in another order, a `document` whose file does not exist, numbers over 28 digits,
+  and TextMoney's own rules (no lots, two decimals, two postings, one currency per entry, the
+  `time` format);
+- `new`: a difference that is not listed;
+- `failure`: a crash, or balances that differ from Beancount without an error. A balance check that
+  fails in one and passes in the other counts here too.
+
+**Pass** means no `failure` and no `new`: the run exits with 0 and prints `PASS`. Otherwise it exits
+with 1 and prints, for each new or failing kind, its first journal, shortened to the lines that
+still show it, in `build/engine-check` (replay the original with `--replay`). For each:
+
+1. A crash or a silent difference in balances is a defect. Fix it or open a ticket before releasing.
+2. A valid journal the engine refuses, or that Beancount refuses and the engine opens, is a defect
+   unless it is understood and accepted. Then add it to `KNOWN` with its reason, and a hand-written
+   journal showing a valid way of writing it to `tests/fixtures/engine_check`.
+3. Run again with the same seed: only the settled differences may be gone.
+
+Keep a hand-written journal for every valid way of writing a journal that the engine once refused
+(#130), because random journals reach rare constructs only by chance. The journals there must stay
+within what TextMoney opens, since the tool reports a refusal of one as new.
+
 ## Android popup Back
 
 `uv run inv test-popup-keyboard` exercises Flutter system-Back dispatch against

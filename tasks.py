@@ -1190,6 +1190,37 @@ def check_compat(
     execute(*args, env={"PYTHONPATH": str(ROOT / "src")})
 
 
+@task(
+    help={
+        "count": "Generated journals to compare (about 25,000 a minute on 6 processes).",
+        "seed": "Seed of the generated journals; use a new one for each run.",
+        "workers": "Processes to use; 1 runs in the current one.",
+        "replay": "SEED:INDEX of one generated journal to print instead of running.",
+    }
+)
+def engine_check(
+    context: Context,
+    count: int = 3000,
+    seed: int = 134,
+    workers: int = 4,
+    replay: str = "",
+) -> None:
+    """Compare the shipped accounting engine with official Beancount on many journals."""
+    execute(
+        sys.executable,
+        "-m",
+        "tools.engine_check",
+        "--count",
+        str(count),
+        "--seed",
+        str(seed),
+        "--workers",
+        str(workers),
+        *(("--replay", replay) if replay else ()),
+        env={"PYTHONPATH": str(ROOT / "src") + os.pathsep + str(ROOT)},
+    )
+
+
 LEDGERMILL_EXPERIMENT = ROOT / "experiments/ledgermill"
 
 

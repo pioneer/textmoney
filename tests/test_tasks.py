@@ -1907,6 +1907,7 @@ def test_workers_can_be_overridden_from_the_command_line(
         "check_beancount_apk",
         "probe_beancount_android",
         "check_compat",
+        "engine_check",
         "translations_validate",
         "translations_compile",
         "translations_template",

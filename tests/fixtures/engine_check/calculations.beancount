@@ -1,0 +1,24 @@
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:Wallet USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Equity:Opening-Balances
+
+2026-01-02 * "Opening"
+  Assets:Cash (1000 / 4) EUR
+  Equity:Opening-Balances
+
+2026-01-03 * "Sum and product"
+  Expenses:Food (2 + 3 * 4) EUR
+  Assets:Cash
+
+2026-01-04 * "Unary minus and nesting"
+  Expenses:Food -(10 / 4) EUR
+  Assets:Cash
+
+2026-01-05 * "Price as a calculation"
+  Assets:Cash -(30 / 4) EUR @ (1.5 + 0.5) USD
+  Assets:Wallet
+
+2026-01-06 * "Thousands separators"
+  Expenses:Food 1,234.50 EUR
+  Assets:Cash

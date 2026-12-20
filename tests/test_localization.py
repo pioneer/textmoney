@@ -851,6 +851,35 @@ def test_other_lines_of_the_journal_are_unchanged_by_the_pad_message() -> None:
     assert localized_error("en", message) == f"{translate('en', 'error_unsupported')}\n\n{message}"
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("0.125", "0.125 BTC"),
+        ("1.500", "1.50 BTC"),
+        ("3", "3.00 BTC"),
+        ("-0.00012345", "−0.00012345 BTC"),
+        ("1234567.125", "1,234,567.125 BTC"),
+        ("0", "0.00 BTC"),
+        ("0.3333333333333333333333333333", "0.3333333333333333333333333333 BTC"),
+        (
+            "0.33333333333333333333333333333333333333333333",
+            "0.33333333333333333333333333333333333333333333 BTC",
+        ),
+    ],
+)
+def test_an_amount_is_shown_with_all_its_decimals_and_at_least_two(
+    value: str, expected: str
+) -> None:
+    assert format_amount(Decimal(value), "en", "BTC") == expected
+
+
+def test_amount_decimals_follow_the_language_and_a_quotient_keeps_two() -> None:
+    assert format_amount(Decimal("1234.125"), "uk", "EUR") == "1\u202f234,125 EUR"
+    assert format_signed_amount(Decimal("0.125"), "de", "EUR") == "+0,125 EUR"
+    assert format_amount(Decimal(1) / Decimal(3), "en", places=2) == "0.33"
+    assert format_amount(Decimal("12.3456"), "en", places=2) == "12.35"
+
+
 def test_the_currency_code_message_has_its_own_key() -> None:
     assert localized_error("en", CURRENCY_REASON) == (
         "Enter a currency code in capital letters, such as EUR, VT or BRK.B."

@@ -2786,7 +2786,7 @@ class FinanceView(ft.Row):
             with localcontext() as context:
                 context.prec = 50
                 value = amount * 100 / total
-            return f"{format_amount(value, self.language)}%"
+            return f"{format_amount(value, self.language, places=2)}%"
 
         def category_line(
             label: ft.Control, amount: Decimal, identifier: str | None, name: str

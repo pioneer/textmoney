@@ -7,6 +7,7 @@ from journal_fixtures import flat_balances
 
 from app.domain.ledger import (
     ADJUSTMENTS,
+    AMOUNT_DIGITS_REASON,
     CURRENCY_NOT_ALLOWED,
     EPOCH,
     EQUITY,
@@ -19,6 +20,7 @@ from app.domain.ledger import (
     Posting,
     Transaction,
     account_path,
+    beyond_cents,
     currency_code,
     display_name,
     journal_currency,
@@ -880,3 +882,60 @@ def test_a_closing_entry_counts_its_category_line_and_never_the_equity_line() ->
     assert [(c.currency, c.income, c.expenses) for c in report.currencies] == [
         ("EUR", Decimal("200"), Decimal("0"))
     ]
+
+
+@pytest.mark.parametrize("value", ["1.125", "1.500", "0.00012345", "-0.001"])
+def test_an_amount_with_more_than_two_decimals_is_beyond_cents(value: str) -> None:
+    assert beyond_cents(Decimal(value))
+
+
+@pytest.mark.parametrize("value", ["1.50", "3", "-0.01", "0", "1E+3", "0.00"])
+def test_an_amount_of_two_decimals_or_fewer_is_not_beyond_cents(value: str) -> None:
+    assert not beyond_cents(Decimal(value))
+
+
+def spending(amount: str, day: date, currency: str = "UAH") -> Transaction:
+    return Transaction(
+        f"spent-{day}-{amount}",
+        day,
+        f"{day}T10:00:00+00:00",
+        "",
+        "Shop",
+        (
+            Posting("Expenses:Food", Decimal(amount), currency),
+            Posting("Assets:Cash", -Decimal(amount), currency),
+        ),
+        "expense",
+    )
+
+
+def with_transactions(ledger: Ledger, *added: Transaction, **fields: object) -> Ledger:
+    return replace(ledger, transactions=(*ledger.transactions, *added), **fields)  # type: ignore[arg-type]
+
+
+TODAY = date(2026, 6, 1)
+
+
+def test_an_amount_with_more_decimals_counts_exactly() -> None:
+    ledger = with_transactions(funded_ledger(), spending("0.125", date(2026, 5, 1)))
+
+    assert ledger.balances(today=TODAY)["Assets:Cash"]["UAH"] == Decimal("9.875")
+
+
+def test_the_established_reader_keeps_refusing_amounts_beyond_cents() -> None:
+    ledger = with_transactions(
+        funded_ledger(), spending("0.125", date(2026, 5, 1)), mvp_limits=True
+    )
+
+    with pytest.raises(LedgerError, match="at most 2 decimals"):
+        ledger.balances(today=TODAY)
+
+
+@pytest.mark.parametrize("amount", ["1000000000000", "-1000000000000", "NaN", "Infinity"])
+def test_an_amount_over_twelve_integer_digits_is_refused(amount: str) -> None:
+    ledger = with_transactions(funded_ledger(), spending(amount, date(2026, 5, 1)))
+
+    with pytest.raises(LedgerError) as raised:
+        ledger.balances(today=TODAY)
+
+    assert str(raised.value) == AMOUNT_DIGITS_REASON

@@ -397,6 +397,7 @@ class JournalCodec:
             budget_locale=locale,
             fiscal_year_end=fiscal_year_end,
             invert_income=invert_income,
+            mvp_limits=True,
         )
         known = {account.id for account in ledger.accounts}
         inferred = [

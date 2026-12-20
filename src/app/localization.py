@@ -248,9 +248,25 @@ def localized_error(language: str, message: str) -> str:
     return translate(language, key)
 
 
-def format_amount(value: Decimal, language: str, currency: str = "") -> str:
+def amount_places(value: Decimal) -> int:
+    """The decimals an amount shows: two, or all its significant ones when it has more."""
+    if not value.is_finite():
+        return 2
+    fraction = format(value, "f").partition(".")[2].rstrip("0")
+    return max(2, len(fraction))
+
+
+def format_amount(
+    value: Decimal, language: str, currency: str = "", *, places: int | None = None
+) -> str:
+    """An amount with its decimals: at least two, and all the significant ones, so that an amount
+    read from a journal is never rounded. A quotient, such as a share, passes ``places=2``."""
     # Separators belong to the language's catalog, like every other display convention.
-    raw = f"{abs(value):,.2f}"
+    places = amount_places(value) if places is None else places
+    with localcontext() as context:
+        # The default context holds 28 digits and would round a longer amount while formatting it.
+        context.prec = max(context.prec, len(value.as_tuple().digits) + places + 2)
+        raw = f"{abs(value):,.{places}f}"
     decimal_mark = translate(language, "number_decimal_mark")
     group_mark = translate(language, "number_group_mark")
     number = raw.replace(",", "\0").replace(".", decimal_mark).replace("\0", group_mark)
@@ -258,9 +274,11 @@ def format_amount(value: Decimal, language: str, currency: str = "") -> str:
     return f"{sign}{number} {currency}".rstrip()
 
 
-def format_signed_amount(value: Decimal, language: str, currency: str = "") -> str:
+def format_signed_amount(
+    value: Decimal, language: str, currency: str = "", *, places: int | None = None
+) -> str:
     """Like :func:`format_amount`, with an explicit ``+`` for positive values."""
-    text = format_amount(value, language, currency)
+    text = format_amount(value, language, currency, places=places)
     return f"+{text}" if value > 0 else text
 
 

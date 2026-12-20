@@ -17,6 +17,7 @@ from journal_fixtures import flat_balances
 
 from app.domain.balance_checks import balance_before, passes
 from app.domain.ledger import (
+    AMOUNT_DIGITS_REASON,
     CURRENCY_NOT_ALLOWED,
     UNUSED_PAD_REASON,
     JournalRefused,
@@ -201,10 +202,6 @@ REFUSED = [
     transaction(*GOOD, head='2027-01-01 * "Future"'),
     transaction("Expenses:Food 1 USD", "Assets:Cash -1 USD"),
     transaction("Expenses:Food 1 EUR"),
-    transaction("Expenses:Food 0.001 EUR", "Assets:Cash -0.001 EUR"),
-    transaction("Expenses:Food (1/3) EUR", "Assets:Cash -(1/3) EUR"),
-    transaction("Expenses:Food (10/3) EUR", "Assets:Cash -(10/3) EUR"),
-    transaction("Assets:Usd 2 USD @ (1/3) EUR", "Assets:Cash -(2 * (1/3)) EUR"),
     transaction("Assets:Usd 2 USD @@ (1.5 * 2) EUR", "Assets:Cash -3 EUR"),
     transaction("; c", "Expenses:Food 1 EUR") + "* heading\n" + "  ; c\nAssets:Cash\n",
     # Lines the engine would skip or join to another entry.
@@ -299,6 +296,10 @@ def test_the_earliest_problem_in_the_file_wins(faults: tuple[str, str]) -> None:
 
 # Journals only the new engine opens: the established reader refuses each at the line that holds it.
 OPENED_BY_THE_ENGINE = [
+    transaction("Expenses:Food 0.001 EUR", "Assets:Cash -0.001 EUR"),
+    transaction("Expenses:Food (1/3) EUR", "Assets:Cash -(1/3) EUR"),
+    transaction("Expenses:Food (10/3) EUR", "Assets:Cash -(10/3) EUR"),
+    transaction("Assets:Usd 2 USD @ (1/3) EUR", "Assets:Cash -(2 * (1/3)) EUR"),
     "2026-01-03 open Assets:Any\n" + transaction("Assets:Any 1 HOOL", "Income:Pay -1 HOOL"),
     "2026-01-03 open Assets:Any\n2026-01-03 open Assets:Other\n"
     + transaction("Assets:Any 1 EUR @ 2 HOOL", "Assets:Other -2 HOOL"),
@@ -1557,13 +1558,13 @@ def test_a_pad_after_its_account_closes_is_refused_at_its_line() -> None:
     assert error.reason == "Transaction is dated after its account/category was closed."
 
 
-def test_a_padding_with_more_than_two_decimals_is_refused_like_a_written_amount() -> None:
+def test_a_padding_with_more_than_two_decimals_opens_with_the_balances_beancount_gives() -> None:
     text = PAD_HEAD + PAD + "2026-01-10 balance Assets:Cash 100.123 EUR\n"
 
-    error = pad_error(text)
+    ledger = candidate(text)
 
-    assert error.line == PAD_LINE
-    assert str(error).startswith(f"Line {PAD_LINE} (Pad directive): Amounts must be")
+    assert ledger.balances(today=TODAY)["Assets:Cash"]["EUR"] == Decimal("100.123")
+    assert [check.failed for check in ledger.balance_checks] == [False]
 
 
 def test_a_pad_with_a_currency_the_account_does_not_allow_is_refused_at_its_line() -> None:
@@ -1944,3 +1945,58 @@ def test_a_transaction_after_an_equity_account_closes_is_refused_at_its_line() -
     error = refusal(candidate, text)
 
     assert error.line == line
+
+
+DECIMALS = (
+    "2026-01-01 open Assets:Wallet BTC,EUR\n"
+    "2026-01-01 open Assets:Bank EUR\n"
+    "2026-01-01 open Expenses:Food\n"
+    "2026-01-01 open Income:Pay\n"
+    "2026-01-01 open Equity:Opening-Balances\n"
+)
+
+
+def balances_of(text: str, *, today: date = TODAY) -> dict[tuple[str, str], Decimal]:
+    return {
+        (account, currency): amount
+        for account, by_currency in candidate_on(text, today).balances(today=today).items()
+        for currency, amount in by_currency.items()
+    }
+
+
+def candidate_on(text: str, day: date) -> Ledger:
+    return LedgermillReader(today=lambda: day).parse(text)
+
+
+def test_amounts_with_many_decimals_open_with_the_balances_beancount_gives() -> None:
+    text = (
+        DECIMALS
+        + transaction("Assets:Wallet 0.00012345 BTC", "Income:Pay", head='2026-01-02 * "Mine"')
+        + transaction("Assets:Bank 1.125 EUR", "Income:Pay -1.125 EUR")
+        + transaction("Assets:Bank 1.500 EUR", "Income:Pay -1.500 EUR")
+        + "2026-01-05 balance Assets:Wallet 0.00012345 BTC\n"
+    )
+
+    held = balances_of(text)
+
+    expected = beancount_by_currency(text)
+    assert held == {key: expected.get(key, Decimal(0)) for key in held}
+    assert held["Assets:Wallet", "BTC"] == Decimal("0.00012345")
+    assert held["Assets:Bank", "EUR"] == Decimal("2.625")
+
+
+def test_a_posting_over_twelve_integer_digits_is_refused_at_its_line() -> None:
+    text = DECIMALS + transaction(
+        "Assets:Bank 1000000000000 EUR", "Income:Pay -1000000000000 EUR", head='2026-01-02 * "Big"'
+    )
+
+    error = refusal(candidate, text)
+
+    assert (error.line, error.reason) == (DECIMALS.count("\n") + 1, AMOUNT_DIGITS_REASON)
+
+
+def test_the_established_reader_refuses_amounts_beyond_cents() -> None:
+    text = HEAD + transaction("Expenses:Food 1.125 EUR", "Assets:Cash -1.125 EUR")
+
+    assert refusal(current, text).line == HEAD.count("\n") + 1
+    assert candidate(text).transactions

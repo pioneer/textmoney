@@ -370,7 +370,14 @@ accounts.
 With the engine, currency codes follow Beancount's syntax: `VT`, `BRK.B`, `VANGUARD` and `/ABC`
 open, are shown as written, and are offered by the currency menus of the forms; a new account and
 **Journal display currencies** take any such code. Notification rules, the notification review form
-and first-run setup keep three-letter codes. The established reader still refuses all of these.
+and first-run setup keep three-letter codes. Amounts keep all their decimals (up to 12 integer
+digits) and are shown without rounding, at least two decimals: `0.125`, `1.500` shown as `1.50`. A
+transaction with an amount of more than two decimals, or a price of that kind, is read-only
+(**Details** only), and so is an account's opening balance of that kind: the forms keep two
+decimals, so nothing is ever rounded. An exchange written with a total price (`@@`) whose other amount is left out is still refused
+when the total does not divide evenly by the units: Beancount works the left-out amount out with
+rounding noise (`490.5599999999999999999999998` for `490.56`), which no longer matches the written
+total exactly. The established reader still refuses all of these.
 
 With the engine, `query` lines (saved queries) and these options open, and TextMoney never changes
 them: `title`, `operating_currency`, `render_commas`, `documents`, `booking_method`,
@@ -387,7 +394,7 @@ file does. The established reader still refuses `query` and all options but `tit
 `operating_currency`.
 
 A padding is refused like any other transaction when it is dated before the account's `open`, after
-its `close`, or in the future, and has the same two-decimal limit. Changing an earlier transaction
+its `close`, or in the future. Changing an earlier transaction
 changes the calculated amount, so the check still passes: a transaction missing before the check
 therefore stays unnoticed. TextMoney does not add, edit or remove `pad` lines. The established reader
 still refuses `pad`.

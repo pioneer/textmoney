@@ -1,0 +1,29 @@
+option "operating_currency" "EUR"
+
+2026-01-01 open Assets:Wallet BTC,EUR
+2026-01-01 open Assets:Bank EUR
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Pay
+2026-01-01 open Equity:Opening-Balances
+
+2026-01-02 * "Opening"
+  Assets:Wallet  0.00012345 BTC
+  Equity:Opening-Balances  -0.00012345 BTC
+
+2026-01-03 * "Employer" "Salary"
+  Assets:Bank  1000.500 EUR
+  Income:Pay  -1000.500 EUR
+
+2026-01-04 * "Shop" "Three decimals"
+  Expenses:Food  1.125 EUR
+  Assets:Bank  -1.125 EUR
+
+2026-01-05 * "Shop" "Calculated"
+  Expenses:Food  (10/4) EUR
+  Assets:Bank
+
+2026-01-06 * "Wallet" "Spend a little"
+  Expenses:Food  0.00002345 BTC
+  Assets:Wallet  -0.00002345 BTC
+
+2026-01-07 balance Assets:Wallet 0.0001 BTC

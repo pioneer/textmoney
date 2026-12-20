@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, localcontext
 from functools import cached_property
@@ -19,6 +19,7 @@ ADJUSTMENTS = "Equity:Balance-Adjustments"
 BANK_FEES = "Expenses:Bank-Fees"
 ZERO = Decimal("0")
 MAX_AMOUNT = Decimal("999999999999.99")
+AMOUNT_DIGITS_REASON = "Amounts must be within 12 integer digits."
 CLOSED_REASON = "Transaction is dated after its account/category was closed."
 UNUSED_PAD_REASON = "This pad adds nothing: no later balance check of its account needs it."
 CURRENCY_NOT_ALLOWED = "This account or category does not take this currency."
@@ -61,6 +62,25 @@ def checked_amount(value: Decimal) -> Decimal:
             "Amounts must be finite, within 12 integer digits, and have at most 2 decimals."
         )
     return value
+
+
+def journal_amount(value: Decimal) -> Decimal:
+    """An amount read from a journal: finite, below 10**12, with any number of decimals.
+
+    Forms keep `checked_amount`, which also holds an amount to whole cents.
+    """
+    if not value.is_finite() or abs(value) >= Decimal(10) ** 12:
+        raise LedgerError(AMOUNT_DIGITS_REASON)
+    return value
+
+
+def beyond_cents(value: Decimal) -> bool:
+    """Whether an amount is written with more than two decimals, such as `0.125` or `1.500`.
+
+    Such an amount is shown in full and never rewritten, so what holds one has no editor.
+    """
+    exponent = value.as_tuple().exponent
+    return isinstance(exponent, int) and exponent < -2
 
 
 def account_path(identifier: str, root: str) -> str:
@@ -501,6 +521,10 @@ class Ledger:
     balance_checks: tuple["BalanceCheck", ...] = ()
     equity_accounts: tuple[EquityAccount, ...] = ()
     reserved_currencies: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    # Set only by the established reader. It keeps that reader refusing amounts beyond cents and
+    # transactions after today in `balances`, in today's order and wording. It goes away with that
+    # reader (#136). It is a way of reading, not content: it is left out of comparing and printing.
+    mvp_limits: bool = field(default=False, compare=False, repr=False)
 
     def equity_allows(self, identifier: str, currency: str) -> bool:
         """Whether an equity account takes `currency`; only a declared list can refuse one."""
@@ -644,7 +668,10 @@ class Ledger:
                     raise LedgerError("Transaction needs at least two explicit postings.")
                 totals: dict[str, Decimal] = {}
                 for posting in transaction.postings:
-                    checked_amount(posting.amount)
+                    if self.mvp_limits:
+                        checked_amount(posting.amount)
+                    else:
+                        journal_amount(posting.amount)
                     if posting.account not in declared:
                         raise LedgerError(
                             "Posting references an undeclared account. Create accounts explicitly."

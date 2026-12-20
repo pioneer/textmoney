@@ -104,7 +104,8 @@ KNOWN = (
     Known(
         "app",
         "amount-limits",
-        "TextMoney keeps amounts to 12 integer digits and 2 decimals, with either engine.",
+        "TextMoney keeps amounts to 12 integer digits, and to two decimals with the established "
+        "reader.",
     ),
 )
 
@@ -262,6 +263,7 @@ def refusal_signature(message: str) -> str:
     for needle, name in (
         ("lot", "cost-lots"),
         ("2 decimals", "amount-limits"),
+        ("12 integer digits", "amount-limits"),
         ("at least two explicit postings", "fewer-than-two-postings"),
         ("time must be", "time-value"),
         ("posting structure", "posting-structure"),
@@ -363,7 +365,7 @@ def worst(outcomes: list[tuple[str, Outcome]]) -> Outcome:
 
 
 def amount(rng: random.Random, places: int | None = None, wide: bool = False) -> Decimal:
-    """A positive amount; TextMoney keeps two decimals, so more only in a ``wide`` journal."""
+    """A positive amount; two decimals at most, and more only in a ``wide`` journal."""
     places = (
         rng.choice((0, 1, 2, 2, 2, 3) if wide else (0, 1, 2, 2, 2)) if places is None else places
     )
@@ -372,8 +374,8 @@ def amount(rng: random.Random, places: int | None = None, wide: bool = False) ->
 
 def generate(rng: random.Random) -> str:
     """A journal mixing what TextMoney writes with what other Beancount users write."""
-    # TextMoney refuses lots and amounts beyond two decimals, so most journals keep to what it
-    # opens and the engine alone is compared on the rest.
+    # TextMoney refuses lots, so most journals keep to what it opens and the engine alone is
+    # compared on the rest. Amounts beyond two decimals open with the new engine, as in any journal.
     with_lots, wide = rng.random() < 0.25, rng.random() < 0.15
     lines = ['option "operating_currency" "EUR"']
     if rng.random() < 0.15:

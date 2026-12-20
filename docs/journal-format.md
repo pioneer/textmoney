@@ -143,9 +143,10 @@ and cannot predate their declarations. An amount may be left out (a posting's nu
 or a price's number or currency) only when the journal is opened with the
 [new engine](beancount-compatibility.md#accounting-engine-in-the-apps), which works it out as
 Beancount does; the established reader refuses it. Posting amounts use Decimal, with at most
-12 integer digits and two fractional digits. App transaction forms accept
-positive amounts and dates from `1970-01-01` through today, using the selected
-default clock timezone.
+12 integer digits; the established reader also holds them to two fractional digits, while the new
+engine keeps every decimal, and a transaction with more than two is read-only. App transaction
+forms accept positive amounts of at most two decimals and dates from `1970-01-01` through today,
+using the selected default clock timezone.
 
 Bulk entry writes each ordinary expense or income as a separate standard
 transaction in one conflict-checked journal save; it adds no batch metadata.

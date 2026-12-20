@@ -177,8 +177,6 @@ REFUSED = [
     "poptag #a\n",
     "pushtag #a\n",
     'pushmeta aa: "b"\npopmeta aa:\n',
-    'option "booking_method" "FIFO"\n',
-    'option "nonsense" "x"\n',
     'option "operating_currency" "euro"\n',
     '2026-01-02 nonsense\ninclude "x"\n',
     'include "x"\n2026-01-02 nonsense\n',
@@ -186,7 +184,6 @@ REFUSED = [
     "2026-02-30 open Assets:B EUR\n",
     '2026-01-03 * "cut off',
     "2026-01-03 open",
-    '2026-01-03 query "q" "SELECT 1"\n',
     "2026-01-03 open Assets:Cash EUR\n",
     '2026-01-03 open Assets:B EUR "STRICT"\n',
     "2026-01-03 open Assets:B EUR\n  name: 12\n",
@@ -302,6 +299,116 @@ def test_the_earliest_problem_in_the_file_wins(faults: tuple[str, str]) -> None:
     text = HEAD + faults[0] + faults[1]
 
     assert str(refusal(candidate, text)) == str(refusal(current, text))
+
+
+# Journals only the new engine opens: the established reader refuses each at the line that holds it.
+OPENED_BY_THE_ENGINE = [
+    'option "booking_method" "FIFO"\n',
+    '2026-01-03 query "q" "SELECT 1"\n',
+]
+
+
+@pytest.mark.parametrize("fault", OPENED_BY_THE_ENGINE)
+def test_the_established_reader_refuses_what_the_engine_now_opens(fault: str) -> None:
+    text = HEAD + fault
+
+    error = refusal(current, text)
+
+    assert error.line is not None and error.line > HEAD.count("\n")
+    assert candidate(text).accounts
+    ledger = candidate(text)
+    expected = beancount_by_currency(text)
+    # Beancount counts every transaction, whatever its date.
+    held = {
+        (account, currency): amount
+        for account, by_currency in ledger.balances(today=date(2099, 1, 1)).items()
+        for currency, amount in by_currency.items()
+    }
+    assert held == {key: expected.get(key, Decimal(0)) for key in held}
+
+
+SUPPORTED_OPTIONS = (
+    'option "title" "A book"\n'
+    'option "operating_currency" "EUR"\n'
+    'option "render_commas" "TRUE"\n'
+    'option "documents" "docs"\n'
+    'option "booking_method" "FIFO"\n'
+    'option "long_string_maxlines" "64"\n'
+    'option "conversion_currency" "NOTHING"\n'
+    'option "account_previous_balances" "Equity:Opening-Balances"\n'
+    'option "account_previous_earnings" "Equity:Earnings:Previous"\n'
+    'option "account_previous_conversions" "Equity:Conversions:Previous"\n'
+    'option "account_current_earnings" "Equity:Earnings:Current"\n'
+    'option "account_current_conversions" "Equity:Conversions:Current"\n'
+    'option "account_unrealized_gains" "Income:Unrealized"\n'
+    'option "account_rounding" "Equity:Rounding"\n'
+)
+
+
+def test_every_supported_option_and_a_query_open_and_keep_their_lines() -> None:
+    text = (
+        SUPPORTED_OPTIONS + HEAD.split("\n", 1)[1] + '2026-01-04 query "cash" "SELECT 1"\n' + ENTRY
+    )
+
+    ledger, index = LedgermillReader(today=today).read(text)
+
+    assert ledger.operating_currencies == ("EUR",)
+    assert [key for key, _ in index.options] == [
+        line.split('"')[1] for line in SUPPORTED_OPTIONS.splitlines()
+    ]
+    assert beancount_by_currency(text)
+
+
+@pytest.mark.parametrize(
+    "option",
+    [
+        "name_assets",
+        "name_liabilities",
+        "inferred_tolerance_default",
+        "infer_tolerance_from_cost",
+        "inferred_tolerance_multiplier",
+        "insert_pythonpath",
+        "plugin_processing_mode",
+        "display_precision",
+        "tolerance_multiplier",
+        "use_precise_interpolation",
+        "nonsense",
+    ],
+)
+@pytest.mark.parametrize("before", ["", "; note\n"])
+@pytest.mark.parametrize("after", ["", ENTRY])
+def test_an_option_that_is_not_supported_is_refused_naming_the_line_and_the_option(
+    option: str, before: str, after: str
+) -> None:
+    values = {
+        "name_assets": "Actifs",
+        "name_liabilities": "Dettes",
+        "inferred_tolerance_default": "*:0.001",
+        "infer_tolerance_from_cost": "TRUE",
+        "inferred_tolerance_multiplier": "0.6",
+        "insert_pythonpath": "TRUE",
+        "plugin_processing_mode": "raw",
+        "display_precision": "EUR:0.01",
+        "tolerance_multiplier": "0.6",
+        "use_precise_interpolation": "TRUE",
+        "nonsense": "x",
+    }
+    text = before + f'option "{option}" "{values[option]}"\n' + HEAD + after
+
+    error = refusal(candidate, text)
+
+    assert error.line == before.count("\n") + 1
+    assert str(error) == (
+        f'Line {error.line} (Option directive): The option "{option}" is not supported. {KEPT}'
+    )
+
+
+def test_the_earliest_problem_wins_between_an_option_and_a_fault_after_it() -> None:
+    text = HEAD + 'option "nonsense" "x"\n' + transaction(*COST)
+
+    error = refusal(candidate, text)
+
+    assert error.line == BASE_LINES + 1
 
 
 BASE_LINES = HEAD.count("\n")

@@ -123,7 +123,29 @@ _COMMENT = re.compile(
 )
 _DATED = re.compile(r"\d{4}[-/]\d{1,2}[-/]\d{1,2}[ \t]+(\S+)")
 # Directives that carry no account and no money the app needs beyond what is read above them.
-_SAFE = {"note", "event", "price", "commodity", "custom", "document"}
+_SAFE = {"note", "event", "price", "commodity", "custom", "document", "query"}
+# The options that change nothing in how a journal is read. The list is Ledgermill's own
+# (`HARMLESS_OPTIONS` in its `beancount/text.rs`): a Ledgermill upgrade must check it again.
+# Every other option is refused, naming it, including the ones the engine itself refuses and the
+# ones that rename the account roots, which TextMoney relies on.
+_SUPPORTED_OPTIONS = frozenset(
+    {
+        "title",
+        "operating_currency",
+        "render_commas",
+        "documents",
+        "booking_method",
+        "long_string_maxlines",
+        "conversion_currency",
+        "account_previous_balances",
+        "account_previous_earnings",
+        "account_previous_conversions",
+        "account_current_earnings",
+        "account_current_conversions",
+        "account_unrealized_gains",
+        "account_rounding",
+    }
+)
 _UNSUPPORTED = "Unsupported accounting semantics; use the official engine."
 _RESERVED_CLOSE = (
     "TextMoney records opening balances and balance adjustments in this account, "
@@ -189,10 +211,9 @@ def _check_pragma(pragma: _Pragma) -> str | None:
     if pragma.option is None:
         return None
     key, value = pragma.option
-    if key not in {"title", "operating_currency"}:
-        raise entry_error(
-            kind, pragma.line, "Unsupported accounting option; use the official engine."
-        )
+    if key not in _SUPPORTED_OPTIONS:
+        # Neither the key nor the value is logged: this error is not.
+        raise entry_error(kind, pragma.line, f'The option "{key}" is not supported.')
     if key != "operating_currency":
         return None
     try:
@@ -378,6 +399,14 @@ def _syntax_refusal(
     if "engine-panic" in codes:
         return _engine_refusal("engine-panic", _STOPPED)
     message, start, _, line = others[0]
+    # An option above the fault comes first: the earliest problem wins. An `include` or `plugin`
+    # does not: the established reader names a syntax fault above all of them.
+    for pragma in pragmas:
+        if pragma.kind == "option" and pragma.line < line:
+            try:
+                _check_pragma(pragma)
+            except JournalRefused as exc:
+                return exc
     if message.startswith("duplicate key"):
         return _engine_refusal("duplicate-metadata", "The same metadata key is given twice.", line)
     if named := _named_refusal(data, start, line):

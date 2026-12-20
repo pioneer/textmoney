@@ -41,6 +41,14 @@ OUTPUT = ROOT / "build/engine-check"
 TODAY = date(2099, 1, 1)
 CURRENCIES = ("EUR", "USD", "UAH")
 BOOKINGS = ("FIFO", "LIFO", "HIFO", "STRICT")
+# Options TextMoney opens, besides `operating_currency`. `documents` is left out: Beancount reports
+# a folder that does not exist, and the engine opens no files.
+OPTIONS = (
+    'option "render_commas" "TRUE"',
+    'option "booking_method" "FIFO"',
+    'option "conversion_currency" "NOTHING"',
+    'option "account_rounding" "Equity:Rounding"',
+)
 Key = tuple[str, str]
 Row = tuple[str, str, str, Decimal, Decimal | None, str | None]
 
@@ -70,6 +78,11 @@ KNOWN = (
         "engine",
         "accepts-invalid-DocumentError",
         "Beancount reports a `document` whose file does not exist; the engine opens no files.",
+    ),
+    Known(
+        "app",
+        "accepts-invalid-DocumentError",
+        "Beancount reports a `document` whose file does not exist; TextMoney opens no files.",
     ),
     Known(
         "app",
@@ -293,7 +306,10 @@ def classify_app(oracle: Result, found: Result, hand_written: bool) -> Outcome:
             return Outcome("known", found.refusal)
         return Outcome("new", f"refuses-valid-{found.refusal}")
     if oracle.errors:
-        return Outcome("new", "accepts-invalid-" + "-".join(sorted(oracle.kinds)))
+        signature = "accepts-invalid-" + "-".join(sorted(oracle.kinds))
+        if any(k.where == "app" and k.signature == signature for k in KNOWN):
+            return Outcome("known", signature)
+        return Outcome("new", signature)
     return compare_postings(oracle, found, "app")
 
 
@@ -360,6 +376,8 @@ def generate(rng: random.Random) -> str:
     # opens and the engine alone is compared on the rest.
     with_lots, wide = rng.random() < 0.25, rng.random() < 0.15
     lines = ['option "operating_currency" "EUR"']
+    if rng.random() < 0.15:
+        lines.append(rng.choice(OPTIONS))
     cash = {currency: f"Assets:Cash:{currency}" for currency in CURRENCIES}
     brokers = {booking: f"Assets:Broker:{booking.title()}" for booking in BOOKINGS}
     lines += [f"2025-01-01 open {account} {currency}" for currency, account in cash.items()]
@@ -502,6 +520,8 @@ def generate(rng: random.Random) -> str:
             lines += ["", f"{date_} price SYNA {amount(rng, 2)} EUR"]
         if rng.random() < 0.03:
             lines += ["", f"{date_} close {rng.choice(list(cash.values()))}"]
+        if rng.random() < 0.03:
+            lines += ["", f'{date_} query "saved-{index}" "SELECT account, sum(position)"']
     return "\n".join(lines) + "\n"
 
 

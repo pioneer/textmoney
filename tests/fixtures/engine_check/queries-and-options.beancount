@@ -1,0 +1,24 @@
+option "title" "Saved queries and options"
+option "operating_currency" "EUR"
+option "render_commas" "TRUE"
+option "booking_method" "FIFO"
+option "long_string_maxlines" "64"
+option "conversion_currency" "NOTHING"
+option "account_previous_balances" "Equity:Opening-Balances"
+option "account_rounding" "Equity:Rounding"
+
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Pay
+2026-01-01 open Equity:Opening-Balances
+
+2026-01-02 * "Employer" "Salary"
+  Assets:Cash  1000.00 EUR
+  Income:Pay  -1000.00 EUR
+
+2026-01-03 query "cash" "SELECT account, sum(position) WHERE account ~ 'Assets'"
+2026-01-04 query "food" "SELECT date, narration, position WHERE account = 'Expenses:Food'"
+
+2026-01-05 * "Shop" "Groceries"
+  Expenses:Food  12.50 EUR
+  Assets:Cash  -12.50 EUR

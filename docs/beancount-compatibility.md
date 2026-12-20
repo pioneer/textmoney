@@ -368,6 +368,20 @@ balance adjustment in another currency is not saved. TextMoney never changes eit
 neither can be closed. The established reader still refuses these declarations and other equity
 accounts.
 
+With the engine, `query` lines (saved queries) and these options open, and TextMoney never changes
+them: `title`, `operating_currency`, `render_commas`, `documents`, `booking_method`,
+`long_string_maxlines`, `conversion_currency`, `account_previous_balances`,
+`account_previous_earnings`, `account_previous_conversions`, `account_current_earnings`,
+`account_current_conversions`, `account_unrealized_gains` and `account_rounding`. They are the
+options that change nothing in how TextMoney reads postings. Every other option closes the journal
+at its line with a message that names the option, among them the ones that rename the account
+roots (`name_assets` and the like), `display_precision`, `tolerance_multiplier` and the tolerance
+options the engine refuses. A supported option with a value the engine's parser refuses (a repeated
+`title`, `render_commas "maybe"`) is refused as a syntax error at its line, although Beancount
+accepts it. `option "documents"` pointing at a missing folder opens, as a `document` of a missing
+file does. The established reader still refuses `query` and all options but `title` and
+`operating_currency`.
+
 A padding is refused like any other transaction when it is dated before the account's `open`, after
 its `close`, or in the future, and has the same two-decimal limit. Changing an earlier transaction
 changes the calculated amount, so the check still passes: a transaction missing before the check

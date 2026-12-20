@@ -416,7 +416,9 @@ Includes, plugins, inherited tag/metadata context, `pad` directives, `balance` a
 it works out),
 `close` directives (with the established reader only: the new engine reads them), booking methods, inferred postings (with the established reader only: the new
 engine works out left-out amounts), costs/lots, unsupported
-account types/options and unknown syntax block normal loading/saving. Invalid
+account types/options (the new engine reads `query` lines and the options listed in
+[Beancount compatibility](beancount-compatibility.md), and refuses any other option naming it) and
+unknown syntax block normal loading/saving. Invalid
 budgets or supported-accounting validation failures also block saving.
 There is no automatic conversion to the supported subset or silent data removal.
 Fix or restore the journal externally, then reload.

@@ -45,7 +45,8 @@ file. See [Category budgets](budgets.md) for intervals, precision and history.
 ## Accounts, categories and dates
 
 - Ordinary accounts are `Assets:` or `Liabilities:`. TextMoney creates each with
-  exactly one three-letter uppercase currency. With the accounting engine, an
+  exactly one currency code (three capital letters with the established reader; with the
+  accounting engine any code Beancount accepts, such as `VT` or `BRK.B`). With the accounting engine, an
   account in a journal may declare none (any currency) or several, and a category
   may declare currencies; the declaration is never changed when other entries are
   edited. Negative liability balances represent debt.

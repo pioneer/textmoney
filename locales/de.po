@@ -2804,6 +2804,10 @@ msgstr ""
 "Geben Sie einen dreibuchstabigen Währungscode ein, z. B. UAH, USD oder "
 "EUR."
 
+#. Stable TextMoney key: ui.error_currency_code; do not translate this identifier.
+msgid "ui.error_currency_code"
+msgstr "Geben Sie einen Währungscode in Großbuchstaben ein, z. B. EUR, VT oder BRK.B."
+
 #. Stable TextMoney key: ui.error_negative; do not translate this identifier.
 msgid "ui.error_negative"
 msgstr "Auf diesem Konto ist für diese Ausgabe nicht genug Geld vorhanden."
@@ -3228,9 +3232,7 @@ msgstr ""
 
 #. Stable TextMoney key: ui.crud_currencies; do not translate this identifier.
 msgid "ui.crud_currencies"
-msgstr ""
-"Geben Sie mindestens eine dreibuchstabige Anzeigewährung an, z. B. UAH "
-"USD."
+msgstr "Geben Sie mindestens eine Anzeigewährung an, z. B. UAH USD."
 
 #. Stable TextMoney key: ui.crud_opening_complex; do not translate this
 #. identifier.

@@ -2753,6 +2753,10 @@ msgstr "Saisissez un nom de 1 à 120 caractères sans caractères de contrôle."
 msgid "ui.error_currency"
 msgstr "Saisissez un code de devise de trois lettres, comme UAH, USD ou EUR."
 
+#. Stable TextMoney key: ui.error_currency_code; do not translate this identifier.
+msgid "ui.error_currency_code"
+msgstr "Saisissez un code de devise en majuscules, comme EUR, VT ou BRK.B."
+
 #. Stable TextMoney key: ui.error_negative; do not translate this identifier.
 msgid "ui.error_negative"
 msgstr "Il n’y a pas assez d’argent sur ce compte pour cette dépense."
@@ -3167,7 +3171,7 @@ msgstr ""
 
 #. Stable TextMoney key: ui.crud_currencies; do not translate this identifier.
 msgid "ui.crud_currencies"
-msgstr "Indiquez au moins une devise d’affichage de trois lettres, p. ex. UAH USD."
+msgstr "Indiquez au moins une devise d’affichage, p. ex. UAH USD."
 
 #. Stable TextMoney key: ui.crud_opening_complex; do not translate this
 #. identifier.

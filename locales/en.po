@@ -2348,6 +2348,10 @@ msgstr "Enter a name of 1 to 120 characters without control characters."
 msgid "ui.error_currency"
 msgstr "Enter a three-letter currency code, such as UAH, USD or EUR."
 
+#. Stable TextMoney key: ui.error_currency_code; do not translate this identifier.
+msgid "ui.error_currency_code"
+msgstr "Enter a currency code in capital letters, such as EUR, VT or BRK.B."
+
 #. Stable TextMoney key: ui.error_negative; do not translate this identifier.
 msgid "ui.error_negative"
 msgstr "There is not enough money in this account for that expense."
@@ -2734,7 +2738,7 @@ msgstr ""
 
 #. Stable TextMoney key: ui.crud_currencies; do not translate this identifier.
 msgid "ui.crud_currencies"
-msgstr "Specify at least one three-letter display currency, e.g. UAH USD."
+msgstr "Specify at least one display currency, e.g. UAH USD."
 
 #. Stable TextMoney key: ui.crud_opening_complex; do not translate this
 #. identifier.

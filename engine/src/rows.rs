@@ -173,9 +173,27 @@ fn scale(number: &str) -> u32 {
     })
 }
 
-/// `currency_code` of the domain keeps exactly three uppercase ASCII letters unchanged.
-fn domain_currency(currency: &str) -> bool {
-    currency.len() == 3 && currency.bytes().all(|byte| byte.is_ascii_uppercase())
+/// `journal_currency` of the domain: a currency code as Beancount writes it
+/// (`beancount.core.amount.CURRENCY_RE`, matched in full), such as `EUR`, `VT` or `BRK.B`.
+///
+/// A capital first, then capitals, digits and `'._-`, ending in a capital or a digit; or a `/`, then
+/// those characters with at least one capital, ending in a capital or a digit.
+fn beancount_currency(currency: &str) -> bool {
+    let bytes = currency.as_bytes();
+    let inner =
+        |byte: &u8| byte.is_ascii_uppercase() || byte.is_ascii_digit() || b"'._-".contains(byte);
+    let end = |byte: &u8| byte.is_ascii_uppercase() || byte.is_ascii_digit();
+    match bytes.split_first() {
+        Some((first, rest)) if first.is_ascii_uppercase() => {
+            rest.last().map_or(true, end) && rest.iter().all(inner)
+        }
+        Some((b'/', rest)) => {
+            rest.iter().any(u8::is_ascii_uppercase)
+                && rest.iter().all(inner)
+                && rest.last().is_some_and(end)
+        }
+        _ => false,
+    }
 }
 
 fn parse_date(text: &str) -> Result<(i32, u8, u8), String> {
@@ -307,12 +325,12 @@ fn check_postings(directive: &DirectiveSyntax) -> Result<bool, (usize, &'static 
             return refused("posting", "");
         }
         if let Some(currency) = &posting.currency
-            && !domain_currency(currency)
+            && !beancount_currency(currency)
         {
             return refused("currency", currency);
         }
         if let Some((_, _, Some(rate_currency))) = &posting.price
-            && !domain_currency(rate_currency)
+            && !beancount_currency(rate_currency)
         {
             return refused("currency", rate_currency);
         }
@@ -416,7 +434,7 @@ fn padding_rows(
         let Some(balance_line) = first.line else {
             return Err(refuse("internal", String::new()));
         };
-        if !domain_currency(&one.commodity) {
+        if !beancount_currency(&one.commodity) {
             return Err(refuse("currency", one.commodity.clone()));
         }
         let Ok(date) = parse_date(&transaction.date) else {
@@ -477,7 +495,7 @@ fn filled_rows(
         if amount.lot.is_some() {
             return Err(("posting", String::new()));
         }
-        if !domain_currency(&amount.commodity) {
+        if !beancount_currency(&amount.commodity) {
             return Err(("currency", amount.commodity.clone()));
         }
         let (mut total, mut unit, mut price_currency) = (None, None, None);
@@ -493,7 +511,7 @@ fn filled_rows(
             }
         }
         if let Some(rate_currency) = &price_currency
-            && !domain_currency(rate_currency)
+            && !beancount_currency(rate_currency)
         {
             return Err(("currency", rate_currency.clone()));
         }
@@ -905,4 +923,39 @@ pub fn materialise<'py>(
     }
     result.set_item("others", others)?;
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::beancount_currency;
+
+    #[test]
+    fn accepts_the_codes_beancount_accepts() {
+        for code in [
+            "VT",
+            "BRK.B",
+            "VANGUARD",
+            "A",
+            "/ABC",
+            "/1A",
+            "X1",
+            "A..B",
+            "A'B",
+            "/ES.Z",
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZABCD",
+            "EUR",
+        ] {
+            assert!(beancount_currency(code), "{code} should be accepted");
+        }
+    }
+
+    #[test]
+    fn refuses_the_codes_beancount_refuses() {
+        for code in [
+            "", "AB-", "EUR.", "EUR_", "eur", "1A", "/", "/1", "/1.2", "-A", ".A", "A B", "É", "€",
+            "A/B",
+        ] {
+            assert!(!beancount_currency(code), "{code} should be refused");
+        }
+    }
 }

@@ -11,7 +11,7 @@ from typing import Final
 from babel.core import Locale
 from babel.numbers import format_decimal
 
-from app.domain.ledger import UNUSED_PAD_REASON, LedgerError
+from app.domain.ledger import CURRENCY_REASON, UNUSED_PAD_REASON, LedgerError
 from app.timekeeping import local_datetime
 
 LOCALE_DIR: Final = Path(__file__).with_name("locale")
@@ -111,6 +111,7 @@ _ERROR_KEYS: Final = {
         "e.g. Cash or Food:Groceries."
     ): "error_identifier",
     "Currency must be a three-letter uppercase code, e.g. UAH, USD or EUR.": "error_currency",
+    CURRENCY_REASON: "error_currency_code",
     "Insufficient funds: an ordinary account would become negative.": "error_negative",
     "Expense amount must be greater than zero.": "error_expense_positive",
     "Expense date must be between 1970-01-01 and today.": "error_expense_date",

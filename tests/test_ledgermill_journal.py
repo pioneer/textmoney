@@ -1,7 +1,6 @@
 """The reader on the new engine against `JournalCodec`. Synthetic journals only."""
 
 import logging
-import re
 import subprocess
 import sys
 from dataclasses import replace
@@ -155,8 +154,6 @@ def test_constructs_read_the_same(addition: str) -> None:
 # Every journal here is refused by both readers, with the same message.
 REFUSED = [
     transaction("Expenses:Food 1 EUR {2 USD}", "Assets:Cash -1 EUR"),
-    transaction("Expenses:Food 1 HOOL", "Assets:Cash -1 HOOL"),
-    transaction("Expenses:Food 1 EUR @ 2 HOOL", "Assets:Cash -1 EUR"),
     transaction(*GOOD, head='0000-01-01 * "Year zero"'),
     "0000-01-01 open Assets:B EUR\n",
     transaction("dd: 0000-01-01", *GOOD),
@@ -177,7 +174,6 @@ REFUSED = [
     "poptag #a\n",
     "pushtag #a\n",
     'pushmeta aa: "b"\npopmeta aa:\n',
-    'option "operating_currency" "euro"\n',
     '2026-01-02 nonsense\ninclude "x"\n',
     'include "x"\n2026-01-02 nonsense\n',
     transaction(*GOOD, head='2026-13-45 * "No such day"'),
@@ -303,6 +299,14 @@ def test_the_earliest_problem_in_the_file_wins(faults: tuple[str, str]) -> None:
 
 # Journals only the new engine opens: the established reader refuses each at the line that holds it.
 OPENED_BY_THE_ENGINE = [
+    "2026-01-03 open Assets:Any\n" + transaction("Assets:Any 1 HOOL", "Income:Pay -1 HOOL"),
+    "2026-01-03 open Assets:Any\n2026-01-03 open Assets:Other\n"
+    + transaction("Assets:Any 1 EUR @ 2 HOOL", "Assets:Other -2 HOOL"),
+    'option "operating_currency" "euro"\n',
+    'option "operating_currency" "VT"\n',
+    "2026-01-03 open Assets:B VT\n",
+    "2026-01-03 open Assets:B EUR,BRK.B\n",
+    "2026-01-03 open Assets:Any\n" + transaction("Assets:Any 1 VT", "Income:Pay -1 VT"),
     'option "booking_method" "FIFO"\n',
     '2026-01-03 query "q" "SELECT 1"\n',
 ]
@@ -1703,10 +1707,21 @@ def test_the_established_reader_still_refuses_what_the_new_engine_opens() -> Non
     assert reserved.reserved_currencies == (("Equity:Balance-Adjustments", ("EUR",)),)
 
 
-@pytest.mark.parametrize("written", ["USD,EUR,GBP", "GBP, USD ,EUR", "EUR,USD ; GBP", "CHF,EUR"])
+@pytest.mark.parametrize(
+    "written",
+    [
+        "USD,EUR,GBP",
+        "GBP, USD ,EUR",
+        "EUR,USD ; GBP",
+        "CHF,EUR",
+        "BRK.B,/ABC,VT",
+        "VT, BRK.B",
+        "VT,V",
+    ],
+)
 def test_currencies_keep_the_order_the_open_line_writes_them(written: str) -> None:
     # The engine hands them over in an order that changes from one run to the next.
-    expected = tuple(code for code in re.findall("[A-Z]{3}", written.partition(";")[0]))
+    expected = tuple(code.strip() for code in written.partition(";")[0].split(",") if code.strip())
 
     ledger = candidate(
         HEAD + f"2026-01-03 open Assets:B {written}\n2026-01-03 open Expenses:B {written}\n"
@@ -1715,7 +1730,7 @@ def test_currencies_keep_the_order_the_open_line_writes_them(written: str) -> No
     assert ledger.accounts[-1].currencies == ledger.categories[-1].currencies == expected
 
 
-@pytest.mark.parametrize("code", ["eur", "VT", "BRK.B"])
+@pytest.mark.parametrize("code", ["eur", "AB-", "EUR."])
 def test_a_declaration_with_a_currency_code_that_is_not_accepted_is_refused_at_the_open(
     code: str,
 ) -> None:
@@ -1724,6 +1739,43 @@ def test_a_declaration_with_a_currency_code_that_is_not_accepted_is_refused_at_t
     error = refusal(candidate, text)
 
     assert error.line == text.count("\n")
+
+
+CODES = ["VT", "BRK.B", "VANGUARD", "/ABC", "A'B", "X1"]
+
+
+@pytest.mark.parametrize("code", CODES)
+def test_beancount_currency_codes_open_with_the_balances_beancount_gives(code: str) -> None:
+    text = (
+        'option "operating_currency" "EUR"\n'
+        f'option "operating_currency" "{code}"\n'
+        f"2026-01-01 open Assets:Broker {code}\n"
+        "2026-01-01 open Assets:Cash EUR,USD\n"
+        "2026-01-01 open Expenses:Fees\n"
+        "2026-01-01 open Income:Pay\n"
+        "2026-01-01 open Equity:Opening-Balances\n"
+        f"2026-01-02 commodity {code}\n"
+        + transaction(f"Assets:Broker 10 {code}", "Equity:Opening-Balances", head="2026-01-02 *")
+        + transaction(f"Assets:Broker 2 {code} @ 100 USD", "Assets:Cash -200 USD")
+        + transaction(f"Expenses:Fees 1 {code}", f"Assets:Broker -1 {code}")
+        + f"2026-01-04 price {code} 101.50 USD\n"
+        + "2026-01-04 pad Assets:Broker Equity:Opening-Balances\n"
+        + f"2026-01-05 balance Assets:Broker 15 {code}\n"
+    )
+
+    ledger = candidate(text)
+
+    assert ledger.operating_currencies == ("EUR", code)
+    assert ledger.accounts[0].currencies == (code,)
+    expected = beancount_by_currency(text)
+    held = {
+        (account, currency): amount
+        for account, by_currency in ledger.balances(today=TODAY).items()
+        for currency, amount in by_currency.items()
+    }
+    assert held == {key: expected.get(key, Decimal(0)) for key in held}
+    assert held["Assets:Broker", code] == 15
+    assert [check.failed for check in ledger.balance_checks] == [False]
 
 
 @pytest.mark.parametrize(

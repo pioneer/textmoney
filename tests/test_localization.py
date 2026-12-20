@@ -10,7 +10,7 @@ import pytest
 from flet.controls.device_info import DeviceInfo
 
 from app import localization
-from app.domain.ledger import Transaction
+from app.domain.ledger import CURRENCY_REASON, Transaction
 from app.infrastructure.preferences import DesktopPreferences
 from app.localization import (
     LANGUAGES,
@@ -849,3 +849,10 @@ def test_other_lines_of_the_journal_are_unchanged_by_the_pad_message() -> None:
     message = "Line 3 (Pad directive): Something else. Original bytes preserved; saving blocked."
 
     assert localized_error("en", message) == f"{translate('en', 'error_unsupported')}\n\n{message}"
+
+
+def test_the_currency_code_message_has_its_own_key() -> None:
+    assert localized_error("en", CURRENCY_REASON) == (
+        "Enter a currency code in capital letters, such as EUR, VT or BRK.B."
+    )
+    assert localized_error("uk", CURRENCY_REASON).startswith("Введіть код валюти")

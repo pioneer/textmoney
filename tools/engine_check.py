@@ -39,7 +39,7 @@ CURATED = ROOT / "tests/fixtures/engine_check"
 FIXTURE = ROOT / "tests/fixtures/compatibility.beancount"
 OUTPUT = ROOT / "build/engine-check"
 TODAY = date(2099, 1, 1)
-CURRENCIES = ("EUR", "USD", "UAH")
+CURRENCIES = ("EUR", "USD", "UAH", "BRK.B")
 BOOKINGS = ("FIFO", "LIFO", "HIFO", "STRICT")
 # Options TextMoney opens, besides `operating_currency`. `documents` is left out: Beancount reports
 # a folder that does not exist, and the engine opens no files.
@@ -378,7 +378,9 @@ def generate(rng: random.Random) -> str:
     lines = ['option "operating_currency" "EUR"']
     if rng.random() < 0.15:
         lines.append(rng.choice(OPTIONS))
-    cash = {currency: f"Assets:Cash:{currency}" for currency in CURRENCIES}
+    # An account name has no dot: `BRK.B` is held in `Assets:Cash:BRK-B`.
+    cash = {currency: f"Assets:Cash:{currency.replace('.', '-')}" for currency in CURRENCIES}
+    code_of = {account: currency for currency, account in cash.items()}
     brokers = {booking: f"Assets:Broker:{booking.title()}" for booking in BOOKINGS}
     lines += [f"2025-01-01 open {account} {currency}" for currency, account in cash.items()]
     if with_lots:
@@ -503,7 +505,7 @@ def generate(rng: random.Random) -> str:
             tolerance = " ~ 0.01" if rng.random() < 0.5 else ""
             lines += [
                 "",
-                f"{after} balance {target} {number}{tolerance} {target.rsplit(':', 1)[1]}",
+                f"{after} balance {target} {number}{tolerance} {code_of[target]}",
             ]
         if rng.random() < 0.04 and pads < 2:
             pads += 1
@@ -514,7 +516,7 @@ def generate(rng: random.Random) -> str:
             lines += [
                 "",
                 f"{before} pad {target} {source}",
-                f"{after} balance {target} {amount(rng, 2)} {target.rsplit(':', 1)[1]}",
+                f"{after} balance {target} {amount(rng, 2)} {code_of[target]}",
             ]
         if rng.random() < 0.05:
             lines += ["", f"{date_} price SYNA {amount(rng, 2)} EUR"]

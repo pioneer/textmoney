@@ -351,8 +351,7 @@ declare currencies. The written order of the codes on the `open` line is kept, a
 in Beancount. The established reader still refuses these declarations. In the app, an account holds
 a separate balance for each currency and appears in each currency's card on Home and Accounts;
 Accounts ends with a "No currency yet" card for accounts that declare none and hold nothing.
-A transaction that mixes currencies without a price stays refused (#148), as do codes that are not
-three letters (#143). The engine reads `open` currencies in
+A transaction that mixes currencies without a price stays refused (#148). The engine reads `open` currencies in
 no fixed order, so TextMoney puts them back in the written order; it refuses a currency listed twice
 on one `open` line (`EUR,EUR`) as a syntax error, where Beancount reads it as one.
 
@@ -367,6 +366,11 @@ are kept: a posting in another currency closes the journal at its line, and an o
 balance adjustment in another currency is not saved. TextMoney never changes either declaration, and
 neither can be closed. The established reader still refuses these declarations and other equity
 accounts.
+
+With the engine, currency codes follow Beancount's syntax: `VT`, `BRK.B`, `VANGUARD` and `/ABC`
+open, are shown as written, and are offered by the currency menus of the forms; a new account and
+**Journal display currencies** take any such code. Notification rules, the notification review form
+and first-run setup keep three-letter codes. The established reader still refuses all of these.
 
 With the engine, `query` lines (saved queries) and these options open, and TextMoney never changes
 them: `title`, `operating_currency`, `render_commas`, `documents`, `booking_method`,

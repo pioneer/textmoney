@@ -21,7 +21,9 @@ from app.domain.ledger import (
     account_path,
     currency_code,
     display_name,
+    journal_currency,
     money,
+    posting_currency,
 )
 from app.domain.reporting import period_report
 
@@ -48,6 +50,37 @@ def test_money_exact_and_identifiers_explicit() -> None:
         currency_code("US")
     with pytest.raises(LedgerError):
         display_name("private\npayload")
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["VT", "BRK.B", "VANGUARD", "A", "/ABC", "/1A", "X1", "A..B", "A'B", "/ES.Z", "A" * 30],
+)
+def test_journal_currency_takes_the_codes_beancount_takes(code: str) -> None:
+    assert journal_currency(code) == code
+
+
+@pytest.mark.parametrize("code", ["AB-", "EUR.", "EUR_", "", " ", "1A", "/", "/1", "A B", "É", "€"])
+def test_journal_currency_refuses_the_codes_beancount_refuses(code: str) -> None:
+    with pytest.raises(LedgerError, match="Beancount currency code"):
+        journal_currency(code)
+
+
+def test_journal_currency_upper_cases_and_trims_and_currency_code_keeps_three_letters() -> None:
+    assert journal_currency(" brk.b ") == "BRK.B"
+    assert journal_currency("eur") == "EUR"
+    assert currency_code("eur") == "EUR"
+    with pytest.raises(LedgerError):
+        currency_code("VT")
+
+
+def test_a_builder_posts_in_any_code_beancount_takes() -> None:
+    account = Account("Assets:Broker", "Broker", ("VT",), date(2026, 1, 1))
+
+    assert posting_currency(account, "vt") == "VT"
+    assert posting_currency(account, None) == "VT"
+    with pytest.raises(LedgerError):
+        posting_currency(account, "EUR.")
 
 
 def funded_ledger() -> Ledger:
@@ -632,7 +665,7 @@ def test_a_builder_refuses_a_currency_the_account_or_category_does_not_take() ->
             ledger.expense(
                 account, category, Decimal("2"), "", DAY, NOW, "1", today=DAY, currency=currency
             )
-    with pytest.raises(LedgerError, match="three-letter"):
+    with pytest.raises(LedgerError, match="Beancount currency code"):
         ledger.expense(
             "Assets:Wallet",
             "Expenses:Gift",
@@ -642,7 +675,7 @@ def test_a_builder_refuses_a_currency_the_account_or_category_does_not_take() ->
             NOW,
             "1",
             today=DAY,
-            currency="CH1",
+            currency="CH-",
         )
 
 

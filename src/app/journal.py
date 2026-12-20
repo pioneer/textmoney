@@ -49,9 +49,9 @@ from app.domain.ledger import (
     Transaction,
     TransferDetails,
     account_path,
-    currency_code,
     description_text,
     display_name,
+    journal_currency,
     lines_remaining,
     money,
     reconcile_lines,
@@ -1228,7 +1228,7 @@ class Journal:
         )
 
     async def set_operating_currencies(self, currencies: str, expected_source: str) -> str | None:
-        values = tuple(dict.fromkeys(currency_code(c) for c in currencies.split()))
+        values = tuple(dict.fromkeys(journal_currency(c) for c in currencies.split()))
         if not values:
             raise LedgerError("crud_currencies")
 
@@ -1560,7 +1560,10 @@ class Journal:
             raise LedgerError("transfer_accounts")
         opened = self._new_record_date(opened, self.today())
         account = Account(
-            account_path(identifier, root), display_name(name), (currency_code(currency),), opened
+            account_path(identifier, root),
+            display_name(name),
+            (journal_currency(currency),),
+            opened,
         )
         declared = {item.id for item in (*self.ledger.accounts, *self.ledger.categories)}
         declared.update({EQUITY, ADJUSTMENTS})
@@ -1574,7 +1577,7 @@ class Journal:
             raise LedgerError("crud_opening_before_account")
         additions = [open_account(account)]
         move_equity = False
-        code = currency_code(currency)
+        code = journal_currency(currency)
         if balance != ZERO and not self.ledger.equity_allows(EQUITY, code):
             raise LedgerError(CURRENCY_NOT_ALLOWED)
         if code not in self.ledger.operating_currencies:

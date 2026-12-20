@@ -211,7 +211,9 @@ def test_a_journal_without_a_pad_has_no_paddings_and_a_pad_that_adds_nothing_has
     assert paddings_of("2026-01-01 pad Assets:Cash Equity:Opening-Balances\n") == []
 
 
-def test_a_pad_with_a_commodity_the_domain_refuses_is_a_named_refusal() -> None:
+def test_a_pad_with_a_commodity_code_beancount_takes_has_no_refusal() -> None:
+    # The domain takes every code the parser reads (`beancount_currency` in `engine/src/rows.rs`),
+    # so no text reaches its `currency` refusal; the rule itself is tested in Rust.
     body = (
         "2026-01-01 pad Assets:Cash Equity:Opening-Balances\n"
         "2026-01-10 balance Assets:Cash 5 EURO\n"
@@ -219,4 +221,4 @@ def test_a_pad_with_a_commodity_the_domain_refuses_is_a_named_refusal() -> None:
     rows = textmoney_engine.load_text(LEFT_OUT + PADDED + body, rows=True).rows
 
     assert rows is not None
-    assert rows["refusal"] is not None and rows["refusal"][2:] == ("currency", "EURO")
+    assert rows["refusal"] is None

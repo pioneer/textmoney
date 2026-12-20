@@ -2353,6 +2353,10 @@ msgstr "Введите название длиной 1–120 символов б
 msgid "ui.error_currency"
 msgstr "Введите трёхбуквенный код валюты, например UAH, USD или EUR."
 
+#. Stable TextMoney key: ui.error_currency_code; do not translate this identifier.
+msgid "ui.error_currency_code"
+msgstr "Введите код валюты заглавными буквами, например EUR, VT или BRK.B."
+
 #. Stable TextMoney key: ui.error_negative; do not translate this identifier.
 msgid "ui.error_negative"
 msgstr "На счёте недостаточно средств для этого расхода."
@@ -2737,7 +2741,7 @@ msgstr ""
 
 #. Stable TextMoney key: ui.crud_currencies; do not translate this identifier.
 msgid "ui.crud_currencies"
-msgstr "Укажите хотя бы одну трёхбуквенную валюту отображения, например UAH USD."
+msgstr "Укажите хотя бы одну валюту отображения, например UAH USD."
 
 #. Stable TextMoney key: ui.crud_opening_complex; do not translate this
 #. identifier.

@@ -29,6 +29,8 @@ transaction is refused. Closing is separate from the Active setting. Any `Equity
 declared, with currencies and a `close`; the others are read-only names and their transactions are
 `"external"`. Only the two equity accounts that TextMoney writes to cannot be closed.
 
+Currency codes follow Beancount's syntax (`journal_currency`): `VT`, `BRK.B` and `VANGUARD` open.
+
 An amount the journal leaves out is the engine's own: Rust takes it from Ledgermill's booking of the
 same text, so it is what Beancount works out. The file keeps it left out; `SourceIndex.filled` says
 which written posting each posting comes from, so that edits find their lines.
@@ -63,8 +65,8 @@ from app.domain.ledger import (
     Posting,
     Transaction,
     account_path,
-    currency_code,
     display_name,
+    journal_currency,
 )
 from app.infrastructure.engine_text import EngineText, engine_text
 from app.infrastructure.journal_rules import (
@@ -217,7 +219,7 @@ def _check_pragma(pragma: _Pragma) -> str | None:
     if key != "operating_currency":
         return None
     try:
-        return currency_code(value)
+        return journal_currency(value)
     except LedgerError as exc:
         raise entry_error(kind, pragma.line, str(exc)) from None
 
@@ -460,7 +462,7 @@ def _check(directive: Mapping[str, Any]) -> BalanceCheck:
         directive["account"],
         date.fromisoformat(directive["date"]),
         textmoney_engine.number(directive["number"]),
-        currency_code(directive["currency"]),
+        journal_currency(directive["currency"]),
         None if tolerance is None else textmoney_engine.number(tolerance),
     )
 
@@ -571,7 +573,7 @@ class _Directives:
             raise LedgerError("Account name metadata must be a string.")
         display_name(name)
         for currency in directive["currencies"]:
-            currency_code(currency)
+            journal_currency(currency)
         if account.startswith(("Assets:", "Liabilities:", "Expenses:", "Income:")):
             account_path(account, account.split(":")[0])
         # Equity codes are not checked: TextMoney never creates or edits them, so any name
@@ -590,7 +592,9 @@ class _Directives:
         text = self._lines[line - 1].decode("utf-8", "replace") if line <= len(self._lines) else ""
         tail = text.partition(account)[2].partition(";")[0]
         found = {
-            code: match.start() for code in declared if (match := re.search(rf"\b{code}\b", tail))
+            code: match.start()
+            for code in declared
+            if (match := re.search(rf"(?<![A-Z0-9'._/-]){re.escape(code)}(?![A-Z0-9'._-])", tail))
         }
         return tuple(sorted(declared, key=lambda code: (found.get(code, len(tail)), code)))
 
@@ -607,7 +611,7 @@ class _Directives:
         opened = date.fromisoformat(directive["date"])
         currencies = directive["currencies"]
         declared = self._written_order(
-            tuple(dict.fromkeys(currency_code(code) for code in currencies)),
+            tuple(dict.fromkeys(journal_currency(code) for code in currencies)),
             account,
             directive["line"],
         )
@@ -827,7 +831,7 @@ class LedgermillReader:
             reason = _POSTING
             if code == "currency":
                 try:
-                    currency_code(detail)
+                    journal_currency(detail)
                 except LedgerError as exc:
                     reason = str(exc)
             raise entry_error("Pad" if line in pad_lines else "Transaction", line, reason)

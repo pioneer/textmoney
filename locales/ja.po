@@ -2368,6 +2368,10 @@ msgstr "制御文字を含まない、1〜120 文字の名前を入力してく�
 msgid "ui.error_currency"
 msgstr "UAH、USD、EUR など、3 文字の通貨コードを入力してください。"
 
+#. Stable TextMoney key: ui.error_currency_code; do not translate this identifier.
+msgid "ui.error_currency_code"
+msgstr "EUR、VT、BRK.B など、大文字の通貨コードを入力してください。"
+
 #. Stable TextMoney key: ui.error_negative; do not translate this identifier.
 msgid "ui.error_negative"
 msgstr "この口座には、その支出に足りるお金がありません。"
@@ -2728,7 +2732,7 @@ msgstr "説明は 500 文字以内にしてください。改行は使えます�
 
 #. Stable TextMoney key: ui.crud_currencies; do not translate this identifier.
 msgid "ui.crud_currencies"
-msgstr "UAH USD のように、3 文字の表示通貨を 1 つ以上指定してください。"
+msgstr "UAH USD のように、表示通貨を 1 つ以上指定してください。"
 
 #. Stable TextMoney key: ui.crud_opening_complex; do not translate this
 #. identifier.

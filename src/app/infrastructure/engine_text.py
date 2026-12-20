@@ -16,7 +16,8 @@ What changes (anything else, including all text in comments, ignored lines and d
 - `\\q` and the other backslashes the established reader reads as the character itself lose the
   backslash inside quoted text. `\\0`-`\\7`, `\\u`, `\\v` and `\\x`, which the engine reads as other
   characters, stay: the reader refuses them;
-- an `option "operating_currency"` value such as `"usd"` is written as `"USD"` padded to its length;
+- an `option "operating_currency"` value such as `"usd"` or `"brk.b"` is upper-cased, padded to its
+  length;
 - a last line of only spaces and tabs, with no line break after it, loses them. Ledgermill takes
   such a line for the start of an indented line that never comes (`ledgermill-beancount-parser`
   0.16.4); Beancount and the established reader read it as a blank line.
@@ -30,7 +31,7 @@ from heapq import merge
 from itertools import chain
 from typing import NamedTuple
 
-from app.domain.ledger import LedgerError, currency_code
+from app.domain.ledger import LedgerError, journal_currency
 
 _MARKS = b"*#!&?%"
 # A tag as Beancount reads it. `#` followed by one is not a heading.
@@ -208,7 +209,7 @@ def _currency(data: bytes, start: int) -> Iterator[tuple[int, int, bytes]]:
     if prefix is None or prefix.end() != start - len(_OPTION_LITERAL) or value is None:
         return
     try:
-        code = currency_code(value[2].decode("utf-8")).encode("ascii")
+        code = journal_currency(value[2].decode("utf-8")).encode("ascii")
     except (LedgerError, UnicodeError):
         return  # Refused with its own reason.
     padding = len(value[1]) - len(code) - 2

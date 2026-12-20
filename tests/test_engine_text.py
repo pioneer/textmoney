@@ -212,6 +212,10 @@ def test_a_string_that_is_never_closed_leaves_the_rest_alone() -> None:
         ('" usd "', '"USD"  '),
         ('"usd "', '"USD" '),
         ('"EUR"', '"EUR"'),
+        ('"brk.b"', '"BRK.B"'),
+        ('"vt"', '"VT"'),
+        ('"VT"', '"VT"'),
+        ('"euro"', '"EURO"'),
     ],
 )
 def test_a_lowercase_operating_currency_is_written_in_capitals_to_the_same_length(
@@ -229,9 +233,8 @@ def test_a_lowercase_operating_currency_is_written_in_capitals_to_the_same_lengt
 @pytest.mark.parametrize(
     "text",
     [
-        'option "operating_currency" "euro"\n',
-        'option "operating_currency" "us"\n',
-        'option "operating_currency" "usd1"\n',
+        'option "operating_currency" "eur."\n',
+        'option "operating_currency" "1usd"\n',
         'option "operating_currency" ""\n',
         'option "title" "usd"\n',
         '; option "operating_currency" "usd"\n',

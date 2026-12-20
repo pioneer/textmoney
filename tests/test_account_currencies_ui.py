@@ -12,6 +12,7 @@ import flet as ft
 import pytest
 from form_controls import change, transaction_form
 
+from app.domain.ledger import CURRENCY_REASON
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.engines import new_engine_status, reader_factory
 from app.infrastructure.preferences import DesktopPreferences
@@ -381,7 +382,7 @@ def test_a_typed_code_that_is_not_a_currency_is_refused_with_the_usual_message(
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
         choose_account(form, "Assets:Wallet")
-        form.currency_menu.text = "CH1"
+        form.currency_menu.text = "CH-"
         assert form.currency_menu.on_text_change is not None
         cast(Callable[[object], object], form.currency_menu.on_text_change)(
             MagicMock(control=form.currency_menu)
@@ -392,9 +393,7 @@ def test_a_typed_code_that_is_not_a_currency_is_refused_with_the_usual_message(
         assert journal.source == before
         message = page.show_dialog.call_args.args[0].content
         assert isinstance(message, ft.Text)
-        assert localized_error(
-            view.language, "Currency must be a three-letter uppercase code, e.g. UAH, USD or EUR."
-        ) in (message.value or "")
+        assert localized_error(view.language, CURRENCY_REASON) in (message.value or "")
 
     asyncio.run(scenario())
 

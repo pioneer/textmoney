@@ -23,6 +23,11 @@ CLOSED_REASON = "Transaction is dated after its account/category was closed."
 UNUSED_PAD_REASON = "This pad adds nothing: no later balance check of its account needs it."
 CURRENCY_NOT_ALLOWED = "This account or category does not take this currency."
 CURRENCY_REQUIRED = "form_currency_required"
+# `beancount.core.amount.CURRENCY_RE`, written for a full match: no length limit.
+CURRENCY_SYNTAX = re.compile(
+    r"[A-Z](?:[A-Z0-9'._-]*[A-Z0-9])?|/[A-Z0-9'._-]*[A-Z](?:[A-Z0-9'._-]*[A-Z0-9])?"
+)
+CURRENCY_REASON = "Currency must be a Beancount currency code, such as EUR, VT or BRK.B."
 
 
 class LedgerError(Exception):
@@ -85,16 +90,32 @@ def description_text(value: str) -> str:
 
 
 def currency_code(value: str) -> str:
+    """A three-letter code: the rule of notifications, first-run setup and the established reader.
+
+    The engine reader, the forms and the domain use `journal_currency` instead.
+    """
     value = value.strip().upper()
     if not re.fullmatch("[A-Z]{3}", value):
         raise LedgerError("Currency must be a three-letter uppercase code, e.g. UAH, USD or EUR.")
     return value
 
 
+def journal_currency(value: str) -> str:
+    """A currency code as Beancount and the engine read it, such as `EUR`, `VT` or `BRK.B`.
+
+    Forms and the engine reader use this rule; `currency_code` stays the three-letter rule of
+    notifications, first-run setup and the established reader.
+    """
+    value = value.strip().upper()
+    if not CURRENCY_SYNTAX.fullmatch(value):
+        raise LedgerError(CURRENCY_REASON)
+    return value
+
+
 def posting_currency(account: "Account", currency: str | None) -> str:
     """The currency a builder posts to ``account``: the one asked for, else its only one."""
     if currency is not None:
-        return currency_code(currency)
+        return journal_currency(currency)
     single = account.single_currency
     if single is None:
         raise LedgerError(CURRENCY_REQUIRED)
@@ -666,7 +687,7 @@ class Ledger:
                             or posting.price_currency == posting.currency
                         ):
                             raise LedgerError("exchange_invalid")
-                        currency = currency_code(posting.price_currency)
+                        currency = journal_currency(posting.price_currency)
                         if posting.total_price is not None:
                             weight = (
                                 posting.total_price

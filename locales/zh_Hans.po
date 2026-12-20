@@ -2338,6 +2338,10 @@ msgstr "请输入 1 到 120 个字符的名称，不含控制字符。"
 msgid "ui.error_currency"
 msgstr "请输入三个字母的币种代码，例如 UAH、USD 或 EUR。"
 
+#. Stable TextMoney key: ui.error_currency_code; do not translate this identifier.
+msgid "ui.error_currency_code"
+msgstr "请输入大写字母的币种代码，例如 EUR、VT 或 BRK.B。"
+
 #. Stable TextMoney key: ui.error_negative; do not translate this identifier.
 msgid "ui.error_negative"
 msgstr "此账户中的钱不足以支付这笔支出。"
@@ -2694,7 +2698,7 @@ msgstr "描述最多 500 个字符。允许换行；不允许其他控制字符�
 
 #. Stable TextMoney key: ui.crud_currencies; do not translate this identifier.
 msgid "ui.crud_currencies"
-msgstr "请至少指定一种三个字母的显示币种，例如 UAH USD。"
+msgstr "请至少指定一种显示币种，例如 UAH USD。"
 
 #. Stable TextMoney key: ui.crud_opening_complex; do not translate this
 #. identifier.

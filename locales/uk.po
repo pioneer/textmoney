@@ -2354,6 +2354,10 @@ msgstr "Введіть назву довжиною 1–120 символів бе
 msgid "ui.error_currency"
 msgstr "Введіть трилітерний код валюти, наприклад UAH, USD або EUR."
 
+#. Stable TextMoney key: ui.error_currency_code; do not translate this identifier.
+msgid "ui.error_currency_code"
+msgstr "Введіть код валюти великими літерами, наприклад EUR, VT або BRK.B."
+
 #. Stable TextMoney key: ui.error_negative; do not translate this identifier.
 msgid "ui.error_negative"
 msgstr "На рахунку недостатньо коштів для цієї витрати."
@@ -2736,7 +2740,7 @@ msgstr ""
 
 #. Stable TextMoney key: ui.crud_currencies; do not translate this identifier.
 msgid "ui.crud_currencies"
-msgstr "Вкажіть хоча б одну трилітерну валюту відображення, наприклад UAH USD."
+msgstr "Вкажіть хоча б одну валюту відображення, наприклад UAH USD."
 
 #. Stable TextMoney key: ui.crud_opening_complex; do not translate this
 #. identifier.

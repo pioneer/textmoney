@@ -83,6 +83,30 @@ def beyond_cents(value: Decimal) -> bool:
     return isinstance(exponent, int) and exponent < -2
 
 
+def same_exchange_value(stated: Decimal, left_out: Decimal) -> bool:
+    """Whether two sides of an exchange agree, allowing for Beancount's own rounding.
+
+    Beancount works a left-out amount out in 28 significant digits, so `-39151 USD @@ 490.56 UAH`
+    with the UAH posting left out gives `490.5599999999999999999999998`. The two agree when they
+    differ by no more than the last few of those digits, which is far below any amount a person
+    writes; a real difference stays a refusal.
+    """
+    if stated == left_out:
+        return True
+    if not (stated.is_finite() and left_out.is_finite()):
+        return False
+    return only_rounding(stated - left_out, max(abs(stated), abs(left_out)))
+
+
+def only_rounding(difference: Decimal, size: Decimal) -> bool:
+    """Whether a difference is only the rounding of the last few of 28 digits at that size."""
+    if not difference:
+        return True
+    if not (difference.is_finite() and size.is_finite()) or not size:
+        return False
+    return abs(difference) <= Decimal(10) ** (size.adjusted() - 25)
+
+
 def account_path(identifier: str, root: str) -> str:
     identifier = identifier.strip()
     if identifier.startswith(f"{root}:"):
@@ -672,6 +696,7 @@ class Ledger:
                 if len(transaction.postings) < 2:
                     raise LedgerError("Transaction needs at least two explicit postings.")
                 totals: dict[str, Decimal] = {}
+                sizes: dict[str, Decimal] = {}
                 for posting in transaction.postings:
                     if self.mvp_limits:
                         checked_amount(posting.amount)
@@ -733,14 +758,17 @@ class Ledger:
                     elif posting.price_currency is not None:
                         raise LedgerError("exchange_invalid")
                     totals[currency] = totals.get(currency, ZERO) + weight
+                    sizes[currency] = max(sizes.get(currency, ZERO), abs(weight))
                     if counted and posting.account in accounts:
                         held = balances[posting.account]
                         held[posting.currency] = held.get(posting.currency, ZERO) + posting.amount
-                if any(p.has_price for p in transaction.postings):
+                exchanged = any(p.has_price for p in transaction.postings)
+                if exchanged:
                     self.transfer_details(transaction)
-                if any(total != ZERO for total in totals.values()) or (
-                    len(totals) != 1 and not any(p.has_price for p in transaction.postings)
-                ):
+                if any(
+                    total != ZERO and not (exchanged and only_rounding(total, sizes[currency]))
+                    for currency, total in totals.items()
+                ) or (len(totals) != 1 and not exchanged):
                     raise LedgerError(
                         "Unbalanced or multi-currency transaction. No journal changes allowed."
                     )
@@ -883,8 +911,9 @@ class Ledger:
                         exchange_value = -source.amount * source.unit_price
                 else:
                     exchange_value = ZERO
-                if exchange_value != target.amount + (
-                    fee if fee_currency == target.currency else ZERO
+                if not same_exchange_value(
+                    exchange_value,
+                    target.amount + (fee if fee_currency == target.currency else ZERO),
                 ):
                     raise LedgerError("exchange_invalid")
             elif prices[0] == target and target.unit_price is not None:
@@ -898,7 +927,7 @@ class Ledger:
                 with localcontext() as context:
                     context.prec = 50
                     exchange_value = target.amount * target.unit_price
-                if exchange_value != -source.amount:
+                if not same_exchange_value(exchange_value, -source.amount):
                     raise LedgerError("exchange_invalid")
             else:
                 raise LedgerError("exchange_invalid")

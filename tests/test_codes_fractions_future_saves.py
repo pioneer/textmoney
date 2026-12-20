@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from beancount import loader
 
-from app.domain.ledger import CURRENCY_REASON, JournalRefused, LedgerError
+from app.domain.ledger import CURRENCY_REASON, JournalRefused, LedgerError, same_exchange_value
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.engines import new_engine_status, reader_factory
 from app.journal import FILENAME, Journal
@@ -312,3 +312,52 @@ def test_the_established_reader_refuses_each_kind_and_changes_nothing(tmp_path: 
             assert (directory / FILENAME).read_bytes().decode() == source
 
     asyncio.run(scenario())
+
+
+EXCHANGE_LEFT_OUT = """\
+option "operating_currency" "USD"
+2026-01-01 open Assets:Usd USD
+2026-01-01 open Assets:Uah UAH
+2026-01-01 open Equity:Opening-Balances
+
+2026-01-01 * "Opening"
+  Assets:Usd  40000.00 USD
+  Equity:Opening-Balances
+
+2026-01-02 * "Bank" "Exchange"
+  Assets:Usd  -39151 USD @@ 490.56 UAH
+  Assets:Uah
+"""
+
+
+def test_an_exchange_whose_amount_was_left_out_matches_what_beancount_works_out(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> None:
+        journal = await opened(tmp_path, source=EXCHANGE_LEFT_OUT)
+        exchange = next(t for t in journal.ledger.transactions if t.narration == "Exchange")
+
+        # Beancount rounds the left-out amount at 28 digits: 490.5599999999999999999999998.
+        assert exchange.postings[1].amount != Decimal("490.56")
+        details = journal.transfer_details(exchange)
+        assert (details.source.currency, details.target.currency) == ("USD", "UAH")
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    ("stated", "left_out", "same"),
+    [
+        ("490.56", "490.5599999999999999999999998", True),
+        ("490.56", "490.5600000000000000000000002", True),
+        ("0.125", "0.125", True),
+        ("490.56", "490.5599", False),
+        ("490.56", "490.57", False),
+        ("0.001", "0.002", False),
+        ("1E+3", "1000.0000000000000000000000001", True),
+    ],
+)
+def test_the_exchange_tolerance_covers_only_the_rounding_of_the_last_digits(
+    stated: str, left_out: str, same: bool
+) -> None:
+    assert same_exchange_value(Decimal(stated), Decimal(left_out)) is same

@@ -16,7 +16,10 @@ What changes (anything else, including all text in comments, ignored lines and d
 - `\\q` and the other backslashes the established reader reads as the character itself lose the
   backslash inside quoted text. `\\0`-`\\7`, `\\u`, `\\v` and `\\x`, which the engine reads as other
   characters, stay: the reader refuses them;
-- an `option "operating_currency"` value such as `"usd"` is written as `"USD"` padded to its length.
+- an `option "operating_currency"` value such as `"usd"` is written as `"USD"` padded to its length;
+- a last line of only spaces and tabs, with no line break after it, loses them. Ledgermill takes
+  such a line for the start of an indented line that never comes (`ledgermill-beancount-parser`
+  0.16.4); Beancount and the established reader read it as a blank line.
 """
 
 import re
@@ -131,7 +134,16 @@ def _candidates(data: bytes) -> Iterator[tuple[int, str]]:
     first = [(0, "date")] if _DATE_AT.match(data) else []
     escapes = ((match.start(), "escape") for match in _ESCAPE_CANDIDATE.finditer(data))
     options = ((match.start(), "option") for match in _OPTION.finditer(data))
-    return merge(chain(first, dates), escapes, options)
+    return merge(chain(first, dates), escapes, options, _trailing_blank(data))
+
+
+def _trailing_blank(data: bytes) -> Iterator[tuple[int, str]]:
+    """The start of a last line of only spaces and tabs, when it has no line break after it."""
+    if data[-1:] not in {b" ", b"\t"}:
+        return
+    start = len(data.rstrip(b" \t"))
+    if start and data[start - 1] == ord("\n"):
+        yield start, "end"
 
 
 def _outside(data: bytes, start: int, stop: int) -> int:
@@ -169,6 +181,9 @@ def _edits(
             elif kind == "option":
                 resolved = position + len(_OPTION_LITERAL)
                 yield from _currency(data, resolved)
+            elif kind == "end":
+                resolved = len(data)
+                yield position, len(data), b""
             else:
                 # A backslash outside a string is in a comment or in a line nothing reads.
                 line_end = data.find(b"\n", position)

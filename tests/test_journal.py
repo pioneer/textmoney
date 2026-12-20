@@ -727,6 +727,33 @@ def test_the_new_engine_refuses_a_save_and_a_load_without_changing_the_file(
     asyncio.run(scenario())
 
 
+def test_the_new_engine_opens_a_journal_that_ends_with_a_line_of_spaces(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        path = tmp_path / FILENAME
+        expected = (await seeded(tmp_path)).ledger
+        path.write_bytes(path.read_bytes() + b"  ")
+        written = path.read_bytes()
+
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), reader=reader_factory(True))
+        await journal.load()
+
+        assert journal.ready and journal.refusal is None
+        assert journal.ledger == expected
+        assert journal.source.endswith("  ")
+        assert path.read_bytes() == written
+
+        await journal.add_expense(
+            "Assets:Cash", "Expenses:Food:Groceries", "1", "Shop", "2026-10-01"
+        )
+        reloaded = Journal(DesktopFolder(str(tmp_path), FILENAME), reader=reader_factory(True))
+        await reloaded.load()
+
+        assert reloaded.ready and reloaded.ledger == journal.ledger
+        assert path.read_bytes().startswith(written)
+
+    asyncio.run(scenario())
+
+
 def test_recovery_copies_are_judged_by_the_chosen_engine(tmp_path: Path) -> None:
     async def scenario() -> None:
         source = (await seeded(tmp_path)).source.encode()

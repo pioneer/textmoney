@@ -249,10 +249,31 @@ def test_faults_after_a_first_line_heading_name_the_same_line(fault: str) -> Non
         assert str(actual) == str(expected)
 
 
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+@pytest.mark.parametrize("tail", ["  ", "\t", " \t ", "\n  ", "* H\n  "])
+def test_a_last_line_of_spaces_with_no_line_break_is_read_as_without_it(
+    tail: str, newline: str
+) -> None:
+    text = (HEAD + ENTRY + tail).replace("\n", newline)
+
+    ledger = assert_same_ledger(text)
+
+    assert ledger == candidate((HEAD + ENTRY).replace("\n", newline))
+
+
+def test_a_last_line_of_spaces_after_a_left_out_amount_is_read_as_without_it() -> None:
+    entry = transaction("Expenses:Food 5 EUR", "Assets:Cash")
+
+    assert candidate(HEAD + entry + "  ") == candidate(HEAD + entry)
+
+
 @pytest.mark.parametrize(
     "text",
     [
         "﻿" + HEAD,
+        HEAD + "2026-02-01 open\n  ",
+        HEAD + 'option "title"\n  ',
+        HEAD + '2026-01-03 * "cut off\n  ',
         HEAD + '2026-01-03 * "cut off',
         HEAD + "2026-13-45 open Assets:B EUR\n",
         HEAD + 'include "x"\n',

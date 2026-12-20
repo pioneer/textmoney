@@ -354,7 +354,8 @@ still refuses `pad`.
 A journal the established reader opens gives the same accounts, categories, transactions, budgets,
 prices and balances with the engine, and `check-compat` compares both on the fixture. A heading on
 the first line, dates such as `2026-1-2` or `2026/01/02`, other backslash escapes such as `\q` in
-quoted text and a lowercase `option "operating_currency"` open as with the established reader:
+quoted text, a lowercase `option "operating_currency"` and a last line of only spaces or tabs with
+no line break after it open as with the established reader:
 TextMoney gives the engine an adjusted copy with the same lines, and the file is not changed. The
 engine follows Beancount more closely in places, so with the switch on the following journals stay
 closed, unchanged, with the line named:

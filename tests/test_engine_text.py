@@ -47,6 +47,13 @@ def test_a_journal_that_needs_nothing_is_returned_as_it_is(source: str, newline:
         '2026-01-02 note Assets:Cash "n"\n  dd: 2026-1-2\n',
         '2026-01-02 custom "x" 2026-1-2\n',
         'option "operating_currency" "EUR"\n',
+        # Spaces that are the whole file, that end a line with text, that have a line break after
+        # them or a comment, and a string that is never closed (the journal is refused anyway).
+        "  ",
+        HEAD + "2026-01-02 open A  ",
+        HEAD + "  \n",
+        HEAD + "  ; c",
+        '2026-01-02 * "never\n  ',
         # Not directive dates, not even dates.
         "02026-1-3 open Assets:Cash EUR\n",
         "2026-1-3open Assets:Cash EUR\n",
@@ -256,6 +263,26 @@ def test_every_change_in_one_journal() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "tail", ["  ", "\t", " \t ", "\n  ", "; c\n  ", "* H\n  ", "  \n  ", "\n\t \t"]
+)
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_a_last_line_of_spaces_and_tabs_with_no_line_break_is_dropped(
+    tail: str, newline: str
+) -> None:
+    text = (HEAD + tail).replace("\n", newline)
+
+    assert prepared(text) == text.rstrip(" \t")
+
+
+def test_a_last_line_of_spaces_after_nothing_but_a_line_break_is_dropped() -> None:
+    assert prepared("\n  ") == "\n"
+
+
+def test_a_last_line_of_spaces_is_dropped_along_with_other_changes() -> None:
+    assert prepared("* H\n2026-1-2 open A\n  ") == "   \n2026-01-02 open A\n"
+
+
 def test_a_very_long_run_of_short_dates_is_changed() -> None:
     text = "".join(f"2026-1-{day % 9 + 1} open A{day}\n" for day in range(2000))
 
@@ -308,3 +335,15 @@ class TestOriginalOffset:
         assert shifts == tuple(sorted(shifts))
         assert shifts[0] == Shift(5, 6, 1)
         assert [shift.added for shift in shifts] == [1, 2, 1, 2, 3]
+
+    def test_a_dropped_last_line_of_spaces(self) -> None:
+        result = engine_text(HEAD + "  ")
+
+        assert result.text == HEAD
+        assert result.shifts == (Shift(len(HEAD), len(HEAD), -2),)
+        assert [result.original_offset(offset) for offset in (0, 10, len(HEAD) - 1)] == [
+            0,
+            10,
+            len(HEAD) - 1,
+        ]
+        assert result.original_offset(len(HEAD)) == len(HEAD) + 2

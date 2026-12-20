@@ -132,6 +132,14 @@ def test_both_readers_agree_on_a_plain_journal() -> None:
     assert [outcome.kind for _, outcome in checks.check(text)] == ["same", "same"]
 
 
+def test_both_readers_agree_on_a_last_line_of_spaces_with_no_line_break() -> None:
+    text = (
+        "2026-01-01 open Assets:Cash EUR\n2026-01-01 open Expenses:Food\n"
+        '2026-01-08 * "Lunch"\n  Expenses:Food 5 EUR\n  Assets:Cash\n  '
+    )
+    assert [outcome.kind for _, outcome in checks.check(text)] == ["same", "same"]
+
+
 def test_the_hand_written_journals_are_read_alike() -> None:
     journals = dict(checks.curated())
     assert len(journals) >= 10

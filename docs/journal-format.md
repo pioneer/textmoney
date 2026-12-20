@@ -44,8 +44,11 @@ file. See [Category budgets](budgets.md) for intervals, precision and history.
 
 ## Accounts, categories and dates
 
-- Ordinary accounts are `Assets:` or `Liabilities:`, with exactly one declared
-  three-letter uppercase currency. Negative liability balances represent debt.
+- Ordinary accounts are `Assets:` or `Liabilities:`. TextMoney creates each with
+  exactly one three-letter uppercase currency. With the accounting engine, an
+  account in a journal may declare none (any currency) or several, and a category
+  may declare currencies; the declaration is never changed when other entries are
+  edited. Negative liability balances represent debt.
 - Categories are hierarchical `Expenses:` or `Income:` declarations.
   Technical codes use colon-separated ASCII segments starting with `A-Z`;
   display names support Unicode and use `name` metadata on `open`.

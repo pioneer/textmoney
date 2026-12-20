@@ -27,8 +27,8 @@ from app.ui.operation_summary import Route, operation_row
 OPENED = date(2020, 1, 1)
 LEDGER = Ledger(
     accounts=(
-        Account("Assets:Pocket", "Pocket", "EUR", OPENED),
-        Account("Assets:Jar", "Jar", "EUR", OPENED),
+        Account("Assets:Pocket", "Pocket", ("EUR",), OPENED),
+        Account("Assets:Jar", "Jar", ("EUR",), OPENED),
     ),
     categories=(
         Category("Expenses:Snacks", "Snacks", OPENED),

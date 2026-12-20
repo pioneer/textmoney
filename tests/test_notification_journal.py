@@ -110,7 +110,7 @@ def _android_journal(uri: str = "content://synthetic/tree/one") -> Journal:
     journal = Journal(AndroidFolder(MagicMock(spec=FinanceSaf), uri, FILENAME))
     journal.ready = True
     journal.ledger = Ledger(
-        accounts=(Account("Assets:Cash", "Pocket", "EUR", EPOCH),),
+        accounts=(Account("Assets:Cash", "Pocket", ("EUR",), EPOCH),),
         transactions=(
             Transaction(
                 "1",

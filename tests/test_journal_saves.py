@@ -12,7 +12,7 @@ from uuid import UUID
 import pytest
 from autobean_refactor import models
 from beancount import loader
-from journal_fixtures import source_transaction
+from journal_fixtures import flat_balances, source_transaction
 
 from app.domain.ledger import ADJUSTMENTS, BANK_FEES, CLOSED_REASON, JournalRefused, LedgerError
 from app.domain.storage import ConflictError
@@ -1126,7 +1126,7 @@ def test_a_journal_with_closed_items_opens_unchanged_and_balances_like_beancount
             "Expenses:Unused": date(2026, 2, 1),
         }
         # 50 opening, 5 and 1 spent.
-        assert journal.ledger.balances(today=TODAY)["Assets:Old"] == Decimal("44.00")
+        assert flat_balances(journal.ledger.balances(today=TODAY))["Assets:Old"] == Decimal("44.00")
 
     asyncio.run(scenario())
 
@@ -1198,7 +1198,7 @@ def test_an_old_transaction_on_a_closed_account_still_saves(tmp_path: Path) -> N
         )
         valid(stored(tmp_path))
         assert close_lines(stored(tmp_path)) == CLOSE_LINES
-        assert journal.ledger.balances(today=TODAY)["Assets:Old"] == Decimal("43.00")
+        assert flat_balances(journal.ledger.balances(today=TODAY))["Assets:Old"] == Decimal("43.00")
 
     asyncio.run(scenario())
 
@@ -1813,7 +1813,9 @@ def test_saving_another_entry_before_the_check_recalculates_the_padding_and_writ
         assert after == journal.source
         assert all(line in after.splitlines() for line in PAD_LINES)
         assert padding_of(journal).postings[0].amount == Decimal("85.00")
-        assert journal.ledger.balances(today=TODAY)["Assets:Cash"] == Decimal("98.00")
+        assert flat_balances(journal.ledger.balances(today=TODAY))["Assets:Cash"] == Decimal(
+            "98.00"
+        )
 
         await journal.delete_transaction(named(journal, "Salary"), journal.source)
 

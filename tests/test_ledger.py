@@ -3,12 +3,14 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
+from journal_fixtures import flat_balances
 
 from app.domain.ledger import (
     EPOCH,
     EQUITY,
     Account,
     Category,
+    ExpenseLine,
     Ledger,
     LedgerError,
     Posting,
@@ -58,7 +60,7 @@ def funded_ledger() -> Ledger:
         "opening",
     )
     return Ledger(
-        (Account("Assets:Cash", "Cash", "UAH", EPOCH),),
+        (Account("Assets:Cash", "Cash", ("UAH",), EPOCH),),
         (Category("Expenses:Food", "Food", EPOCH),),
         (opening,),
         EPOCH,
@@ -77,7 +79,7 @@ def test_expense_balances_and_negative_balance_warning() -> None:
         "expense",
     )
     updated = Ledger(ledger.accounts, ledger.categories, (*ledger.transactions, expense), EPOCH)
-    assert updated.balances() == {"Assets:Cash": Decimal("0")}
+    assert flat_balances(updated.balances()) == {"Assets:Cash": Decimal("0")}
     overdraft = updated.expense(
         "Assets:Cash",
         "Expenses:Food",
@@ -144,7 +146,7 @@ def test_expense_invalid_amounts_never_change_ledger(amount: str) -> None:
             datetime.now(UTC),
             "bad",
         )
-    assert ledger.balances()["Assets:Cash"] == Decimal("10")
+    assert flat_balances(ledger.balances())["Assets:Cash"] == Decimal("10")
 
 
 def test_same_day_order_uses_local_wall_time_without_offset_conversion() -> None:
@@ -174,7 +176,7 @@ def test_same_day_order_uses_local_wall_time_without_offset_conversion() -> None
     )
     original = funded_ledger()
     ledger = Ledger(original.accounts, original.categories, (spending, funding), EPOCH)
-    assert ledger.balances()["Assets:Cash"] == Decimal("0")
+    assert flat_balances(ledger.balances())["Assets:Cash"] == Decimal("0")
     assert ledger.balance_warnings() == {"Assets:Cash"}
 
 
@@ -207,7 +209,7 @@ def closing_ledger() -> Ledger:
         ledger,
         accounts=(
             *(replace(a, closed=CLOSING) for a in ledger.accounts),
-            Account("Assets:Other", "Other", "UAH", EPOCH),
+            Account("Assets:Other", "Other", ("UAH",), EPOCH),
         ),
         categories=(
             *(replace(c, closed=CLOSING) for c in ledger.categories),
@@ -291,8 +293,8 @@ def test_each_builder_refuses_a_date_after_a_closing(closed: str) -> None:
     base = replace(
         funded_ledger(),
         accounts=(
-            Account("Assets:Cash", "Cash", "UAH", EPOCH),
-            Account("Assets:Other", "Other", "UAH", EPOCH),
+            Account("Assets:Cash", "Cash", ("UAH",), EPOCH),
+            Account("Assets:Other", "Other", ("UAH",), EPOCH),
         ),
         categories=(
             Category("Expenses:Food", "Food", EPOCH),
@@ -346,8 +348,8 @@ def test_a_fee_category_closed_before_the_date_is_refused() -> None:
     ledger = replace(
         funded_ledger(),
         accounts=(
-            Account("Assets:Cash", "Cash", "UAH", EPOCH),
-            Account("Assets:Other", "Other", "UAH", EPOCH),
+            Account("Assets:Cash", "Cash", ("UAH",), EPOCH),
+            Account("Assets:Other", "Other", ("UAH",), EPOCH),
         ),
         categories=(Category("Expenses:Fees", "Fees", EPOCH, closed=CLOSING),),
     )
@@ -366,4 +368,333 @@ def test_a_fee_category_closed_before_the_date_is_refused() -> None:
             now,
             "x",
             today=day,
+        )
+
+
+# Accounts that declare no currency or several, and categories limited to some.
+NOW = datetime(2026, 4, 1, 12, tzinfo=UTC)
+DAY = date(2026, 4, 1)
+
+
+def multi_ledger(*transactions: Transaction) -> Ledger:
+    return Ledger(
+        (
+            Account("Assets:Bank", "Bank", ("EUR", "USD"), EPOCH),
+            Account("Assets:Wallet", "Wallet", (), EPOCH),
+            Account("Assets:Spare", "Spare", (), EPOCH),
+            Account("Assets:Card", "Card", ("EUR",), EPOCH),
+        ),
+        (
+            Category("Expenses:Food", "Food", EPOCH, currencies=("EUR",)),
+            Category("Expenses:Gift", "Gift", EPOCH),
+            Category("Expenses:Both", "Both", EPOCH, currencies=("USD", "EUR")),
+            Category("Income:Pay", "Pay", EPOCH),
+        ),
+        transactions,
+        EPOCH,
+        ("EUR",),
+    )
+
+
+def posted(identifier: str, *postings: Posting, kind: str = "expense") -> Transaction:
+    return Transaction(identifier, DAY, "2026-04-01T12:00:00", "", "", tuple(postings), kind)
+
+
+def test_an_account_takes_what_it_declares_and_anything_when_it_declares_nothing() -> None:
+    bank, wallet, card = (
+        multi_ledger().accounts[0],
+        multi_ledger().accounts[1],
+        multi_ledger().accounts[3],
+    )
+
+    assert bank.allows("USD") and not bank.allows("GBP")
+    assert wallet.allows("GBP") and wallet.single_currency is None and bank.single_currency is None
+    assert card.single_currency == "EUR" and not card.allows("USD")
+    assert multi_ledger().categories[0].allows("EUR") and not multi_ledger().categories[0].allows(
+        "USD"
+    )
+    assert multi_ledger().categories[1].allows("JPY")
+
+
+def test_what_an_account_holds_is_declared_or_posted_in_order() -> None:
+    ledger = multi_ledger(
+        posted(
+            "1",
+            Posting("Assets:Wallet", Decimal("5"), "GBP"),
+            Posting("Income:Pay", Decimal("-5"), "GBP"),
+            kind="income",
+        ),
+        posted(
+            "2",
+            Posting("Assets:Wallet", Decimal("5"), "CHF"),
+            Posting("Income:Pay", Decimal("-5"), "CHF"),
+            kind="income",
+        ),
+        posted(
+            "3",
+            Posting("Assets:Wallet", Decimal("1"), "GBP"),
+            Posting("Income:Pay", Decimal("-1"), "GBP"),
+            kind="income",
+        ),
+    )
+
+    assert ledger.account_currencies("Assets:Bank") == ("EUR", "USD")  # declared, even unused
+    assert ledger.account_currencies("Assets:Wallet") == ("GBP", "CHF")
+    assert ledger.account_currencies("Assets:Spare") == ()
+    assert ledger.account_currencies("Assets:Missing") == ()
+
+
+def test_known_currencies_start_with_the_operating_ones() -> None:
+    ledger = replace(
+        multi_ledger(
+            posted(
+                "1",
+                Posting("Assets:Wallet", Decimal("5"), "GBP"),
+                Posting("Income:Pay", Decimal("-5"), "GBP"),
+                kind="income",
+            )
+        ),
+        operating_currencies=("USD",),
+    )
+
+    assert ledger.known_currencies() == ("USD", "EUR", "GBP")
+
+
+@pytest.mark.parametrize(
+    ("account", "categories", "expected"),
+    [
+        ("Assets:Bank", (), ("EUR", "USD")),
+        ("Assets:Bank", ("Expenses:Food",), ("EUR",)),
+        ("Assets:Bank", ("Expenses:Both", "Expenses:Gift"), ("EUR", "USD")),
+        ("Assets:Wallet", ("Expenses:Food",), ("EUR",)),
+        ("Assets:Wallet", ("Expenses:Gift",), None),
+        ("Assets:Wallet", (), None),
+        ("Assets:Card", ("Expenses:Both",), ("EUR",)),
+        ("Assets:Card", ("Expenses:Food", "Expenses:Both"), ("EUR",)),
+    ],
+)
+def test_the_currency_choices_are_what_the_account_and_categories_all_take(
+    account: str, categories: tuple[str, ...], expected: tuple[str, ...] | None
+) -> None:
+    choices = multi_ledger().currency_choices(account, categories)
+
+    assert (choices if choices is None else tuple(sorted(choices))) == expected
+
+
+def test_no_currency_suits_an_account_and_a_category_that_share_none() -> None:
+    ledger = replace(
+        multi_ledger(),
+        categories=(Category("Expenses:Gbp", "Gbp", EPOCH, currencies=("GBP",)),),
+    )
+
+    assert ledger.currency_choices("Assets:Bank", ("Expenses:Gbp",)) == ()
+
+
+def test_balances_are_kept_per_currency_and_seeded_with_zeros() -> None:
+    ledger = multi_ledger(
+        posted(
+            "1",
+            Posting("Assets:Bank", Decimal("10"), "EUR"),
+            Posting("Income:Pay", Decimal("-10"), "EUR"),
+            kind="income",
+        ),
+        posted(
+            "2",
+            Posting("Assets:Bank", Decimal("4"), "USD"),
+            Posting("Income:Pay", Decimal("-4"), "USD"),
+            kind="income",
+        ),
+        posted(
+            "3",
+            Posting("Assets:Wallet", Decimal("2"), "GBP"),
+            Posting("Income:Pay", Decimal("-2"), "GBP"),
+            kind="income",
+        ),
+    )
+
+    balances = ledger.balances(today=DAY)
+
+    assert balances["Assets:Bank"] == {"EUR": Decimal("10"), "USD": Decimal("4")}
+    assert balances["Assets:Wallet"] == {"GBP": Decimal("2")}
+    assert balances["Assets:Card"] == {"EUR": Decimal("0")}
+    assert balances["Assets:Spare"] == {}
+
+
+@pytest.mark.parametrize(
+    "postings",
+    [
+        (
+            Posting("Expenses:Food", Decimal("1"), "USD"),
+            Posting("Assets:Bank", Decimal("-1"), "USD"),
+        ),
+        (
+            Posting("Expenses:Gift", Decimal("1"), "GBP"),
+            Posting("Assets:Bank", Decimal("-1"), "GBP"),
+        ),
+        (
+            Posting("Expenses:Gift", Decimal("1"), "USD"),
+            Posting("Assets:Card", Decimal("-1"), "USD"),
+        ),
+    ],
+)
+def test_a_posting_in_a_currency_the_account_or_category_does_not_take_is_refused(
+    postings: tuple[Posting, ...],
+) -> None:
+    ledger = multi_ledger(posted("1", *postings))
+
+    with pytest.raises(LedgerError, match="does not take this currency"):
+        ledger.balances(today=DAY)
+
+
+def test_negative_balances_are_warned_about_per_currency() -> None:
+    ledger = multi_ledger(
+        posted(
+            "1",
+            Posting("Assets:Bank", Decimal("10"), "EUR"),
+            Posting("Income:Pay", Decimal("-10"), "EUR"),
+            kind="income",
+        ),
+        posted(
+            "2",
+            Posting("Expenses:Gift", Decimal("3"), "USD"),
+            Posting("Assets:Bank", Decimal("-3"), "USD"),
+        ),
+    )
+
+    assert ledger.balance_warnings(today=DAY) == {"Assets:Bank"}
+
+
+def test_builders_post_in_the_currency_asked_for_on_an_account_of_several() -> None:
+    ledger = multi_ledger()
+
+    expense = ledger.expense(
+        "Assets:Bank", "Expenses:Both", Decimal("2"), "", DAY, NOW, "1", today=DAY, currency="usd"
+    )
+    income = ledger.incoming(
+        "Assets:Wallet",
+        "Income:Pay",
+        Decimal("2"),
+        "",
+        DAY,
+        NOW,
+        "2",
+        "income",
+        today=DAY,
+        currency="CHF",
+    )
+    refund = ledger.reimbursement_lines(
+        "Assets:Bank",
+        (ExpenseLine("Expenses:Both", Decimal("2")),),
+        "",
+        DAY,
+        NOW,
+        "3",
+        today=DAY,
+        currency="EUR",
+    )
+
+    assert {p.currency for p in expense.postings} == {"USD"}
+    assert {p.currency for p in income.postings} == {"CHF"}
+    assert {p.currency for p in refund.postings} == {"EUR"}
+
+
+def test_builders_keep_the_only_currency_of_a_one_currency_account() -> None:
+    expense = multi_ledger().expense(
+        "Assets:Card", "Expenses:Food", Decimal("2"), "", DAY, NOW, "1", today=DAY
+    )
+
+    assert {p.currency for p in expense.postings} == {"EUR"}
+
+
+@pytest.mark.parametrize("account", ["Assets:Bank", "Assets:Wallet", "Assets:Spare"])
+def test_builders_need_a_currency_on_an_account_that_has_not_exactly_one(account: str) -> None:
+    ledger = multi_ledger()
+
+    with pytest.raises(LedgerError, match="form_currency_required"):
+        ledger.expense(account, "Expenses:Gift", Decimal("2"), "", DAY, NOW, "1", today=DAY)
+    with pytest.raises(LedgerError, match="form_currency_required"):
+        ledger.incoming(account, "Income:Pay", Decimal("2"), "", DAY, NOW, "2", "income", today=DAY)
+
+
+def test_a_builder_refuses_a_currency_the_account_or_category_does_not_take() -> None:
+    ledger = multi_ledger()
+
+    for account, category, currency in (
+        ("Assets:Bank", "Expenses:Gift", "GBP"),
+        ("Assets:Bank", "Expenses:Food", "USD"),
+        ("Assets:Card", "Expenses:Gift", "USD"),
+    ):
+        with pytest.raises(LedgerError, match="does not take this currency"):
+            ledger.expense(
+                account, category, Decimal("2"), "", DAY, NOW, "1", today=DAY, currency=currency
+            )
+    with pytest.raises(LedgerError, match="three-letter"):
+        ledger.expense(
+            "Assets:Wallet",
+            "Expenses:Gift",
+            Decimal("2"),
+            "",
+            DAY,
+            NOW,
+            "1",
+            today=DAY,
+            currency="CH1",
+        )
+
+
+def transfer_between(source: str, destination: str, **kwargs: object) -> Transaction:
+    return multi_ledger().transfer(
+        source,
+        destination,
+        Decimal("10"),
+        Decimal("0"),
+        "Expenses:Gift",
+        "added",
+        DAY,
+        NOW,
+        "1",
+        today=DAY,
+        **kwargs,  # type: ignore[arg-type]
+    )
+
+
+def test_a_transfer_goes_to_the_source_currency_when_the_destination_takes_it() -> None:
+    moved = transfer_between("Assets:Bank", "Assets:Wallet", currency="EUR")
+
+    assert [(p.account, p.currency) for p in moved.postings] == [
+        ("Assets:Bank", "EUR"),
+        ("Assets:Wallet", "EUR"),
+    ]
+
+
+def test_a_transfer_between_two_currencies_of_flexible_accounts_is_an_exchange() -> None:
+    moved = transfer_between(
+        "Assets:Bank",
+        "Assets:Wallet",
+        currency="USD",
+        destination_currency="GBP",
+        destination_amount=Decimal("8"),
+    )
+
+    assert moved.postings[0].total_price == Decimal("8")
+    assert (moved.postings[0].currency, moved.postings[1].currency) == ("USD", "GBP")
+
+
+def test_a_transfer_into_an_account_that_cannot_take_the_currency_is_an_exchange() -> None:
+    moved = transfer_between(
+        "Assets:Bank", "Assets:Card", currency="USD", destination_amount=Decimal("9")
+    )
+
+    assert moved.postings[1].currency == "EUR"
+
+
+def test_a_transfer_needs_a_destination_currency_the_destination_cannot_infer() -> None:
+    # Spare takes anything, so the paid currency is the default; Bank takes EUR and USD, not GBP.
+    assert (
+        transfer_between("Assets:Wallet", "Assets:Spare", currency="GBP").postings[1].currency
+        == "GBP"
+    )
+    with pytest.raises(LedgerError, match="form_currency_required"):
+        transfer_between(
+            "Assets:Wallet", "Assets:Bank", currency="GBP", destination_amount=Decimal("1")
         )

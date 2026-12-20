@@ -68,7 +68,7 @@ def transaction(
 def daily_ledger() -> Ledger:
     return Ledger(
         accounts=tuple(
-            Account(f"Assets:{code}", code, currency, EPOCH)
+            Account(f"Assets:{code}", code, (currency,), EPOCH)
             for code, currency in (
                 ("Bank", "UAH"),
                 ("Cash", "UAH"),

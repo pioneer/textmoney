@@ -77,7 +77,7 @@ def test_enabled_codes_follow_every_item_not_only_collisions() -> None:
 
 def test_names_come_from_the_ledger_with_the_last_segment_as_fallback() -> None:
     ledger = Ledger(
-        accounts=(Account("Assets:Bank:Card", "Основна картка", "UAH", date(2020, 1, 1)),),
+        accounts=(Account("Assets:Bank:Card", "Основна картка", ("UAH",), date(2020, 1, 1)),),
         categories=(Category("Expenses:Food", "Food", date(2020, 1, 1)),),
     )
 

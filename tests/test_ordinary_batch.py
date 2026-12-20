@@ -3,6 +3,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from journal_fixtures import flat_balances
 
 from app.domain.ledger import (
     EPOCH,
@@ -172,7 +173,7 @@ def test_ordinary_batch_writes_separate_standard_transactions_once(tmp_path: Pat
             "expense",
             "income",
         ]
-        assert journal.ledger.balances(today=EPOCH)["Assets:Cash"] == 100
+        assert flat_balances(journal.ledger.balances(today=EPOCH))["Assets:Cash"] == 100
         assert journal.ledger.period_totals(EPOCH, EPOCH) == {
             "income": {"USD": Decimal("21.15")},
             "expenses": {"USD": Decimal("21.15")},

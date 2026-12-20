@@ -152,6 +152,13 @@ The reader gives the engine a copy from `engine_text`: a first-line heading blan
 padded, uncommon escapes and the operating currency written the engine's way. It keeps every line
 break, so lines need no mapping and columns are mapped back; the file and saves never see it.
 A letter flag and a number ending in a point are named in their refusal.
+`Account.currencies` holds the declared currencies in the written order (empty means any) and
+`Category.currencies` the ones a category is limited to; `Account.single_currency` and `allows`
+answer the common questions. `Ledger.balances` is nested, `dict[account][currency]`, and refuses a
+posting in a currency the account or category does not allow (`CURRENCY_NOT_ALLOWED`).
+`account_currencies` lists the currencies an account declares or holds and `currency_choices` what a
+form may offer for an account and categories; builders take `currency=` (transfers also
+`destination_currency=`). Only the engine reader produces accounts with other than one currency.
 A `close` gives its account or category a closing date (`Account.closed`, `Category.closed`);
 `Ledger.balances` refuses a transaction after it, and forms, settings and notification drafts judge
 availability against today. The engine's own findings refuse a `close` that does not follow its `open`.
@@ -395,6 +402,9 @@ treatment. Both views include inactive and zero-balance accounts, order configur
 operating currencies first and remaining currencies alphabetically, and sort
 accounts by display name then identifier within each group. Home's balance
 heading links to Accounts; no duplicate balance section or destination is added.
+An account that holds several currencies appears in each currency's card, and its Accounts row
+opens Transactions or Check balance for that currency. Accounts ends with a "No currency yet" card
+for accounts that declare no currency and hold nothing; Home leaves it out.
 Categories remains an unframed list. On Accounts, Categories, and Budgets, page
 actions fill the content width when it is below 560 logical pixels. Budget
 history is outlined and stacks below Create budget in this layout. Above that

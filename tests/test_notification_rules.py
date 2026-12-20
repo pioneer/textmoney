@@ -74,7 +74,7 @@ def test_pattern_literal_braces_anchoring_and_size_limit() -> None:
 
 def test_rule_preview_captures_optional_commission() -> None:
     ledger = Ledger(
-        accounts=(Account("Assets:Bank:UAH", "Bank", "UAH", date(2020, 1, 1)),),
+        accounts=(Account("Assets:Bank:UAH", "Bank", ("UAH",), date(2020, 1, 1)),),
         categories=(Category("Expenses:Other", "Other", date(2020, 1, 1)),),
     )
     rule = Rule(
@@ -194,7 +194,7 @@ def test_ambiguous_or_invalid_amounts_are_not_guessed(
 def test_preview_maps_sample_without_writing_or_guessing() -> None:
     opened = date(2020, 1, 1)
     ledger = Ledger(
-        accounts=(Account("Assets:Bank", "Bank", "EUR", opened),),
+        accounts=(Account("Assets:Bank", "Bank", ("EUR",), opened),),
         categories=(Category("Expenses:Food", "Food", opened),),
     )
     rule = Rule(
@@ -261,7 +261,7 @@ def test_preview_reports_missing_and_unavailable_mappings() -> None:
 
 def test_transfer_preview_checks_accounts_and_currency_without_guessing_destination() -> None:
     opened = date(2020, 1, 1)
-    ledger = Ledger(accounts=(Account("Assets:Bank", "Bank", "EUR", opened),))
+    ledger = Ledger(accounts=(Account("Assets:Bank", "Bank", ("EUR",), opened),))
     rule = Rule(
         "Transfer",
         "bank",
@@ -286,8 +286,8 @@ def test_exchange_preview_requires_an_explicit_destination_amount() -> None:
     opened = date(2020, 1, 1)
     ledger = Ledger(
         accounts=(
-            Account("Assets:Euro", "Euro", "EUR", opened),
-            Account("Assets:Dollar", "Dollar", "USD", opened),
+            Account("Assets:Euro", "Euro", ("EUR",), opened),
+            Account("Assets:Dollar", "Dollar", ("USD",), opened),
         )
     )
     rule = Rule(
@@ -309,6 +309,71 @@ def test_exchange_preview_requires_an_explicit_destination_amount() -> None:
     draft = preview_transaction(match, ledger, today=date(2026, 11, 23))
     assert draft.destination_amount is None
     assert {field for field, _ in draft.errors} == {"destination_amount"}
+
+
+def _expense_preview(ledger: Ledger, currency: str, account: str = "Assets:Wallet"):  # noqa: ANN202
+    rule = Rule(
+        "Expense",
+        "bank",
+        "suggest",
+        body=Pattern.parse("{amount}"),
+        mapping=TransactionMapping(
+            kind=Value("expense"),
+            amount=Value("amount", captured=True),
+            currency=Value(currency),
+            account=Value(account),
+            category=Value("Expenses:Food"),
+            date=Value("2026-11-20"),
+        ),
+    )
+    match = first_match((rule,), "bank", None, "10.00")
+    assert match is not None
+    return preview_transaction(match, ledger, today=date(2026, 11, 23))
+
+
+def test_preview_accepts_each_declared_currency_of_an_account_and_refuses_others() -> None:
+    opened = date(2020, 1, 1)
+    ledger = Ledger(
+        accounts=(
+            Account("Assets:Wallet", "Wallet", ("EUR", "USD"), opened),
+            Account("Assets:Any", "Any", (), opened),
+        ),
+        categories=(Category("Expenses:Food", "Food", opened),),
+    )
+
+    assert _expense_preview(ledger, "EUR").errors == ()
+    assert _expense_preview(ledger, "USD").errors == ()
+    assert {field for field, _ in _expense_preview(ledger, "GBP").errors} == {"account"}
+    assert _expense_preview(ledger, "CHF", "Assets:Any").errors == ()
+
+
+def test_exchange_preview_into_an_account_of_several_currencies_names_the_destination() -> None:
+    opened = date(2020, 1, 1)
+    ledger = Ledger(
+        accounts=(
+            Account("Assets:Euro", "Euro", ("EUR",), opened),
+            Account("Assets:Wallet", "Wallet", ("USD", "GBP"), opened),
+        )
+    )
+    rule = Rule(
+        "Exchange",
+        "bank",
+        "suggest",
+        body=Pattern.parse("{amount}"),
+        mapping=TransactionMapping(
+            kind=Value("transfer"),
+            amount=Value("amount", captured=True),
+            currency=Value("EUR"),
+            account=Value("Assets:Euro"),
+            destination=Value("Assets:Wallet"),
+            date=Value("2026-11-20"),
+        ),
+    )
+    match = first_match((rule,), "bank", None, "10.00")
+    assert match is not None
+    draft = preview_transaction(match, ledger, today=date(2026, 11, 23))
+
+    assert "destination" in {field for field, _ in draft.errors}
 
 
 def test_invalid_rule_mapping_and_ignore_preview_are_rejected() -> None:
@@ -584,7 +649,7 @@ def test_preview_refuses_accounts_and_categories_closed_before_the_date(
 ) -> None:
     closing = date(2026, 11, 1)
     ledger = Ledger(
-        accounts=(Account("Assets:Bank", "Bank", "EUR", date(2020, 1, 1), closed=closing),),
+        accounts=(Account("Assets:Bank", "Bank", ("EUR",), date(2020, 1, 1), closed=closing),),
         categories=(Category("Expenses:Food", "Food", date(2020, 1, 1), closed=closing),),
     )
     match = first_match((_closing_rule(Value("date", captured=True)),), "bank.app", None, sample)
@@ -601,7 +666,7 @@ def test_preview_refuses_accounts_and_categories_closed_before_the_date(
 def test_preview_without_a_date_judges_closing_against_today() -> None:
     ledger = Ledger(
         accounts=(
-            Account("Assets:Bank", "Bank", "EUR", date(2020, 1, 1), closed=date(2026, 11, 1)),
+            Account("Assets:Bank", "Bank", ("EUR",), date(2020, 1, 1), closed=date(2026, 11, 1)),
         ),
         categories=(Category("Expenses:Food", "Food", date(2020, 1, 1)),),
     )

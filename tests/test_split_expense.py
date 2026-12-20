@@ -34,7 +34,7 @@ NARROW = FeeRule((BANK_FEES, "Expenses:Other-Fees"), BANK_FEES)
 
 def ledger(*, accounts: tuple[Account, ...] | None = None) -> Ledger:
     return Ledger(
-        accounts=accounts or (Account("Assets:Cash", "Cash", "USD", EPOCH),),
+        accounts=accounts or (Account("Assets:Cash", "Cash", ("USD",), EPOCH),),
         categories=tuple(
             Category(identifier, identifier, EPOCH)
             for identifier in (FOOD, HOME, CAFE, TAXI, BANK_FEES, "Expenses:Other-Fees")

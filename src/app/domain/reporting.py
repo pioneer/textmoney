@@ -80,8 +80,8 @@ def account_balances(ledger: Ledger, start: date, end: date) -> tuple[AccountBal
     if end < start:
         raise LedgerError("report_date_range")
     accounts = {account.id: account for account in ledger.accounts if account.opened <= end}
-    opening = dict.fromkeys(accounts, ZERO)
-    change = dict.fromkeys(accounts, ZERO)
+    opening: dict[tuple[str, str], Decimal] = {}
+    change: dict[tuple[str, str], Decimal] = {}
     with localcontext() as context:
         context.prec = 50
         for transaction in ledger.transactions:
@@ -90,21 +90,25 @@ def account_balances(ledger: Ledger, start: date, end: date) -> tuple[AccountBal
             target = opening if transaction.date < start else change
             for posting in transaction.postings:
                 if posting.account in accounts:
-                    target[posting.account] += posting.amount
-    return tuple(
-        AccountBalance(
-            account.id,
-            account.name,
-            account.currency,
-            opening[account.id],
-            change[account.id],
-            account.closed,
-        )
-        for account in sorted(accounts.values(), key=lambda item: (item.name, item.id))
-        if opening[account.id]
-        or change[account.id]
-        or (account.active and (account.closed is None or account.closed >= start))
-    )
+                    key = (posting.account, posting.currency)
+                    target[key] = target.get(key, ZERO) + posting.amount
+    rows = []
+    for account in sorted(accounts.values(), key=lambda item: (item.name, item.id)):
+        visible = account.active and (account.closed is None or account.closed >= start)
+        for currency in ledger.account_currencies(account.id):
+            key = (account.id, currency)
+            if opening.get(key, ZERO) or change.get(key, ZERO) or visible:
+                rows.append(
+                    AccountBalance(
+                        account.id,
+                        account.name,
+                        currency,
+                        opening.get(key, ZERO),
+                        change.get(key, ZERO),
+                        account.closed,
+                    )
+                )
+    return tuple(rows)
 
 
 def shift_month(day: date, offset: int) -> date:

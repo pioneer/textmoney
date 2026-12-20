@@ -11,7 +11,7 @@ import pytest
 from beancount import loader
 from flet.controls.device_info import DeviceInfo
 from form_controls import transaction_form
-from journal_fixtures import review_external_fixture
+from journal_fixtures import flat_balances, review_external_fixture
 
 from app.domain.ledger import BANK_FEES, EPOCH, Account, Category, LedgerError, Posting, Transaction
 from app.infrastructure.beancount_journal import transaction_time
@@ -315,7 +315,7 @@ def test_both_transaction_lists_group_localized_dates_without_changing_order_or_
     )
     journal.ledger = replace(
         journal.ledger,
-        accounts=(Account("Assets:Cash", "Wallet", "UAH", EPOCH),),
+        accounts=(Account("Assets:Cash", "Wallet", ("UAH",), EPOCH),),
         categories=(Category("Expenses:Food", "Food", EPOCH),),
         transactions=transactions,
     )
@@ -503,7 +503,7 @@ def test_multicurrency_or_split_rows_do_not_invent_a_combined_amount() -> None:
 def test_compact_account_hides_technical_id_but_retains_name_balance_and_state() -> None:
     view = FinanceView()
     row = view._entity_card(
-        Account("Assets:Cash", "Wallet", "UAH", EPOCH, active=False), Decimal("90")
+        Account("Assets:Cash", "Wallet", ("UAH",), EPOCH, active=False), Decimal("90")
     )
     assert texts(row) == ["Wallet", translate("en", "crud_inactive_label"), "90.00 UAH"]
 
@@ -622,7 +622,7 @@ def test_manual_edit_saves_localized_date_and_named_zone_time_with_stable_id(
         assert edited.date == date(2026, 10, 17)
         assert edited.timestamp == "2026-10-17T14:15:00"
         assert list((tmp_path / "backups").iterdir())
-        assert view.journal.ledger.balances()["Assets:Cash"] == Decimal("90")
+        assert flat_balances(view.journal.ledger.balances())["Assets:Cash"] == Decimal("90")
 
     asyncio.run(scenario())
 
@@ -1004,7 +1004,7 @@ def test_opening_transaction_editor_uses_safe_account_balance_edit(
             assert journal.opening_balance("Assets:Cash") == Decimal(
                 "5" if mode == "negative" else "120"
             )
-            assert journal.ledger.balances()["Assets:Cash"] == Decimal(
+            assert flat_balances(journal.ledger.balances())["Assets:Cash"] == Decimal(
                 "120" if mode == "zero" else "-5" if mode == "negative" else "110"
             )
             assert view.balance_warning.visible == (mode == "negative")

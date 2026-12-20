@@ -54,7 +54,7 @@ SPLIT = payment("split", (SALARY, "2500"), (BONUS, "500"), fee="50")
 SINGLE = payment("single", (SALARY, "40"), fee="1")
 WIDE = payment("wide", (SALARY, "10"), (BONUS, "20"), (GIFT, "30"))
 LEDGER = Ledger(
-    accounts=(Account("Assets:Card", "Card", "EUR", OPENED),),
+    accounts=(Account("Assets:Card", "Card", ("EUR",), OPENED),),
     categories=(
         *(Category(f"Income:{name}", name, OPENED) for name in ("Salary", "Bonus", "Gift")),
         Category(BANK_FEES, "Bank fees", OPENED),

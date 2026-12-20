@@ -21,6 +21,8 @@ ZERO = Decimal("0")
 MAX_AMOUNT = Decimal("999999999999.99")
 CLOSED_REASON = "Transaction is dated after its account/category was closed."
 UNUSED_PAD_REASON = "This pad adds nothing: no later balance check of its account needs it."
+CURRENCY_NOT_ALLOWED = "This account or category does not take this currency."
+CURRENCY_REQUIRED = "form_currency_required"
 
 
 class LedgerError(Exception):
@@ -89,6 +91,16 @@ def currency_code(value: str) -> str:
     return value
 
 
+def posting_currency(account: "Account", currency: str | None) -> str:
+    """The currency a builder posts to ``account``: the one asked for, else its only one."""
+    if currency is not None:
+        return currency_code(currency)
+    single = account.single_currency
+    if single is None:
+        raise LedgerError(CURRENCY_REQUIRED)
+    return single
+
+
 def exchange_values(
     debited: Decimal,
     credited: Decimal,
@@ -114,9 +126,11 @@ def exchange_values(
 
 @dataclass(frozen=True)
 class Account:
+    """``currencies`` is what the `open` line declares; empty means any currency."""
+
     id: str
     name: str
-    currency: str
+    currencies: tuple[str, ...]
     opened: date
     active: bool = True
     closed: date | None = None
@@ -124,6 +138,14 @@ class Account:
     @property
     def liability(self) -> bool:
         return self.id.startswith("Liabilities:")
+
+    @property
+    def single_currency(self) -> str | None:
+        """The one declared currency; ``None`` when it declares none or several."""
+        return self.currencies[0] if len(self.currencies) == 1 else None
+
+    def allows(self, currency: str) -> bool:
+        return not self.currencies or currency in self.currencies
 
     def closed_by(self, day: date) -> bool:
         """Whether a `close` bars this account on `day`; the closing day itself is still open."""
@@ -135,14 +157,20 @@ class Account:
 
 @dataclass(frozen=True)
 class Category:
+    """``currencies`` limits what may be posted to it; empty means any currency."""
+
     id: str
     name: str
     opened: date
     active: bool = True
     closed: date | None = None
+    currencies: tuple[str, ...] = ()
 
     def closed_by(self, day: date) -> bool:
         return self.closed is not None and day > self.closed
+
+    def allows(self, currency: str) -> bool:
+        return not self.currencies or currency in self.currencies
 
 
 @dataclass(frozen=True)
@@ -491,10 +519,55 @@ class Ledger:
             c.closed_by(day) for c in self.categories if c.id == identifier
         )
 
+    @cached_property
+    def _posted_currencies(self) -> Mapping[str, tuple[str, ...]]:
+        """Currencies of each account's postings, in the order the transactions first use them."""
+        seen: dict[str, dict[str, None]] = {}
+        for transaction in self.transactions:
+            for posting in transaction.postings:
+                seen.setdefault(posting.account, {})[posting.currency] = None
+        return MappingProxyType({account: tuple(found) for account, found in seen.items()})
+
+    def account_currencies(self, identifier: str) -> tuple[str, ...]:
+        """What an account holds: its declared currencies, else those its postings use."""
+        account = next((a for a in self.accounts if a.id == identifier), None)
+        if account is not None and account.currencies:
+            return account.currencies
+        return self._posted_currencies.get(identifier, ())
+
+    def known_currencies(self) -> tuple[str, ...]:
+        """Operating currencies first, then every other one the journal names, alphabetically."""
+        found = {currency for account in self.accounts for currency in account.currencies}
+        found.update(currency for category in self.categories for currency in category.currencies)
+        found.update(currency for held in self._posted_currencies.values() for currency in held)
+        return tuple(
+            dict.fromkeys(
+                (*self.operating_currencies, *sorted(found - set(self.operating_currencies)))
+            )
+        )
+
+    def currency_choices(
+        self, account: str, categories: Iterable[str] = ()
+    ) -> tuple[str, ...] | None:
+        """Currencies the account and the categories all take; ``None`` when none limits them."""
+        declared = {item.id: item.currencies for item in (*self.accounts, *self.categories)}
+        lists = [
+            declared[identifier]
+            for identifier in (account, *categories)
+            if declared.get(identifier)
+        ]
+        if not lists:
+            return None
+        return tuple(c for c in lists[0] if all(c in other for other in lists[1:]))
+
     def balances(
         self, *, today: date | None = None, negative_assets: set[str] | None = None
-    ) -> dict[str, Decimal]:
-        balances = {account.id: ZERO for account in self.accounts}
+    ) -> dict[str, dict[str, Decimal]]:
+        """Each account's balance per currency, which are never added together."""
+        balances: dict[str, dict[str, Decimal]] = {
+            account.id: {currency: ZERO for currency in self.account_currencies(account.id)}
+            for account in self.accounts
+        }
         accounts = {account.id: account for account in self.accounts}
         categories = {category.id: category for category in self.categories}
         declared = set(accounts) | set(categories)
@@ -538,6 +611,8 @@ class Ledger:
                         raise LedgerError("Transaction predates its account/category declaration.")
                     if item is not None and item.closed_by(transaction.date):
                         raise LedgerError(CLOSED_REASON)
+                    if item is not None and not item.allows(posting.currency):
+                        raise LedgerError(CURRENCY_NOT_ALLOWED)
                     weight, currency = posting.amount, posting.currency
                     if posting.total_price is not None or posting.unit_price is not None:
                         if posting.total_price is not None and posting.unit_price is not None:
@@ -571,9 +646,8 @@ class Ledger:
                         raise LedgerError("exchange_invalid")
                     totals[currency] = totals.get(currency, ZERO) + weight
                     if posting.account in accounts:
-                        if posting.currency != accounts[posting.account].currency:
-                            raise LedgerError("Posting currency differs from the account currency.")
-                        balances[posting.account] += posting.amount
+                        held = balances[posting.account]
+                        held[posting.currency] = held.get(posting.currency, ZERO) + posting.amount
                 if any(p.has_price for p in transaction.postings):
                     self.transfer_details(transaction)
                 if any(total != ZERO for total in totals.values()) or (
@@ -585,8 +659,9 @@ class Ledger:
                 if negative_assets is not None:
                     negative_assets.update(
                         identifier
-                        for identifier, balance in balances.items()
-                        if balance < ZERO and not accounts[identifier].liability
+                        for identifier, held in balances.items()
+                        if any(value < ZERO for value in held.values())
+                        and not accounts[identifier].liability
                     )
         return balances
 
@@ -777,14 +852,25 @@ class Ledger:
         today: date | None = None,
         destination_amount: Decimal | None = None,
         fee_currency: str | None = None,
+        currency: str | None = None,
+        destination_currency: str | None = None,
     ) -> Transaction:
+        """A transfer; each side takes the account's only currency unless one is given.
+
+        Without ``destination_currency`` the destination receives the source currency when it
+        takes it, else its own only currency.
+        """
         accounts = {a.id: a for a in self.accounts}
         if source == destination or source not in accounts or destination not in accounts:
             raise LedgerError("transfer_accounts")
         if not accounts[source].active or not accounts[destination].active:
             raise LedgerError("crud_inactive")
-        currency = accounts[source].currency
-        target_currency = accounts[destination].currency
+        currency = posting_currency(accounts[source], currency)
+        target_currency = (
+            currency
+            if destination_currency is None and accounts[destination].allows(currency)
+            else posting_currency(accounts[destination], destination_currency)
+        )
         exchange = currency != target_currency
         if exchange != (destination_amount is not None):
             raise LedgerError("transfer_currency")
@@ -864,6 +950,7 @@ class Ledger:
         fee: Decimal = ZERO,
         fee_category: str = BANK_FEES,
         fee_mode: str = "added",
+        currency: str | None = None,
     ) -> Transaction:
         accounts = {account.id: account for account in self.accounts}
         if account_id not in accounts or category_id not in {
@@ -888,6 +975,7 @@ class Ledger:
             today=today,
             fee=fee,
             fee_category=fee_category,
+            currency=currency,
         )
 
     def expense_lines(
@@ -902,6 +990,7 @@ class Ledger:
         today: date | None = None,
         fee: Decimal = ZERO,
         fee_category: str = BANK_FEES,
+        currency: str | None = None,
     ) -> Transaction:
         """One purchase paid from one account, split into explicit category lines.
 
@@ -938,7 +1027,7 @@ class Ledger:
             not fee_category.startswith("Expenses:") or not self.category_active(fee_category)
         ):
             raise LedgerError("incoming_category")
-        currency = accounts[account_id].currency
+        currency = posting_currency(accounts[account_id], currency)
         transaction = Transaction(
             transaction_id,
             occurred,
@@ -972,12 +1061,14 @@ class Ledger:
         fee: Decimal = ZERO,
         fee_category: str = BANK_FEES,
         fee_mode: str = "added",
+        currency: str | None = None,
     ) -> Transaction:
         account = next((a for a in self.accounts if a.id == account_id), None)
         if account is None:
             raise LedgerError("incoming_choose_account")
         if not account.active:
             raise LedgerError("crud_inactive")
+        currency = posting_currency(account, currency)
         root = {"income": "Income:", "reimbursement": "Expenses:", "adjustment": "Equity:"}.get(
             kind
         )
@@ -1013,6 +1104,7 @@ class Ledger:
                 today=today,
                 fee=fee,
                 fee_category=fee_category,
+                currency=currency,
             )
         if kind == "reimbursement":
             return self.reimbursement_lines(
@@ -1023,6 +1115,7 @@ class Ledger:
                 timestamp,
                 transaction_id,
                 today=today,
+                currency=currency,
             )
         transaction = Transaction(
             transaction_id,
@@ -1033,8 +1126,8 @@ class Ledger:
             display_name(payee) if payee.strip() else "",
             "",
             (
-                Posting(account_id, credit, account.currency),
-                Posting(category_id, -principal, account.currency),
+                Posting(account_id, credit, currency),
+                Posting(category_id, -principal, currency),
             ),
             kind,
         )
@@ -1051,6 +1144,7 @@ class Ledger:
         transaction_id: str,
         *,
         today: date | None = None,
+        currency: str | None = None,
     ) -> Transaction:
         """One refund into one account, split into explicit expense category lines.
 
@@ -1062,6 +1156,7 @@ class Ledger:
             raise LedgerError("incoming_choose_account")
         if not account.active:
             raise LedgerError("crud_inactive")
+        currency = posting_currency(account, currency)
         if not lines or any(
             not line.category.startswith("Expenses:") or not self.category_active(line.category)
             for line in lines
@@ -1088,8 +1183,8 @@ class Ledger:
             display_name(payee) if payee.strip() else "",
             "",
             (
-                Posting(account_id, credit, account.currency),
-                *(Posting(line.category, -line.amount, account.currency) for line in lines),
+                Posting(account_id, credit, currency),
+                *(Posting(line.category, -line.amount, currency) for line in lines),
             ),
             "reimbursement",
         )
@@ -1108,6 +1203,7 @@ class Ledger:
         today: date | None = None,
         fee: Decimal = ZERO,
         fee_category: str = BANK_FEES,
+        currency: str | None = None,
     ) -> Transaction:
         """One payment into one account, split into explicit income category lines.
 
@@ -1119,6 +1215,7 @@ class Ledger:
             raise LedgerError("incoming_choose_account")
         if not account.active:
             raise LedgerError("crud_inactive")
+        currency = posting_currency(account, currency)
         if not lines or any(
             not line.category.startswith("Income:") or not self.category_active(line.category)
             for line in lines
@@ -1154,9 +1251,9 @@ class Ledger:
             display_name(payee) if payee.strip() else "",
             "",
             (
-                Posting(account_id, credit, account.currency),
-                *(Posting(line.category, -line.amount, account.currency) for line in lines),
-                *((Posting(fee_category, fee, account.currency),) if fee else ()),
+                Posting(account_id, credit, currency),
+                *(Posting(line.category, -line.amount, currency) for line in lines),
+                *((Posting(fee_category, fee, currency),) if fee else ()),
             ),
             "income",
         )

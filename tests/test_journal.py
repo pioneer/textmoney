@@ -14,6 +14,7 @@ from beancount import loader
 from beancount.core import data
 from beancount.ops import summarize
 from form_controls import transaction_form
+from journal_fixtures import flat_balances
 
 from app.domain.category_migration import CategoryMigration
 from app.domain.ledger import EPOCH, JournalRefused, LedgerError, OrdinaryTransactionDraft
@@ -55,9 +56,9 @@ def test_end_to_end_accounts_categories_expense_reload_and_official_engine(tmp_p
         assert backup is not None
         assert (tmp_path / backup).read_bytes() == before
         assert (tmp_path / FILENAME).read_bytes().startswith(before)
-        assert journal.ledger.balances()["Assets:Cash"] == Decimal("87.66")
-        assert journal.ledger.balances()["Assets:Dollar"] == Decimal("25")
-        assert journal.ledger.balances()["Assets:Empty"] == Decimal("0")
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == Decimal("87.66")
+        assert flat_balances(journal.ledger.balances())["Assets:Dollar"] == Decimal("25")
+        assert flat_balances(journal.ledger.balances())["Assets:Empty"] == Decimal("0")
         assert {c.id for c in journal.ledger.categories} == {
             "Expenses:Food",
             "Expenses:Food:Groceries",
@@ -223,7 +224,7 @@ def test_conflict_blocks_save_then_reload_updates_balances_and_retains_external_
         assert not journal.ready
         assert (tmp_path / FILENAME).read_bytes() == original
         await journal.load()
-        assert journal.ledger.balances()["Assets:Cash"] == Decimal("10")
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == Decimal("10")
         await journal.add_expense("Assets:Cash", "Expenses:Food", "20", "Draft", "2026-10-01")
         assert journal.ledger.balance_warnings() == {"Assets:Cash"}
 
@@ -237,7 +238,7 @@ def test_external_poll_recalculates_and_deleted_journal_never_becomes_empty(tmp_
         await external.load()
         await external.add_expense("Assets:Cash", "Expenses:Food", "5", "External", "2026-10-01")
         assert await journal.poll()
-        assert journal.ledger.balances()["Assets:Cash"] == Decimal("95")
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == Decimal("95")
         assert not await journal.poll()
         (tmp_path / FILENAME).unlink()
         with pytest.raises(StorageError, match="disappeared"):
@@ -266,7 +267,7 @@ def test_backup_failure_prevents_write_and_uncertain_write_requires_reload(tmp_p
         with pytest.raises(StorageError, match="uncertain"):
             await journal.add_expense("Assets:Cash", "Expenses:Food", "1", "Shop", "2026-10-01")
         assert not journal.ready
-        assert journal.ledger.balances()["Assets:Cash"] == Decimal("100")
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == Decimal("100")
 
     asyncio.run(scenario())
 
@@ -345,7 +346,7 @@ def test_ui_success_conflict_reload_and_validation_retain_form_inputs(
         when.occurred.value = "10/01/2026"
         await dialog.actions[-1].on_click(MagicMock())
         page.pop_dialog.assert_called_once()
-        assert view.journal.ledger.balances()["Assets:Cash"] == Decimal("9")
+        assert flat_balances(view.journal.ledger.balances())["Assets:Cash"] == Decimal("9")
         view._transaction_dialog(view.journal)
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
@@ -357,7 +358,7 @@ def test_ui_success_conflict_reload_and_validation_retain_form_inputs(
         await dialog.actions[-1].on_click(MagicMock())
         assert amount.value == "10" and payee.value == "Still here"
         assert view.balance_warning.visible
-        assert view.journal.ledger.balances()["Assets:Cash"] == -1
+        assert flat_balances(view.journal.ledger.balances())["Assets:Cash"] == -1
         view._navigate("transactions")
         assert view.screen_host.content is view.transactions_screen
         assert (
@@ -667,7 +668,7 @@ def test_the_new_engine_loads_saves_and_polls(
         await journal.add_expense("Assets:Cash", "Expenses:Food", "1", "Shop", "2026-10-01")
 
         assert journal.appended_transaction(before) is not None
-        assert journal.ledger.balances()["Assets:Cash"] == Decimal("99.00")
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == Decimal("99.00")
         assert isinstance(journal._reader, LedgermillReader)
         path = tmp_path / FILENAME
         path.write_text(journal.source + "2026-10-02 price USD 40 UAH\n", encoding="utf-8")

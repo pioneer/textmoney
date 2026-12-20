@@ -34,8 +34,8 @@ def _transaction(
 def test_duplicates_require_date_amount_currency_and_rank_account_and_time() -> None:
     ledger = Ledger(
         accounts=(
-            Account("Assets:Bank:Primary", "Primary UAH", "UAH", date(2020, 1, 1)),
-            Account("Assets:Bank:Other", "Other UAH", "UAH", date(2020, 1, 1)),
+            Account("Assets:Bank:Primary", "Primary UAH", ("UAH",), date(2020, 1, 1)),
+            Account("Assets:Bank:Other", "Other UAH", ("UAH",), date(2020, 1, 1)),
         ),
         transactions=(
             _transaction(
@@ -79,11 +79,33 @@ def test_duplicates_require_date_amount_currency_and_rank_account_and_time() -> 
     assert matches[1].transaction_time is None and matches[1].time_difference_minutes is None
 
 
+def test_duplicates_look_at_each_currency_of_a_multi_currency_account() -> None:
+    ledger = Ledger(
+        accounts=(Account("Assets:Wallet", "Wallet", ("UAH", "USD"), date(2020, 1, 1)),),
+        transactions=(
+            _transaction(
+                "uah", account="Assets:Wallet", timestamp="2026-11-28T12:00:00", has_time=True
+            ),
+        ),
+    )
+    draft = {
+        "date": "2026-11-28",
+        "amount": "299.00",
+        "account": "Assets:Wallet",
+        "time": "12:00",
+    }
+
+    assert [
+        m.transaction.id for m in notification_duplicates(ledger, {**draft, "currency": "UAH"})
+    ] == ["uah"]
+    assert notification_duplicates(ledger, {**draft, "currency": "USD"}) == ()
+
+
 _DAY = date(2026, 3, 10)
 _LEDGER_ACCOUNTS = (
-    Account("Assets:Cash", "Cash", "EUR", date(2020, 1, 1)),
-    Account("Assets:Savings", "Savings", "EUR", date(2020, 1, 1)),
-    Account("Assets:Travel", "Travel", "USD", date(2020, 1, 1)),
+    Account("Assets:Cash", "Cash", ("EUR",), date(2020, 1, 1)),
+    Account("Assets:Savings", "Savings", ("EUR",), date(2020, 1, 1)),
+    Account("Assets:Travel", "Travel", ("USD",), date(2020, 1, 1)),
 )
 
 

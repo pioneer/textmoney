@@ -44,7 +44,7 @@ TODAY = date(2026, 6, 1)
 
 def ledger(*, inactive: tuple[str, ...] = ()) -> Ledger:
     return Ledger(
-        accounts=(Account(CASH, "Cash", "USD", EPOCH),),
+        accounts=(Account(CASH, "Cash", ("USD",), EPOCH),),
         categories=tuple(
             Category(identifier, identifier, EPOCH, identifier not in inactive)
             for identifier in (FOOD, HOME, TRAVEL, SALARY, BANK_FEES)
@@ -211,7 +211,7 @@ def test_account_and_date_are_checked() -> None:
         )
     with pytest.raises(LedgerError, match="crud_inactive"):
         replace_inactive = Ledger(
-            accounts=(Account(CASH, "Cash", "USD", EPOCH, False),),
+            accounts=(Account(CASH, "Cash", ("USD",), EPOCH, False),),
             categories=ledger().categories,
         )
         replace_inactive.reimbursement_lines(CASH, [line(FOOD, "1")], "", day, stamp, "x")

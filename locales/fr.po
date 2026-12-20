@@ -2811,7 +2811,7 @@ msgstr "Une transaction fait référence à un compte qui n’a pas été créé
 #. Stable TextMoney key: ui.error_currency_mismatch; do not translate this
 #. identifier.
 msgid "ui.error_currency_mismatch"
-msgstr "La devise de la transaction ne correspond pas à celle du compte."
+msgstr "Ce compte ou cette catégorie n’accepte pas cette devise."
 
 #. Stable TextMoney key: ui.error_duplicate_id; do not translate this
 #. identifier.
@@ -3339,7 +3339,7 @@ msgid "ui.notification_kind_required"
 msgstr "Choisissez un type de transaction."
 
 msgid "ui.notification_currency_mismatch"
-msgstr "Saisissez la devise du compte sélectionné."
+msgstr "Saisissez une devise acceptée par le compte sélectionné."
 
 msgid "ui.notification_gap_summary"
 msgstr "Reste à compléter : {fields}"
@@ -3363,7 +3363,7 @@ msgid "ui.notification_gap_account"
 msgstr "Choisissez un compte"
 
 msgid "ui.notification_gap_account_currency"
-msgstr "Le compte est en {account}, pas en {currency}"
+msgstr "Le compte accepte {account}, pas {currency}"
 
 msgid "ui.notification_gap_category"
 msgstr "Choisissez une catégorie"
@@ -6052,3 +6052,21 @@ msgstr "Ce compte a déjà une vérification pour ce jour. Modifiez-la plutôt."
 
 msgid "ui.balance_check_engine"
 msgstr "Les vérifications de solde nécessitent « Ouvrir les journaux avec le nouveau moteur »."
+
+msgid "ui.no_currency_group"
+msgstr "Pas encore de devise"
+
+msgid "ui.form_currency_none"
+msgstr "Aucune devise ne convient à la fois au compte et à la catégorie."
+
+msgid "ui.form_currency_required"
+msgstr "Choisissez une devise."
+
+msgid "ui.account_currencies"
+msgstr "Devises : {currencies}"
+
+msgid "ui.account_any_currency"
+msgstr "Toute devise"
+
+msgid "ui.crud_opening_several"
+msgstr "Un solde d’ouverture ne peut être défini ici que pour un compte à une seule devise."

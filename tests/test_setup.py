@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from journal_fixtures import flat_balances
 
 from app.domain.ledger import BANK_FEES, EQUITY, LedgerError, account_path
 from app.domain.setup import (
@@ -400,7 +401,7 @@ def test_setup_writes_one_standard_journal_over_missing_or_empty_file(
     asyncio.run(journal.create_setup(text, ""))
     assert (tmp_path / FILENAME).read_text(encoding="utf-8") == EXPECTED
     reloaded = run_journal(tmp_path)
-    balances = reloaded.ledger.balances(today=TODAY)
+    balances = flat_balances(reloaded.ledger.balances(today=TODAY))
     assert balances["Liabilities:Credit-Card:UAH"] == Decimal("-40")
     assert reloaded.ledger.operating_currencies == ("UAH",)
     assert EQUITY in {entry for entry in reloaded.source.split() if entry.startswith("Equity")}

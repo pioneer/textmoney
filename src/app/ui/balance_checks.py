@@ -82,15 +82,18 @@ class BalanceCheckDialog:
         account: Account,
         name: str,
         *,
+        currency: str,
         compact: Callable[[], bool],
     ) -> None:
+        """Check one of the account's currencies; an account may hold several."""
         self.host = host
         self.journal = journal
         self.account = account
         self.name = name
+        self.currency = currency
         self.source = journal.source
-        self.running = RunningBalance(journal.ledger, account.id, account.currency)
-        self.places = dict(journal.ledger.currency_precisions).get(account.currency, 2)
+        self.running = RunningBalance(journal.ledger, account.id, currency)
+        self.places = dict(journal.ledger.currency_precisions).get(currency, 2)
         self.changing: BalanceCheck | None = None
         self.shown = FIRST_SHOWN
         self.busy = False
@@ -188,7 +191,7 @@ class BalanceCheckDialog:
     def _update(self) -> None:
         tr = self.host.tr
         language = self.host.language
-        currency = self.account.currency
+        currency = self.currency
         end_of = self._end_of()
         self.day.occurred.error = tr("balance_check_date") if end_of is None else None
         text = (self.amount.value or "").strip()
@@ -254,7 +257,11 @@ class BalanceCheckDialog:
 
     def _rebuild_earlier(self) -> None:
         tr = self.host.tr
-        checks = account_checks(self.journal.ledger, self.account.id)
+        checks = tuple(
+            check
+            for check in account_checks(self.journal.ledger, self.account.id)
+            if check.currency == self.currency
+        )
         self.earlier.controls = []
         if checks:
             self.earlier.controls = [
@@ -266,7 +273,7 @@ class BalanceCheckDialog:
     def _row(self, check: BalanceCheck) -> ft.Control:
         tr = self.host.tr
         language = self.host.language
-        currency = self.account.currency
+        currency = self.currency
         if check.failed:
             difference = check.shown_difference
             assert difference is not None, "a failed check has a difference"
@@ -364,7 +371,7 @@ class BalanceCheckDialog:
         async def refresh() -> None:
             # What the dialog shows is the journal as it is now.
             self.source = journal.source
-            self.running = RunningBalance(journal.ledger, self.account.id, self.account.currency)
+            self.running = RunningBalance(journal.ledger, self.account.id, self.currency)
             if self.changing is not None and self.changing.id == check.id:
                 self.changing = None
                 self.dialog.title = self.host.tr("balance_check_title", account=self.name)
@@ -418,7 +425,12 @@ class BalanceCheckDialog:
                 raise ConflictError("crud_stale")
             try:
                 backup = await journal.save_balance_check(
-                    self.account.id, end_of, actual, source, identifier=identifier
+                    self.account.id,
+                    end_of,
+                    actual,
+                    source,
+                    identifier=identifier,
+                    currency=self.currency,
                 )
             except LedgerError as exc:
                 if not journal.ready or not journal.storage.loaded:

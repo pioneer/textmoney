@@ -1297,7 +1297,7 @@ def test_pending_card_is_compact_named_and_leads_with_the_signed_amount(tmp_path
         journal = MagicMock()
         journal.ready = True
         journal.ledger = Ledger(
-            accounts=(Account("Assets:Bank:Main", "Main card", "UAH", date(2020, 1, 1)),),
+            accounts=(Account("Assets:Bank:Main", "Main card", ("UAH",), date(2020, 1, 1)),),
             categories=(Category("Expenses:Subscriptions", "Підписки", date(2020, 1, 1)),),
         )
         inbox.journal = lambda: journal
@@ -1400,8 +1400,8 @@ def test_transfer_names_both_accounts_and_the_received_amount(tmp_path: Path) ->
         journal = MagicMock(ready=True)
         journal.ledger = Ledger(
             accounts=(
-                Account("Assets:Main", "Main card", "EUR", date(2020, 1, 1)),
-                Account("Assets:Savings", "Savings pot", "USD", date(2020, 1, 1)),
+                Account("Assets:Main", "Main card", ("EUR",), date(2020, 1, 1)),
+                Account("Assets:Savings", "Savings pot", ("USD",), date(2020, 1, 1)),
             )
         )
         inbox.journal = lambda: journal
@@ -1842,7 +1842,7 @@ def test_pending_duplicate_row_opens_sheet_before_review(
         journal = MagicMock()
         journal.ready = True
         journal.ledger = Ledger(
-            accounts=(Account("Assets:Bank:UAH", "Main account", "UAH", date(2020, 1, 1)),),
+            accounts=(Account("Assets:Bank:UAH", "Main account", ("UAH",), date(2020, 1, 1)),),
             transactions=(transaction,),
         )
         inbox, _bridge, _review = _inbox(store)
@@ -1918,7 +1918,7 @@ def test_duplicate_sheet_reports_the_choice(tmp_path: Path) -> None:
             has_time=True,
         )
         ledger = Ledger(
-            accounts=(Account("Assets:Bank:UAH", "Main account", "UAH", date(2020, 1, 1)),),
+            accounts=(Account("Assets:Bank:UAH", "Main account", ("UAH",), date(2020, 1, 1)),),
             transactions=(transaction, another),
         )
         matches = notification_inbox.notification_duplicates(
@@ -2011,8 +2011,8 @@ def test_duplicate_sheet_dates_other_days_and_names_transfers(tmp_path: Path) ->
     )
     ledger = Ledger(
         accounts=(
-            Account("Assets:Cash", "Cash", "EUR", date(2020, 1, 1)),
-            Account("Assets:Savings", "Savings", "EUR", date(2020, 1, 1)),
+            Account("Assets:Cash", "Cash", ("EUR",), date(2020, 1, 1)),
+            Account("Assets:Savings", "Savings", ("EUR",), date(2020, 1, 1)),
         ),
         transactions=(
             transfer,
@@ -2041,7 +2041,7 @@ def test_duplicate_sheet_dates_other_days_and_names_transfers(tmp_path: Path) ->
 
 
 _EXAMPLE_LEDGER = Ledger(
-    accounts=(Account("Assets:Example", "Example", "EUR", date(2020, 1, 1)),),
+    accounts=(Account("Assets:Example", "Example", ("EUR",), date(2020, 1, 1)),),
     transactions=(
         Transaction(
             "entry",
@@ -2949,7 +2949,7 @@ def test_recent_preview_names_the_app_when_several_share_a_rule_name(tmp_path: P
 def test_recent_preview_shows_the_whole_suggestion_with_each_problem(tmp_path: Path) -> None:
     opened = date(2020, 1, 1)
     ledger = Ledger(
-        accounts=(Account("Assets:Bank:Card", "Everyday card", "UAH", opened),),
+        accounts=(Account("Assets:Bank:Card", "Everyday card", ("UAH",), opened),),
         categories=(Category("Expenses:Food", "Food", opened),),
     )
     rule = Rule(

@@ -2864,7 +2864,7 @@ msgstr "Eine Buchung verweist auf ein Konto, das nicht angelegt wurde."
 #. Stable TextMoney key: ui.error_currency_mismatch; do not translate this
 #. identifier.
 msgid "ui.error_currency_mismatch"
-msgstr "Die Währung der Buchung stimmt nicht mit der Kontowährung überein."
+msgstr "Dieses Konto oder diese Kategorie akzeptiert diese Währung nicht."
 
 #. Stable TextMoney key: ui.error_duplicate_id; do not translate this
 #. identifier.
@@ -3402,7 +3402,7 @@ msgid "ui.notification_kind_required"
 msgstr "Wählen Sie einen Buchungstyp."
 
 msgid "ui.notification_currency_mismatch"
-msgstr "Geben Sie die Währung des gewählten Kontos ein."
+msgstr "Geben Sie eine Währung ein, die das gewählte Konto akzeptiert."
 
 msgid "ui.notification_gap_summary"
 msgstr "Noch auszufüllen: {fields}"
@@ -3426,7 +3426,7 @@ msgid "ui.notification_gap_account"
 msgstr "Konto wählen"
 
 msgid "ui.notification_gap_account_currency"
-msgstr "Das Konto lautet auf {account}, nicht auf {currency}"
+msgstr "Das Konto akzeptiert {account}, nicht {currency}"
 
 msgid "ui.notification_gap_category"
 msgstr "Kategorie wählen"
@@ -6177,3 +6177,21 @@ msgstr "Für diesen Tag gibt es schon einen Abgleich des Kontos. Ändern Sie die
 
 msgid "ui.balance_check_engine"
 msgstr "Saldoabgleiche brauchen die Einstellung „Journale mit der neuen Engine öffnen“."
+
+msgid "ui.no_currency_group"
+msgstr "Noch keine Währung"
+
+msgid "ui.form_currency_none"
+msgstr "Keine Währung passt zu Konto und Kategorie."
+
+msgid "ui.form_currency_required"
+msgstr "Wählen Sie eine Währung."
+
+msgid "ui.account_currencies"
+msgstr "Währungen: {currencies}"
+
+msgid "ui.account_any_currency"
+msgstr "Jede Währung"
+
+msgid "ui.crud_opening_several"
+msgstr "Ein Anfangssaldo lässt sich hier nur für ein Konto mit einer Währung festlegen."

@@ -101,7 +101,7 @@ def test_rule_application_groups_and_humanizes_detected_fields(
             ),
         )
         ledger = Ledger(
-            accounts=(Account("Assets:Bank:UAH", "Monobank UAH", "UAH", date(2020, 1, 1)),),
+            accounts=(Account("Assets:Bank:UAH", "Monobank UAH", ("UAH",), date(2020, 1, 1)),),
             categories=(Category("Expenses:Subscriptions", "Підписки", date(2020, 1, 1)),),
         )
         view, _callback = _view(store, item, ledger=ledger, show_codes=show_codes)
@@ -299,7 +299,7 @@ def _ledger_with(count: int) -> Ledger:
     opened = date(2020, 1, 1)
     suggested = date(2026, 11, 20)
     return Ledger(
-        accounts=(Account("Assets:Bank", "Bank", "EUR", opened),),
+        accounts=(Account("Assets:Bank", "Bank", ("EUR",), opened),),
         categories=(Category("Expenses:Food", "Food", opened),),
         transactions=tuple(
             Transaction(

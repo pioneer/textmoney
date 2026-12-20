@@ -38,6 +38,7 @@ class ReviewForm:
     fee_mode: str
     fee_category: str | None
     fee_currency: str | None
+    destination_currency: str | None = None
 
 
 @dataclass(frozen=True)
@@ -128,18 +129,27 @@ def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, 
     categories = {item.id: item for item in ledger.categories}
     source = accounts.get(form.account or "")
     target = accounts.get(form.destination or "") if form.kind == "transfer" else None
-    exchange = (
-        source is not None
-        and target is not None
-        and source.id != target.id
-        and source.currency != target.currency
-    )
-
     try:
         currency = currency_code(form.currency)
     except LedgerError:
         currency = None
         refuse("currency", "notification_gap_currency")
+    # What the destination receives: the chosen currency, its only one, else the paid one if it
+    # takes it. A different one makes the transfer an exchange.
+    target_currency = (
+        form.destination_currency
+        or target.single_currency
+        or (currency if currency is not None and target.allows(currency) else None)
+        if target is not None
+        else None
+    )
+    exchange = (
+        currency is not None
+        and source is not None
+        and target is not None
+        and source.id != target.id
+        and target_currency != currency
+    )
     if not form.kind:
         refuse("kind", "notification_gap_type")
     amount, problem = _positive(form.amount)
@@ -148,11 +158,11 @@ def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, 
 
     if source is None or not source.active:
         refuse("account", "notification_gap_account")
-    elif currency is not None and source.currency != currency:
+    elif currency is not None and not source.allows(currency):
         refuse(
             "account",
             "notification_gap_account_currency",
-            account=source.currency,
+            account=", ".join(ledger.account_currencies(source.id)),
             currency=currency,
         )
     elif (day is not None and day < source.opened) or source.closed_by(day or today):
@@ -169,6 +179,8 @@ def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, 
             refuse("category", "notification_gap_category")
         elif (day is not None and day < category.opened) or category.closed_by(day or today):
             refuse("category", "notification_rule_error_category_date")
+        elif currency is not None and not category.allows(currency):
+            refuse("category", "error_currency_mismatch")
 
     received: Decimal | None = None
     if form.kind == "transfer":
@@ -178,6 +190,10 @@ def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, 
             refuse("destination", "transfer_accounts")
         elif (day is not None and day < target.opened) or target.closed_by(day or today):
             refuse("destination", "notification_rule_error_account_date")
+        elif exchange and target_currency is None:
+            refuse("destination", "form_currency_required")
+        elif exchange and target is not None and not target.allows(target_currency or ""):
+            refuse("destination", "error_currency_mismatch")
         if exchange:
             received, problem = _positive(form.destination_amount)
             if problem:
@@ -213,13 +229,18 @@ def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, 
             if form.kind != "transfer":
                 cashflow_amounts(amount, fee, form.fee_mode, form.kind)
             elif source is not None and target is not None and exchange:
-                if received is not None and form.fee_currency in {source.currency, target.currency}:
+                if (
+                    received is not None
+                    and currency is not None
+                    and target_currency is not None
+                    and form.fee_currency in {currency, target_currency}
+                ):
                     exchange_values(
                         amount,
                         received,
                         fee,
-                        source.currency,
-                        target.currency,
+                        currency,
+                        target_currency,
                         form.fee_currency or "",
                     )
             elif form.fee_mode == "deducted" and fee >= amount:
@@ -240,7 +261,8 @@ def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, 
         source is not None
         and target is not None
         and exchange
-        and form.fee_currency not in {source.currency, target.currency}
+        and target_currency is not None
+        and form.fee_currency not in {currency, target_currency}
     ):
         refuse("fee_currency", "exchange_fee_invalid")
     return tuple(gaps)

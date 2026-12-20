@@ -313,13 +313,13 @@ def test_category_transactions_follow_report_postings_and_subtotals() -> None:
 
 def balance_ledger() -> Ledger:
     accounts = (
-        Account("Assets:Bank", "Bank", "UAH", EPOCH),
-        Account("Assets:Cash", "Cash", "UAH", EPOCH),
-        Account("Assets:Euro", "Euro", "EUR", EPOCH),
-        Account("Liabilities:Loan", "Loan", "UAH", EPOCH),
-        Account("Assets:Old", "Old", "UAH", EPOCH, active=False),
-        Account("Assets:Closed", "Closed", "UAH", EPOCH, active=False),
-        Account("Assets:Future", "Future", "UAH", date(2026, 2, 1)),
+        Account("Assets:Bank", "Bank", ("UAH",), EPOCH),
+        Account("Assets:Cash", "Cash", ("UAH",), EPOCH),
+        Account("Assets:Euro", "Euro", ("EUR",), EPOCH),
+        Account("Liabilities:Loan", "Loan", ("UAH",), EPOCH),
+        Account("Assets:Old", "Old", ("UAH",), EPOCH, active=False),
+        Account("Assets:Closed", "Closed", ("UAH",), EPOCH, active=False),
+        Account("Assets:Future", "Future", ("UAH",), date(2026, 2, 1)),
     )
     return replace(report_ledger(), accounts=accounts)
 
@@ -761,7 +761,9 @@ def test_report_category_buttons_open_scoped_operations_and_return(
         monkeypatch.setattr(
             Ledger,
             "balances",
-            lambda self, **kwargs: dict.fromkeys((account.id for account in self.accounts), ZERO),
+            lambda self, **kwargs: {
+                account.id: {code: ZERO for code in account.currencies} for account in self.accounts
+            },
         )
         page = MagicMock(spec=ft.Page)
         page.width = width
@@ -910,7 +912,9 @@ async def reports_view(
     monkeypatch.setattr(
         Ledger,
         "balances",
-        lambda self, **kwargs: dict.fromkeys((account.id for account in self.accounts), ZERO),
+        lambda self, **kwargs: {
+            account.id: {code: ZERO for code in account.currencies} for account in self.accounts
+        },
     )
     page = MagicMock(spec=ft.Page)
     page.width = width
@@ -1137,9 +1141,9 @@ def test_account_balances_carry_closing_dates_and_leave_out_idle_closed_accounts
         ledger,
         accounts=(
             *ledger.accounts,
-            Account("Assets:Gone", "Gone", "UAH", EPOCH, closed=closed),
-            Account("Assets:Kept", "Kept", "UAH", EPOCH, closed=closed),
-            Account("Assets:Recent", "Recent", "UAH", EPOCH, closed=date(2026, 1, 10)),
+            Account("Assets:Gone", "Gone", ("UAH",), EPOCH, closed=closed),
+            Account("Assets:Kept", "Kept", ("UAH",), EPOCH, closed=closed),
+            Account("Assets:Recent", "Recent", ("UAH",), EPOCH, closed=date(2026, 1, 10)),
         ),
         transactions=(
             *ledger.transactions,
@@ -1201,3 +1205,64 @@ def test_report_rows_show_closed_instead_of_inactive() -> None:
 
     assert view.tr("closed_label", date=format_date(closed, view.language)) in values
     assert view.tr("crud_inactive_label") not in values
+
+
+def test_account_balances_list_an_account_once_for_each_currency_it_holds() -> None:
+    ledger = replace(
+        report_ledger(),
+        accounts=(
+            Account("Assets:Wallet", "Wallet", ("EUR", "USD"), EPOCH),
+            Account("Assets:Any", "Any", (), EPOCH),
+        ),
+        transactions=(
+            transaction(
+                "wallet-eur",
+                date(2026, 1, 5),
+                posting("Assets:Wallet", "10", "EUR"),
+                posting("Equity:Opening-Balances", "-10", "EUR"),
+                kind="opening",
+            ),
+            transaction(
+                "any-chf",
+                date(2026, 1, 6),
+                posting("Assets:Any", "4", "CHF"),
+                posting("Equity:Opening-Balances", "-4", "CHF"),
+                kind="opening",
+            ),
+        ),
+    )
+
+    rows = [
+        (item.identifier, item.currency, item.change) for item in account_balances(ledger, *JANUARY)
+    ]
+
+    # Never added together; a declared currency with nothing posted still has its row.
+    assert rows == [
+        ("Assets:Any", "CHF", Decimal("4")),
+        ("Assets:Wallet", "EUR", Decimal("10")),
+        ("Assets:Wallet", "USD", ZERO),
+    ]
+
+
+def test_account_balances_leave_out_an_account_with_no_currency_and_no_postings() -> None:
+    ledger = replace(report_ledger(), accounts=(Account("Assets:Any", "Any", (), EPOCH),))
+
+    assert account_balances(ledger, *JANUARY) == ()
+
+
+def test_an_inactive_account_keeps_only_the_currencies_that_moved() -> None:
+    ledger = replace(
+        report_ledger(),
+        accounts=(Account("Assets:Old", "Old", ("EUR", "USD"), EPOCH, active=False),),
+        transactions=(
+            transaction(
+                "old-usd",
+                date(2026, 1, 5),
+                posting("Assets:Old", "3", "USD"),
+                posting("Equity:Opening-Balances", "-3", "USD"),
+                kind="opening",
+            ),
+        ),
+    )
+
+    assert [item.currency for item in account_balances(ledger, *JANUARY)] == ["USD"]

@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock
 import flet as ft
 import pytest
 from form_controls import assert_deletion_title, click
+from journal_fixtures import flat_balances
 
 from app.domain.ledger import EPOCH, LedgerError
 from app.infrastructure.desktop_storage import DesktopFolder
@@ -224,7 +225,9 @@ def test_currency_groups_preserve_account_rows_and_actions_after_edit_and_reload
                     assert texts[0] == account.name
                     assert (view.tr("crud_inactive_label") in texts) == (not account.active)
                     assert texts[-1] == view._account_balance_text(
-                        identifier, view.journal.ledger.balances()[identifier], account.currency
+                        identifier,
+                        flat_balances(view.journal.ledger.balances())[identifier],
+                        account.currencies[0],
                     )
                     for button, handler in (
                         (operations, view._show_entity_operations),
@@ -640,7 +643,7 @@ def test_creation_dialog_saves_and_clears_only_submitted_fields(
             assert journal.ledger.accounts[0].id == "Liabilities:Credit"
             assert journal.ledger.accounts[0].opened == EPOCH
             assert journal.ledger.transactions[0].date == chosen_date
-            assert journal.ledger.balances()["Liabilities:Credit"] == -200
+            assert flat_balances(journal.ledger.balances())["Liabilities:Credit"] == -200
             assert view.account_id.value == view.account_name.value == view.opening.value == ""
             assert view.category_name.value == "Other category draft"
         assert (tmp_path / FILENAME).read_text() == journal.source

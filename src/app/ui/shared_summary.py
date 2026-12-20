@@ -9,7 +9,7 @@ import flet as ft
 from app.domain.ledger import BANK_FEES, Ledger
 from app.infrastructure.preferences import FeePreferences, fee_category_in_branches
 from app.shared_defaults import DefaultValue, SharedDefaults
-from app.ui.entity_labels import choice_suffixes, entity_display_name, ledger_names
+from app.ui.entity_labels import account_label, choice_suffixes, entity_display_name, ledger_names
 
 FOREGROUND = ft.Colors.ON_SECONDARY_CONTAINER
 
@@ -45,7 +45,9 @@ def summary_content(
     fees = [v for v in published.get("commission", ()) if isinstance(v, FeePreferences)]
 
     account_labels = {
-        account.id: f"{entity_display_name(account.id, account.name)} ({account.currency})"
+        account.id: account_label(
+            entity_display_name(account.id, account.name), ledger.account_currencies(account.id)
+        )
         for account in ledger.accounts
     }
     for identifier in chosen_accounts:

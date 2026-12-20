@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.34-alpha12\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-19 06:28+0200\n"
-"PO-Revision-Date: 2026-12-19 06:28+0200\n"
+"POT-Creation-Date: 2026-12-20 02:44+0200\n"
+"PO-Revision-Date: 2026-12-20 02:44+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -5215,5 +5215,23 @@ msgid "ui.balance_check_taken"
 msgstr ""
 
 msgid "ui.balance_check_engine"
+msgstr ""
+
+msgid "ui.no_currency_group"
+msgstr ""
+
+msgid "ui.form_currency_none"
+msgstr ""
+
+msgid "ui.form_currency_required"
+msgstr ""
+
+msgid "ui.account_currencies"
+msgstr ""
+
+msgid "ui.account_any_currency"
+msgstr ""
+
+msgid "ui.crud_opening_several"
 msgstr ""
 

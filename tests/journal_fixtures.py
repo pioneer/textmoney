@@ -1,6 +1,7 @@
 """Reload intentional source edits used by lossless-edit fixtures."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from decimal import Decimal
 
 from autobean_refactor import models
 
@@ -101,3 +102,9 @@ def whole_document_migration(
         counts["budgets"],
         references,
     )
+
+
+def flat_balances(balances: Mapping[str, Mapping[str, Decimal]]) -> dict[str, Decimal]:
+    """Balances of one-currency accounts, one amount each, for tests that never mix currencies."""
+    assert all(len(held) <= 1 for held in balances.values()), "an account holds several currencies"
+    return {account: next(iter(held.values()), Decimal(0)) for account, held in balances.items()}

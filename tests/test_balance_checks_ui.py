@@ -120,7 +120,9 @@ def dialog_for(
     view: FinanceView, journal: Journal, identifier: str = "Assets:Cash"
 ) -> BalanceCheckDialog:
     item = account(journal, identifier)
-    return BalanceCheckDialog(view, journal, item, item.name, compact=lambda: False)
+    return BalanceCheckDialog(
+        view, journal, item, item.name, currency=item.currencies[0], compact=lambda: False
+    )
 
 
 def typed(dialog: BalanceCheckDialog, day: date | None, amount: str) -> None:
@@ -800,7 +802,9 @@ def test_on_the_desktop_enter_saves_only_when_the_check_matches_and_escape_cance
         await view.journal.load()
         view._refresh()
         item = account(view.journal)
-        shown = BalanceCheckDialog(view, view.journal, item, item.name, compact=lambda: False)
+        shown = BalanceCheckDialog(
+            view, view.journal, item, item.name, currency=item.currencies[0], compact=lambda: False
+        )
         shown.open()
         assert session.page._dialogs.controls[-1] is shown.dialog
         listener = shown.dialog.content
@@ -822,7 +826,9 @@ def test_on_the_desktop_enter_saves_only_when_the_check_matches_and_escape_cance
         await press("Enter")
         assert stored(tmp_path).endswith("2026-02-01 balance Assets:Cash 90.00 EUR\n")
 
-        again = BalanceCheckDialog(view, view.journal, item, item.name, compact=lambda: False)
+        again = BalanceCheckDialog(
+            view, view.journal, item, item.name, currency=item.currencies[0], compact=lambda: False
+        )
         again.open()
         await session.dispatch_event(
             again.dialog.content._i,  # type: ignore[union-attr]

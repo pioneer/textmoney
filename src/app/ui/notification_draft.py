@@ -102,19 +102,19 @@ def draft_lines(
     amount, currency = _text(draft, "amount"), _text(draft, "currency")
     received = _text(draft, "destination_amount") if kind == "transfer" else None
     source_account, target_account = accounts.get(account), accounts.get(other)
-    paid_in = currency or (source_account.currency if source_account else None)
+    paid_in = currency or (source_account.single_currency if source_account else None)
     exchange = (
         received is not None
         and target_account is not None
         and paid_in is not None
-        and target_account.currency != paid_in
+        and not target_account.allows(paid_in)
     )
 
     value = _UNKNOWN
     debited: str | None = None
     if exchange:
         assert received is not None and target_account is not None
-        value = _money(language, received, target_account.currency, None)
+        value = _money(language, received, target_account.single_currency, None)
         if amount is not None:
             debited = f"−{_money(language, amount, currency, None)}"
     elif amount is not None:
@@ -124,7 +124,7 @@ def draft_lines(
     target = label(other) if other else None
     if received is not None and not exchange:
         extra = _money(
-            language, received, target_account.currency if target_account else None, None
+            language, received, target_account.single_currency if target_account else None, None
         )
         target = f"{target} · {extra}" if target else extra
     source_id, target_id = account, other

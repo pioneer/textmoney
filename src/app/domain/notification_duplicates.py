@@ -105,9 +105,9 @@ def _targets(
     raw_received = draft.get("destination_amount")
     if isinstance(raw_received, str) and raw_received:
         received_amount = _decimal(raw_received)
-        if received_amount is not None:
-            targets.append(_Target(destination, received.currency, received_amount, True))
-    elif received.currency == currency:
+        if received_amount is not None and received.single_currency is not None:
+            targets.append(_Target(destination, received.single_currency, received_amount, True))
+    elif received.allows(currency):
         targets.append(_Target(destination, currency, amount, True))
     return tuple(targets)
 

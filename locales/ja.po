@@ -2418,7 +2418,7 @@ msgstr "取引が、作成されていない口座を参照しています。"
 #. Stable TextMoney key: ui.error_currency_mismatch; do not translate this
 #. identifier.
 msgid "ui.error_currency_mismatch"
-msgstr "取引の通貨が口座の通貨と一致しません。"
+msgstr "この口座またはカテゴリではこの通貨を使えません。"
 
 #. Stable TextMoney key: ui.error_duplicate_id; do not translate this
 #. identifier.
@@ -2877,7 +2877,7 @@ msgid "ui.notification_kind_required"
 msgstr "取引の種類を選んでください。"
 
 msgid "ui.notification_currency_mismatch"
-msgstr "選択した口座の通貨を入力してください。"
+msgstr "選択した口座で使える通貨を入力してください。"
 
 msgid "ui.notification_gap_summary"
 msgstr "未入力：{fields}"
@@ -2901,7 +2901,7 @@ msgid "ui.notification_gap_account"
 msgstr "口座を選択"
 
 msgid "ui.notification_gap_account_currency"
-msgstr "口座の通貨は {account} で、{currency} ではありません"
+msgstr "口座で使える通貨は {account} で、{currency} ではありません"
 
 msgid "ui.notification_gap_category"
 msgstr "カテゴリを選択"
@@ -5283,3 +5283,21 @@ msgstr "この口座にはその日の照合がすでにあります。そちら
 
 msgid "ui.balance_check_engine"
 msgstr "残高の照合には「新しいエンジンで帳簿を開く」が必要です。"
+
+msgid "ui.no_currency_group"
+msgstr "通貨はまだありません"
+
+msgid "ui.form_currency_none"
+msgstr "口座とカテゴリの両方に使える通貨がありません。"
+
+msgid "ui.form_currency_required"
+msgstr "通貨を選択してください。"
+
+msgid "ui.account_currencies"
+msgstr "通貨: {currencies}"
+
+msgid "ui.account_any_currency"
+msgstr "任意の通貨"
+
+msgid "ui.crud_opening_several"
+msgstr "ここで期首残高を設定できるのは、通貨が1つの口座だけです。"

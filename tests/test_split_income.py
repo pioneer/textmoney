@@ -32,7 +32,7 @@ CASH = "Assets:Cash"
 
 def ledger(*, inactive: tuple[str, ...] = ()) -> Ledger:
     return Ledger(
-        accounts=(Account(CASH, "Cash", "USD", EPOCH),),
+        accounts=(Account(CASH, "Cash", ("USD",), EPOCH),),
         categories=tuple(
             Category(identifier, identifier, EPOCH, identifier not in inactive)
             for identifier in (SALARY, BONUS, GIFT, BANK_FEES, "Expenses:Food")

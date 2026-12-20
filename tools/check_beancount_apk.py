@@ -50,7 +50,7 @@ async def smoke():
     )
     assert backup and (directory / backup).is_file()
     await journal.load()
-    assert journal.ledger.balances()["Assets:Cash"] == Decimal("87.66")
+    assert journal.ledger.balances()["Assets:Cash"]["UAH"] == Decimal("87.66")
     print("MVP APK Python payload: account/category/expense/backup/reload PASS")
     expense = next(t for t in journal.ledger.transactions if t.kind == "expense")
     await journal.edit_expense(
@@ -73,7 +73,7 @@ async def smoke():
     await journal.create_category("Unused", "Unused")
     await journal.delete_category("Expenses:Unused", journal.source)
     await journal.load()
-    assert journal.ledger.balances()["Assets:Cash"] == Decimal("120")
+    assert journal.ledger.balances()["Assets:Cash"]["UAH"] == Decimal("120")
     assert journal.ledger.transactions[0].kind == "opening"
     assert not any(line.lstrip().startswith("id:") for line in journal.source.splitlines())
     assert "timestamp:" not in journal.source
@@ -91,7 +91,7 @@ async def smoke():
         await journal.add_incoming(
             "Assets:Cash", category, amount, "", date.today().isoformat(), kind
         )
-    assert journal.ledger.balances()["Assets:Cash"] == Decimal("135")
+    assert journal.ledger.balances()["Assets:Cash"]["UAH"] == Decimal("135")
     totals = journal.ledger.period_totals(date(1970, 1, 1), date.today())
     assert totals == {"income": {"UAH": Decimal("10")}, "expenses": {"UAH": Decimal("-2")}}
     receipt = journal.ledger.transactions[-1]
@@ -101,7 +101,7 @@ async def smoke():
     )
     receipt = next(t for t in journal.ledger.transactions if t.narration == "Adjusted")
     await journal.delete_transaction(receipt.id, journal.source)
-    assert journal.ledger.balances()["Assets:Cash"] == Decimal("132")
+    assert journal.ledger.balances()["Assets:Cash"]["UAH"] == Decimal("132")
     print("Incoming APK Python payload: income/reimbursement/equity/totals/edit/delete PASS")
     await journal.create_account("Loan", "Loan", "UAH", "100", root="Liabilities")
     await journal.save_transfer(
@@ -111,19 +111,19 @@ async def smoke():
     )
     transfer = journal.ledger.transactions[-1]
     assert len(transfer.postings) == 3
-    assert journal.ledger.balances()["Liabilities:Loan"] == Decimal("-80")
-    assert journal.ledger.balances()["Assets:Cash"] == Decimal("110")
+    assert journal.ledger.balances()["Liabilities:Loan"]["UAH"] == Decimal("-80")
+    assert journal.ledger.balances()["Assets:Cash"]["UAH"] == Decimal("110")
     await journal.save_transfer(
         "Assets:Cash", "Liabilities:Loan", "200", "5", "Expenses:Bank-Fees",
         "deducted", transfer.date.isoformat(), transfer.timestamp, "Edited", "",
         journal.source, identifier=transfer.id
     )
-    assert journal.ledger.balances()["Assets:Cash"] == Decimal("-68")
+    assert journal.ledger.balances()["Assets:Cash"]["UAH"] == Decimal("-68")
     assert journal.ledger.balance_warnings() == {"Assets:Cash"}
     await journal.load()
     transfer = next(t for t in journal.ledger.transactions if t.narration == "Edited")
     await journal.delete_transaction(transfer.id, journal.source)
-    assert journal.ledger.balances()["Assets:Cash"] == Decimal("132")
+    assert journal.ledger.balances()["Assets:Cash"]["UAH"] == Decimal("132")
     print("Transfer APK Python payload: fees/liabilities/overdraft/edit/delete PASS")
     await journal.save_transfer(
         "Assets:Eur", "Assets:Cash", "105", "5", "Expenses:Bank-Fees",
@@ -139,11 +139,11 @@ async def smoke():
         "added", exchange.date.isoformat(), exchange.timestamp, "Edited exchange", "",
         journal.source, identifier=exchange.id, destination_amount="4195", fee_currency="UAH"
     )
-    assert journal.ledger.balances()["Assets:Eur"] == Decimal("-100")
-    assert journal.ledger.balances()["Assets:Cash"] == Decimal("4327")
+    assert journal.ledger.balances()["Assets:Eur"]["EUR"] == Decimal("-100")
+    assert journal.ledger.balances()["Assets:Cash"]["UAH"] == Decimal("4327")
     exchange = next(t for t in journal.ledger.transactions if t.narration == "Edited exchange")
     await journal.delete_transaction(exchange.id, journal.source)
-    assert journal.ledger.balances()["Assets:Cash"] == Decimal("132")
+    assert journal.ledger.balances()["Assets:Cash"]["UAH"] == Decimal("132")
     print("Exchange APK Python payload: total prices/both fee currencies/edit/delete PASS")
     await journal.add_expense(
         "Assets:Cash", "Expenses:Food:Groceries", "1", "",

@@ -27,6 +27,7 @@ from app.domain.ledger import (
     ADJUSTMENTS,
     BANK_FEES,
     CLOSED_REASON,
+    CURRENCY_REQUIRED,
     DEFAULT_FEE_RULE,
     EPOCH,
     EQUITY,
@@ -750,8 +751,12 @@ class Journal:
         expected_source: str,
         *,
         identifier: str | None = None,
+        currency: str | None = None,
     ) -> str | None:
         """Write a check that the account holds `actual` at the end of `end_of`, or change one.
+
+        `currency` names which of an account's currencies is checked; an account that has one
+        needs none.
 
         The check is dated the next day, as Beancount looks at the start of the day written. It is
         saved only if TextMoney's balance is exactly the amount, and only if the engine, which
@@ -768,10 +773,14 @@ class Journal:
             raise LedgerError("crud_missing")
         if not item.opened <= end_of <= self.today():
             raise LedgerError("balance_check_date")
-        places = dict(self.ledger.currency_precisions).get(item.currency, 2)
+        held = self.ledger.account_currencies(account)
+        checked = currency if currency is not None else held[0] if len(held) == 1 else None
+        if checked is None or checked not in held:
+            raise LedgerError(CURRENCY_REQUIRED)
+        places = dict(self.ledger.currency_precisions).get(checked, 2)
         amount = written_amount(actual, liability=item.liability, places=places)
         written_day = end_of + timedelta(days=1)
-        same = on_day(self.ledger, account, item.currency, written_day)
+        same = on_day(self.ledger, account, checked, written_day)
         if identifier is None:
             if len(same) > 1:
                 raise LedgerError("balance_check_taken")
@@ -785,12 +794,12 @@ class Journal:
             if any(check.id != identifier for check in same):
                 raise LedgerError("balance_check_taken")
             target = identifier
-        if RunningBalance(self.ledger, account, item.currency).before(written_day) != amount:
+        if RunningBalance(self.ledger, account, checked).before(written_day) != amount:
             raise LedgerError("balance_check_mismatch")
 
         def change(edits: SourceEdits) -> None:
             if target is None:
-                edits.append(balance_text(written_day, account, amount, item.currency))
+                edits.append(balance_text(written_day, account, amount, checked))
                 return
             entry = edits.balance(target)
 
@@ -805,7 +814,7 @@ class Journal:
         def verify(candidate: Ledger) -> None:
             if not any(
                 check.account == account
-                and check.currency == item.currency
+                and check.currency == checked
                 and check.date == written_day
                 and check.amount == amount
                 and not check.failed
@@ -975,16 +984,21 @@ class Journal:
         default_fee_name: str = "Bank fees",
         lines: Sequence[tuple[str, str]] | None = None,
         fees: FeeRule = DEFAULT_FEE_RULE,
+        currency: str | None = None,
     ) -> str | None:
         """Edit an expense, income or refund; ``lines`` splits it.
 
         ``amount`` is what the account moves. ``fees`` must be the rule the editing form
         used to open the transaction. A refund linked to an expense may only use that
-        expense's categories or its own current ones.
+        expense's categories or its own current ones. Without ``currency`` the
+        transaction keeps its currency where the account takes it, else it takes the
+        account's only currency.
         """
         if expected_source != self.source:
             raise ConflictError("crud_stale")
         original = self.transaction_for_edit(identifier)
+        if currency is None:
+            currency = self._kept_currency(account, original)
         split_kinds = {"expense", "income", "reimbursement"}
         if lines is not None and original.kind not in split_kinds:
             raise LedgerError("crud_transaction_readonly")
@@ -1027,7 +1041,14 @@ class Journal:
                 raise LedgerError("split_unassigned")
             if original.kind == "reimbursement":
                 updated = ledger.reimbursement_lines(
-                    account, split_lines, payee, day, stamp, identifier, today=self.today()
+                    account,
+                    split_lines,
+                    payee,
+                    day,
+                    stamp,
+                    identifier,
+                    today=self.today(),
+                    currency=currency,
                 )
             else:
                 build = ledger.expense_lines if original.kind == "expense" else ledger.income_lines
@@ -1041,6 +1062,7 @@ class Journal:
                     today=self.today(),
                     fee=fee_amount,
                     fee_category=fee_category,
+                    currency=currency,
                 )
         elif original.kind == "expense":
             updated = ledger.expense(
@@ -1055,6 +1077,7 @@ class Journal:
                 fee=fee_amount,
                 fee_category=fee_category,
                 fee_mode=fee_mode,
+                currency=currency,
             )
         else:
             updated = ledger.incoming(
@@ -1070,6 +1093,7 @@ class Journal:
                 fee=fee_amount,
                 fee_category=fee_category,
                 fee_mode=fee_mode,
+                currency=currency,
             )
 
         def edit(edits: SourceEdits) -> None:
@@ -1157,6 +1181,15 @@ class Journal:
                 edits.append(addition)
 
         return await self._change(edit, expected_source)
+
+    def _kept_currency(self, account: str, original: Transaction) -> str | None:
+        """The currency an edited transaction keeps; ``None`` if the account does not take it."""
+        item = next((a for a in self.ledger.accounts if a.id == account), None)
+        ids = {a.id for a in self.ledger.accounts}
+        posting = next((p for p in original.postings if p.account in ids), None)
+        if item is None or posting is None or not item.allows(posting.currency):
+            return None
+        return posting.currency
 
     def _check_refund_categories(
         self,
@@ -1306,8 +1339,8 @@ class Journal:
                         posting.number = (
                             opening_amount if posting.account == identifier else -opening_amount
                         )
-                        if posting.currency is None:
-                            posting.currency = account.currency
+                        if posting.currency is None and account.single_currency is not None:
+                            posting.currency = account.single_currency
 
                 edits.change(transaction, update_opening)
                 return
@@ -1322,6 +1355,8 @@ class Journal:
                 edits.append(equity_declaration(effective_date))
             else:
                 self._move_open_date(edits, EQUITY, effective_date)
+            if account.single_currency is None:
+                raise LedgerError("crud_opening_complex")
             edits.append(
                 transaction_text(
                     Transaction(
@@ -1331,8 +1366,8 @@ class Journal:
                         "",
                         "Opening balance",
                         (
-                            Posting(identifier, balance, account.currency),
-                            Posting(EQUITY, -balance, account.currency),
+                            Posting(identifier, balance, account.single_currency),
+                            Posting(EQUITY, -balance, account.single_currency),
                         ),
                         "opening",
                     )
@@ -1522,7 +1557,7 @@ class Journal:
             raise LedgerError("transfer_accounts")
         opened = self._new_record_date(opened, self.today())
         account = Account(
-            account_path(identifier, root), display_name(name), currency_code(currency), opened
+            account_path(identifier, root), display_name(name), (currency_code(currency),), opened
         )
         declared = {item.id for item in (*self.ledger.accounts, *self.ledger.categories)}
         declared.update({EQUITY, ADJUSTMENTS})
@@ -1536,10 +1571,9 @@ class Journal:
             raise LedgerError("crud_opening_before_account")
         additions = [open_account(account)]
         move_equity = False
-        if account.currency not in self.ledger.operating_currencies:
-            additions.insert(
-                0, render(models.Option.from_value("operating_currency", account.currency))
-            )
+        code = currency_code(currency)
+        if code not in self.ledger.operating_currencies:
+            additions.insert(0, render(models.Option.from_value("operating_currency", code)))
         if balance != ZERO:
             if self.ledger.equity_opened is None:
                 additions.append(equity_declaration(opening_date))
@@ -1554,8 +1588,8 @@ class Journal:
                         "",
                         "Opening balance",
                         (
-                            Posting(account.id, balance, account.currency),
-                            Posting(EQUITY, -balance, account.currency),
+                            Posting(account.id, balance, code),
+                            Posting(EQUITY, -balance, code),
                         ),
                         "opening",
                     )
@@ -1625,8 +1659,8 @@ class Journal:
                             "",
                             "Opening balance",
                             (
-                                Posting(account.id, signed, account.currency),
-                                Posting(EQUITY, -signed, account.currency),
+                                Posting(account.id, signed, account.currencies[0]),
+                                Posting(EQUITY, -signed, account.currencies[0]),
                             ),
                             "opening",
                         )
@@ -1666,11 +1700,13 @@ class Journal:
         default_fee_name: str = "Bank fees",
         lines: Sequence[tuple[str, str]] | None = None,
         fees: FeeRule = DEFAULT_FEE_RULE,
+        currency: str | None = None,
     ) -> str | None:
         """Add an income or special receipt; ``lines`` splits an income or a refund.
 
         ``amount`` is what arrives. ``fees`` must be the rule the form used to read a linked
-        expense, so the categories it offered are the ones accepted here.
+        expense, so the categories it offered are the ones accepted here. A refund of an
+        expense is in that expense's currency.
         """
         self._require_ready()
         if expected_source is not None and expected_source != self.source:
@@ -1700,10 +1736,12 @@ class Journal:
             if (
                 not chosen <= offered
                 or receiving is None
-                or original_lines[0].currency != receiving.currency
+                or not receiving.allows(original_lines[0].currency)
+                or currency not in {None, original_lines[0].currency}
                 or day < original.date
             ):
                 raise LedgerError("incoming_reference")
+            currency = original_lines[0].currency
         ledger = self.ledger
         fee_amount = money(fee)
         ledger, fee_declaration = self._with_fee_category(
@@ -1735,6 +1773,7 @@ class Journal:
                 fee=fee_amount,
                 fee_category=fee_category,
                 fee_mode=fee_mode,
+                currency=currency,
             )
         else:
             split_lines = [ExpenseLine(name, money(value)) for name, value in lines]
@@ -1753,6 +1792,7 @@ class Journal:
                     stamp,
                     str(uuid4()),
                     today=self.today(),
+                    currency=currency,
                 )
             else:
                 transaction = ledger.income_lines(
@@ -1765,6 +1805,7 @@ class Journal:
                     today=self.today(),
                     fee=fee_amount,
                     fee_category=fee_category,
+                    currency=currency,
                 )
         transaction = replace(
             transaction, narration=description_text(description), related_expense=related_expense
@@ -1822,6 +1863,8 @@ class Journal:
         default_fee_name: str = "Bank fees",
         destination_amount: str | None = None,
         fee_currency: str | None = None,
+        currency: str | None = None,
+        destination_currency: str | None = None,
     ) -> str | None:
         self._require_ready()
         if expected_source != self.source:
@@ -1829,6 +1872,16 @@ class Journal:
         original = self.transaction_for_edit(identifier) if identifier else None
         if original and original.kind != "transfer":
             raise LedgerError("crud_transaction_readonly")
+        if original is not None:
+            # An edit keeps the currencies of each side where its account still takes them.
+            kept = self.transfer_details(original)
+            accounts = {a.id: a for a in self.ledger.accounts}
+            if currency is None and (a := accounts.get(source_account)) is not None:
+                currency = kept.source.currency if a.allows(kept.source.currency) else None
+            if destination_currency is None and (b := accounts.get(destination)) is not None:
+                destination_currency = (
+                    kept.target.currency if b.allows(kept.target.currency) else None
+                )
         try:
             day, stamp = date.fromisoformat(occurred), datetime.fromisoformat(timestamp)
         except ValueError as exc:
@@ -1856,6 +1909,8 @@ class Journal:
             if destination_amount is not None
             else None,
             fee_currency=fee_currency,
+            currency=currency,
+            destination_currency=destination_currency,
         )
         updated = replace(
             updated,
@@ -1958,6 +2013,7 @@ class Journal:
         fee_mode: str = "added",
         default_fee_name: str = "Bank fees",
         lines: Sequence[tuple[str, str]] | None = None,
+        currency: str | None = None,
     ) -> str | None:
         """Add an expense; ``lines`` splits it by category, ``amount`` being the total."""
         self._require_ready()
@@ -1987,6 +2043,7 @@ class Journal:
                 fee=fee_amount,
                 fee_category=fee_category,
                 fee_mode=fee_mode,
+                currency=currency,
             )
         else:
             expense_lines = [ExpenseLine(name, money(value)) for name, value in lines]
@@ -2002,6 +2059,7 @@ class Journal:
                 today=self.today(),
                 fee=fee_amount,
                 fee_category=fee_category,
+                currency=currency,
             )
         description = description_text(description)
         return await self._save(

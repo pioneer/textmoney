@@ -345,6 +345,17 @@ changed in the file. The `pad` and `balance` lines stay as written when other en
 `pad` that fills nothing (no later check of its account, a check that already holds, a second `pad`
 before the same check, a `pad` on the day of its check) closes the journal at the `pad` line, as
 Beancount reports it, and so does a change in TextMoney that would leave one with nothing to fill.
+With the engine, an account may declare no currency (it takes any) or several, and a category may
+declare currencies. The written order of the codes on the `open` line is kept, and a posting or
+`balance` in a currency the account or category does not declare closes the journal at its line, as
+in Beancount. The established reader still refuses these declarations. In the app, an account holds
+a separate balance for each currency and appears in each currency's card on Home and Accounts;
+Accounts ends with a "No currency yet" card for accounts that declare none and hold nothing.
+A transaction that mixes currencies without a price stays refused (#148), as do currencies on equity
+accounts (#142) and codes that are not three letters (#143). The engine reads `open` currencies in
+no fixed order, so TextMoney puts them back in the written order; it refuses a currency listed twice
+on one `open` line (`EUR,EUR`) as a syntax error, where Beancount reads it as one.
+
 A padding is refused like any other transaction when it is dated before the account's `open`, after
 its `close`, or in the future, and has the same two-decimal limit. Changing an earlier transaction
 changes the calculated amount, so the check still passes: a transaction missing before the check

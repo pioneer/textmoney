@@ -198,7 +198,7 @@ class LedgermillRowsCodec(LedgermillCodec):
                     if len(currencies) != 1:
                         raise LedgerError("Each ordinary account needs exactly one currency.")
                     accounts.append(
-                        Account(account, name, currency_code(currencies[0]), opened, active)
+                        Account(account, name, (currency_code(currencies[0]),), opened, active)
                     )
                 elif account.startswith(("Expenses:", "Income:")):
                     account_path(account, account.split(":")[0])

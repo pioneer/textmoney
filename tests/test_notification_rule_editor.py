@@ -241,8 +241,8 @@ def test_editor_offers_template_captures_and_journal_values_as_dropdowns(
     store.set_app_selected("bank.app", True)
     ledger = Ledger(
         accounts=(
-            Account("Assets:Cash", "Cash", "UAH", date(2020, 1, 1)),
-            Account("Assets:Bank", "Bank", "EUR", date(2020, 1, 1)),
+            Account("Assets:Cash", "Cash", ("UAH",), date(2020, 1, 1)),
+            Account("Assets:Bank", "Bank", ("EUR",), date(2020, 1, 1)),
         ),
         operating_currencies=("UAH", "USD"),
     )
@@ -287,8 +287,8 @@ def test_editor_offers_active_categories_and_follows_a_fixed_kind(tmp_path: Path
     store.set_app_selected("bank.app", True)
     ledger = Ledger(
         accounts=(
-            Account("Assets:Cash", "Cash", "UAH", date(2020, 1, 1)),
-            Account("Assets:Bank", "Bank", "UAH", date(2020, 1, 1)),
+            Account("Assets:Cash", "Cash", ("UAH",), date(2020, 1, 1)),
+            Account("Assets:Bank", "Bank", ("UAH",), date(2020, 1, 1)),
         ),
         categories=(
             Category("Expenses:Food", "Food", date(2020, 1, 1)),
@@ -386,7 +386,7 @@ def _category_tree_editor(
     page.platform_brightness = ft.Brightness.LIGHT
     page.theme = light_theme()
     ledger = Ledger(
-        accounts=(Account("Assets:Bank", "Bank", "UAH", date(2020, 1, 1)),),
+        accounts=(Account("Assets:Bank", "Bank", ("UAH",), date(2020, 1, 1)),),
         categories=(
             Category("Expenses:Food", "Food", date(2020, 1, 1)),
             Category("Expenses:Food:Dining", "Dining out", date(2020, 1, 1)),
@@ -845,8 +845,8 @@ def test_save_conflict_preserves_editor_draft(tmp_path: Path) -> None:
 
 _LEDGER = Ledger(
     accounts=(
-        Account("Assets:Bank:Main", "Everyday card", "EUR", date(2020, 1, 1)),
-        Account("Assets:Bank:Travel", "Travel card", "USD", date(2020, 1, 1)),
+        Account("Assets:Bank:Main", "Everyday card", ("EUR",), date(2020, 1, 1)),
+        Account("Assets:Bank:Travel", "Travel card", ("USD",), date(2020, 1, 1)),
     ),
     categories=(Category("Expenses:Food:Groceries", "Groceries", date(2020, 1, 1)),),
     operating_currencies=("EUR",),

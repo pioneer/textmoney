@@ -1,6 +1,7 @@
 """The reader on the new engine against `JournalCodec`. Synthetic journals only."""
 
 import logging
+import re
 import subprocess
 import sys
 from dataclasses import replace
@@ -13,9 +14,16 @@ import pytest
 import textmoney_engine
 from beancount import loader
 from beancount.core import data
+from journal_fixtures import flat_balances
 
 from app.domain.balance_checks import balance_before, passes
-from app.domain.ledger import UNUSED_PAD_REASON, JournalRefused, Ledger, Padding
+from app.domain.ledger import (
+    CURRENCY_NOT_ALLOWED,
+    UNUSED_PAD_REASON,
+    JournalRefused,
+    Ledger,
+    Padding,
+)
 from app.infrastructure.beancount_journal import JournalCodec
 from app.infrastructure.engine_text import engine_text
 from app.infrastructure.ledgermill_journal import LedgermillReader, _original_column
@@ -184,8 +192,6 @@ REFUSED = [
     "2026-01-03 open Assets:B EUR\n  name: 12\n",
     '2026-01-03 open Assets:B EUR\n  name: " "\n',
     '2026-01-03 open Assets:B EUR\n  textmoney-active: "no"\n',
-    "2026-01-03 open Assets:B\n",
-    "2026-01-03 open Expenses:B EUR\n",
     "2026-01-03 open Equity:Balance-Adjustments EUR\n",
     "2026-01-03 open Equity:Other\n",
     "2026-01-03 commodity EUR\n  precision: 2.5\n",
@@ -753,8 +759,9 @@ def test_left_out_amounts_read_like_the_same_amounts_written_out(
         expected, currency_precisions=()
     )
     totals = beancount_totals(text)
-    assert actual.balances(today=TODAY) == {
-        account: totals.get(account, Decimal(0)) for account in actual.balances(today=TODAY)
+    assert flat_balances(actual.balances(today=TODAY)) == {
+        account: totals.get(account, Decimal(0))
+        for account in flat_balances(actual.balances(today=TODAY))
     }
     # The old reader still refuses the journal as written.
     with pytest.raises(JournalRefused):
@@ -931,7 +938,7 @@ def test_closed_accounts_and_categories_open_with_the_balances_beancount_gives()
         for posting in entry.postings
         if posting.account == "Assets:Old" and posting.units and posting.units.number
     )
-    assert ledger.balances(today=TODAY)["Assets:Old"] == beancount == Decimal("90")
+    assert flat_balances(ledger.balances(today=TODAY))["Assets:Old"] == beancount == Decimal("90")
 
 
 @pytest.mark.parametrize(
@@ -1185,7 +1192,6 @@ def test_a_check_on_a_category_or_equity_account_opens_and_can_fail() -> None:
     [
         ("2025-12-31 balance Assets:Cash 0 EUR", "account-not-open"),
         ("2026-01-07 balance Assets:Missing 0 EUR", "account-not-open"),
-        ("2026-01-07 balance Assets:Cash 0 USD", "currency-not-allowed"),
         (
             "2026-01-07 balance Assets:Cash 1 EUR\n2026-01-07 balance Assets:Cash 2 EUR",
             "duplicate-assertion",
@@ -1202,6 +1208,13 @@ def test_a_check_beancount_calls_an_error_refuses_the_journal_at_its_line(
     assert f"({code})" in str(error)
     assert error.line is not None
     assert error.line >= CHECKED.count("\n") + 1
+
+
+def test_a_check_in_a_currency_the_account_does_not_take_is_refused_at_its_line() -> None:
+    error = refusal(candidate, CHECKED + "2026-01-07 balance Assets:Cash 0 USD\n")
+
+    assert error.line == CHECKED.count("\n") + 1
+    assert str(error).startswith(f"Line {error.line} (Balance directive): {CURRENCY_NOT_ALLOWED}")
 
 
 def test_a_check_on_the_day_its_account_opens_is_fine() -> None:
@@ -1321,7 +1334,7 @@ def test_a_pad_opens_with_the_balances_beancount_gives(text: str) -> None:
     ledger = candidate(text)
 
     expected = beancount_totals(text)
-    actual = ledger.balances(today=TODAY)
+    actual = flat_balances(ledger.balances(today=TODAY))
     assert actual
     for account, total in actual.items():
         assert total == expected.get(account, Decimal(0)), account
@@ -1497,3 +1510,143 @@ def test_the_earliest_problem_wins_over_a_pad_that_adds_nothing() -> None:
 
     assert (first.line, first.reason) == (BASE_LINES + 1, UNUSED_PAD_REASON)
     assert (second.line, second.reason) == (BASE_LINES + 1, cost)
+
+
+# Accounts that declare no currency or several, and categories limited to some.
+CURRENCIES = """option "operating_currency" "EUR"
+2026-01-01 open Assets:Bank EUR,USD
+  name: "Bank"
+2026-01-01 open Assets:Wallet
+2026-01-01 open Assets:Spare
+2026-01-01 open Assets:Card EUR
+2026-01-01 open Expenses:Food EUR
+2026-01-01 open Expenses:Gift
+2026-01-01 open Income:Pay
+2026-01-01 open Equity:Opening-Balances
+"""
+CURRENCY_ENTRIES = (
+    transaction("Assets:Bank 1250.00 EUR", "Equity:Opening-Balances", head="2026-01-02 *")
+    + transaction("Assets:Bank 300.00 USD", "Equity:Opening-Balances -300.00 USD")
+    + transaction("Assets:Wallet 20.00 GBP", "Equity:Opening-Balances -20.00 GBP")
+    + transaction("Assets:Wallet 5.00 CHF", "Income:Pay -5.00 CHF")
+    + transaction("Assets:Card 80.00 EUR", "Income:Pay -80.00 EUR")
+    + transaction("Expenses:Food 12.50 EUR", "Assets:Bank -12.50 EUR")
+    + transaction("Expenses:Gift 7.00 USD", "Assets:Bank -7.00 USD")
+    + "2026-01-05 pad Assets:Bank Equity:Opening-Balances\n"
+    + "2026-01-06 balance Assets:Bank 1300.00 EUR\n"
+)
+
+
+def beancount_by_currency(text: str) -> dict[tuple[str, str], Decimal]:
+    entries, errors, _ = loader.load_string(text)
+    assert [error.message for error in errors] == []
+    totals: dict[tuple[str, str], Decimal] = {}
+    for entry in entries:
+        if isinstance(entry, data.Transaction):
+            for posting in entry.postings:
+                assert posting.units is not None and posting.units.number is not None
+                key = (posting.account, posting.units.currency)
+                totals[key] = totals.get(key, Decimal(0)) + posting.units.number
+    return totals
+
+
+def test_accounts_with_no_currency_or_several_open_with_the_balances_beancount_gives() -> None:
+    text = CURRENCIES + CURRENCY_ENTRIES
+
+    ledger = candidate(text)
+
+    accounts = {account.id: account for account in ledger.accounts}
+    assert accounts["Assets:Bank"].currencies == ("EUR", "USD")
+    assert accounts["Assets:Wallet"].currencies == accounts["Assets:Spare"].currencies == ()
+    assert accounts["Assets:Card"].currencies == ("EUR",)
+    assert {item.id: item.currencies for item in ledger.categories}["Expenses:Food"] == ("EUR",)
+    assert ledger.account_currencies("Assets:Wallet") == ("GBP", "CHF")
+    assert ledger.account_currencies("Assets:Spare") == ()
+    held = {
+        (account, currency): amount
+        for account, by_currency in ledger.balances(today=TODAY).items()
+        for currency, amount in by_currency.items()
+    }
+    expected = beancount_by_currency(text)
+    assert held == {key: expected.get(key, Decimal(0)) for key in held}
+    assert {key for key in expected if key[0] in accounts} <= set(held)
+    assert held["Assets:Bank", "EUR"] == Decimal("1300.00") and held["Assets:Bank", "USD"] == 293
+    # The pad adds the one currency its check names.
+    assert [
+        t.padding is not None and {p.currency for p in t.postings} for t in ledger.transactions
+    ][-1] == {"EUR"}
+
+
+def test_the_established_reader_still_refuses_what_the_new_engine_opens() -> None:
+    for fault in ("2026-01-03 open Assets:B\n", "2026-01-03 open Assets:B EUR,USD\n"):
+        text = HEAD + fault
+        assert str(refusal(current, text)).startswith(f"Line {text.count(chr(10))} ")
+        assert candidate(text).accounts[-1].id == "Assets:B"
+    text = HEAD + "2026-01-03 open Expenses:B EUR\n"
+    assert str(refusal(current, text)).startswith(f"Line {text.count(chr(10))} ")
+    assert candidate(text).categories[-1].currencies == ("EUR",)
+
+
+@pytest.mark.parametrize("written", ["USD,EUR,GBP", "GBP, USD ,EUR", "EUR,USD ; GBP", "CHF,EUR"])
+def test_currencies_keep_the_order_the_open_line_writes_them(written: str) -> None:
+    # The engine hands them over in an order that changes from one run to the next.
+    expected = tuple(code for code in re.findall("[A-Z]{3}", written.partition(";")[0]))
+
+    ledger = candidate(
+        HEAD + f"2026-01-03 open Assets:B {written}\n2026-01-03 open Expenses:B {written}\n"
+    )
+
+    assert ledger.accounts[-1].currencies == ledger.categories[-1].currencies == expected
+
+
+@pytest.mark.parametrize("code", ["eur", "VT", "BRK.B"])
+def test_a_declaration_with_a_currency_code_that_is_not_accepted_is_refused_at_the_open(
+    code: str,
+) -> None:
+    text = HEAD + f"2026-01-03 open Assets:B EUR,{code}\n"
+
+    error = refusal(candidate, text)
+
+    assert error.line == text.count("\n")
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ("Expenses:Food 1.00 USD", "Assets:Bank -1.00 USD"),  # category takes only EUR
+        ("Expenses:Gift 1.00 GBP", "Assets:Bank -1.00 GBP"),  # account takes EUR and USD
+        ("Assets:Bank 1.00 GBP", "Income:Pay -1.00 GBP"),
+    ],
+)
+def test_a_posting_in_a_currency_its_account_or_category_does_not_take_is_refused(
+    lines: tuple[str, ...], caplog: pytest.LogCaptureFixture
+) -> None:
+    text = CURRENCIES + CURRENCY_ENTRIES + transaction(*lines, head='2026-01-07 * "Late"')
+    line = text.count("\n") - len(lines)
+
+    with caplog.at_level(logging.DEBUG):
+        error = refusal(candidate, text)
+
+    assert error.line == line
+    assert str(error) == f"Line {line} (Transaction directive): {CURRENCY_NOT_ALLOWED} {KEPT}"
+    assert "GBP" not in caplog.text and "Bank" not in caplog.text
+
+
+def test_a_check_in_a_currency_a_several_currency_account_does_not_take_is_refused() -> None:
+    text = CURRENCIES + CURRENCY_ENTRIES + "2026-01-07 balance Assets:Bank 0 GBP\n"
+
+    error = refusal(candidate, text)
+
+    assert error.line == text.count("\n")
+    assert CURRENCY_NOT_ALLOWED in str(error)
+
+
+def test_mixed_currencies_without_a_price_stay_refused_on_a_flexible_account() -> None:
+    text = (
+        CURRENCIES
+        + CURRENCY_ENTRIES
+        + transaction("Assets:Bank 1.00 EUR", "Assets:Bank 1.00 USD", "Equity:Opening-Balances")
+    )
+
+    with pytest.raises(JournalRefused):
+        candidate(text)

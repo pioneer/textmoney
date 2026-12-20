@@ -291,7 +291,11 @@ class JournalCodec:
                         )
                     accounts.append(
                         Account(
-                            entry.account, name, currency_code(currencies[0]), entry.date, active
+                            entry.account,
+                            name,
+                            (currency_code(currencies[0]),),
+                            entry.date,
+                            active,
                         )
                     )
                 elif entry.account.startswith(("Expenses:", "Income:")):
@@ -611,7 +615,7 @@ def open_account(account: Account) -> str:
         models.Open.from_value(
             account.opened,
             account.id,
-            [account.currency],
+            list(account.currencies),
             meta={"name": account.name},
         )
     )
@@ -622,7 +626,7 @@ def open_category(category: Category) -> str:
         models.Open.from_value(
             category.opened,
             category.id,
-            [],
+            list(category.currencies),
             meta={"name": category.name},
         )
     )

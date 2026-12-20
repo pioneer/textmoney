@@ -2404,7 +2404,7 @@ msgstr "A transaction refers to an account that has not been created."
 #. Stable TextMoney key: ui.error_currency_mismatch; do not translate this
 #. identifier.
 msgid "ui.error_currency_mismatch"
-msgstr "The transaction currency does not match the account currency."
+msgstr "This account or category does not take this currency."
 
 #. Stable TextMoney key: ui.error_duplicate_id; do not translate this
 #. identifier.
@@ -2894,7 +2894,7 @@ msgid "ui.notification_kind_required"
 msgstr "Choose a transaction type."
 
 msgid "ui.notification_currency_mismatch"
-msgstr "Enter the currency of the selected account."
+msgstr "Enter a currency the selected account takes."
 
 msgid "ui.notification_gap_summary"
 msgstr "Still to complete: {fields}"
@@ -2918,7 +2918,7 @@ msgid "ui.notification_gap_account"
 msgstr "Choose an account"
 
 msgid "ui.notification_gap_account_currency"
-msgstr "Account is in {account}, not {currency}"
+msgstr "Account takes {account}, not {currency}"
 
 msgid "ui.notification_gap_category"
 msgstr "Choose a category"
@@ -5210,3 +5210,21 @@ msgstr "This account already has a balance check for that day. Change that one i
 
 msgid "ui.balance_check_engine"
 msgstr "Balance checks need the setting “Open journals with the new engine”."
+
+msgid "ui.no_currency_group"
+msgstr "No currency yet"
+
+msgid "ui.form_currency_none"
+msgstr "No currency suits both the account and the category."
+
+msgid "ui.form_currency_required"
+msgstr "Choose a currency."
+
+msgid "ui.account_currencies"
+msgstr "Currencies: {currencies}"
+
+msgid "ui.account_any_currency"
+msgstr "Any currency"
+
+msgid "ui.crud_opening_several"
+msgstr "An opening balance can be set here only for an account with one currency."

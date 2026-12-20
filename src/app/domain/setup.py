@@ -317,7 +317,7 @@ def build_setup(draft: SetupDraft, label: Callable[[str], str], *, today: date) 
             Account(
                 codes["accounts", index],
                 display_name(item_name(item, label)),
-                currency_code(draft.account_currency(item)),
+                (currency_code(draft.account_currency(item)),),
                 start,
             ),
             money(item.balance) if item.balance.strip() else ZERO,
@@ -325,7 +325,7 @@ def build_setup(draft: SetupDraft, label: Callable[[str], str], *, today: date) 
         for index, item in accounts
     )
     currencies: list[str] = []
-    used = [account.currency for account, _balance in planned_accounts]
+    used = [currency for account, _balance in planned_accounts for currency in account.currencies]
     try:
         main = currency_code(draft.main_currency)
     except LedgerError:

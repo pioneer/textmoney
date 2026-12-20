@@ -39,9 +39,9 @@ ARRIVED = int(datetime(2026, 11, 20, 12, 35, tzinfo=UTC).timestamp())
 OPENED = date(2026, 1, 1)
 LEDGER = Ledger(
     accounts=(
-        Account("Assets:Cash", "Cash", "EUR", OPENED),
-        Account("Assets:Bank", "Bank", "EUR", OPENED),
-        Account("Assets:Dollars", "Dollars", "USD", OPENED),
+        Account("Assets:Cash", "Cash", ("EUR",), OPENED),
+        Account("Assets:Bank", "Bank", ("EUR",), OPENED),
+        Account("Assets:Dollars", "Dollars", ("USD",), OPENED),
     ),
     categories=(
         Category("Expenses:Food", "Food", OPENED),
@@ -656,3 +656,52 @@ def test_a_fee_category_closed_before_the_date_is_a_gap() -> None:
     gaps = [(gap.name, gap.message) for gap in review_gaps(form, ledger, today=TODAY)]
 
     assert gaps == [("fee_category", "notification_rule_error_category_date")]
+
+
+MULTI = Ledger(
+    accounts=(
+        Account("Assets:Wallet", "Wallet", ("EUR", "USD"), OPENED),
+        Account("Assets:Any", "Any", (), OPENED),
+        Account("Assets:Bank", "Bank", ("EUR",), OPENED),
+    ),
+    categories=(
+        Category("Expenses:Food", "Food", OPENED),
+        Category("Expenses:Euro", "Euro only", OPENED, True, None, ("EUR",)),
+    ),
+)
+
+
+def _multi_gaps(form: ReviewForm) -> list[tuple[str, str]]:
+    return [(gap.name, gap.message) for gap in review_gaps(form, MULTI, today=TODAY)]
+
+
+@pytest.mark.parametrize("currency", ["EUR", "USD"])
+def test_an_account_with_several_currencies_takes_each_of_them(currency: str) -> None:
+    assert _multi_gaps(replace(EXPENSE, account="Assets:Wallet", currency=currency)) == []
+
+
+def test_an_account_with_several_currencies_refuses_another() -> None:
+    form = replace(EXPENSE, account="Assets:Wallet", currency="GBP")
+
+    assert _multi_gaps(form) == [("account", "notification_gap_account_currency")]
+
+
+def test_an_account_with_no_currency_takes_any_code() -> None:
+    assert _multi_gaps(replace(EXPENSE, account="Assets:Any", currency="CHF")) == []
+
+
+def test_a_category_limited_to_a_currency_refuses_another() -> None:
+    form = replace(EXPENSE, category="Expenses:Euro", currency="USD", account="Assets:Wallet")
+
+    assert _multi_gaps(form) == [("category", "error_currency_mismatch")]
+    assert _multi_gaps(replace(form, currency="EUR")) == []
+
+
+def test_an_exchange_into_an_account_of_several_currencies_needs_the_destination_currency() -> None:
+    form = replace(EXCHANGE, account="Assets:Any", currency="GBP", destination="Assets:Wallet")
+
+    assert _multi_gaps(form) == [("destination", "form_currency_required")]
+    assert _multi_gaps(replace(form, destination_currency="USD")) == []
+    assert _multi_gaps(replace(form, destination_currency="CHF")) == [
+        ("destination", "error_currency_mismatch")
+    ]

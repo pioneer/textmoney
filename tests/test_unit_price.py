@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from beancount import loader
 from fava.core import FavaLedger
+from journal_fixtures import flat_balances
 
 from app.domain.ledger import LedgerError
 from app.infrastructure.beancount_journal import JournalCodec
@@ -26,7 +27,7 @@ def test_unit_price_exchanges_preserve_units_and_balance_with_official_engines(
     source = unit_price_journal()
     ledger = JournalCodec(today=lambda: TODAY).parse(source)
 
-    assert ledger.balances(today=TODAY) == {
+    assert flat_balances(ledger.balances(today=TODAY)) == {
         "Assets:Bank:USD": Decimal("219.50"),
         "Assets:Bank:UAH": Decimal("1382.50"),
         "Assets:Cash": Decimal("55"),

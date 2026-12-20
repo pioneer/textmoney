@@ -15,6 +15,7 @@ from form_controls import (
     dropdown_field,
     transaction_form,
 )
+from journal_fixtures import flat_balances
 
 from app.domain.ledger import ADJUSTMENTS, BANK_FEES, EPOCH, LedgerError
 from app.infrastructure.desktop_storage import DesktopFolder
@@ -377,7 +378,7 @@ def test_description_first_aligned_fields_and_sign_explanation_follow_account_ro
                 )
                 assert form.second_account.label == translate(language, "destination_account")
                 assert form.second_account.visible == transferring
-                category_row = dialog.content.controls[4]
+                category_row = dialog.content.controls[5]
                 assert isinstance(category_row, ft.Row)
                 assert category_row.visible == (not transferring)
                 special_row = advanced_fields.controls[0]
@@ -658,7 +659,7 @@ def test_explicit_transfer_creates_edits_and_reverses_with_source_and_destinatio
     async def scenario() -> None:
         journal = await seeded(tmp_path)
         view, page = ui(journal, monkeypatch)
-        before = journal.ledger.balances()
+        before = flat_balances(journal.ledger.balances())
         view._new_transaction(MagicMock())
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
@@ -683,7 +684,7 @@ def test_explicit_transfer_creates_edits_and_reverses_with_source_and_destinatio
         form.when.occurred.value, form.when.clock.value = "20.10.2026", "12:00"
         change(form.second_account)
         if exchange:
-            currencies = {a.id: a.currency for a in journal.ledger.accounts}
+            currencies = {a.id: a.currencies[0] for a in journal.ledger.accounts}
             sender, target = form.account.value, form.second_account.value
             form.fee_currency.value = currencies[
                 target if fee_case.startswith("destination") else sender
@@ -755,14 +756,16 @@ def test_explicit_transfer_creates_edits_and_reverses_with_source_and_destinatio
         # The replacement, not both transfer directions, contributes to balances.
         for account in journal.ledger.accounts:
             delta = sum(p.amount for p in updated.postings if p.account == account.id)
-            assert journal.ledger.balances()[account.id] == before[account.id] + delta
+            assert (
+                flat_balances(journal.ledger.balances())[account.id] == before[account.id] + delta
+            )
         totals = journal.ledger.period_totals(date(2026, 1, 1), date(2026, 10, 20))
         assert totals == {
             "income": {},
             "expenses": {reverse.fee_currency: reverse.fee} if reverse.fee else {},
         }
         await journal.delete_transaction(original.id, journal.source)
-        assert journal.ledger.balances() == before
+        assert flat_balances(journal.ledger.balances()) == before
 
     asyncio.run(scenario())
 
@@ -783,12 +786,16 @@ def test_sign_second_account_and_hidden_controls_preserve_draft_and_infer_only_v
         row = dialog.content.controls[1]
         assert isinstance(row, ft.Row) and row.controls == [form.sign, form.amount]
         assert dialog.content.controls[2] is form.sign_hint
+        # The currency menus sit under the account and the destination, hidden until needed.
+        for index, menu in ((4, form.currency_menu), (9, form.received_currency)):
+            menu_row = dialog.content.controls[index]
+            assert isinstance(menu_row, ft.Row) and menu_row.controls == [menu]
         # The split button and the (hidden) category lines follow the category row.
-        assert isinstance(dialog.content.controls[5], ft.TextButton)
-        assert dialog.content.controls[5].data == "split_start"
-        assert dialog.content.controls[6].data == "split_lines"
+        assert isinstance(dialog.content.controls[6], ft.TextButton)
+        assert dialog.content.controls[6].data == "split_start"
+        assert dialog.content.controls[7].data == "split_lines"
         for row, dropdown in zip(
-            [*dialog.content.controls[3:5], dialog.content.controls[7]],
+            [dialog.content.controls[3], dialog.content.controls[5], dialog.content.controls[8]],
             (form.account, form.category, form.second_account),
             strict=True,
         ):

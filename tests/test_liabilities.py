@@ -11,6 +11,7 @@ from beancount.ops import summarize
 from fava.core import FavaLedger
 from fava.util.date import INTERVALS as FAVA_INTERVALS
 from form_controls import change, transaction_form
+from journal_fixtures import flat_balances
 from test_account_balances import TODAY, open_form, seeded
 from test_daily_summary import walk
 from test_transfers import transfer
@@ -72,7 +73,7 @@ def test_native_liability_acceptance_scenario_matches_beancount_and_fava(
         await journal.add_expense(
             identifier, "Expenses:Food:Groceries", "500", "", "2026-03-04", "Groceries"
         )
-        assert journal.ledger.balances()[identifier] == Decimal("-78817.92")
+        assert flat_balances(journal.ledger.balances())[identifier] == Decimal("-78817.92")
         before_repayment = rows(journal.ledger, *MARCH)
         await transfer(
             journal,
@@ -89,7 +90,7 @@ def test_native_liability_acceptance_scenario_matches_beancount_and_fava(
         await journal.add_expense(
             identifier, "Expenses:Financial:Interest", "300", "", "2026-03-06", "Interest"
         )
-        balances = journal.ledger.balances()
+        balances = flat_balances(journal.ledger.balances())
         assert balances == {"Assets:Bank:Debit": Decimal("8000"), identifier: Decimal("-77117.92")}
         assert sum(balances.values()) == Decimal("-69117.92")
         assert not journal.ledger.balance_warnings()
@@ -122,7 +123,7 @@ def test_native_liability_acceptance_scenario_matches_beancount_and_fava(
         assert 'custom "budget"' in saved
         assert "textmoney-" not in saved and "timestamp:" not in saved and "id:" not in saved
         await journal.load()
-        assert journal.source == saved and journal.ledger.balances() == balances
+        assert journal.source == saved and flat_balances(journal.ledger.balances()) == balances
         await journal.edit_account(
             identifier,
             "Renamed credit account",
@@ -131,7 +132,7 @@ def test_native_liability_acceptance_scenario_matches_beancount_and_fava(
             journal.source,
             opening_date=date(2026, 3, 3),
         )
-        assert journal.ledger.balances() == balances
+        assert flat_balances(journal.ledger.balances()) == balances
 
     asyncio.run(scenario())
 
@@ -159,7 +160,7 @@ def test_cross_currency_liability_transfers_preserve_explicit_amounts_and_fees(
             opened=EPOCH,
             opening_date=EPOCH,
         )
-        before = journal.ledger.balances()
+        before = flat_balances(journal.ledger.balances())
         await transfer(
             journal,
             source_account=source,
@@ -171,7 +172,7 @@ def test_cross_currency_liability_transfers_preserve_explicit_amounts_and_fees(
             occurred="2026-03-10",
             timestamp="2026-03-10T12:00",
         )
-        after = journal.ledger.balances()
+        after = flat_balances(journal.ledger.balances())
         assert after[source] == before[source] - 100
         assert after[target] == before[target] + 2
         assert journal.ledger.period_totals(*MARCH) == {
@@ -184,21 +185,23 @@ def test_cross_currency_liability_transfers_preserve_explicit_amounts_and_fees(
         assert not FavaLedger(str(tmp_path / FILENAME), poll_watcher=False).errors
         saved = journal.source
         await journal.load()
-        assert journal.source == saved and journal.ledger.balances() == after
+        assert journal.source == saved and flat_balances(journal.ledger.balances()) == after
         view = FinanceView()
         view.journal = journal
         for identifier in (source, target):
             account = next(
                 account for account in journal.ledger.accounts if account.id == identifier
             )
-            text = view._account_balance_text(identifier, after[identifier], account.currency)
+            text = view._account_balance_text(identifier, after[identifier], account.currencies[0])
             if account.liability:
                 assert text == view.tr(
                     "account_debt_balance",
-                    amount=format_amount(-after[identifier], view.language, account.currency),
+                    amount=format_amount(-after[identifier], view.language, account.currencies[0]),
                 )
             else:
-                assert text == format_amount(after[identifier], view.language, account.currency)
+                assert text == format_amount(
+                    after[identifier], view.language, account.currencies[0]
+                )
 
     asyncio.run(scenario())
 
@@ -216,7 +219,7 @@ def test_liability_fees_refunds_adjustments_and_asset_warnings(tmp_path: Path) -
             fee_category="Expenses:Bank-Fees",
         )
         expense = journal.ledger.transactions[-1]
-        assert journal.ledger.balances()["Liabilities:Card"] == Decimal("-405")
+        assert flat_balances(journal.ledger.balances())["Liabilities:Card"] == Decimal("-405")
         assert not journal.ledger.balance_warnings()
         await journal.add_incoming(
             "Liabilities:Card",
@@ -227,7 +230,7 @@ def test_liability_fees_refunds_adjustments_and_asset_warnings(tmp_path: Path) -
             "reimbursement",
             related_expense=expense.id,
         )
-        assert journal.ledger.balances()["Liabilities:Card"] == Decimal("-305")
+        assert flat_balances(journal.ledger.balances())["Liabilities:Card"] == Decimal("-305")
         assert set(journal.ledger.transactions[-1].links) == set(
             next(t for t in journal.ledger.transactions if t.id == expense.id).links
         )
@@ -235,7 +238,7 @@ def test_liability_fees_refunds_adjustments_and_asset_warnings(tmp_path: Path) -
         await journal.add_incoming(
             "Liabilities:Card", ADJUSTMENTS, "10", "", "2026-03-12", "adjustment"
         )
-        assert journal.ledger.balances()["Liabilities:Card"] == Decimal("-295")
+        assert flat_balances(journal.ledger.balances())["Liabilities:Card"] == Decimal("-295")
         await transfer(
             journal,
             destination="Liabilities:Card",
@@ -245,8 +248,8 @@ def test_liability_fees_refunds_adjustments_and_asset_warnings(tmp_path: Path) -
             fee="5",
             fee_category="Expenses:Bank-Fees",
         )
-        assert journal.ledger.balances()["Liabilities:Card"] == Decimal("1705")
-        assert journal.ledger.balances()["Assets:Bank"] == Decimal("-1005")
+        assert flat_balances(journal.ledger.balances())["Liabilities:Card"] == Decimal("1705")
+        assert flat_balances(journal.ledger.balances())["Assets:Bank"] == Decimal("-1005")
         assert journal.ledger.balance_warnings() == {"Assets:Bank"}
         assert journal.ledger.period_totals(date(2026, 3, 1), date(2026, 4, 1)) == {
             "income": {},
@@ -258,9 +261,9 @@ def test_liability_fees_refunds_adjustments_and_asset_warnings(tmp_path: Path) -
                 "Liabilities:Card", ADJUSTMENTS, "1", "", "2026-03-14", "adjustment", fee="1"
             )
         assert journal.source == original
-        balances = journal.ledger.balances()
+        balances = flat_balances(journal.ledger.balances())
         await journal.load()
-        assert journal.ledger.balances() == balances
+        assert flat_balances(journal.ledger.balances()) == balances
         assert not loader.load_string(journal.source)[1]
 
     asyncio.run(scenario())
@@ -345,7 +348,7 @@ def test_liability_balance_labels_on_home_accounts_details_reports_and_forms(
             after=view._account_balance_text("Liabilities:Card", Decimal(balance) - 100, "UAH"),
         )
         assert form.account.helper_style is None
-        assert journal.ledger.balances()["Liabilities:Card"] == Decimal(balance)
+        assert flat_balances(journal.ledger.balances())["Liabilities:Card"] == Decimal(balance)
         assert view._account_balance_text("Assets:Loan", Decimal("-100"), "UAH") == (
             format_amount(Decimal("-100"), language, "UAH")
         )
@@ -396,7 +399,9 @@ def test_existing_native_liability_journal_loads_losslessly(
         await journal.load()
         assert journal.ready and journal.source == source
         assert journal.ledger.accounts[0].liability
-        assert journal.ledger.balances() == {"Liabilities:People:Alex": Decimal(balance)}
+        assert flat_balances(journal.ledger.balances()) == {
+            "Liabilities:People:Alex": Decimal(balance)
+        }
         assert journal.opening_balance("Liabilities:People:Alex") == -Decimal(balance)
         await journal.edit_account(
             "Liabilities:People:Alex", "Personal debt", None, True, journal.source
@@ -404,7 +409,9 @@ def test_existing_native_liability_journal_loads_losslessly(
         assert 'note: "Keep my account annotation"' in journal.source
         assert 'note: "Keep my transaction annotation"' in journal.source
         assert "#original ^personal" in journal.source
-        assert journal.ledger.balances() == {"Liabilities:People:Alex": Decimal(balance)}
+        assert flat_balances(journal.ledger.balances()) == {
+            "Liabilities:People:Alex": Decimal(balance)
+        }
         assert not loader.load_string(journal.source)[1]
 
     asyncio.run(scenario())

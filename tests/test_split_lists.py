@@ -69,7 +69,7 @@ THREE_PLUS = purchase(
     ("Expenses:Misc", "40"),
 )
 LEDGER = Ledger(
-    accounts=(Account("Assets:Card", "Card", "EUR", OPENED),),
+    accounts=(Account("Assets:Card", "Card", ("EUR",), OPENED),),
     categories=(
         *(Category(f"Expenses:{name}", name, OPENED) for name in CATEGORIES),
         Category(BANK_FEES, "Bank fees", OPENED),

@@ -15,6 +15,11 @@ which marks the check instead of refusing the journal: a journal that fails a ch
 user's to open and fix. The engine's other findings about a `balance` (an account not yet open, a
 currency the account does not declare, two different amounts for one day) are refused at the line.
 
+An `open` may declare no currency (any is allowed), one, or several, and an `Expenses:` or `Income:`
+category may declare some. `Ledger.balances` refuses a posting in a currency its account or category
+does not take, so a transaction fails like any other the whole-ledger check finds; the engine's own
+`currency-not-allowed` finding, which also covers a `balance`, gets the same reason.
+
 A `pad` adds the transaction Ledgermill works out for it, as Beancount does. It is a read-only
 `"padding"` transaction after the written ones, with the pad's own line behind its id, and is never
 written to the file. A pad that adds nothing is refused at its line.
@@ -44,6 +49,7 @@ from app.domain.balance_checks import BalanceCheck
 from app.domain.budgets import Budget, Price, interval_name
 from app.domain.ledger import (
     ADJUSTMENTS,
+    CURRENCY_NOT_ALLOWED,
     EQUITY,
     UNUSED_PAD_REASON,
     Account,
@@ -202,6 +208,15 @@ def _engine_refusal(code: str, reason: str, line: int | None = None) -> JournalR
     """A refusal only this engine makes; its code and line are safe to log."""
     logger.warning("The accounting engine refused the journal (%s, line %s)", code, line)
     return _refusal(reason, line)
+
+
+def _finding_directive(finding: Mapping[str, Any]) -> str | None:
+    """Which kind of directive a finding is about, as the refusal names it."""
+    try:
+        kind = json.loads(finding["details"])["directive"]
+    except (KeyError, TypeError, ValueError):
+        return None
+    return kind.capitalize() if isinstance(kind, str) and kind.isalpha() else None
 
 
 def _column(data: bytes, start: int) -> int:
@@ -422,7 +437,9 @@ def _check(directive: Mapping[str, Any]) -> BalanceCheck:
 class _Directives:
     """Everything but the transactions, gathered in file order."""
 
-    def __init__(self) -> None:
+    def __init__(self, data: bytes = b"") -> None:
+        self._data = data
+        self._lines: list[bytes] | None = None
         self.accounts: list[Account] = []
         self.categories: list[Category] = []
         self.budgets: list[Budget] = []
@@ -525,6 +542,23 @@ class _Directives:
         if account.startswith(("Assets:", "Liabilities:", "Expenses:", "Income:")):
             account_path(account, account.split(":")[0])
 
+    def _written_order(self, declared: tuple[str, ...], account: str, line: int) -> tuple[str, ...]:
+        """The currencies of an `open` as the line writes them.
+
+        The engine reports them in no fixed order, which would change from one run to the next.
+        A line that cannot be read that way leaves them alphabetical.
+        """
+        if len(declared) < 2:
+            return declared
+        if self._lines is None:
+            self._lines = self._data.split(b"\n")
+        text = self._lines[line - 1].decode("utf-8", "replace") if line <= len(self._lines) else ""
+        tail = text.partition(account)[2].partition(";")[0]
+        found = {
+            code: match.start() for code in declared if (match := re.search(rf"\b{code}\b", tail))
+        }
+        return tuple(sorted(declared, key=lambda code: (found.get(code, len(tail)), code)))
+
     def _open(self, directive: Mapping[str, Any]) -> None:
         account = directive["account"]
         if account in self.names:
@@ -537,16 +571,15 @@ class _Directives:
         active = value == "TRUE"
         opened = date.fromisoformat(directive["date"])
         currencies = directive["currencies"]
+        declared = self._written_order(
+            tuple(dict.fromkeys(currency_code(code) for code in currencies)),
+            account,
+            directive["line"],
+        )
         if account.startswith(("Assets:", "Liabilities:")):
-            if len(currencies) != 1:
-                raise LedgerError("Each ordinary account needs exactly one declared currency.")
-            self.accounts.append(
-                Account(account, name, currency_code(currencies[0]), opened, active)
-            )
+            self.accounts.append(Account(account, name, declared, opened, active))
         elif account.startswith(("Expenses:", "Income:")):
-            if currencies:
-                raise LedgerError("Expense category declarations must not restrict currencies.")
-            self.categories.append(Category(account, name, opened, active))
+            self.categories.append(Category(account, name, opened, active, None, declared))
         elif account in {EQUITY, ADJUSTMENTS}:
             if currencies:
                 raise LedgerError("Opening-balance equity must not restrict currencies.")
@@ -700,6 +733,11 @@ class LedgermillReader:
             code, line = finding["code"], finding["line"] or None
             if code == "engine-panic":
                 raise _engine_refusal(code, _STOPPED)
+            if code == "currency-not-allowed" and line and (kind := _finding_directive(finding)):
+                logger.warning(
+                    "The accounting engine refused the journal (%s, line %s)", code, line
+                )
+                raise entry_error(kind, line, CURRENCY_NOT_ALLOWED)
             raise _engine_refusal(code, f"{finding['message'].rstrip('.')} ({code}).", line)
         ledger = _with_failures(ledger, failures)
         return ledger, _source_index(loaded.spans(0), rows["others"], pragmas, rows["filled"])
@@ -715,7 +753,7 @@ class LedgermillReader:
         # (directive start, rank, sequence, step). Within one transaction the calculations come
         # first, then the refused posting, then `time`.
         steps: list[tuple[int, int, int, Callable[[], None]]] = []
-        directives = _Directives()
+        directives = _Directives(data)
         clocks: dict[int, time] = {}
 
         def pragma(found: _Pragma) -> None:

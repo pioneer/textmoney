@@ -743,7 +743,7 @@ def test_off_mode_never_accesses_native_notifications(tmp_path) -> None:
 def test_manual_check_creates_review_draft_and_rechecks_do_not_duplicate(tmp_path) -> None:
     opened = date(2020, 1, 1)
     ledger = Ledger(
-        accounts=(Account("Assets:Bank", "Bank", "EUR", opened),),
+        accounts=(Account("Assets:Bank", "Bank", ("EUR",), opened),),
         categories=(Category("Expenses:Food", "Food", opened),),
     )
     store = NotificationStore(tmp_path / "notifications.sqlite")

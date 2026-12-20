@@ -47,7 +47,7 @@ SPLIT = refund("split", (FOOD, "20"), (HOME, "10"))
 SINGLE = refund("single", (FOOD, "40"))
 WIDE = refund("wide", (FOOD, "1"), (HOME, "2"), (TRAVEL, "3"))
 LEDGER = Ledger(
-    accounts=(Account("Assets:Card", "Card", "EUR", OPENED),),
+    accounts=(Account("Assets:Card", "Card", ("EUR",), OPENED),),
     categories=tuple(
         Category(f"Expenses:{name}", name, OPENED) for name in ("Groceries", "Household", "Travel")
     ),

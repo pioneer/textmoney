@@ -123,7 +123,7 @@ _ERROR_KEYS: Final = {
     "Invalid monetary expression. Saving blocked; journal preserved.": "error_invalid_journal",
     "Unbalanced or multi-currency transaction. No journal changes allowed.": "error_unbalanced",
     "Posting references an undeclared account. Create accounts explicitly.": "error_undeclared",
-    "Posting currency differs from the account currency.": "error_currency_mismatch",
+    "This account or category does not take this currency.": "error_currency_mismatch",
     (
         "Duplicate transaction ID. Journal unchanged; resolve duplicates externally."
     ): "error_duplicate_id",

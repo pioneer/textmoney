@@ -11,7 +11,7 @@ import pytest
 from beancount import loader
 from fava.core import FavaLedger
 from form_controls import assert_deletion_title, change, transaction_form
-from journal_fixtures import decorate_transaction, review_external_fixture
+from journal_fixtures import decorate_transaction, flat_balances, review_external_fixture
 
 from app.domain.ledger import ADJUSTMENTS, EPOCH, LedgerError
 from app.domain.storage import ConflictError
@@ -104,7 +104,7 @@ def test_income_partial_reimbursements_other_account_and_pretracking_adjustment(
             "reimbursement",
         )
         await review_external_fixture(journal)
-        assert journal.ledger.balances() == {
+        assert flat_balances(journal.ledger.balances()) == {
             "Assets:Bank": Decimal("570"),
             "Assets:Cash": Decimal("85"),
             "Assets:Euro": Decimal("0"),
@@ -200,7 +200,7 @@ def test_incoming_edit_delete_preserves_ids_metadata_comments_and_backup(
         assert not any(t.id == original.id for t in journal.ledger.transactions)
         assert "; keep transaction comment" in journal.source
         assert totals(journal) == {"income": {}, "expenses": {"UAH": Decimal("30")}}
-        assert journal.ledger.balances()["Assets:Bank"] == Decimal("70")
+        assert flat_balances(journal.ledger.balances())["Assets:Bank"] == Decimal("70")
 
     asyncio.run(scenario())
 
@@ -252,7 +252,7 @@ def test_spent_income_edits_warn_and_inactive_category_lifecycle(
         with pytest.raises(LedgerError, match="crud_has_history"):
             await journal.delete_category("Income:Work:Salary", journal.source)
         await journal.delete_transaction(incoming.id, journal.source)
-        assert journal.ledger.balances()["Assets:Cash"] == -9
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == -9
         before = journal.source
         await journal.edit_category("Income:Work", "Work", False, before)
         with pytest.raises(LedgerError, match="incoming_category"):
@@ -379,7 +379,7 @@ def test_native_link_survives_deletion_without_fabricating_missing_expense(
         assert totals(journal)["income"] == {}
         assert totals(journal)["expenses"] == {"UAH": Decimal("-40")}
         await journal.delete_transaction(remaining.id, journal.source)
-        assert journal.ledger.balances()["Assets:Cash"] == 0
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == 0
 
     asyncio.run(scenario())
 
@@ -578,7 +578,7 @@ def test_unified_form_creates_edits_and_deletes_each_supported_movement(
         assert_deletion_title(dialog, translate(language, "crud_confirm"))
         await dialog.actions[-1].on_click(MagicMock())
         assert all(t.id != created.id for t in journal.ledger.transactions)
-        assert journal.ledger.balances()["Assets:Bank"] == 70
+        assert flat_balances(journal.ledger.balances())["Assets:Bank"] == 70
         assert not loader.load_string(journal.source)[1]
 
     asyncio.run(scenario())

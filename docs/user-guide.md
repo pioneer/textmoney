@@ -115,7 +115,10 @@ and the assistant shows the records it found.
 
 1. Choose a dedicated local folder for your records.
 2. Open **Accounts**, create an account with its currency, and optionally enter
-   its opening balance and effective date. Each ordinary account has one currency.
+   its opening balance and effective date. An account you create has one currency.
+   With the new accounting engine, a journal may also hold accounts with no
+   currency or several: Home and Accounts show such an account in each currency
+   it holds, and a new transaction on it lets you choose the currency.
 3. Open **Categories** and add expense categories, nesting them under a parent
    if useful. Set the availability date to control when transactions can use
    the category; edit that date later in the category's **Edit** dialog. Select

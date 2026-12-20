@@ -5,7 +5,7 @@ import re
 import sqlite3
 import time
 from collections import Counter, defaultdict
-from collections.abc import Awaitable, Callable, Collection, Iterable
+from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from concurrent.futures import Future
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
@@ -40,8 +40,10 @@ from app.domain.code_suggestions import (
 from app.domain.ledger import (
     ADJUSTMENTS,
     BANK_FEES,
+    CURRENCY_REQUIRED,
     EPOCH,
     EQUITY,
+    ZERO,
     Account,
     Category,
     JournalRefused,
@@ -150,6 +152,7 @@ from app.ui.budgets import BudgetView
 from app.ui.datetime_fields import DateTimeFields
 from app.ui.dialogs import EditorDialog, deletion_title, show_dialog
 from app.ui.entity_labels import (
+    account_label,
     ambiguous_identifiers,
     choice_suffixes,
     entity_display_name,
@@ -311,6 +314,7 @@ class NotificationFormState:
     reference: str | None
     category_values: dict[str, str | None]
     fee_drafts: dict[str, tuple[bool, str, str | None, str | None, str | None]]
+    destination_currency: str | None = None
 
 
 @dataclass
@@ -2232,10 +2236,16 @@ class FinanceView(ft.Row):
             currency: index for index, currency in enumerate(ledger.operating_currencies)
         }
 
-        def by_currency(accounts: Iterable[Account]) -> list[tuple[str, list[Account]]]:
+        def by_currency(
+            accounts: Iterable[Account],
+            keep: Callable[[Account, str], bool] = lambda account, currency: True,
+        ) -> list[tuple[str, list[Account]]]:
+            """An account is listed in each currency it holds, with that currency's balance."""
             grouped: dict[str, list[Account]] = defaultdict(list)
             for account in accounts:
-                grouped[account.currency].append(account)
+                for currency in ledger.account_currencies(account.id):
+                    if keep(account, currency):
+                        grouped[currency].append(account)
             return [
                 (currency, sorted(items, key=lambda account: (account.name, account.id)))
                 for currency, items in sorted(
@@ -2247,9 +2257,15 @@ class FinanceView(ft.Row):
         currency_groups = by_currency(ledger.accounts)
         # A closed account with nothing left on it is history, as in Fava: Home leaves it out.
         home_groups = by_currency(
-            account
-            for account in ledger.accounts
-            if not (account.closed_by(today) and balances[account.id] == 0)
+            ledger.accounts,
+            lambda account, currency: (
+                not (account.closed_by(today) and not balances[account.id].get(currency))
+            ),
+        )
+        # Nothing is posted to these and none is declared, so there is no balance to show.
+        no_currency = sorted(
+            (a for a in ledger.accounts if not ledger.account_currencies(a.id)),
+            key=lambda account: (account.name, account.id),
         )
         self.home_balances.controls = [
             ft.Container(
@@ -2272,7 +2288,9 @@ class FinanceView(ft.Row):
                                     *self._closed_caption(account),
                                     ft.Text(
                                         self._account_balance_text(
-                                            account.id, balances[account.id], currency
+                                            account.id,
+                                            balances[account.id].get(currency, ZERO),
+                                            currency,
                                         ),
                                         text_align=ft.TextAlign.RIGHT,
                                     ),
@@ -2285,7 +2303,11 @@ class FinanceView(ft.Row):
                                 [
                                     self._home_account_name(account),
                                     ft.Text(
-                                        format_amount(balances[account.id], self.language, currency)
+                                        format_amount(
+                                            balances[account.id].get(currency, ZERO),
+                                            self.language,
+                                            currency,
+                                        )
                                     ),
                                 ],
                                 alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
@@ -2329,7 +2351,9 @@ class FinanceView(ft.Row):
                         ft.Text(self.tr("currency_group", currency=currency), size=16),
                         ft.Column(
                             [
-                                self._entity_card(account, balances[account.id])
+                                self._entity_card(
+                                    account, balances[account.id].get(currency, ZERO), currency
+                                )
                                 for account in accounts
                             ],
                             spacing=4,
@@ -2341,7 +2365,29 @@ class FinanceView(ft.Row):
                 ),
             )
             for currency, accounts in currency_groups
-        ] or [ft.Text(self.tr("accounts_empty"))]
+        ]
+        if no_currency:
+            self.account_list.controls.append(
+                ft.Container(
+                    padding=16,
+                    border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                    border_radius=12,
+                    content=ft.Column(
+                        [
+                            ft.Text(self.tr("no_currency_group"), size=16),
+                            ft.Column(
+                                [self._entity_card(account) for account in no_currency],
+                                spacing=4,
+                                horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                            ),
+                        ],
+                        spacing=10,
+                        horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+                    ),
+                )
+            )
+        if not self.account_list.controls:
+            self.account_list.controls = [ft.Text(self.tr("accounts_empty"))]
         self.category_list.controls = self._category_tree(ledger.categories)
         self._refresh_labels()
         self._build_home_layout()
@@ -2420,12 +2466,13 @@ class FinanceView(ft.Row):
         self.page.update()
 
     def _show_entity_operations(self, event: ft.Event[ft.IconButton]) -> None:
-        kind, identifier = event.control.data
+        kind, identifier, *rest = event.control.data
         self._navigate(
             "transactions",
             operations=OperationsLocation(
                 account=identifier if kind == "account" else "",
                 category=identifier if kind == "category" else "",
+                scope=OperationScope(currency=rest[0]) if rest else OperationScope(),
             ),
         )
 
@@ -2628,14 +2675,15 @@ class FinanceView(ft.Row):
             and (self.body.width or 0) >= REPORT_TWO_COLUMN_MIN_WIDTH
         )
 
-    def _render_operations_totals(self, ledger: Ledger, balances: dict[str, Decimal]) -> None:
+    def _render_operations_totals(
+        self, ledger: Ledger, balances: Mapping[str, Mapping[str, Decimal]]
+    ) -> None:
         totals: dict[str, Decimal] = {}
         with localcontext() as context:
             context.prec = 50
             for account in ledger.accounts:
-                totals[account.currency] = (
-                    totals.get(account.currency, Decimal("0")) + balances[account.id]
-                )
+                for currency, amount in balances[account.id].items():
+                    totals[currency] = totals.get(currency, Decimal("0")) + amount
         order = {currency: index for index, currency in enumerate(ledger.operating_currencies)}
         self.operations_totals_label.value = self.tr("operations_totals")
         self.operations_totals_values.controls = [
@@ -2918,18 +2966,24 @@ class FinanceView(ft.Row):
 
         return [node("Expenses"), node("Income")]
 
-    def _entity_actions(self, item: Account | Category) -> list[ft.Control]:
+    @staticmethod
+    def _row_currency(item: Account | Category, currency: str) -> str:
+        """The currency a row's actions are limited to; only where the account has no single one."""
+        return currency if isinstance(item, Account) and item.single_currency is None else ""
+
+    def _entity_actions(self, item: Account | Category, currency: str = "") -> list[ft.Control]:
         kind = "category" if isinstance(item, Category) else "account"
+        limit = self._row_currency(item, currency)
         return [
             ft.IconButton(
                 icon=ft.Icons.RECEIPT_LONG,
                 tooltip=self.tr("show_operations"),
-                data=(kind, item.id),
+                data=(kind, item.id, limit) if limit else (kind, item.id),
                 icon_size=20,
                 on_click=self._show_entity_operations,
                 style=ft.ButtonStyle(visual_density=ft.VisualDensity.COMPACT),
             ),
-            *self._check_balance_actions(item),
+            *self._check_balance_actions(item, limit),
             ft.IconButton(
                 icon=ft.Icons.EDIT_OUTLINED,
                 tooltip=self.tr("crud_edit"),
@@ -2950,17 +3004,21 @@ class FinanceView(ft.Row):
             ),
         ]
 
-    def _check_balance_actions(self, item: Account | Category) -> list[ft.Control]:
+    def _check_balance_actions(
+        self, item: Account | Category, currency: str = ""
+    ) -> list[ft.Control]:
         """Comparing with the real balance needs the engine that judges the checks."""
         if not isinstance(item, Account) or not self._new_engine_used():
             return []
         if self.journal is None or not self.journal.ready:
             return []
+        if not self.journal.ledger.account_currencies(item.id):
+            return []
         return [
             ft.IconButton(
                 icon=ft.Icons.FACT_CHECK_OUTLINED,
                 tooltip=self.tr("balance_check_action"),
-                data=("account", item.id),
+                data=("account", item.id, currency) if currency else ("account", item.id),
                 icon_size=20,
                 on_click=self._check_balance,
                 style=ft.ButtonStyle(visual_density=ft.VisualDensity.COMPACT),
@@ -2970,17 +3028,22 @@ class FinanceView(ft.Row):
     def _check_balance(self, event: ft.Event[ft.IconButton]) -> None:
         try:
             journal = self._require_journal()
-            _, identifier = event.control.data
+            _, identifier, *rest = event.control.data
             account = next(
                 (item for item in journal.ledger.accounts if item.id == identifier), None
             )
             if account is None:
                 raise LedgerError("crud_missing")
+            held = journal.ledger.account_currencies(account.id)
+            currency = rest[0] if rest else held[0] if len(held) == 1 else ""
+            if currency not in held:
+                raise LedgerError(CURRENCY_REQUIRED)
             BalanceCheckDialog(
                 self,
                 journal,
                 account,
                 self._entity_display_name(account.id, account.name),
+                currency=currency,
                 compact=lambda: self.screen_class == ScreenClass.COMPACT,
             ).open()
         except LedgerError as exc:
@@ -3032,8 +3095,11 @@ class FinanceView(ft.Row):
             for account, checks in grouped.items()
         }
 
-    def _check_caption(self, item: Account) -> ft.Text | None:
-        check = caption_check(self._account_checks.get(item.id, ()))
+    def _check_caption(self, item: Account, currency: str = "") -> ft.Text | None:
+        checks = self._account_checks.get(item.id, ())
+        if currency:
+            checks = tuple(check for check in checks if check.currency == currency)
+        check = caption_check(checks)
         if check is None:
             return None
         date_text = format_date(check.end_of, self.language)
@@ -3265,7 +3331,12 @@ class FinanceView(ft.Row):
             return ft.Text(self.tr("crud_inactive_label"), size=size)
         return None
 
-    def _entity_card(self, item: Account | Category, balance: Decimal | None = None) -> ft.Control:
+    def _entity_card(
+        self, item: Account | Category, balance: Decimal | None = None, currency: str = ""
+    ) -> ft.Control:
+        """An account row shows the balance in ``currency``, the card it is listed in."""
+        if isinstance(item, Account) and not currency:
+            currency = item.single_currency or ""
         lines: list[ft.Control] = [
             ft.Text(self._entity_display_name(item.id, item.name), size=14),
         ]
@@ -3274,12 +3345,14 @@ class FinanceView(ft.Row):
         if status := self._status_label(item, None):
             lines.append(status)
         if isinstance(item, Account) and balance is not None:
-            lines.append(
-                ft.Text(self._account_balance_text(item.id, balance, item.currency), size=14)
-            )
-        if isinstance(item, Account) and (caption := self._check_caption(item)) is not None:
+            lines.append(ft.Text(self._account_balance_text(item.id, balance, currency), size=14))
+        if (
+            isinstance(item, Account)
+            and (caption := self._check_caption(item, self._row_currency(item, currency)))
+            is not None
+        ):
             lines.append(caption)
-        actions = self._entity_actions(item)
+        actions = self._entity_actions(item, currency)
         content: ft.Control = ft.Row(
             [
                 *self._entity_icon_controls(item.id),
@@ -6154,6 +6227,7 @@ class FinanceView(ft.Row):
 
     def _edit_opening_balance(self, journal: Journal, transaction: Transaction) -> None:
         account, balance = self._opening_balance_for_edit(journal, transaction)
+        held = next(p.currency for p in transaction.postings if p.account == account.id)
         amount = ft.TextField(
             label=self.tr("transfer_owed" if account.liability else "amount"),
             value=str(balance),
@@ -6184,10 +6258,7 @@ class FinanceView(ft.Row):
             [
                 self._entity_label(
                     account.id,
-                    ft.Text(
-                        f"{self._entity_display_name(account.id, account.name)} "
-                        f"({account.currency})"
-                    ),
+                    ft.Text(f"{self._entity_display_name(account.id, account.name)} ({held})"),
                 ),
                 amount,
                 opening_date,
@@ -6664,8 +6735,13 @@ class FinanceView(ft.Row):
         original_when: DateTimeFields,
     ) -> None:
         today = journal.today()
-        accounts = [item for item in journal.ledger.accounts if item.usable(today)]
-        currencies = {item.id: item.currency for item in accounts}
+        # Rows of one currency each: an account of several would need a choice per row.
+        accounts = [
+            item
+            for item in journal.ledger.accounts
+            if item.usable(today) and item.single_currency is not None
+        ]
+        currencies = {item.id: item.single_currency or "" for item in accounts}
         categories = [
             (item.id, item.name)
             for item in sorted(journal.ledger.categories, key=lambda item: item.id.split(":"))
@@ -7405,6 +7481,23 @@ class FinanceView(ft.Row):
             data="second_amount",
             value=str(transfer.target.amount) if transfer and transfer.exchange else "",
         )
+        # Shown only for an account that does not have exactly one currency.
+        currency_menu = ft.Dropdown(
+            data="currency_menu",
+            expand=True,
+            label=self.tr("currency"),
+            value=original_asset.currency if original_asset else None,
+            capitalization=ft.TextCapitalization.CHARACTERS,
+            visible=False,
+        )
+        received_currency = ft.Dropdown(
+            data="received_currency",
+            expand=True,
+            label=self.tr("currency"),
+            value=transfer.target.currency if transfer else None,
+            capitalization=ft.TextCapitalization.CHARACTERS,
+            visible=False,
+        )
         fee_currency = ft.Dropdown(
             data="fee_currency",
             expand=True,
@@ -7524,6 +7617,7 @@ class FinanceView(ft.Row):
                 fee_enabled.value, fee.value = state.fee_enabled, state.fee
                 fee_mode.value, fee_category.value = state.fee_mode, state.fee_category
                 fee_currency.value = state.fee_currency
+                received_currency.value = state.destination_currency
         reference = ft.Dropdown(
             data="reference",
             expand=True,
@@ -7612,7 +7706,7 @@ class FinanceView(ft.Row):
             visible=transaction is None and review is None,
         )
         batch_help = ft.Text(self.tr("batch_unavailable"), size=12, visible=False)
-        currencies = {a.id: a.currency for a in journal.ledger.accounts}
+        accounts_by_id = {a.id: a for a in journal.ledger.accounts}
         names = {
             account.id: self._entity_display_name(account.id, account.name)
             for account in journal.ledger.accounts
@@ -7622,12 +7716,13 @@ class FinanceView(ft.Row):
             current_balances = journal.ledger.balances(today=journal.today())
         except LedgerError:
             current_balances = {}
-        base_balances = dict(current_balances)
+        base_balances = {identifier: dict(held) for identifier, held in current_balances.items()}
         with localcontext() as context:
             context.prec = 50
             for item in transaction.postings if transaction else ():
                 if item.account in base_balances:
-                    base_balances[item.account] -= item.amount
+                    held = base_balances[item.account]
+                    held[item.currency] = held.get(item.currency, ZERO) - item.amount
 
         def operation() -> str:
             if sign.selected == ["transfer"]:
@@ -7637,6 +7732,151 @@ class FinanceView(ft.Row):
             if not sign.selected:
                 return ""
             return special.value or "income"
+
+        # Codes typed into a menu, which reports them as its text and not as its value.
+        typed_currency: dict[str, str] = {}
+        # The destination menu follows the paid currency until the user picks one, or the
+        # form opens on a transfer, or a review remembers one.
+        picked_currency: set[str] = (
+            {"received_currency"}
+            if transfer is not None
+            or (
+                review is not None
+                and review.state is not None
+                and review.state.destination_currency
+            )
+            else set()
+        )
+
+        def entered(menu: ft.Dropdown) -> str:
+            return (typed_currency.get(str(menu.data)) or menu.value or "").strip().upper()
+
+        def source_currency() -> str:
+            """What the account is paid in: its only currency, else the menu or the review's."""
+            item = accounts_by_id.get(account.value or "")
+            if item is None:
+                return ""
+            if item.single_currency is not None:
+                return item.single_currency
+            if review is not None:
+                return (notification_currency.value or "").strip().upper()
+            return entered(currency_menu)
+
+        def target_currency() -> str:
+            item = accounts_by_id.get(destination.value or "")
+            if item is None:
+                return ""
+            return item.single_currency or entered(received_currency)
+
+        def locked_currency() -> str:
+            """A refund of an expense is in that expense's currency."""
+            if operation() != "reimbursement":
+                return ""
+            expense = (
+                linked
+                if transaction
+                else journal.ledger.transactions_by_id.get(reference.value or "")
+            )
+            if expense is None:
+                return ""
+            try:
+                return journal.ledger.cashflow_details(expense, fee_rule).account.currency
+            except LedgerError:
+                return ""
+
+        def chosen_categories() -> list[str]:
+            """Categories that must take the currency: the lines and the fee when one is taken."""
+            kind = operation()
+            found: list[str] = []
+            if kind in {"expense", "income", "reimbursement"}:
+                if lines_active():
+                    found.extend(name for name, _ in split.values() if name)
+                elif category.value:
+                    found.append(category.value)
+            if (
+                fee_enabled.value
+                and kind in {"expense", "income", "transfer"}
+                and fee_category.value
+            ):
+                found.append(fee_category.value)
+            return found
+
+        def fill_menu(
+            menu: ft.Dropdown,
+            identifier: str,
+            categories: list[str],
+            *,
+            shown: bool,
+            preferred: str = "",
+            locked: str = "",
+        ) -> None:
+            """Offer what the account and the categories all take; any code if none limits it.
+
+            The current choice stays while it is still taken. The destination menu follows
+            ``preferred`` until the user has picked something.
+            """
+            key = str(menu.data)
+            menu.visible = shown
+            menu.error_text = None
+            if not shown:
+                typed_currency.pop(key, None)
+                return
+            ledger = journal.ledger
+            choices = ledger.currency_choices(identifier, categories)
+            pool = ledger.known_currencies() if choices is None else choices
+            first = [c for c in ledger.operating_currencies if c in pool]
+            held = [
+                c for c in ledger.account_currencies(identifier) if c in pool and c not in first
+            ]
+            codes = [*first, *held, *sorted(set(pool) - {*first, *held})]
+            menu.options = [ft.DropdownOption(key=code, text=code) for code in codes]
+            menu.editable = choices is None
+            current = entered(menu)
+            follows = menu is received_currency and key not in picked_currency
+            if locked:
+                wanted: str | None = locked
+                menu.options = [ft.DropdownOption(key=locked, text=locked)]
+                if choices is not None and locked not in choices:
+                    menu.error_text = self.tr("error_currency_mismatch")
+            elif choices is None and current and not follows:
+                wanted = current  # Any code is taken, so what is typed or chosen stays.
+            elif current in codes and not follows:
+                wanted = current
+            elif preferred in codes:
+                wanted = preferred
+            else:
+                wanted = codes[0] if codes else None
+                if not codes:
+                    menu.error_text = self.tr("form_currency_none")
+            menu.disabled = bool(locked)
+            if (wanted or "") != current:
+                if typed_currency.pop(key, None) is not None and menu.value == wanted:
+                    # The field still shows what was typed: clear it first so it shows the value.
+                    menu.value = None
+                    menu.update()
+                menu.value = wanted
+
+        def refresh_currency_menus() -> None:
+            kind = operation()
+            item = accounts_by_id.get(account.value or "")
+            target = accounts_by_id.get(destination.value or "")
+            categories = chosen_categories()
+            fill_menu(
+                currency_menu,
+                account.value or "",
+                categories,
+                shown=review is None and item is not None and item.single_currency is None,
+                locked=locked_currency(),
+            )
+            fill_menu(
+                received_currency,
+                destination.value or "",
+                [],
+                shown=kind == "transfer" and target is not None and target.single_currency is None,
+                preferred=source_currency() if "received_currency" not in picked_currency else "",
+            )
+            for row in dropdown_rows:
+                row.visible = dropdown_row_field(row).visible
 
         previous_kind = (
             operation() if review is not None else transaction.kind if transaction else "expense"
@@ -7691,9 +7931,7 @@ class FinanceView(ft.Row):
                 if fee_included.visible and total is not None:
                     fee_included.value = self.tr(
                         "split_fee_taken_off" if split.kind == "income" else "split_fee_included",
-                        total=format_amount(
-                            total, self.language, currencies.get(account.value or "", "")
-                        ),
+                        total=format_amount(total, self.language, source_currency()),
                     )
             else:
                 fee_included.visible = False
@@ -7701,6 +7939,7 @@ class FinanceView(ft.Row):
                 save_button.disabled = save_blocked()
 
         def lines_changed() -> None:
+            refresh_currency_menus()
             sync_split()
             self.page.update()
 
@@ -7720,7 +7959,7 @@ class FinanceView(ft.Row):
         split = ExpenseLines(
             tr=self.tr,
             language=lambda: self.language,
-            currency=lambda: currencies.get(account.value or "", ""),
+            currency=source_currency,
             totals=split_totals,
             options=lambda: main_category_options(split.kind),
             anchor=self._category_menu_anchor,
@@ -7768,6 +8007,10 @@ class FinanceView(ft.Row):
             return (
                 review is None
                 and not lines_on
+                and (
+                    (item := accounts_by_id.get(account.value or "")) is None
+                    or item.single_currency is not None
+                )
                 and operation() in {"expense", "income"}
                 and not fee_enabled.value
                 and fee.value in {"", "0"}
@@ -7793,12 +8036,8 @@ class FinanceView(ft.Row):
             )
 
         def is_exchange() -> bool:
-            return bool(
-                operation() == "transfer"
-                and account.value in currencies
-                and destination.value in currencies
-                and currencies[account.value] != currencies[destination.value]
-            )
+            paid, received_in = source_currency(), target_currency()
+            return bool(operation() == "transfer" and paid and received_in and paid != received_in)
 
         def mark_gaps() -> tuple[Gap, ...]:
             if marks is None:
@@ -7824,6 +8063,9 @@ class FinanceView(ft.Row):
                     fee_mode=fee_mode.value or "added",
                     fee_category=fee_category.value,
                     fee_currency=fee_currency.value,
+                    destination_currency=(
+                        entered(received_currency) or None if received_currency.visible else None
+                    ),
                 ),
                 journal.ledger,
                 today=journal.today(),
@@ -7856,6 +8098,7 @@ class FinanceView(ft.Row):
             source_id = account.value or ""
             target_id = destination.value if kind == "transfer" else None
             exchange = is_exchange()
+            paid, received_in = source_currency(), target_currency()
             try:
                 changes = draft_movements(
                     kind,
@@ -7869,27 +8112,27 @@ class FinanceView(ft.Row):
                     fee_mode=fee_mode.value or "added",
                     destination=target_id,
                     destination_amount=money(received.value or "") if exchange else None,
-                    currencies=(
-                        currencies[source_id],
-                        currencies[target_id],
-                        fee_currency.value or currencies[source_id],
-                    )
+                    currencies=(paid, received_in, fee_currency.value or paid)
                     if exchange and target_id
                     else None,
                 )
             except LedgerError:
                 changes = {}
-            for field, identifier in ((account, source_id), (destination, target_id)):
-                if identifier not in current_balances:
+            for field, identifier, currency in (
+                (account, source_id, paid),
+                (destination, target_id, received_in),
+            ):
+                if identifier not in current_balances or not currency:
                     field.helper_text = None
                     continue
-                currency = currencies[identifier]
-                now = self._account_balance_text(identifier, current_balances[identifier], currency)
+                now = self._account_balance_text(
+                    identifier, current_balances[identifier].get(currency, ZERO), currency
+                )
                 after = None
                 if identifier in changes:
                     with localcontext() as context:
                         context.prec = 50
-                        after = base_balances[identifier] + changes[identifier]
+                        after = base_balances[identifier].get(currency, ZERO) + changes[identifier]
                 field.helper_text = (
                     (now if identifier in liabilities else self.tr("form_balance_now", now=now))
                     if after is None
@@ -7906,6 +8149,7 @@ class FinanceView(ft.Row):
                 )
 
         def update_exchange() -> None:
+            refresh_currency_menus()
             update_balances()
             exchange = is_exchange()
             transferring = operation() == "transfer"
@@ -7924,9 +8168,12 @@ class FinanceView(ft.Row):
                 else "primary_account"
             )
             destination.label = self.tr("destination_account")
-            primary_currency = currencies.get(account.value or "", "")
-            second_currency = currencies.get(destination.value or "", "")
-            source_currency, target_currency = primary_currency, second_currency
+            primary_currency, second_currency = source_currency(), target_currency()
+            # The menus say the currency, so the labels need not.
+            primary_suffix = (
+                f" ({primary_currency})" if primary_currency and not currency_menu.visible else ""
+            )
+            paid_in, received_in = primary_currency, second_currency
             source_amount, target_amount = amount.value, received.value
             primary_label = self.tr("exchange_debited")
             second_label = self.tr("exchange_credited")
@@ -7946,17 +8193,17 @@ class FinanceView(ft.Row):
                     else "commission_gross"
                 )
             amount.label = (
-                f"{self.tr('split_total')} ({primary_currency})"
+                f"{self.tr('split_total')}{primary_suffix}"
                 if lines_active() and primary_currency
-                else f"{primary_label} ({primary_currency})"
+                else f"{primary_label}{primary_suffix}"
                 if exchange
-                else f"{transfer_label} ({primary_currency})"
+                else f"{transfer_label}{primary_suffix}"
                 if (transferring and fee_enabled.value or ordinary_fee) and primary_currency
-                else f"{self.tr('amount')} ({primary_currency})"
-                if primary_currency
-                else self.tr("amount")
+                else f"{self.tr('amount')}{primary_suffix}"
             )
-            received.label = f"{second_label} ({second_currency})"
+            received.label = (
+                second_label if received_currency.visible else f"{second_label} ({second_currency})"
+            )
             received.visible = exchange
             fee_mode.visible = (
                 (transferring or ordinary_fee)
@@ -7966,12 +8213,10 @@ class FinanceView(ft.Row):
             )
             fee_currency.visible = transferring and bool(fee_enabled.value) and exchange
             fee_currency.options = [
-                ft.DropdownOption(key=c, text=c)
-                for c in dict.fromkeys([source_currency, target_currency])
-                if c
+                ft.DropdownOption(key=c, text=c) for c in dict.fromkeys([paid_in, received_in]) if c
             ]
             if transferring and fee_currency.value not in {o.key for o in fee_currency.options}:
-                fee_currency.value = source_currency or None
+                fee_currency.value = paid_in or None
             fee.label = (
                 f"{self.tr('transfer_fee')} ({fee_currency.value})"
                 if exchange
@@ -8007,9 +8252,9 @@ class FinanceView(ft.Row):
                             money(source_amount or ""),
                             money(target_amount or ""),
                             commission,
-                            source_currency,
-                            target_currency,
-                            fee_currency.value or source_currency,
+                            paid_in,
+                            received_in,
+                            fee_currency.value or paid_in,
                         )
                         with localcontext() as context:
                             context.prec = 50
@@ -8020,16 +8265,16 @@ class FinanceView(ft.Row):
                             + self.tr(
                                 "exchange_preview",
                                 debited=format_amount(
-                                    money(source_amount or ""), self.language, source_currency
+                                    money(source_amount or ""), self.language, paid_in
                                 ),
                                 credited=format_amount(
-                                    money(target_amount or ""), self.language, target_currency
+                                    money(target_amount or ""), self.language, received_in
                                 ),
-                                principal=format_amount(principal, self.language, source_currency),
-                                gross=format_amount(gross, self.language, target_currency),
+                                principal=format_amount(principal, self.language, paid_in),
+                                gross=format_amount(gross, self.language, received_in),
                                 rate=(
-                                    f"1 {source_currency} ≈ {rate:.12g} {target_currency} · "
-                                    f"1 {target_currency} ≈ {reverse:.12g} {source_currency}"
+                                    f"1 {paid_in} ≈ {rate:.12g} {received_in} · "
+                                    f"1 {received_in} ≈ {reverse:.12g} {paid_in}"
                                 ),
                             )
                         )
@@ -8044,8 +8289,8 @@ class FinanceView(ft.Row):
                             + "\n"
                             + self.tr(
                                 "transfer_preview",
-                                debited=format_amount(debit, self.language, source_currency),
-                                credited=format_amount(credit, self.language, target_currency),
+                                debited=format_amount(debit, self.language, paid_in),
+                                credited=format_amount(credit, self.language, received_in),
                             )
                         )
                 except LedgerError as exc:
@@ -8121,9 +8366,7 @@ class FinanceView(ft.Row):
                 except LedgerError:
                     charged = Decimal("0")
                 if charged > 0:
-                    currency = (fee_currency.value if is_exchange() else None) or currencies.get(
-                        account.value or "", ""
-                    )
+                    currency = (fee_currency.value if is_exchange() else None) or source_currency()
                     parts.append(
                         self.tr(
                             "advanced_fee_value",
@@ -8329,7 +8572,17 @@ class FinanceView(ft.Row):
         special.on_select = configure
         fee_enabled.on_change = configure
         account.on_select = configure
-        category.on_select = self._transaction_entity_dropdown_selected
+
+        def category_picked(event: ft.Event[ft.Dropdown]) -> None:
+            update_exchange()
+            self._transaction_entity_dropdown_selected(event)
+
+        def fee_category_picked(event: ft.Event[ft.Dropdown]) -> None:
+            update_exchange()
+            self._entity_dropdown_selected(event)
+
+        category.on_select = category_picked
+        fee_category.on_select = fee_category_picked
         destination.on_select = configure
         reference.on_select = fill_reference
         category_create.on_click = create_category_dialog
@@ -8352,9 +8605,25 @@ class FinanceView(ft.Row):
         amount.on_change = received.on_change = fee.on_change = recalculate
         fee_currency.on_select = recalculate
         fee_mode.on_select = recalculate
+
+        def currency_chosen(event: ft.Event[ft.Dropdown]) -> None:
+            """A pick from the list replaces anything typed."""
+            typed_currency.pop(str(event.control.data), None)
+            picked_currency.add(str(event.control.data))
+            recalculate(event)
+
+        def currency_typed(event: ft.Event[ft.Dropdown]) -> None:
+            typed_currency[str(event.control.data)] = event.control.text or ""
+            picked_currency.add(str(event.control.data))
+            recalculate(event)
+
+        for menu in (currency_menu, received_currency):
+            menu.on_select = currency_chosen
+            menu.on_text_change = currency_typed
         if review is not None:
 
             def entity_selected(event: ft.Event[ft.Dropdown]) -> None:
+                update_exchange()
                 mark_gaps()
                 self._transaction_entity_dropdown_selected(event)
 
@@ -8401,7 +8670,7 @@ class FinanceView(ft.Row):
                 if (
                     not notification_currency.value
                     or selected_account is None
-                    or selected_account.currency != notification_currency.value.strip().upper()
+                    or not selected_account.allows(notification_currency.value.strip().upper())
                 ):
                     raise LedgerError("notification_currency_mismatch")
             if transaction and kind != transaction.kind:
@@ -8423,6 +8692,8 @@ class FinanceView(ft.Row):
                     default_fee_name=self.tr("transfer_bank_fees"),
                     destination_amount=(received.value or "") if is_exchange() else None,
                     fee_currency=fee_currency.value if is_exchange() else None,
+                    currency=source_currency() or None,
+                    destination_currency=target_currency() or None,
                 )
             if transaction:
                 return await journal.edit_transaction(
@@ -8443,6 +8714,7 @@ class FinanceView(ft.Row):
                     default_fee_name=self.tr("transfer_bank_fees"),
                     lines=split.values() if lines_active() else None,
                     fees=fee_rule,
+                    currency=source_currency() or None,
                 )
             if journal.source != source:
                 raise ConflictError("crud_stale")
@@ -8460,6 +8732,7 @@ class FinanceView(ft.Row):
                     fee_mode=fee_mode.value or "added",
                     default_fee_name=self.tr("transfer_bank_fees"),
                     lines=split.values() if lines_active() else None,
+                    currency=source_currency() or None,
                 )
             return await journal.add_incoming(
                 account.value or "",
@@ -8480,6 +8753,7 @@ class FinanceView(ft.Row):
                 default_fee_name=self.tr("transfer_bank_fees"),
                 lines=split.values() if lines_active() else None,
                 fees=fee_rule,
+                currency=source_currency() or None,
             )
 
         def form_fields() -> dict[str, str | None]:
@@ -8542,10 +8816,15 @@ class FinanceView(ft.Row):
                 )
             # A transfer's fee is always in one of its accounts' currencies.
             if kind == "transfer":
-                source_currency = currencies.get(values["account"] or "", "")
-                choices = {source_currency, currencies.get(values["destination"] or "", "")}
+
+                def held(identifier: str | None) -> str:
+                    item = accounts_by_id.get(identifier or "")
+                    return (item.single_currency if item else None) or values["currency"] or ""
+
+                paid_in = held(values["account"])
+                choices = {paid_in, held(values["destination"])}
                 if values["fee_currency"] not in choices - {""}:
-                    values["fee_currency"] = source_currency or None
+                    values["fee_currency"] = paid_in or None
             return values
 
         def apply_review_rule() -> None:
@@ -8800,10 +9079,12 @@ class FinanceView(ft.Row):
             ft.Row([sign, amount], spacing=8),
             sign_hint,
             aligned_dropdown(account),
+            aligned_dropdown(currency_menu),
             category_row,
             split_button,
             split.control,
             aligned_dropdown(destination),
+            aligned_dropdown(received_currency),
             received,
             preview,
             when,
@@ -8855,6 +9136,7 @@ class FinanceView(ft.Row):
                 reference.value,
                 dict(category_values),
                 dict(fee_drafts),
+                entered(received_currency) or None,
             )
 
         def ready_to_save() -> bool:
@@ -8935,7 +9217,22 @@ class FinanceView(ft.Row):
             active = ft.Checkbox(label=self.tr("crud_active"), value=item.active)
             category_opened: DateTimeFields | None = None
             opening: ft.TextField | None = None
-            if not category:
+            opening_transaction = next(
+                (
+                    transaction
+                    for transaction in journal.ledger.transactions
+                    if transaction.kind == "opening"
+                    and any(posting.account == identifier for posting in transaction.postings)
+                ),
+                None,
+            )
+            # A new opening balance needs one currency to be written in.
+            several = (
+                isinstance(item, Account)
+                and item.single_currency is None
+                and opening_transaction is None
+            )
+            if not category and not several:
                 try:
                     opening = ft.TextField(
                         label=self.tr(
@@ -8948,15 +9245,6 @@ class FinanceView(ft.Row):
                 except LedgerError as exc:
                     if str(exc) != "crud_opening_complex":
                         raise
-            opening_transaction = next(
-                (
-                    transaction
-                    for transaction in journal.ledger.transactions
-                    if transaction.kind == "opening"
-                    and any(posting.account == identifier for posting in transaction.postings)
-                ),
-                None,
-            )
             opening_date: DateTimeFields | None = None
             if isinstance(item, Account) and opening is not None:
                 opening_date = DateTimeFields(
@@ -8993,20 +9281,25 @@ class FinanceView(ft.Row):
                 *([category_opened] if category_opened is not None else []),
                 icon,
             ]
+            if item.currencies:
+                controls.append(
+                    ft.Text(self.tr("account_currencies", currencies=", ".join(item.currencies)))
+                )
+            elif isinstance(item, Account):
+                controls.append(ft.Text(self.tr("account_any_currency")))
             if isinstance(item, Account):
-                controls.append(ft.Text(item.currency))
                 if item.liability:
-                    controls.append(
-                        ft.Text(
-                            self._account_balance_text(
-                                item.id,
-                                journal.ledger.balances(today=journal.today())[item.id],
-                                item.currency,
-                            )
-                        )
+                    held = journal.ledger.balances(today=journal.today())[item.id]
+                    controls.extend(
+                        ft.Text(self._account_balance_text(item.id, amount, currency))
+                        for currency, amount in held.items()
                     )
                 controls.append(
-                    opening if opening is not None else ft.Text(self.tr("crud_opening_complex"))
+                    opening
+                    if opening is not None
+                    else ft.Text(
+                        self.tr("crud_opening_several" if several else "crud_opening_complex")
+                    )
                 )
                 if opening_date is not None:
                     controls.append(opening_date)
@@ -9753,6 +10046,11 @@ class FinanceView(ft.Row):
             ),
         )
 
+    def _held_currencies(self, account: Account) -> tuple[str, ...]:
+        """What an account holds: its declared currencies, else those it was used in."""
+        journal = self.journal
+        return journal.ledger.account_currencies(account.id) if journal else account.currencies
+
     def _account_options(
         self,
         accounts: list[Account],
@@ -9764,7 +10062,10 @@ class FinanceView(ft.Row):
             (
                 account,
                 (
-                    f"{self._entity_display_name(account.id, account.name)} ({account.currency})"
+                    account_label(
+                        self._entity_display_name(account.id, account.name),
+                        self._held_currencies(account),
+                    )
                     if include_currency
                     else self._entity_display_name(account.id, account.name)
                 ),
@@ -9977,7 +10278,7 @@ class FinanceView(ft.Row):
         if selected and selected not in active:
             unavailable = next((account for account in accounts if account.id == selected), None)
             label = (
-                f"{unavailable.name} ({unavailable.currency})"
+                account_label(unavailable.name, self._held_currencies(unavailable))
                 if unavailable is not None
                 and unavailable.name
                 and unavailable.name != unavailable.id

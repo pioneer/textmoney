@@ -19,6 +19,11 @@ def entity_display_name(identifier: str, name: str) -> str:
     return name if name and name != identifier else identifier.rsplit(":", 1)[-1]
 
 
+def account_label(name: str, currencies: Collection[str]) -> str:
+    """An account's name with the currencies it holds; none is shown for one that holds none."""
+    return f"{name} ({', '.join(currencies)})" if currencies else name
+
+
 def ambiguous_identifiers(labels: list[tuple[str, str]]) -> set[str]:
     """Identifiers whose name collides with another row under the same visible parent."""
     visible = {identifier for identifier, _ in labels}

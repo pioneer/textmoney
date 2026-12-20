@@ -14,7 +14,7 @@ from beancount import loader
 from beancount.ops import summarize
 from fava.core import FavaLedger
 from form_controls import change, transaction_form
-from journal_fixtures import review_external_fixture, source_transaction
+from journal_fixtures import flat_balances, review_external_fixture, source_transaction
 from test_daily_summary import walk
 from test_icons import asset, store_at
 
@@ -84,7 +84,7 @@ def test_same_currency_transfer_balances_reports_roundtrip(
     async def scenario() -> None:
         journal = await seeded(tmp_path)
         before = journal.source
-        balances = journal.ledger.balances()
+        balances = flat_balances(journal.ledger.balances())
         backup = await transfer(journal, destination=target, fee=fee, fee_mode=mode)
         transaction = journal.ledger.transactions[-1]
         assert transaction.kind == "transfer"
@@ -92,7 +92,7 @@ def test_same_currency_transfer_balances_reports_roundtrip(
         assert transaction.fee_mode == "added"
         assert journal.transfer_details(transaction).mode == "added"
         assert journal.transfer_details(transaction).target.amount == Decimal(destination_change)
-        after = journal.ledger.balances()
+        after = flat_balances(journal.ledger.balances())
         assert after["Assets:Bank"] == balances["Assets:Bank"] + Decimal(source_change)
         assert after[target] == balances[target] + Decimal(destination_change)
         totals = journal.ledger.period_totals(date(2026, 1, 1), date(2026, 2, 1))
@@ -105,7 +105,7 @@ def test_same_currency_transfer_balances_reports_roundtrip(
         await journal.load()
         assert journal.source == saved
         assert journal.ledger.transactions[-1] == transaction
-        assert journal.ledger.balances() == after
+        assert flat_balances(journal.ledger.balances()) == after
         assert (BANK_FEES in {c.id for c in journal.ledger.categories}) == (fee != "0")
 
     asyncio.run(scenario())
@@ -115,14 +115,14 @@ def test_cash_to_bank_borrowing_and_liability_opening_edits(tmp_path: Path) -> N
     async def scenario() -> None:
         journal = await seeded(tmp_path)
         assert journal.opening_balance("Liabilities:Loan") == 1500
-        assert journal.ledger.balances()["Liabilities:Loan"] == -1500
+        assert flat_balances(journal.ledger.balances())["Liabilities:Loan"] == -1500
         await transfer(
             journal, source_account="Liabilities:Loan", destination="Assets:Cash", amount="50"
         )
-        assert journal.ledger.balances()["Liabilities:Loan"] == -1550
+        assert flat_balances(journal.ledger.balances())["Liabilities:Loan"] == -1550
         assert not journal.ledger.balance_warnings()
         await transfer(journal, source_account="Assets:Cash", amount="50")
-        assert journal.ledger.balances()["Assets:Cash"] == 0
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == 0
         original = next(
             t
             for t in journal.ledger.transactions
@@ -130,7 +130,7 @@ def test_cash_to_bank_borrowing_and_liability_opening_edits(tmp_path: Path) -> N
         )
         await journal.edit_account("Liabilities:Loan", "Loan", "1600", True, journal.source)
         assert journal.opening_balance("Liabilities:Loan") == 1600
-        assert journal.ledger.balances()["Liabilities:Loan"] == -1650
+        assert flat_balances(journal.ledger.balances())["Liabilities:Loan"] == -1650
         assert any(t.id == original.id for t in journal.ledger.transactions)
         assert not loader.load_string(journal.source)[1]
 
@@ -199,7 +199,7 @@ def test_transfer_edit_fee_modes_accounts_and_delete_preserve_metadata(tmp_path:
         assert not loader.load_string(journal.source)[1]
         await journal.delete_transaction(original.id, journal.source)
         assert all(t.id != original.id for t in journal.ledger.transactions)
-        assert journal.ledger.balances()["Assets:Bank"] == 2000
+        assert flat_balances(journal.ledger.balances())["Assets:Bank"] == 2000
         assert journal.ledger.period_totals(date(2026, 1, 1), date(2026, 2, 1)) == {
             "income": {},
             "expenses": {},
@@ -252,13 +252,13 @@ def test_overdraft_and_backdated_history_warn_but_allow_reload_and_other_operati
     async def scenario() -> None:
         journal = await seeded(tmp_path)
         await transfer(journal, amount="2100")
-        assert journal.ledger.balances()["Assets:Bank"] == -100
+        assert flat_balances(journal.ledger.balances())["Assets:Bank"] == -100
         assert journal.ledger.balance_warnings() == {"Assets:Bank"}
         await journal.load()
         assert journal.ready
         await journal.create_category("Food", "Food", opened=EPOCH)
         await journal.add_expense("Assets:Bank", "Expenses:Food", "2", "", DAY)
-        assert journal.ledger.balances()["Assets:Bank"] == -102
+        assert flat_balances(journal.ledger.balances())["Assets:Bank"] == -102
         # Later funding removes the current overdraft but not the historical warning.
         await transfer(
             journal,
@@ -267,7 +267,7 @@ def test_overdraft_and_backdated_history_warn_but_allow_reload_and_other_operati
             amount="200",
             occurred="2026-02-01",
         )
-        assert journal.ledger.balances()["Assets:Bank"] == 98
+        assert flat_balances(journal.ledger.balances())["Assets:Bank"] == 98
         assert journal.ledger.balance_warnings() == {"Assets:Bank"}
 
     asyncio.run(scenario())
@@ -392,7 +392,7 @@ def test_unified_transfer_form_fee_edit_and_complete_deletion(
         dialog = page.show_dialog.call_args.args[0]
         await dialog.actions[-1].on_click(MagicMock())
         assert all(t.id != transaction.id for t in journal.ledger.transactions)
-        assert journal.ledger.balances()["Liabilities:Loan"] == -1500
+        assert flat_balances(journal.ledger.balances())["Liabilities:Loan"] == -1500
 
     asyncio.run(scenario())
 
@@ -487,7 +487,7 @@ def test_liability_opening_row_and_editor_use_account_name_and_amount_owed(
         assert amount.label == "Opening amount owed" and amount.value == "1500"
         amount.value = "1600"
         await dialog.actions[-1].on_click(MagicMock())
-        assert journal.ledger.balances()["Liabilities:Loan"] == -1600
+        assert flat_balances(journal.ledger.balances())["Liabilities:Loan"] == -1600
 
     asyncio.run(scenario())
 
@@ -767,7 +767,7 @@ def test_exchange_exact_balances_real_engine_and_roundtrip(
 ) -> None:
     async def scenario() -> None:
         journal = await exchange_seeded(tmp_path)
-        currencies = {a.id: a.currency for a in journal.ledger.accounts}
+        currencies = {a.id: a.currencies[0] for a in journal.ledger.accounts}
         # Extreme values leave no room for a fee or its total-price component.
         fee = (
             Decimal("0.01")
@@ -776,7 +776,7 @@ def test_exchange_exact_balances_real_engine_and_roundtrip(
         )
         currency = currencies[target] if fee_side == "destination" else currencies[source]
         before = journal.source
-        balances = journal.ledger.balances()
+        balances = flat_balances(journal.ledger.balances())
         backup = await transfer(
             journal,
             source_account=source,
@@ -796,8 +796,10 @@ def test_exchange_exact_balances_real_engine_and_roundtrip(
         assert details.rate.is_finite() and details.rate > 0
         assert transaction.postings[0].total_price == gross
         assert transaction.postings[0].price_currency == currencies[target]
-        assert journal.ledger.balances()[source] == balances[source] - Decimal(debit)
-        assert journal.ledger.balances()[target] == balances[target] + Decimal(credit)
+        assert flat_balances(journal.ledger.balances())[source] == balances[source] - Decimal(debit)
+        assert flat_balances(journal.ledger.balances())[target] == balances[target] + Decimal(
+            credit
+        )
         assert journal.ledger.period_totals(date(2026, 1, 1), date(2026, 2, 1)) == {
             "income": {},
             "expenses": {currency: fee} if fee else {},
@@ -809,10 +811,10 @@ def test_exchange_exact_balances_real_engine_and_roundtrip(
         for account in journal.ledger.accounts:
             units = Decimal("0")
             for position in official.get(account.id, ()):
-                if position.units.currency == account.currency:
+                if position.units.currency == account.currencies[0]:
                     assert isinstance(position.units.number, Decimal)
                     units += position.units.number
-            assert units == journal.ledger.balances()[account.id]
+            assert units == flat_balances(journal.ledger.balances())[account.id]
         fava = FavaLedger(str(tmp_path / FILENAME))
         assert not list(fava.errors)
         await journal.load()
@@ -936,8 +938,8 @@ def test_exchange_edit_accounts_fee_sides_same_currency_and_delete(tmp_path: Pat
         await transfer(journal, identifier=original.id, fee="2")
         assert journal.transfer_details(journal.transaction_for_edit(original.id)).fee == 2
         await journal.delete_transaction(original.id, journal.source)
-        assert journal.ledger.balances()["Assets:Dollar"] == 1000
-        assert journal.ledger.balances()["Assets:Bank"] == 2000
+        assert flat_balances(journal.ledger.balances())["Assets:Dollar"] == 1000
+        assert flat_balances(journal.ledger.balances())["Assets:Bank"] == 2000
         assert journal.ledger.period_totals(date(2026, 1, 1), date(2026, 2, 1)) == {
             "income": {},
             "expenses": {},
@@ -967,7 +969,7 @@ def test_price_validation_does_not_accept_arbitrary_fx_constructs(tmp_path: Path
             candidate = replace(transaction, postings=(invalid, *transaction.postings[1:]))
             ledger = replace(journal.ledger, transactions=(candidate,))
             with pytest.raises(LedgerError):
-                ledger.balances()
+                flat_balances(ledger.balances())
         assert journal.codec is not None
         for text in (
             journal.source.replace("@@ 4200", "@ 41"),

@@ -761,12 +761,7 @@ class NotificationRuleEditor:
                     for identifier, label in labels.items()
                 ]
             elif field in ("currency", "fee_currency") and self.ledger is not None:
-                currencies = dict.fromkeys(
-                    (
-                        *self.ledger.operating_currencies,
-                        *(account.currency for account in self.ledger.accounts),
-                    )
-                )
+                currencies = dict.fromkeys(self.ledger.known_currencies())
                 options = [
                     ft.DropdownOption(key=currency, text=currency) for currency in currencies
                 ]

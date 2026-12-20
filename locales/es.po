@@ -2784,7 +2784,7 @@ msgstr "Una transacción hace referencia a una cuenta que no se ha creado."
 #. Stable TextMoney key: ui.error_currency_mismatch; do not translate this
 #. identifier.
 msgid "ui.error_currency_mismatch"
-msgstr "La moneda de la transacción no coincide con la de la cuenta."
+msgstr "Esta cuenta o categoría no admite esta moneda."
 
 #. Stable TextMoney key: ui.error_duplicate_id; do not translate this
 #. identifier.
@@ -3301,7 +3301,7 @@ msgid "ui.notification_kind_required"
 msgstr "Elija un tipo de transacción."
 
 msgid "ui.notification_currency_mismatch"
-msgstr "Introduzca la moneda de la cuenta seleccionada."
+msgstr "Introduzca una moneda que admita la cuenta seleccionada."
 
 msgid "ui.notification_gap_summary"
 msgstr "Falta completar: {fields}"
@@ -3325,7 +3325,7 @@ msgid "ui.notification_gap_account"
 msgstr "Elija una cuenta"
 
 msgid "ui.notification_gap_account_currency"
-msgstr "La cuenta está en {account}, no en {currency}"
+msgstr "La cuenta admite {account}, no {currency}"
 
 msgid "ui.notification_gap_category"
 msgstr "Elija una categoría"
@@ -5991,3 +5991,21 @@ msgstr "Esta cuenta ya tiene una comprobación para ese día. Cambie esa."
 
 msgid "ui.balance_check_engine"
 msgstr "Las comprobaciones de saldo requieren “Abrir los diarios con el motor nuevo”."
+
+msgid "ui.no_currency_group"
+msgstr "Aún sin moneda"
+
+msgid "ui.form_currency_none"
+msgstr "Ninguna moneda sirve a la vez para la cuenta y la categoría."
+
+msgid "ui.form_currency_required"
+msgstr "Elija una moneda."
+
+msgid "ui.account_currencies"
+msgstr "Monedas: {currencies}"
+
+msgid "ui.account_any_currency"
+msgstr "Cualquier moneda"
+
+msgid "ui.crud_opening_several"
+msgstr "Aquí solo se puede fijar el saldo inicial de una cuenta con una sola moneda."

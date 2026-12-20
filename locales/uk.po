@@ -2406,7 +2406,7 @@ msgstr "Операція містить рахунок, який не було �
 #. Stable TextMoney key: ui.error_currency_mismatch; do not translate this
 #. identifier.
 msgid "ui.error_currency_mismatch"
-msgstr "Валюта операції не відповідає валюті рахунку."
+msgstr "Цей рахунок або категорія не приймає цю валюту."
 
 #. Stable TextMoney key: ui.error_duplicate_id; do not translate this
 #. identifier.
@@ -2902,7 +2902,7 @@ msgid "ui.notification_kind_required"
 msgstr "Виберіть тип операції."
 
 msgid "ui.notification_currency_mismatch"
-msgstr "Введіть валюту вибраного рахунку."
+msgstr "Введіть валюту, яку приймає вибраний рахунок."
 
 msgid "ui.notification_gap_summary"
 msgstr "Залишилось заповнити: {fields}"
@@ -2926,7 +2926,7 @@ msgid "ui.notification_gap_account"
 msgstr "Виберіть рахунок"
 
 msgid "ui.notification_gap_account_currency"
-msgstr "Валюта рахунку — {account}, а не {currency}"
+msgstr "Рахунок приймає {account}, а не {currency}"
 
 msgid "ui.notification_gap_category"
 msgstr "Виберіть категорію"
@@ -5241,3 +5241,21 @@ msgstr "Для цього дня вже є звірка рахунку. Змін
 
 msgid "ui.balance_check_engine"
 msgstr "Для звірки балансу ввімкніть «Відкривати журнали новим рушієм»."
+
+msgid "ui.no_currency_group"
+msgstr "Поки без валюти"
+
+msgid "ui.form_currency_none"
+msgstr "Немає валюти, що підходить і рахунку, і категорії."
+
+msgid "ui.form_currency_required"
+msgstr "Виберіть валюту."
+
+msgid "ui.account_currencies"
+msgstr "Валюти: {currencies}"
+
+msgid "ui.account_any_currency"
+msgstr "Будь-яка валюта"
+
+msgid "ui.crud_opening_several"
+msgstr "Тут початковий залишок можна задати лише для рахунку з однією валютою."

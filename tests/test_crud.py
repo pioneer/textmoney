@@ -11,7 +11,7 @@ from beancount import loader
 from beancount.core.data import Transaction as OfficialTransaction
 from fava.core import FavaLedger
 from form_controls import assert_deletion_title, transaction_form
-from journal_fixtures import decorate_transaction, review_external_fixture
+from journal_fixtures import decorate_transaction, flat_balances, review_external_fixture
 
 from app.domain.ledger import EPOCH, LedgerError
 from app.domain.storage import ConflictError
@@ -226,7 +226,7 @@ def test_expense_edit_preserves_id_metadata_tags_comments_and_unrelated_bytes(
         assert current.timestamp == "2026-01-02T14:15:16"
         assert 'id: "user-owned-id"' in journal.source
         assert current.narration == "Description"
-        assert journal.ledger.balances()["Assets:Cash"] == Decimal("87.66")
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == Decimal("87.66")
         assert 'receipt: "synthetic"' in journal.source
         assert "#food ^receipt ; inline" in journal.source
         assert "; private annotation" in journal.source
@@ -264,7 +264,7 @@ def test_expense_delete_physically_removes_entry_but_keeps_comments(tmp_path: Pa
         assert "; keep this comment" in journal.source
         assert "; keep inline" in journal.source
         assert len(journal.ledger.transactions) == 1
-        assert journal.ledger.balances()["Assets:Cash"] == Decimal("100")
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == Decimal("100")
         assert_official(journal.source)
 
     asyncio.run(scenario())
@@ -286,7 +286,7 @@ def test_operating_currencies_new_existing_configuration_and_comments(tmp_path: 
         assert "; keep option" in journal.source
         assert journal.ledger.operating_currencies == ("EUR",)
         assert_official(journal.source, ("EUR",))
-        assert journal.ledger.balances()["Assets:Cash"] == Decimal("90")
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == Decimal("90")
         # An existing file without options is never silently changed on load.
         source = journal.source.replace('option "operating_currency" "EUR"', "")
         (tmp_path / FILENAME).write_text(source, newline="")
@@ -345,7 +345,7 @@ def test_home_and_accounts_follow_saved_currency_order(
             (tmp_path / FILENAME).write_text(source, newline="")
             await journal.load()
         source = journal.source
-        balances = journal.ledger.balances()
+        balances = flat_balances(journal.ledger.balances())
         view = FinanceView()
         view.journal = journal
         view._apply_layout(width)
@@ -355,7 +355,7 @@ def test_home_and_accounts_follow_saved_currency_order(
             assert currency_group_titles(groups) == [
                 view.tr("currency_group", currency=currency) for currency in expected
             ]
-        assert view.journal.ledger.balances() == balances
+        assert flat_balances(view.journal.ledger.balances()) == balances
         assert (tmp_path / FILENAME).read_text(newline="") == source
 
     asyncio.run(scenario())
@@ -414,7 +414,7 @@ def test_account_opening_changes_keep_economics_and_warn_for_negative_running_ba
         assert journal.ledger.transactions[0].timestamp == opening.timestamp
         assert journal.ledger.accounts[0].name == "Renamed"
         assert not journal.ledger.accounts[0].active
-        assert journal.ledger.balances()["Assets:Cash"] == Decimal("110")
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == Decimal("110")
         with pytest.raises(LedgerError, match="crud_inactive"):
             await journal.add_expense(
                 "Assets:Cash", "Expenses:Food", "1", "Synthetic", date.today().isoformat()
@@ -672,7 +672,7 @@ def test_expense_can_change_account_currency_category_and_year_without_conversio
             "Changed year",
             journal.source,
         )
-        balances = journal.ledger.balances()
+        balances = flat_balances(journal.ledger.balances())
         assert balances["Assets:Cash"] == Decimal("100")
         assert balances["Assets:Usd"] == Decimal("12.50")
         changed = next(t for t in journal.ledger.transactions if t.id == original.id)
@@ -694,7 +694,7 @@ def test_creating_opening_for_zero_account_then_changing_to_zero_preserves_ident
         identifier = journal.ledger.transactions[0].id
         await journal.edit_account("Assets:Cash", "Wallet", "0", True, journal.source)
         assert journal.ledger.transactions[0].id == identifier
-        assert journal.ledger.balances()["Assets:Cash"] == 0
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == 0
         assert_official(journal.source)
 
     asyncio.run(scenario())
@@ -774,7 +774,7 @@ def test_ui_deletion_requires_confirmation_and_updates_balances(
         view._delete_transaction(event)
         dialog = page.show_dialog.call_args.args[0]
         await dialog.actions[-1].on_click(MagicMock())
-        assert view.journal.ledger.balances()["Assets:Cash"] == 100
+        assert flat_balances(view.journal.ledger.balances())["Assets:Cash"] == 100
         assert len(view.journal.ledger.transactions) == 1
         assert view.message_key == "saved_backup"
 
@@ -889,7 +889,7 @@ def test_delete_with_history_offers_deactivation_instead_of_destroying_records(
         await dialog.actions[-1].on_click(MagicMock())
         assert not view.journal.ledger.accounts[0].active
         assert len(view.journal.ledger.transactions) == 2
-        assert view.journal.ledger.balances()["Assets:Cash"] == 90
+        assert flat_balances(view.journal.ledger.balances())["Assets:Cash"] == 90
         assert any(p.read_text(newline="") == source for p in (tmp_path / "backups").iterdir())
         view._refresh()
         view._transaction_dialog(view.journal)
@@ -938,7 +938,7 @@ def test_complex_opening_still_allows_safe_rename_and_deactivation(tmp_path: Pat
         await journal.edit_account("Assets:Cash", "Renamed", None, False, source)
         assert not journal.ledger.accounts[0].active
         assert len(journal.ledger.transactions) == 3
-        assert journal.ledger.balances()["Assets:Cash"] == 190
+        assert flat_balances(journal.ledger.balances())["Assets:Cash"] == 190
         assert_official(journal.source)
 
     asyncio.run(scenario())

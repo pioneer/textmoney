@@ -77,6 +77,8 @@ class TransactionForm:
     split_button: ft.TextButton
     split_lines: ft.Container
     fee_included: ft.Text
+    currency_menu: ft.Dropdown
+    received_currency: ft.Dropdown
 
     def split_rows(self) -> list[tuple[ft.Dropdown, ft.TextField, ft.IconButton]]:
         """Category dropdown, amount and remove button of every line, in display order."""
@@ -157,4 +159,6 @@ def transaction_form(dialog: ft.AlertDialog) -> TransactionForm:
         split_button=get("split_start", ft.TextButton),
         split_lines=get("split_lines", ft.Container),
         fee_included=get("fee_included", ft.Text),
+        currency_menu=get("currency_menu", ft.Dropdown),
+        received_currency=get("received_currency", ft.Dropdown),
     )

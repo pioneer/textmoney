@@ -388,7 +388,7 @@ class LedgermillCodec:
                                 entry, "Each ordinary account needs exactly one declared currency."
                             )
                         accounts.append(
-                            Account(account, name, currency_code(currencies[0]), opened, active)
+                            Account(account, name, (currency_code(currencies[0]),), opened, active)
                         )
                     elif account.startswith(("Expenses:", "Income:")):
                         account_path(account, account.split(":")[0])

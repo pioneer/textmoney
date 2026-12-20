@@ -2388,7 +2388,7 @@ msgstr "某笔交易引用了尚未创建的账户。"
 #. Stable TextMoney key: ui.error_currency_mismatch; do not translate this
 #. identifier.
 msgid "ui.error_currency_mismatch"
-msgstr "交易币种与账户币种不一致。"
+msgstr "此账户或类别不接受该币种。"
 
 #. Stable TextMoney key: ui.error_duplicate_id; do not translate this
 #. identifier.
@@ -2841,7 +2841,7 @@ msgid "ui.notification_kind_required"
 msgstr "请选择交易类型。"
 
 msgid "ui.notification_currency_mismatch"
-msgstr "请输入所选账户的币种。"
+msgstr "请输入所选账户接受的币种。"
 
 msgid "ui.notification_gap_summary"
 msgstr "仍需补全：{fields}"
@@ -2865,7 +2865,7 @@ msgid "ui.notification_gap_account"
 msgstr "选择账户"
 
 msgid "ui.notification_gap_account_currency"
-msgstr "账户币种为 {account}，不是 {currency}"
+msgstr "账户接受 {account}，不接受 {currency}"
 
 msgid "ui.notification_gap_category"
 msgstr "选择分类"
@@ -5233,3 +5233,21 @@ msgstr "该账户当天已有核对，请修改那一条。"
 
 msgid "ui.balance_check_engine"
 msgstr "余额核对需要开启“使用新引擎打开账本”。"
+
+msgid "ui.no_currency_group"
+msgstr "尚无币种"
+
+msgid "ui.form_currency_none"
+msgstr "没有同时适用于该账户和类别的币种。"
+
+msgid "ui.form_currency_required"
+msgstr "请选择币种。"
+
+msgid "ui.account_currencies"
+msgstr "币种：{currencies}"
+
+msgid "ui.account_any_currency"
+msgstr "任意币种"
+
+msgid "ui.crud_opening_several"
+msgstr "只有单一币种的账户才能在此设置期初余额。"

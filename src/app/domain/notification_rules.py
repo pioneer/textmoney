@@ -705,7 +705,7 @@ def preview_transaction(match: Match, ledger: Ledger, *, today: date) -> Draft:
             transaction_date is not None and transaction_date < account.opened
         ) or account.closed_by(transaction_date or today):
             errors.append((field, "Account is not open on this date."))
-        elif field == "account" and currency is not None and account.currency != currency:
+        elif field == "account" and currency is not None and not account.allows(currency):
             errors.append((field, "Account currency does not match the extracted currency."))
         return identifier
 
@@ -721,9 +721,18 @@ def preview_transaction(match: Match, ledger: Ledger, *, today: date) -> Draft:
         and source_account is not None
         and target_account is not None
         and source_account.id != target_account.id
-        and currency == source_account.currency
-        and target_account.currency != currency
+        and currency is not None
+        and source_account.allows(currency)
+        and not target_account.allows(currency)
     )
+    if is_exchange and target_account is not None and target_account.single_currency is None:
+        errors.append(
+            (
+                "destination",
+                "The destination account takes several currencies; "
+                "choose the one received when reviewing.",
+            )
+        )
     raw_destination_amount = value(
         "destination_amount", mapping.destination_amount, required=is_exchange
     )

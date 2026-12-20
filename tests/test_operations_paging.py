@@ -59,7 +59,7 @@ def view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FinanceView:
     host.body.scroll_to = AsyncMock()
     host.journal = Journal(DesktopFolder(str(tmp_path), FILENAME), today=lambda: date(2028, 1, 1))
     host.journal.ledger = Ledger(
-        accounts=(Account("Assets:Cash", "Cash", "USD", date(2000, 1, 1)),),
+        accounts=(Account("Assets:Cash", "Cash", ("USD",), date(2000, 1, 1)),),
         categories=(Category("Expenses:Food", "Food", date(2000, 1, 1)),),
         transactions=operations(1000),
     )

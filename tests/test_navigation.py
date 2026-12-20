@@ -335,7 +335,7 @@ def test_shortcuts_filters_and_resizing_preserve_screen_history(
     view.journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
     view.journal.ready = True
     view.journal.ledger = Ledger(
-        accounts=(Account("Assets:Cash", "Cash", "USD", date(2000, 1, 1)),)
+        accounts=(Account("Assets:Cash", "Cash", ("USD",), date(2000, 1, 1)),)
     )
     view._refresh()
     view._go_accounts(MagicMock())

@@ -930,6 +930,22 @@ Use a copy of a journal.
    hand: the journal stays closed and the refused view marks the first `pad` line. Turn the switch
    off: the journal is refused as before.
 
+10. On a copy of a synthetic journal, with the switch on, declare `Equity:Retained` (with a
+    `name`), `Equity:Transfers EUR` and `Equity:Opening-Balances EUR`; add a deposit from
+    `Equity:Transfers` into Cash, a closing entry from `Income:Salary` to `Equity:Retained`, a
+    `pad` from `Equity:Transfers` and a `close Equity:Retained`. The journal opens, and Home and
+    Accounts show the balances `bean-check` and Fava show. Operations and Cash's history show
+    **Transfers → Cash** without a sign. **Details** names both sides; the pencil shows only
+    **Details** and there is no delete. Reports for the closing entry's month show income reduced
+    by it, as Fava does, and a budget on that category agrees. Add an expense and edit another:
+    `git diff --no-index` against the copy shows only those entries. Create a USD account with an
+    opening balance, and add a USD balance adjustment: the form says "This account or category does
+    not take this currency." and the file is unchanged. Add a USD posting on `Equity:Transfers` by
+    hand, then a transaction after the `close`: the journal stays closed and the message names the
+    line. Turn the switch off: the journal is refused as before. On a phone, the equity rows ripple
+    inside the row when tapped, the menu offers only **Details**, scrolling across a row opens
+    nothing, route names wrap at 360 dp in Ukrainian and Russian, and Back closes **Details**.
+
 ## Refused journal checklist
 
 Use a disposable synthetic journal of more than 1,000 lines whose fault, such as

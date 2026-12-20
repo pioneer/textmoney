@@ -192,8 +192,6 @@ REFUSED = [
     "2026-01-03 open Assets:B EUR\n  name: 12\n",
     '2026-01-03 open Assets:B EUR\n  name: " "\n',
     '2026-01-03 open Assets:B EUR\n  textmoney-active: "no"\n',
-    "2026-01-03 open Equity:Balance-Adjustments EUR\n",
-    "2026-01-03 open Equity:Other\n",
     "2026-01-03 commodity EUR\n  precision: 2.5\n",
     '2026-01-03 custom "budget" Expenses:Food "hourly" 1 EUR\n',
     '2026-01-03 custom "budget" Expenses:Food "monthly"\n',
@@ -1585,6 +1583,17 @@ def test_the_established_reader_still_refuses_what_the_new_engine_opens() -> Non
     text = HEAD + "2026-01-03 open Expenses:B EUR\n"
     assert str(refusal(current, text)).startswith(f"Line {text.count(chr(10))} ")
     assert candidate(text).categories[-1].currencies == ("EUR",)
+    for fault in (
+        "2026-01-03 open Equity:Balance-Adjustments EUR\n",
+        "2026-01-03 open Equity:Other\n",
+    ):
+        text = HEAD + fault
+        assert str(refusal(current, text)).startswith(f"Line {text.count(chr(10))} ")
+    assert (
+        candidate(HEAD + "2026-01-03 open Equity:Other\n").equity_accounts[-1].id == "Equity:Other"
+    )
+    reserved = candidate(HEAD + "2026-01-03 open Equity:Balance-Adjustments EUR\n")
+    assert reserved.reserved_currencies == (("Equity:Balance-Adjustments", ("EUR",)),)
 
 
 @pytest.mark.parametrize("written", ["USD,EUR,GBP", "GBP, USD ,EUR", "EUR,USD ; GBP", "CHF,EUR"])
@@ -1650,3 +1659,129 @@ def test_mixed_currencies_without_a_price_stay_refused_on_a_flexible_account() -
 
     with pytest.raises(JournalRefused):
         candidate(text)
+
+
+EQUITY_HEAD = """option "operating_currency" "EUR"
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances EUR
+2026-01-01 open Equity:Retained
+  name: "Retained earnings"
+  note: "kept"
+2026-01-01 open Equity:Transfers EUR
+2026-01-01 open Equity:2024
+2026-01-01 open Equity:Résultat
+"""
+EQUITY_ENTRIES = (
+    transaction(
+        "Assets:Cash 500.00 EUR", "Equity:Opening-Balances -500.00 EUR", head="2026-01-02 *"
+    )
+    + transaction(
+        "Assets:Cash 100.00 EUR", "Equity:Transfers -100.00 EUR", head='2026-01-03 * "In"'
+    )
+    + transaction("Assets:Cash -40.00 EUR", "Equity:2024 40.00 EUR", head='2026-01-04 * "Out"')
+    + transaction(
+        "Assets:Cash -100.00 EUR",
+        "Expenses:Food 60.00 EUR",
+        "Equity:Résultat 40.00 EUR",
+        head='2026-01-05 * "Split"',
+    )
+    + transaction(
+        "Income:Salary 100.00 EUR", "Equity:Retained -100.00 EUR", head='2026-01-31 * "Closing"'
+    )
+    + "2026-02-01 pad Assets:Cash Equity:Transfers\n"
+    + "2026-02-02 balance Assets:Cash 600.00 EUR\n"
+    + "2026-02-03 balance Equity:Retained -100.00 EUR\n"
+    + "2026-02-04 close Equity:Retained\n"
+)
+
+
+def test_other_equity_accounts_open_with_the_balances_beancount_gives() -> None:
+    text = EQUITY_HEAD + EQUITY_ENTRIES
+
+    ledger = candidate(text)
+
+    expected = beancount_by_currency(text)
+    held = {
+        (t_posting.account, t_posting.currency): Decimal(0)
+        for t in ledger.transactions
+        for t_posting in t.postings
+    }
+    for transaction_ in ledger.transactions:
+        for posting in transaction_.postings:
+            held[posting.account, posting.currency] += posting.amount
+    assert held == {key: expected.get(key, Decimal(0)) for key in held}
+    balances = ledger.balances(today=TODAY)
+    # The padding adds the 140.00 the check needs; equity never enters the balances.
+    assert balances["Assets:Cash"]["EUR"] == Decimal("600.00")
+    assert set(balances) == {"Assets:Cash"}
+    assert all(check.calculated is None for check in ledger.balance_checks)
+
+
+def test_a_failing_check_on_another_equity_account_opens_the_journal() -> None:
+    text = (EQUITY_HEAD + EQUITY_ENTRIES).replace(
+        "balance Equity:Retained -100.00 EUR", "balance Equity:Retained -99.00 EUR"
+    )
+
+    ledger = candidate(text)
+
+    failing = [check for check in ledger.balance_checks if check.calculated is not None]
+    assert [check.account for check in failing] == ["Equity:Retained"]
+
+
+def test_other_equity_accounts_keep_name_currencies_and_closing_day() -> None:
+    ledger = candidate(EQUITY_HEAD + EQUITY_ENTRIES)
+
+    by_id = {item.id: item for item in ledger.equity_accounts}
+
+    assert list(by_id) == ["Equity:Retained", "Equity:Transfers", "Equity:2024", "Equity:Résultat"]
+    assert by_id["Equity:Retained"].name == "Retained earnings"
+    assert by_id["Equity:Retained"].closed == date(2026, 2, 4)
+    assert by_id["Equity:Transfers"].currencies == ("EUR",)
+    assert by_id["Equity:2024"].closed is None
+    assert ledger.reserved_currencies == (("Equity:Opening-Balances", ("EUR",)),)
+    assert ledger.equity_opened == date(2026, 1, 1)
+
+
+def test_a_transaction_with_another_equity_account_is_external() -> None:
+    ledger = candidate(EQUITY_HEAD + EQUITY_ENTRIES)
+
+    kinds = {t.narration: t.kind for t in ledger.transactions}
+
+    assert kinds["In"] == kinds["Out"] == kinds["Closing"] == "external"
+    assert kinds["Split"] == "external"
+    assert [t.kind for t in ledger.transactions][0] == "opening"
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ("Assets:Cash 1.00 USD", "Equity:Transfers -1.00 USD"),
+        ("Assets:Cash 1.00 USD", "Equity:Opening-Balances -1.00 USD"),
+    ],
+)
+def test_a_posting_in_a_currency_an_equity_account_does_not_take_is_refused(
+    lines: tuple[str, ...],
+) -> None:
+    head = EQUITY_HEAD.replace("open Assets:Cash EUR", "open Assets:Cash")
+    text = head + transaction(*lines, head='2026-01-07 * "Late"')
+    line = text.count("\n") - len(lines)
+
+    error = refusal(candidate, text)
+
+    assert error.line == line
+    assert str(error) == f"Line {line} (Transaction directive): {CURRENCY_NOT_ALLOWED} {KEPT}"
+
+
+def test_a_transaction_after_an_equity_account_closes_is_refused_at_its_line() -> None:
+    text = (
+        EQUITY_HEAD
+        + "2026-02-04 close Equity:Retained\n"
+        + transaction("Income:Salary 1.00 EUR", "Equity:Retained -1.00 EUR", head="2026-02-05 *")
+    )
+    line = text.count("\n") - 2
+
+    error = refusal(candidate, text)
+
+    assert error.line == line

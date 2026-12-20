@@ -6,10 +6,13 @@ import pytest
 from journal_fixtures import flat_balances
 
 from app.domain.ledger import (
+    ADJUSTMENTS,
+    CURRENCY_NOT_ALLOWED,
     EPOCH,
     EQUITY,
     Account,
     Category,
+    EquityAccount,
     ExpenseLine,
     Ledger,
     LedgerError,
@@ -20,6 +23,7 @@ from app.domain.ledger import (
     display_name,
     money,
 )
+from app.domain.reporting import period_report
 
 
 @pytest.mark.parametrize(
@@ -698,3 +702,148 @@ def test_a_transfer_needs_a_destination_currency_the_destination_cannot_infer() 
         transfer_between(
             "Assets:Wallet", "Assets:Bank", currency="GBP", destination_amount=Decimal("1")
         )
+
+
+def equity_ledger(*transactions: Transaction) -> Ledger:
+    return replace(
+        multi_ledger(*transactions),
+        equity_opened=EPOCH,
+        adjustments_opened=EPOCH,
+        equity_accounts=(
+            EquityAccount("Equity:Retained", "Retained", date(2026, 2, 1), closed=CLOSING),
+            EquityAccount("Equity:Transfers", "Transfers", EPOCH, ("EUR",)),
+        ),
+        reserved_currencies=((ADJUSTMENTS, ("EUR",)),),
+    )
+
+
+@pytest.mark.parametrize(
+    ("identifier", "currency", "expected"),
+    [
+        (EQUITY, "USD", True),  # declares nothing
+        (ADJUSTMENTS, "EUR", True),
+        (ADJUSTMENTS, "USD", False),
+        ("Equity:Transfers", "EUR", True),
+        ("Equity:Transfers", "USD", False),
+        ("Equity:Retained", "USD", True),
+        ("Equity:Unknown", "USD", True),
+    ],
+)
+def test_an_equity_account_takes_what_it_declares(
+    identifier: str, currency: str, expected: bool
+) -> None:
+    assert equity_ledger().equity_allows(identifier, currency) is expected
+
+
+def test_postings_on_other_equity_accounts_change_balances_but_never_list_them() -> None:
+    ledger = equity_ledger(
+        posted(
+            "1",
+            Posting("Assets:Card", Decimal("5"), "EUR"),
+            Posting("Equity:Transfers", Decimal("-5"), "EUR"),
+            kind="external",
+        )
+    )
+
+    balances = ledger.balances(today=date(2026, 6, 1))
+
+    assert balances["Assets:Card"] == {"EUR": Decimal("5")}
+    assert not any(key.startswith("Equity:") for key in balances)
+
+
+@pytest.mark.parametrize(
+    ("posting", "reason"),
+    [
+        (Posting("Equity:Transfers", Decimal("-5"), "USD"), CURRENCY_NOT_ALLOWED),
+        (Posting(ADJUSTMENTS, Decimal("-5"), "USD"), CURRENCY_NOT_ALLOWED),
+        (Posting("Equity:Retained", Decimal("-5"), "EUR"), "after its account/category was closed"),
+        (Posting("Equity:Unknown", Decimal("-5"), "EUR"), "undeclared account"),
+    ],
+)
+def test_a_posting_an_equity_account_refuses_is_refused(posting: Posting, reason: str) -> None:
+    other = Posting("Assets:Wallet", -posting.amount, posting.currency)
+    ledger = equity_ledger(posted("1", other, posting, kind="external"))
+
+    with pytest.raises(LedgerError, match=reason):
+        ledger.balances(today=date(2026, 6, 1))
+
+
+def test_an_equity_posting_before_the_account_opens_is_refused() -> None:
+    early = replace(
+        posted(
+            "1",
+            Posting("Assets:Wallet", Decimal("5"), "EUR"),
+            Posting("Equity:Retained", Decimal("-5"), "EUR"),
+            kind="external",
+        ),
+        date=date(2026, 1, 15),
+    )
+
+    with pytest.raises(LedgerError, match="predates"):
+        equity_ledger(early).balances(today=date(2026, 6, 1))
+
+
+def test_the_balance_adjustment_currency_narrows_the_choices() -> None:
+    ledger = equity_ledger()
+
+    assert ledger.currency_choices("Assets:Wallet", (ADJUSTMENTS,)) == ("EUR",)
+    assert ledger.currency_choices("Assets:Bank", (ADJUSTMENTS,)) == ("EUR",)
+    assert (
+        replace(ledger, reserved_currencies=()).currency_choices("Assets:Wallet", (ADJUSTMENTS,))
+        is None
+    )
+
+
+def test_a_balance_adjustment_in_a_currency_the_account_does_not_declare_is_refused() -> None:
+    ledger = equity_ledger()
+    day = datetime(2026, 4, 1, 12, tzinfo=UTC)
+
+    ledger.incoming(
+        "Assets:Wallet",
+        ADJUSTMENTS,
+        Decimal("1"),
+        "",
+        DAY,
+        day,
+        "a",
+        "adjustment",
+        today=date(2026, 6, 1),
+        currency="EUR",
+    )
+    with pytest.raises(LedgerError, match=CURRENCY_NOT_ALLOWED):
+        ledger.incoming(
+            "Assets:Wallet",
+            ADJUSTMENTS,
+            Decimal("1"),
+            "",
+            DAY,
+            day,
+            "b",
+            "adjustment",
+            today=date(2026, 6, 1),
+            currency="USD",
+        )
+
+
+def test_a_closing_entry_counts_its_category_line_and_never_the_equity_line() -> None:
+    closing = posted(
+        "1",
+        Posting("Income:Pay", Decimal("100"), "EUR"),
+        Posting("Equity:Transfers", Decimal("-100"), "EUR"),
+        kind="external",
+    )
+    salary = posted(
+        "2",
+        Posting("Assets:Card", Decimal("300"), "EUR"),
+        Posting("Income:Pay", Decimal("-300"), "EUR"),
+        kind="income",
+    )
+    ledger = equity_ledger(salary, closing)
+
+    totals = ledger.period_totals(DAY, DAY)
+    report = period_report(ledger, DAY, DAY)
+
+    assert totals == {"income": {"EUR": Decimal("200")}, "expenses": {}}
+    assert [(c.currency, c.income, c.expenses) for c in report.currencies] == [
+        ("EUR", Decimal("200"), Decimal("0"))
+    ]

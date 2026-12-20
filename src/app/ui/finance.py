@@ -156,6 +156,7 @@ from app.ui.entity_labels import (
     ambiguous_identifiers,
     choice_suffixes,
     entity_display_name,
+    equity_names,
     ledger_names,
 )
 from app.ui.expense_lines import ExpenseLines
@@ -2331,6 +2332,7 @@ class FinanceView(ft.Row):
                 for category in ledger.categories
             }
         )
+        names.update(equity_names(ledger))
         transactions = nlargest(
             5,
             ledger.transactions,
@@ -3050,7 +3052,7 @@ class FinanceView(ft.Row):
             self._error(exc, notify=True)
 
     def _check_name(self, ledger: Ledger, identifier: str) -> str:
-        for item in (*ledger.accounts, *ledger.categories):
+        for item in (*ledger.accounts, *ledger.categories, *ledger.equity_accounts):
             if item.id == identifier:
                 return self._entity_display_name(item.id, item.name)
         return identifier
@@ -4129,6 +4131,8 @@ class FinanceView(ft.Row):
                         if transaction.kind == "adjustment"
                         or (padding and outgoing[0].account == ADJUSTMENTS)
                         else "kind_opening"
+                        if transaction.kind == "opening" or outgoing[0].account == EQUITY
+                        else "kind_external"
                     ),
                 ),
             )
@@ -6288,6 +6292,7 @@ class FinanceView(ft.Row):
                 for category in journal.ledger.categories
             }
         )
+        names.update(equity_names(journal.ledger))
         return names
 
     def _posting_details(self, posting: Posting, names: dict[str, str]) -> str:
@@ -7793,6 +7798,8 @@ class FinanceView(ft.Row):
                     found.extend(name for name, _ in split.values() if name)
                 elif category.value:
                     found.append(category.value)
+            elif kind == "adjustment" and category.value:
+                found.append(category.value)
             if (
                 fee_enabled.value
                 and kind in {"expense", "income", "transfer"}

@@ -24,7 +24,8 @@ Reimbursements remain expense postings with their recorded date and reduce the
 category they credit; a negative net expense is valid. Transfer and exchange
 principal, loan principal, opening balances and balance adjustments use asset,
 liability or equity accounts and are not counted. Expense postings for transfer
-fees are counted once.
+fees are counted once. A category line balanced by an equity account, such as a manual
+year-end closing entry, counts as written.
 
 Totals are calculated independently per currency using `Decimal`; the
 application does not infer exchange rates or convert amounts. Category parents

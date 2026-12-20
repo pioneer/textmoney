@@ -351,10 +351,22 @@ declare currencies. The written order of the codes on the `open` line is kept, a
 in Beancount. The established reader still refuses these declarations. In the app, an account holds
 a separate balance for each currency and appears in each currency's card on Home and Accounts;
 Accounts ends with a "No currency yet" card for accounts that declare none and hold nothing.
-A transaction that mixes currencies without a price stays refused (#148), as do currencies on equity
-accounts (#142) and codes that are not three letters (#143). The engine reads `open` currencies in
+A transaction that mixes currencies without a price stays refused (#148), as do codes that are not
+three letters (#143). The engine reads `open` currencies in
 no fixed order, so TextMoney puts them back in the written order; it refuses a currency listed twice
 on one `open` line (`EUR,EUR`) as a syntax error, where Beancount reads it as one.
+
+With the engine, any `Equity:` account opens, under the code Beancount accepts, with currencies and
+a `close`. TextMoney lists none of them, offers none in a form and never writes to them: their
+transactions are shown read-only and named (the `name` metadata, else the last part of the code),
+in the list and in the history of the other account, and they change account balances. An equity
+posting is never income or an expense, but a category line in the same transaction counts as written,
+so a manual closing entry from an income category to an equity account reduces that month's income,
+as Fava shows it. Currencies declared on `Equity:Opening-Balances` and `Equity:Balance-Adjustments`
+are kept: a posting in another currency closes the journal at its line, and an opening balance or a
+balance adjustment in another currency is not saved. TextMoney never changes either declaration, and
+neither can be closed. The established reader still refuses these declarations and other equity
+accounts.
 
 A padding is refused like any other transaction when it is dated before the account's `open`, after
 its `close`, or in the future, and has the same two-decimal limit. Changing an earlier transaction

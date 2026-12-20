@@ -20,6 +20,7 @@ from app.domain.operations import (
     transaction_key,
 )
 from app.localization import date_input, format_date, localized_error, parse_date_input, translate
+from app.ui.entity_labels import equity_names
 
 if TYPE_CHECKING:
     from app.ui.finance import FinanceView
@@ -417,6 +418,7 @@ class OperationsView:
         assert journal is not None and journal.ready
         names = {account.id: account.name for account in journal.ledger.accounts}
         names.update({category.id: category.name for category in journal.ledger.categories})
+        names.update(equity_names(journal.ledger))
         controls = self.host._transaction_groups(
             list(page.transactions),
             names,

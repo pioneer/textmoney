@@ -25,8 +25,9 @@ A `pad` adds the transaction Ledgermill works out for it, as Beancount does. It 
 written to the file. A pad that adds nothing is refused at its line.
 
 A `close` gives its account or category a closing day: that day still counts as open, and a later
-transaction is refused. Closing is separate from the Active setting. The two equity accounts that
-TextMoney writes to cannot be closed.
+transaction is refused. Closing is separate from the Active setting. Any `Equity:` account may be
+declared, with currencies and a `close`; the others are read-only names and their transactions are
+`"external"`. Only the two equity accounts that TextMoney writes to cannot be closed.
 
 An amount the journal leaves out is the engine's own: Rust takes it from Ledgermill's booking of the
 same text, so it is what Beancount works out. The file keeps it left out; `SourceIndex.filled` says
@@ -54,6 +55,7 @@ from app.domain.ledger import (
     UNUSED_PAD_REASON,
     Account,
     Category,
+    EquityAccount,
     JournalRefused,
     Ledger,
     LedgerError,
@@ -451,6 +453,8 @@ class _Directives:
         self.operating_currencies: list[str] = []
         self.equity_opened: date | None = None
         self.adjustments_opened: date | None = None
+        self.equity_accounts: list[EquityAccount] = []
+        self.reserved_currencies: dict[str, tuple[str, ...]] = {}
         self.names: set[str] = set()
         self.places: dict[str, Counter[int]] = defaultdict(Counter)
         # Where each currency was first seen: (directive start, amount sequence).
@@ -541,6 +545,8 @@ class _Directives:
             currency_code(currency)
         if account.startswith(("Assets:", "Liabilities:", "Expenses:", "Income:")):
             account_path(account, account.split(":")[0])
+        # Equity codes are not checked: TextMoney never creates or edits them, so any name
+        # Beancount accepts is read as written.
 
     def _written_order(self, declared: tuple[str, ...], account: str, line: int) -> tuple[str, ...]:
         """The currencies of an `open` as the line writes them.
@@ -581,12 +587,14 @@ class _Directives:
         elif account.startswith(("Expenses:", "Income:")):
             self.categories.append(Category(account, name, opened, active, None, declared))
         elif account in {EQUITY, ADJUSTMENTS}:
-            if currencies:
-                raise LedgerError("Opening-balance equity must not restrict currencies.")
+            if declared:
+                self.reserved_currencies[account] = declared
             if account == EQUITY:
                 self.equity_opened = opened
             else:
                 self.adjustments_opened = opened
+        elif account.startswith("Equity:"):
+            self.equity_accounts.append(EquityAccount(account, name, opened, declared))
         else:
             raise LedgerError("This account type requires unsupported accounting semantics.")
 
@@ -631,7 +639,10 @@ def _closing_days(directives: _Directives) -> dict[str, date]:
     Any other `close` (an unknown account, a day before the `open`, a second one) is left for the
     engine's own findings, which refuse the journal at that line.
     """
-    opened = {item.id: item.opened for item in [*directives.accounts, *directives.categories]}
+    opened = {
+        item.id: item.opened
+        for item in [*directives.accounts, *directives.categories, *directives.equity_accounts]
+    }
     closed: dict[str, date] = {}
     for account, day in directives.closes:
         if account in opened and day >= opened[account] and account not in closed:
@@ -834,6 +845,10 @@ class LedgermillReader:
             directives.adjustments_opened,
             budgets=tuple(directives.budgets),
             balance_checks=tuple(directives.checks),
+            equity_accounts=tuple(
+                replace(item, closed=closed.get(item.id)) for item in directives.equity_accounts
+            ),
+            reserved_currencies=tuple(directives.reserved_currencies.items()),
             prices=tuple(directives.prices),
             currency_precisions=currency_precisions(
                 {

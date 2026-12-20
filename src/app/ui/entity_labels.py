@@ -77,6 +77,15 @@ def ledger_names(ledger: Ledger) -> dict[str, str]:
     }
 
 
+def equity_names(ledger: Ledger) -> dict[str, str]:
+    """Display names of the read-only equity accounts, keyed by code.
+
+    Kept apart from `ledger_names`: these accounts are named in transactions and checks, and
+    are never offered as choices or listed as items.
+    """
+    return {item.id: entity_display_name(item.id, item.name) for item in ledger.equity_accounts}
+
+
 def _ancestors(identifier: str, names: Mapping[str, str], tr: Callable[[str], str]) -> list[str]:
     """Display names of the parents, outermost first; undeclared parents use their segment."""
     parts = identifier.split(":")

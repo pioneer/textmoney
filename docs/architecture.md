@@ -159,6 +159,10 @@ posting in a currency the account or category does not allow (`CURRENCY_NOT_ALLO
 `account_currencies` lists the currencies an account declares or holds and `currency_choices` what a
 form may offer for an account and categories; builders take `currency=` (transfers also
 `destination_currency=`). Only the engine reader produces accounts with other than one currency.
+Other `Equity:` accounts become read-only `Ledger.equity_accounts` (name, currencies, closing date),
+and the currencies declared on the two TextMoney writes to become `Ledger.reserved_currencies`;
+`Ledger.equity_allows` answers for all of them, and a save refuses a currency they lack before
+anything is edited. Their transactions are `"external"`, and `ui/entity_labels.equity_names` names them.
 A `close` gives its account or category a closing date (`Account.closed`, `Category.closed`);
 `Ledger.balances` refuses a transaction after it, and forms, settings and notification drafts judge
 availability against today. The engine's own findings refuse a `close` that does not follow its `open`.

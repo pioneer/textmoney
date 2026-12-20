@@ -174,6 +174,23 @@ class Category:
 
 
 @dataclass(frozen=True)
+class EquityAccount:
+    """An `Equity:` account other than the two TextMoney writes to; read-only in the app."""
+
+    id: str
+    name: str
+    opened: date
+    currencies: tuple[str, ...] = ()
+    closed: date | None = None
+
+    def allows(self, currency: str) -> bool:
+        return not self.currencies or currency in self.currencies
+
+    def closed_by(self, day: date) -> bool:
+        return self.closed is not None and day > self.closed
+
+
+@dataclass(frozen=True)
 class Posting:
     account: str
     amount: Decimal
@@ -461,6 +478,16 @@ class Ledger:
     fiscal_year_end: str = "12-31"
     invert_income: bool = False
     balance_checks: tuple["BalanceCheck", ...] = ()
+    equity_accounts: tuple[EquityAccount, ...] = ()
+    reserved_currencies: tuple[tuple[str, tuple[str, ...]], ...] = ()
+
+    def equity_allows(self, identifier: str, currency: str) -> bool:
+        """Whether an equity account takes `currency`; only a declared list can refuse one."""
+        if identifier in (EQUITY, ADJUSTMENTS):
+            declared = dict(self.reserved_currencies).get(identifier, ())
+            return not declared or currency in declared
+        other = next((a for a in self.equity_accounts if a.id == identifier), None)
+        return other is None or other.allows(currency)
 
     @cached_property
     def transactions_by_id(self) -> Mapping[str, Transaction]:
@@ -551,6 +578,7 @@ class Ledger:
     ) -> tuple[str, ...] | None:
         """Currencies the account and the categories all take; ``None`` when none limits them."""
         declared = {item.id: item.currencies for item in (*self.accounts, *self.categories)}
+        declared.update(self.reserved_currencies)
         lists = [
             declared[identifier]
             for identifier in (account, *categories)
@@ -570,7 +598,8 @@ class Ledger:
         }
         accounts = {account.id: account for account in self.accounts}
         categories = {category.id: category for category in self.categories}
-        declared = set(accounts) | set(categories)
+        equity = {item.id: item for item in self.equity_accounts}
+        declared = set(accounts) | set(categories) | set(equity)
         if self.equity_opened is not None:
             declared.add(EQUITY)
         if self.adjustments_opened is not None:
@@ -599,7 +628,11 @@ class Ledger:
                         raise LedgerError(
                             "Posting references an undeclared account. Create accounts explicitly."
                         )
-                    item = accounts.get(posting.account) or categories.get(posting.account)
+                    item = (
+                        accounts.get(posting.account)
+                        or categories.get(posting.account)
+                        or equity.get(posting.account)
+                    )
                     opened = (
                         item.opened
                         if item is not None
@@ -612,6 +645,8 @@ class Ledger:
                     if item is not None and item.closed_by(transaction.date):
                         raise LedgerError(CLOSED_REASON)
                     if item is not None and not item.allows(posting.currency):
+                        raise LedgerError(CURRENCY_NOT_ALLOWED)
+                    if item is None and not self.equity_allows(posting.account, posting.currency):
                         raise LedgerError(CURRENCY_NOT_ALLOWED)
                     weight, currency = posting.amount, posting.currency
                     if posting.total_price is not None or posting.unit_price is not None:
@@ -1077,6 +1112,8 @@ class Ledger:
         if kind == "adjustment":
             if category_id != ADJUSTMENTS or self.adjustments_opened is None:
                 raise LedgerError("incoming_category")
+            if not self.equity_allows(ADJUSTMENTS, currency):
+                raise LedgerError(CURRENCY_NOT_ALLOWED)
         elif not self.category_active(category_id):
             raise LedgerError("incoming_category")
         checked_amount(amount)

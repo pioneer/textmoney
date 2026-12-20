@@ -27,6 +27,7 @@ from app.domain.ledger import (
     ADJUSTMENTS,
     BANK_FEES,
     CLOSED_REASON,
+    CURRENCY_NOT_ALLOWED,
     CURRENCY_REQUIRED,
     DEFAULT_FEE_RULE,
     EPOCH,
@@ -1357,6 +1358,8 @@ class Journal:
                 self._move_open_date(edits, EQUITY, effective_date)
             if account.single_currency is None:
                 raise LedgerError("crud_opening_complex")
+            if not self.ledger.equity_allows(EQUITY, account.single_currency):
+                raise LedgerError(CURRENCY_NOT_ALLOWED)
             edits.append(
                 transaction_text(
                     Transaction(
@@ -1572,6 +1575,8 @@ class Journal:
         additions = [open_account(account)]
         move_equity = False
         code = currency_code(currency)
+        if balance != ZERO and not self.ledger.equity_allows(EQUITY, code):
+            raise LedgerError(CURRENCY_NOT_ALLOWED)
         if code not in self.ledger.operating_currencies:
             additions.insert(0, render(models.Option.from_value("operating_currency", code)))
         if balance != ZERO:

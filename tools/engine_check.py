@@ -373,6 +373,7 @@ def generate(rng: random.Random) -> str:
         "2025-01-01 open Income:Salary",
         "2025-01-01 open Income:Gains",
         "2025-01-01 open Equity:Opening-Balances",
+        "2025-01-01 open Equity:Transfers",
         "2025-01-01 commodity SYNA",
     ]
     totals: dict[str, Decimal] = defaultdict(Decimal)
@@ -402,7 +403,9 @@ def generate(rng: random.Random) -> str:
             totals[account] -= value
         elif kind < 0.4:
             value = amount(rng)
-            body += [f"  {account} {value} {currency}", f"  Income:Salary -{value} {currency}"]
+            # Money arrives from an income category or from an equity account TextMoney only reads.
+            source = rng.choice(("Income:Salary", "Equity:Transfers"))
+            body += [f"  {account} {value} {currency}", f"  {source} -{value} {currency}"]
             totals[account] += value
         elif kind < 0.5:
             # A calculation, and a posting that leaves out its currency or its whole amount.
@@ -489,9 +492,10 @@ def generate(rng: random.Random) -> str:
             target = rng.choice(list(cash.values()))
             before = f"2026-{1 + (day // 28) % 12:02d}-{1 + day % 28:02d}"
             after = f"2026-{1 + ((day + 1) // 28) % 12:02d}-{1 + (day + 1) % 28:02d}"
+            source = rng.choice(("Equity:Opening-Balances", "Equity:Transfers"))
             lines += [
                 "",
-                f"{before} pad {target} Equity:Opening-Balances",
+                f"{before} pad {target} {source}",
                 f"{after} balance {target} {amount(rng, 2)} {target.rsplit(':', 1)[1]}",
             ]
         if rng.random() < 0.05:

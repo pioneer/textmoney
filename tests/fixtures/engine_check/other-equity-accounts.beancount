@@ -1,0 +1,44 @@
+option "operating_currency" "EUR"
+
+2026-01-01 open Assets:Cash EUR
+2026-01-01 open Assets:Usd USD
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Salary
+2026-01-01 open Equity:Opening-Balances EUR
+2026-01-01 open Equity:Retained
+  name: "Retained earnings"
+2026-01-01 open Equity:Transfers EUR,USD
+2026-01-01 open Equity:2024
+2026-01-01 open Equity:Résultat
+
+2026-01-02 * "Opening"
+  Assets:Cash 500.00 EUR
+  Equity:Opening-Balances -500.00 EUR
+
+2026-01-03 * "In"
+  Assets:Cash 100.00 EUR
+  Equity:Transfers -100.00 EUR
+
+2026-01-03 * "In dollars"
+  Assets:Usd 20.00 USD
+  Equity:Transfers -20.00 USD
+
+2026-01-04 * "Out"
+  Assets:Cash -40.00 EUR
+  Equity:2024 40.00 EUR
+
+2026-01-05 * "Split"
+  Assets:Cash -100.00 EUR
+  Expenses:Food 60.00 EUR
+  Equity:Résultat 40.00 EUR
+
+2026-01-31 * "Closing"
+  Income:Salary 100.00 EUR
+  Equity:Retained -100.00 EUR
+
+2026-02-01 pad Assets:Cash Equity:Transfers
+2026-02-02 balance Assets:Cash 600.00 EUR
+2026-02-02 balance Equity:Retained -100.00 EUR
+2026-02-02 balance Equity:Retained -99.00 EUR
+
+2026-02-03 close Equity:Retained

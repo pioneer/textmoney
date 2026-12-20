@@ -56,8 +56,10 @@ file. See [Category budgets](budgets.md) for intervals, precision and history.
   matching Beancount's commodity `name` metadata.
 - `Equity:Opening-Balances` offsets opening balances.
   `Equity:Balance-Adjustments` offsets balance-only receipts, which are neither
-  income nor expenses. These are the existing reserved equity accounts, not
-  general-purpose equity-account support.
+  income nor expenses. These are the only equity accounts TextMoney writes to.
+  With the accounting engine, a journal may also declare other `Equity:` accounts, with
+  currencies and a `close`: they are read-only, named in the transactions that use them, and
+  never counted as income or expenses.
 - New declaration dates default to today and can be backdated. Opening-balance
   effective dates are separate and cannot predate the account. A child category
   cannot become available before its declared parent.

@@ -11,7 +11,7 @@ from app.infrastructure.preferences import DesktopPreferences
 from app.journal import JournalSnapshot, JournalSnapshotState
 from app.localization import translate
 from app.ui import finance
-from app.ui.finance import JOURNAL_VIEWER_KEY, RAIL_DESTINATIONS, FinanceView
+from app.ui.finance import RAIL_DESTINATIONS, FinanceView
 from app.ui.journal_viewer import (
     INITIAL_LINES,
     JournalSourceLines,
@@ -223,50 +223,37 @@ def host(monkeypatch: pytest.MonkeyPatch) -> tuple[FinanceView, MagicMock]:
     return view, page
 
 
-def test_opt_in_defaults_off_persists_and_hides_entry_when_disabled(
+def test_viewer_entry_follows_the_beancount_switch(
     host: tuple[FinanceView, MagicMock],
 ) -> None:
     view, _ = host
-    preferences = MagicMock()
-    preferences.set = AsyncMock(return_value=True)
-    view.preferences = preferences
-
-    assert not view.journal_viewer_enabled
+    view.show_codes = False
+    view._refresh_labels()
     assert not view.journal_viewer_open.visible
-    view.journal_viewer_toggle.value = True
-    asyncio.run(view._journal_viewer_changed(MagicMock(control=view.journal_viewer_toggle)))
-    assert view.journal_viewer_enabled
+
+    view.show_codes = True
+    view._refresh_labels()
     assert view.journal_viewer_open.visible
-    preferences.set.assert_awaited_once_with(JOURNAL_VIEWER_KEY, "on")
-
-    view.journal_viewer.show(
-        JournalSnapshot(JournalSnapshotState.READABLE, 'option "title" "Synthetic"\n')
-    )
-    view.journal_viewer_toggle.value = False
-    preferences.set.reset_mock()
-    asyncio.run(view._journal_viewer_changed(MagicMock(control=view.journal_viewer_toggle)))
-    assert not view.journal_viewer_enabled
-    assert not view.journal_viewer_open.visible
-    assert viewer_source_empty(view)
-    preferences.set.assert_awaited_once_with(JOURNAL_VIEWER_KEY, "off")
+    assert view.journal_viewer_open.disabled
+    view.journal_snapshots.select(MagicMock())
+    view._refresh_labels()
+    assert not view.journal_viewer_open.disabled
 
 
-def test_opt_in_save_failure_rolls_back_without_hiding_an_error(
+def test_viewer_does_not_open_while_the_beancount_switch_is_off(
     host: tuple[FinanceView, MagicMock],
 ) -> None:
     view, _ = host
-    preferences = MagicMock()
-    preferences.set = AsyncMock(return_value=False)
-    view.preferences = preferences
-    view.journal_viewer_toggle.value = True
+    view.journal_snapshots.select(MagicMock())
+    view._navigate("settings")
+    view.show_codes = False
 
-    asyncio.run(view._journal_viewer_changed(MagicMock(control=view.journal_viewer_toggle)))
+    view._open_journal_viewer(MagicMock())
 
-    assert not view.journal_viewer_enabled
-    assert not view.journal_viewer_open.visible
-    assert not view.journal_viewer_toggle_tile.disabled
-    assert view.message_key == ""
-    assert view.error_message is not None
+    assert view.current_screen == "settings"
+    view.show_codes = True
+    view._open_journal_viewer(MagicMock())
+    assert view.current_screen == "journal"
 
 
 def viewer_source_empty(view: FinanceView) -> bool:
@@ -277,10 +264,12 @@ def viewer_source_empty(view: FinanceView) -> bool:
     )
 
 
-def test_saved_opt_in_is_restored_on_a_new_finance_view(
+@pytest.mark.parametrize("stored", ["on", "off", "broken"])
+def test_retired_device_preference_is_ignored_without_error(
     host: tuple[FinanceView, MagicMock],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
+    stored: str,
 ) -> None:
     async def scenario() -> None:
         _view, page = host
@@ -291,22 +280,68 @@ def test_saved_opt_in_is_restored_on_a_new_finance_view(
             return_value=DeviceInfo(locales=[ft.Locale(language_code="en")])
         )
         monkeypatch.setattr(asyncio, "sleep", AsyncMock(side_effect=asyncio.CancelledError))
-        await preferences.set(JOURNAL_VIEWER_KEY, "on")
+        # The key of the retired device-local viewer switch, kept as a literal on purpose.
+        await preferences.set("textmoney.journal-viewer.v1", stored)
 
         restarted = FinanceView()
         with pytest.raises(asyncio.CancelledError):
             await restarted._lifecycle()
-        assert restarted.journal_viewer_enabled is True
-        assert restarted.journal_viewer_toggle.value is True
+        assert restarted.error_message is None
+        assert restarted.show_codes is False
+        assert restarted.beancount_toggle.value is False
+        assert not restarted.journal_viewer_open.visible
+        assert await preferences.get("textmoney.journal-viewer.v1") == stored
 
     asyncio.run(scenario())
+
+
+def test_viewer_is_left_and_cleared_when_the_switch_turns_off_remotely(
+    host: tuple[FinanceView, MagicMock],
+) -> None:
+    view, _ = host
+    view.show_codes = True
+    view.journal_snapshots.select(MagicMock())
+    view._navigate("settings")
+    view._navigate("journal")
+    view.journal_viewer.show(
+        JournalSnapshot(JournalSnapshotState.READABLE, 'option "title" "Synthetic"\n')
+    )
+    visits = len(view._history)
+
+    view.show_codes = False
+    view._refresh()
+
+    assert view.current_screen == "settings"
+    # Back popped to the Settings visit before the viewer instead of adding another one.
+    assert len(view._history) == visits
+    assert view.history_index == visits - 2
+    assert view.screen_host.content is not view.journal_viewer
+    assert viewer_source_empty(view)
+
+
+def test_old_viewer_visit_shows_settings_while_the_switch_is_off(
+    host: tuple[FinanceView, MagicMock],
+) -> None:
+    view, _ = host
+    view.show_codes = True
+    view.journal_snapshots.select(MagicMock())
+    view._navigate("settings")
+    view._navigate("journal")
+    assert view._back()
+    assert view.current_screen == "settings"
+    view.show_codes = False
+
+    assert view._forward()
+
+    assert view.current_screen == "settings"
+    assert view.screen_host.content is not view.journal_viewer
 
 
 def test_journal_screen_uses_settings_navigation_and_back_returns_to_settings(
     host: tuple[FinanceView, MagicMock],
 ) -> None:
     view, page = host
-    view.journal_viewer_enabled = True
+    view.show_codes = True
     view.journal_snapshots.select(MagicMock())
     view.journal = None
     view._navigate("settings")

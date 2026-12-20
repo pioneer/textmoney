@@ -138,7 +138,7 @@ the repaired text and then writes it through the ordinary `StorageSession.write`
 even when another problem remains, which then becomes the refusal, but never when
 the reader would still refuse at a repaired or remaining leftover line.
 
-**Settings → Advanced** can open journals with the engine in `engine/` instead
+**Settings → Beancount** can open journals with the engine in `engine/` instead
 (off by default, local to the device). `Journal` and `JournalSnapshotSession`
 take a reader factory, so loading, polling, recovery, the check before every save
 and the journal viewer use the chosen one. There is one way of reading: nothing
@@ -280,8 +280,9 @@ Saves explicitly publish, reject stale drafts, and can resolve reviewed conflict
 Local legacy choices are draft seeds only; new forms use journal-scoped shared
 values, while open forms retain their choices. Sidecar failures never disable
 valid financial journal access. No settings are written into Beancount.
-A third shared group, `show_codes`, controls whether account/category codes appear outside
-the create/edit forms; names are formatted only through `app/ui/entity_labels.py`
+A third shared group, `show_codes`, is the value of **Show Beancount features**: it controls
+whether account/category codes appear outside the create/edit forms and whether the journal
+viewer entry is shown (the name stays for compatibility with older versions); names are formatted only through `app/ui/entity_labels.py`
 (see [shared settings](shared-settings.md#showing-codes)).
 
 GNU gettext PO files in `locales/` are the editable translation source;
@@ -1181,7 +1182,7 @@ no UTC offset; a timezone preference cannot move existing transactions.
 Optional payee fields are collapsed and blank for new expenses; saved payees
 survive unrelated edits. Description validation allows line breaks within
 parser-generated quoted journal strings.
-Journal display currencies live under Advanced settings and account creation
+Journal display currencies live in the Home settings section and account creation
 appends a missing currency in the same validated, backed-up save as its declaration.
 
 `timekeeping` uses standard-library `zoneinfo` plus bundled pure-Python `tzdata`

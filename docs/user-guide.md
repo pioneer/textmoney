@@ -411,7 +411,7 @@ See [reporting](reporting.md) for calculations and report scope.
 A journal whose entries balance can still miss a transaction or hold one twice. A **balance
 check** compares what TextMoney holds for an account with the real balance (the bank app, a
 statement, the wallet) and keeps the comparison in the journal, so a later change that breaks it
-is noticed. Balance checks need **Settings → Advanced → Open journals with the new engine**;
+is noticed. Balance checks need **Settings → Beancount → Open journals with the new engine**;
 without it the action is not shown.
 
 On **Accounts**, choose **Check balance** on an account (on a phone, tap the account and choose it
@@ -450,9 +450,9 @@ journal that has balance checks.
 Settings offers system/light/dark appearance and system or explicit timezones.
 Translations are English, German, Spanish, French, Japanese, Portuguese, Russian, Ukrainian and Simplified Chinese. Only English, Ukrainian and Russian have been proofread by native speakers; the other translations still need review, and feedback from native speakers is welcome. Language, theme, motion, clock timezone,
 backup cleanup and the Home-budget toggle remain device-local.
-The Settings page labels device settings separately from journal-shared defaults;
-account and category code visibility has its own section before journal-shared defaults.
-AI and Advanced settings are expandable sections.
+The Settings page labels device settings separately from journal-shared defaults.
+The **Beancount** section at the end holds **Show Beancount features**, which is off by
+default (see below). AI settings are an expandable section.
 Timezone selection affects the default clock and current report/budget periods,
 not saved transaction dates or times.
 
@@ -463,23 +463,29 @@ directly to items the app needs to reveal. **Full motion** uses TextMoney’s
 standard animations. The operating system can still reduce motion in native
 controls. Tap, focus, and status feedback remain visible in every mode.
 
-**Settings → Advanced → Journal display currencies** controls Home balance
+**Settings → Home → Journal display currencies** controls Home balance
 section order and how compatible apps organize amounts. Account currencies not
 listed appear afterward alphabetically; currencies without accounts do not add
 empty sections. Save to apply it. This does not exchange currencies or combine
 balances. See [journal display settings](journal-format.md#journal-display-settings-and-preserved-directives).
 
-For a read-only source view, turn on **Settings → Advanced → Show journal
-viewer**, then choose **View journal file**. The preference is local to the
-device and off by default. **Journal file** shows `textmoney.beancount` with line
+**Settings → Beancount → Show Beancount features** is for people who already use
+Beancount. It is off by default. When it is on, account and category codes appear
+next to names in lists, selectors and rule choices (creating or editing an account
+or category always shows its code), and **View journal file** appears below the
+switch. The choice belongs to the journal folder, so it follows the folder to other
+devices; a folder where codes were shown before keeps showing them.
+
+For a read-only source view, turn the switch on, then choose **View journal
+file**. **Journal file** shows `textmoney.beancount` with line
 numbers and syntax highlighting; select source text with the platform's normal
 controls to copy an excerpt without the line numbers. Refresh reads a new
 snapshot. The screen never edits the journal, and normal background loading does
 not replace the displayed snapshot.
 
-**Settings → Advanced → Open journals with the new engine** opens journals with a
+**Settings → Beancount → Open journals with the new engine** opens journals with a
 faster engine that is still being tested. It is off by default and applies to this
-device only. Balances, budgets and transactions stay the same, and nothing in the
+device only. It is shown whether **Show Beancount features** is on or off. Balances, budgets and transactions stay the same, and nothing in the
 journal changes when you switch. If a journal does not open with it, the app says
 which line is the problem; turn the switch off to open the journal as before. It also opens
 journals with closed accounts and journals where an amount is left out for Beancount to work out,
@@ -921,7 +927,7 @@ Correct the file in a text editor, then tap **Reload data**. You can also choose
 **Change folder**. Settings keeps working, and restarting the app shows the same
 view until the file is corrected.
 
-With **Open journals with the new engine** on (Settings → Advanced), a journal can
+With **Open journals with the new engine** on (Settings → Beancount), a journal can
 be refused because of an indented comment with no entry above it. Older TextMoney
 versions left such comments behind when they deleted an entry. The view then
 shows **TextMoney can repair this** with a **Repair…** button. It lists each line

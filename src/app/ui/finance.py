@@ -242,7 +242,6 @@ TIMEZONE_KEY = "textmoney.timezone.v1"
 TRANSACTION_BODY_HEIGHT = 760
 BACKUP_CLEANUP_KEY = "textmoney.backup-cleanup.v1"
 HOME_BUDGETS_KEY = "textmoney.home-budgets.v1"
-JOURNAL_VIEWER_KEY = "textmoney.journal-viewer.v1"
 NEW_ENGINE_KEY = "textmoney.new-engine.v1"
 NOTIFICATION_IMPORT_KEY = "textmoney.notification-import.v1"
 SETUP_KEY = "textmoney.setup.v1"
@@ -496,7 +495,6 @@ class FinanceView(ft.Row):
         self.timezone_name = "system"
         self.auto_backup_cleanup = True
         self.show_home_budgets = True
-        self.journal_viewer_enabled = False
         # The saved choice; a build without a working engine keeps it and reads as before.
         self.new_engine_enabled = False
         self.new_engine_status: NewEngineStatus = "available"
@@ -609,11 +607,17 @@ class FinanceView(ft.Row):
         self.home_budgets_toggle = ft.Switch(
             label=self.home_budgets_label, value=True, on_change=self._home_budgets_changed
         )
-        self.show_codes_label = ft.Text()
-        self.show_codes_toggle = ft.Switch(
-            label=self.show_codes_label, value=False, on_change=self._show_codes_changed
+        self.beancount_toggle_label = ft.Text()
+        self.beancount_help = ft.Text(size=12)
+        self.beancount_toggle = ft.Switch(on_change=self._beancount_changed)
+        self.beancount_toggle_tile = ft.ListTile(
+            title=self.beancount_toggle_label,
+            subtitle=self.beancount_help,
+            trailing=self.beancount_toggle,
+            toggle_inputs=True,
+            content_padding=0,
+            shape=ft.RoundedRectangleBorder(radius=8),
         )
-        self.show_codes_help = ft.Text(size=12)
         self.backup_clean_button = ft.Button(on_click=self._preview_backup_cleanup)
         self.default_fee_source = ""
         self.default_fee_original: str | None = None
@@ -656,15 +660,6 @@ class FinanceView(ft.Row):
         self.operating_currencies = ft.TextField(width=320, margin=ft.Margin.only(top=8))
         self.operating_save = ft.Button(on_click=self._save_operating_currencies)
         self.operating_cancel = ft.TextButton(on_click=self._reset_operating_currencies)
-        self.journal_viewer_toggle_label = ft.Text()
-        self.journal_viewer_toggle = ft.Switch(on_change=self._journal_viewer_changed)
-        self.journal_viewer_toggle_tile = ft.ListTile(
-            title=self.journal_viewer_toggle_label,
-            trailing=self.journal_viewer_toggle,
-            toggle_inputs=True,
-            content_padding=0,
-            shape=ft.RoundedRectangleBorder(radius=8),
-        )
         self.journal_viewer_open = ft.TextButton(
             icon=ft.Icons.DESCRIPTION_OUTLINED, on_click=self._open_journal_viewer
         )
@@ -679,15 +674,7 @@ class FinanceView(ft.Row):
             content_padding=0,
             shape=ft.RoundedRectangleBorder(radius=8),
         )
-        self.advanced_settings = ft.ExpansionTile(
-            title=self.tr("advanced"),
-            controls=self._advanced_controls(),
-            maintain_state=True,
-            controls_padding=16,
-            expanded_cross_axis_alignment=ft.CrossAxisAlignment.STRETCH,
-        )
         self.ai_section = settings_expander(self.ai_panel.control)
-        self.advanced_section = settings_expander(self.advanced_settings)
         self.operating_source = ""
         self.operating_original = ""
         self.operating_journal: Journal | None = None
@@ -1244,14 +1231,19 @@ class FinanceView(ft.Row):
             logger.exception("Unexpected journal operation failure")
         self._refresh_message()
 
-    def _advanced_controls(self) -> list[ft.Control]:
+    def _home_currency_controls(self) -> list[ft.Control]:
         return [
-            ft.Text(self.tr("crud_operating_help")),
+            ft.Divider(),
+            ft.Text(self.tr("home_currencies_help")),
             self.operating_currencies,
             ft.Text(self.tr("display_currency_codes"), size=12),
             action_toolbar(self.operating_cancel, self.operating_save),
-            ft.Divider(),
-            ft.MergeSemantics(content=self.journal_viewer_toggle_tile),
+        ]
+
+    def _beancount_controls(self) -> list[ft.Control]:
+        return [
+            ft.Text(self.tr("beancount_section"), size=18),
+            ft.MergeSemantics(content=self.beancount_toggle_tile),
             self.journal_viewer_open,
             ft.Divider(),
             ft.MergeSemantics(content=self.new_engine_toggle_tile),
@@ -1305,16 +1297,12 @@ class FinanceView(ft.Row):
         self.account_suggestion_regenerate.content = self.tr("code_suggestion_regenerate")
         self.category_suggestion_regenerate.content = self.tr("code_suggestion_regenerate")
         self.operating_currencies.label = self.tr("crud_operating")
-        self.advanced_settings.title = ft.Text(self.tr("advanced"), size=18)
-        self.advanced_settings.controls = self._advanced_controls()
         self.operating_save.content = self.tr("crud_save")
         self.operating_save.disabled = not (self.journal and self.journal.ready)
         self.operating_cancel.content = self.tr("crud_cancel")
         self.operating_cancel.disabled = self.operating_save.disabled
-        self.journal_viewer_toggle_label.value = self.tr("journal_viewer_setting")
-        self.journal_viewer_toggle.value = self.journal_viewer_enabled
         self.journal_viewer_open.content = self.tr("journal_viewer_open")
-        self.journal_viewer_open.visible = self.journal_viewer_enabled
+        self.journal_viewer_open.visible = self.show_codes
         self.journal_viewer_open.disabled = not self.journal_snapshots.has_selection
         self.new_engine_toggle_label.value = self.tr("new_engine_setting")
         self.new_engine_help.value = self.tr(
@@ -1867,16 +1855,7 @@ class FinanceView(ft.Row):
                     [
                         ft.Text(self.tr("home_section"), size=18),
                         self.home_budgets_toggle,
-                    ],
-                    spacing=12,
-                ),
-            ),
-            settings_section(
-                ft.Column(
-                    [
-                        ft.Text(self.tr("show_codes_section"), size=18),
-                        self.show_codes_toggle,
-                        self.show_codes_help,
+                        *self._home_currency_controls(),
                     ],
                     spacing=12,
                 ),
@@ -1903,7 +1882,7 @@ class FinanceView(ft.Row):
             ),
             about_section,
             self.ai_section,
-            self.advanced_section,
+            settings_section(ft.Column(self._beancount_controls(), spacing=12)),
             ft.Row([self.diagnostics_toggle]),
             self.diagnostics,
         ]
@@ -1934,10 +1913,10 @@ class FinanceView(ft.Row):
         self.backup_cleanup.value = self.auto_backup_cleanup
         self.home_budgets_label.value = self.tr("home_budgets_show")
         self.home_budgets_toggle.value = self.show_home_budgets
-        self.show_codes_label.value = self.tr("show_codes_setting")
-        self.show_codes_help.value = self.tr("show_codes_help")
-        self.show_codes_toggle.value = self.show_codes
-        self.show_codes_toggle.disabled = not folder_ready
+        self.beancount_toggle_label.value = self.tr("beancount_setting")
+        self.beancount_help.value = self.tr("beancount_help")
+        self.beancount_toggle.value = self.show_codes
+        self.beancount_toggle.disabled = self.beancount_toggle_tile.disabled = not folder_ready
         self.backup_clean_button.content = self.tr("backups_clean")
         self.backup_clean_button.disabled = not folder_ready
         screens = {
@@ -2174,8 +2153,14 @@ class FinanceView(ft.Row):
             self.show_codes,
         )
 
+    def _leave_hidden_journal_viewer(self) -> None:
+        if self.current_screen == "journal" and not self.show_codes:
+            self.journal_viewer.clear()
+            self._journal_viewer_back()
+
     def _refresh(self) -> None:
         self._refresh_external_notices()
+        self._leave_hidden_journal_viewer()
         ready = self.journal is not None and self.journal.ready
         for control in (self.account_save, self.category_save):
             control.disabled = not ready
@@ -4398,10 +4383,6 @@ class FinanceView(ft.Row):
             if saved_home_budgets not in {None, "on", "off"}:
                 raise PreferencesError(self.tr("home_budgets_invalid_setting"))
             self.show_home_budgets = saved_home_budgets != "off"
-            saved_journal_viewer = await self.preferences.get(JOURNAL_VIEWER_KEY)
-            if saved_journal_viewer not in {None, "on", "off"}:
-                raise PreferencesError(self.tr("journal_viewer_setting_invalid"))
-            self.journal_viewer_enabled = saved_journal_viewer == "on"
             saved_new_engine = await self.preferences.get(NEW_ENGINE_KEY)
             if saved_new_engine not in {None, "on", "off"}:
                 raise PreferencesError("new_engine_setting_invalid")
@@ -4691,7 +4672,7 @@ class FinanceView(ft.Row):
         self.page.theme_animation_style = style
         self.overflow_menu.popup_animation_style = style
         self.motion_choice.popup_animation_style = style
-        for tile in (self.advanced_settings, self.fee_category_settings, self.ai_panel.control):
+        for tile in (self.fee_category_settings, self.ai_panel.control):
             tile.animation_style = style
         transition = ft.PageTransitionTheme.NONE if reduced else None
         for theme in (self.page.theme, self.page.dark_theme):
@@ -5613,7 +5594,7 @@ class FinanceView(ft.Row):
                 self.backup_clean_button,
                 self.backup_cleanup,
                 self.home_budgets_toggle,
-                self.show_codes_toggle,
+                self.beancount_toggle,
                 self.new_engine_toggle,
                 self.refused_view.reload_button,
                 self.refused_view.change_button,
@@ -5638,7 +5619,7 @@ class FinanceView(ft.Row):
                     self.reload_button,
                     self.backup_cleanup,
                     self.home_budgets_toggle,
-                    self.show_codes_toggle,
+                    self.beancount_toggle,
                     self.new_engine_toggle,
                     self.refused_view.reload_button,
                     self.refused_view.change_button,
@@ -5944,7 +5925,7 @@ class FinanceView(ft.Row):
 
         await self._action(save)
 
-    async def _show_codes_changed(self, event: ft.Event[ft.Switch]) -> None:
+    async def _beancount_changed(self, event: ft.Event[ft.Switch]) -> None:
         enabled = bool(event.control.value)
 
         async def save() -> None:
@@ -5955,34 +5936,12 @@ class FinanceView(ft.Row):
                     "show_codes", enabled, store.heads.get("show_codes", ())
                 )
             except Exception:
-                self.show_codes_toggle.value = self.show_codes
+                self.beancount_toggle.value = self.show_codes
                 raise
+            if not self.show_codes:
+                self.journal_viewer.clear()
 
         await self._action(save)
-
-    async def _journal_viewer_changed(self, event: ft.Event[ft.Switch]) -> None:
-        enabled = bool(event.control.value)
-        previous = self.journal_viewer_enabled
-        self.journal_viewer_enabled = enabled
-        if not enabled:
-            self.journal_viewer.clear()
-        self.journal_viewer_toggle_tile.disabled = True
-        self._refresh_labels()
-        self.page.update()
-        try:
-            if self.preferences is None or not await self.preferences.set(
-                JOURNAL_VIEWER_KEY, "on" if enabled else "off"
-            ):
-                raise PreferencesError(self.tr("journal_viewer_setting_failed"))
-        except Exception as exc:
-            self.journal_viewer_enabled = previous
-            if previous:
-                self.journal_viewer.clear()
-            self._error(exc, notify=True)
-        finally:
-            self.journal_viewer_toggle_tile.disabled = False
-            self._refresh_labels()
-            self.page.update()
 
     async def _new_engine_changed(self, event: ft.Event[ft.Switch]) -> None:
         enabled = bool(event.control.value)
@@ -6008,7 +5967,7 @@ class FinanceView(ft.Row):
         await self._action(save, refusal_dialog=False)
 
     def _open_journal_viewer(self, event: ft.Event[ft.TextButton]) -> None:
-        if not self.journal_viewer_enabled or not self.journal_snapshots.has_selection:
+        if not self.show_codes or not self.journal_snapshots.has_selection:
             return
         self._navigate("journal")
 
@@ -10665,6 +10624,9 @@ class FinanceView(ft.Row):
         )
 
     def _show_screen(self, screen: str) -> None:
+        if screen == "journal" and not self.show_codes:
+            # The viewer belongs to the Beancount features; an old visit or route lands here.
+            screen = "settings"
         changed = screen != self.current_screen
         self.current_screen = screen
         self._refresh_labels()

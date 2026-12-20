@@ -135,18 +135,14 @@ msgstr "Ver transações"
 msgid "ui.home_view_accounts"
 msgstr "Ver contas"
 
-msgid "ui.show_codes_setting"
-msgstr "Mostrar códigos"
+msgid "ui.beancount_section"
+msgstr "Beancount"
 
-msgid "ui.show_codes_section"
-msgstr "Códigos de contas e categorias"
+msgid "ui.beancount_setting"
+msgstr "Mostrar recursos do Beancount"
 
-msgid "ui.show_codes_help"
-msgstr ""
-"Mostra os códigos internos ao lado dos nomes em listas, seletores e "
-"opções de regras. Ao criar ou editar uma conta ou categoria, o código "
-"sempre aparece. Esta escolha pertence à pasta do diário e acompanha a "
-"pasta em outros dispositivos."
+msgid "ui.beancount_help"
+msgstr "Mostra os códigos de contas e categorias ao lado dos nomes em listas, seletores e opções de regras, e permite ver o arquivo do diário. Ao criar ou editar uma conta ou categoria, o código sempre aparece. Esta escolha pertence à pasta do diário e acompanha a pasta em outros dispositivos."
 
 msgid "ui.root_assets"
 msgstr "Ativos"
@@ -1683,13 +1679,6 @@ msgstr "TextMoney"
 msgid "ui.timezone"
 msgstr "Fuso horário"
 
-#. Stable TextMoney key: ui.advanced; do not translate this identifier.
-msgid "ui.advanced"
-msgstr "Avançado"
-
-msgid "ui.journal_viewer_setting"
-msgstr "Mostrar o visualizador do diário"
-
 msgid "ui.journal_viewer_open"
 msgstr "Ver o arquivo do diário"
 
@@ -1753,7 +1742,6 @@ msgstr "O reparo não eliminaria o problema, por isso nada foi alterado."
 msgid "ui.comment_repair_stale"
 msgstr "O diário mudou desde que foi exibido. Nada foi alterado. Recarregue e tente novamente."
 
-
 msgid "ui.refused_reason"
 msgstr "Linha {line}: {reason}"
 
@@ -1807,9 +1795,6 @@ msgstr ""
 "Uma gravação do Android precisa de recuperação antes que este instantâneo"
 " possa ser lido. Revise abaixo a gravação interrompida."
 
-msgid "ui.journal_viewer_setting_invalid"
-msgstr "A preferência salva do visualizador do diário é inválida."
-
 msgid "ui.new_engine_setting"
 msgstr "Abrir diários com o novo motor"
 
@@ -1827,9 +1812,6 @@ msgstr "A preferência de motor salva é inválida."
 
 msgid "ui.new_engine_setting_failed"
 msgstr "Não foi possível salvar a preferência de motor."
-
-msgid "ui.journal_viewer_setting_failed"
-msgstr "Não foi possível salvar a preferência do visualizador do diário."
 
 msgid "ui.journal_viewer_refresh_failed"
 msgstr ""
@@ -3035,13 +3017,8 @@ msgstr ""
 msgid "ui.crud_operating"
 msgstr "Moedas de exibição do diário"
 
-#. Stable TextMoney key: ui.crud_operating_help; do not translate this
-#. identifier.
-msgid "ui.crud_operating_help"
-msgstr ""
-"Moedas usadas para organizar os valores ao ver este diário em aplicativos"
-" compatíveis. As contas mantêm suas próprias moedas; esta configuração "
-"não converte dinheiro nem combina saldos."
+msgid "ui.home_currencies_help"
+msgstr "A ordem das moedas no Início. Aplicativos que leem o diário, como o Fava, também a usam. As contas mantêm suas próprias moedas; esta configuração não converte dinheiro nem combina saldos."
 
 #. Stable TextMoney key: ui.crud_confirm; do not translate this identifier.
 msgid "ui.crud_confirm"
@@ -5702,7 +5679,6 @@ msgid "ui.setup_count_transactions"
 msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] "{count} transação"
 msgstr[1] "{count} transações"
-
 
 #. Stable TextMoney key: ui.split_between_categories; do not translate this identifier.
 msgid "ui.split_between_categories"

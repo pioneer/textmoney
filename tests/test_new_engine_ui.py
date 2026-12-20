@@ -1,10 +1,11 @@
-"""The Settings → Advanced switch that opens journals with the new accounting engine."""
+"""The Settings → Beancount switch that opens journals with the new accounting engine."""
 
 import asyncio
 import importlib
 import logging
 from unittest.mock import AsyncMock, MagicMock
 
+import flet as ft
 import pytest
 from test_refused_journal_ui import App, assert_refused, texts
 
@@ -73,6 +74,37 @@ def test_the_switch_is_off_until_turned_on_and_is_remembered(
         await switch(restarted, False)
         assert not isinstance(reader(restarted), LedgermillReader)
         assert await DesktopPreferences().get(NEW_ENGINE_KEY) == "off"
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("show_beancount_features", [False, True])
+def test_the_switch_stays_visible_whatever_the_beancount_switch_says(
+    app: App, show_beancount_features: bool
+) -> None:
+    async def scenario() -> None:
+        view = app.view
+        await app.open(app.good)
+        view.show_codes = show_beancount_features
+        view._refresh_labels()
+
+        sections = [
+            control.content
+            for control in view.settings_screen.controls
+            if isinstance(control, ft.Container) and isinstance(control.content, ft.Column)
+        ]
+        beancount = next(
+            column
+            for column in sections
+            if any(
+                isinstance(item, ft.MergeSemantics) and item.content is view.new_engine_toggle_tile
+                for item in column.controls
+            )
+        )
+        heading = beancount.controls[0]
+        assert isinstance(heading, ft.Text) and heading.value == view.tr("beancount_section")
+        assert not view.new_engine_toggle_tile.disabled
+        assert not view.new_engine_toggle.disabled
 
     asyncio.run(scenario())
 

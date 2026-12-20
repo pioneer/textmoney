@@ -54,14 +54,14 @@ def test_system_mode_refreshes_motion_without_removing_native_feedback(
             page.dark_theme and page.dark_theme.page_transitions.ios == ft.PageTransitionTheme.NONE
         )
         assert view.overflow_menu.popup_animation_style == ft.AnimationStyle.no_animation()
-        assert view.advanced_settings.animation_style == ft.AnimationStyle.no_animation()
+        assert view.fee_category_settings.animation_style == ft.AnimationStyle.no_animation()
         assert all(item.on_click == view._motion_changed for item in view.motion_choice.items)
         assert view.reveal_duration == 0
         assert not await view._refresh_system_motion()
         assert await view._refresh_system_motion()
         assert page.theme_animation_style is None
         assert page.theme and page.theme.page_transitions == ft.PageTransitionsTheme()
-        assert view.advanced_settings.animation_style is None
+        assert view.fee_category_settings.animation_style is None
         assert view.reveal_duration == 350
 
     asyncio.run(scenario())

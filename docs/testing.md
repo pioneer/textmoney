@@ -821,11 +821,15 @@ navigation and localized tooltips without reloading the journal.
 Use a separate synthetic folder or a disposable copy, never the only copy of
 financial data. These are checks to perform, not claims of completed device tests.
 
-1. Set journal display currencies under **Settings → Advanced**; restart and
+1. Set journal display currencies under **Settings → Home**; restart and
    confirm persistence. Create an account with another currency and check that
    it is appended without losing existing choices or converting balances.
-2. Keep **Show journal viewer** off at first; enable it, restart, and confirm
-   **View journal file** remains available only while enabled. Open and refresh
+2. Keep **Settings → Beancount → Show Beancount features** off at first: there is
+   no **View journal file**, and no codes outside the forms. Turn it on, restart,
+   and confirm **View journal file** and the codes remain while it is on; a
+   second device on the same folder shows the switch on after its next poll.
+   Turning it off while that device shows the viewer returns it to Settings.
+   Open and refresh
    synthetic readable, unloadable, missing, empty, invalid-UTF-8 and Android
    recovery states. Select and copy an excerpt in both themes and confirm line
    numbers are excluded. Replace the journal externally and verify Refresh shows
@@ -867,7 +871,8 @@ financial data. These are checks to perform, not claims of completed device test
 
 Use a copy of a journal.
 
-1. Turn on **Settings → Advanced → Open journals with the new engine**. Balances,
+1. Turn on **Settings → Beancount → Open journals with the new engine** (visible
+   with **Show Beancount features** on or off). Balances,
    budgets and the latest transactions stay the same, and the journal file is not
    changed.
 2. Add, edit and delete an expense.

@@ -398,7 +398,7 @@ third-currency fees, costs/lots and arbitrary exchange shapes are not supported.
 
 ## Journal display settings and preserved directives
 
-**Settings → Advanced → Journal display currencies** writes standard
+**Settings → Home → Journal display currencies** writes standard
 `option "operating_currency"` entries. New account creation appends a missing
 currency in the same backed-up save. Loading alone does not add options.
 Home balance sections follow the configured currency order; this never converts

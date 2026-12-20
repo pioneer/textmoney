@@ -123,14 +123,14 @@ msgstr "取引を見る"
 msgid "ui.home_view_accounts"
 msgstr "口座を見る"
 
-msgid "ui.show_codes_setting"
-msgstr "口座とカテゴリのコードを表示"
+msgid "ui.beancount_section"
+msgstr "Beancount"
 
-msgid "ui.show_codes_section"
-msgstr "口座とカテゴリのコード"
+msgid "ui.beancount_setting"
+msgstr "Beancount の機能を表示"
 
-msgid "ui.show_codes_help"
-msgstr "一覧、選択画面、ルールの選択肢で、名前の横に内部コードを表示します。口座やカテゴリの作成・編集では常にコードが表示されます。この設定は帳簿フォルダに属し、他の端末にも引き継がれます。"
+msgid "ui.beancount_help"
+msgstr "一覧、選択画面、ルールの選択肢で名前の横に口座とカテゴリのコードを表示し、帳簿ファイルを表示できるようにします。口座やカテゴリの作成・編集では常にコードが表示されます。この設定は帳簿フォルダに属し、他の端末にも引き継がれます。"
 
 msgid "ui.root_assets"
 msgstr "資産"
@@ -1418,13 +1418,6 @@ msgstr "TextMoney"
 msgid "ui.timezone"
 msgstr "タイムゾーン"
 
-#. Stable TextMoney key: ui.advanced; do not translate this identifier.
-msgid "ui.advanced"
-msgstr "詳細設定"
-
-msgid "ui.journal_viewer_setting"
-msgstr "帳簿ビューアを表示"
-
 msgid "ui.journal_viewer_open"
 msgstr "帳簿ファイルを表示"
 
@@ -1484,7 +1477,6 @@ msgstr "修復しても問題が解消しないため、何も変更していま
 msgid "ui.comment_repair_stale"
 msgstr "表示後に帳簿が変更されました。何も変更していません。再読み込みしてからもう一度お試しください。"
 
-
 msgid "ui.refused_reason"
 msgstr "{line} 行目: {reason}"
 
@@ -1524,9 +1516,6 @@ msgstr "このファイルは有効な UTF-8 ではありません。TextMoney �
 msgid "ui.journal_viewer_recovery"
 msgstr "このスナップショットを読み取る前に、Android の保存の復旧が必要です。下の中断した保存を確認してください。"
 
-msgid "ui.journal_viewer_setting_invalid"
-msgstr "保存された帳簿ビューアの設定が無効です。"
-
 msgid "ui.new_engine_setting"
 msgstr "新しいエンジンで帳簿を開く"
 
@@ -1544,9 +1533,6 @@ msgstr "保存されたエンジン設定が無効です。"
 
 msgid "ui.new_engine_setting_failed"
 msgstr "エンジン設定を保存できませんでした。"
-
-msgid "ui.journal_viewer_setting_failed"
-msgstr "帳簿ビューアの設定を保存できませんでした。"
 
 msgid "ui.journal_viewer_refresh_failed"
 msgstr "スナップショットを更新できませんでした。アプリのメッセージを確認して、もう一度お試しください。"
@@ -2663,10 +2649,8 @@ msgstr "空欄にすると現在の時刻になります。または 2026-01-01T
 msgid "ui.crud_operating"
 msgstr "帳簿の表示通貨"
 
-#. Stable TextMoney key: ui.crud_operating_help; do not translate this
-#. identifier.
-msgid "ui.crud_operating_help"
-msgstr "対応アプリでこの帳簿を表示するときに、金額を整理するために使う通貨です。口座は各自の通貨を保ちます。この設定で金額が換算されたり、残高が合算されたりすることはありません。"
+msgid "ui.home_currencies_help"
+msgstr "ホームでの通貨の並び順です。Fava など帳簿を読み込むアプリもこの順序を使います。口座は各自の通貨を保ちます。この設定で金額が換算されたり、残高が合算されたりすることはありません。"
 
 #. Stable TextMoney key: ui.crud_confirm; do not translate this identifier.
 msgid "ui.crud_confirm"
@@ -5016,7 +5000,6 @@ msgstr[0] "{count} 件のカテゴリ"
 msgid "ui.setup_count_transactions"
 msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] "{count} 件の取引"
-
 
 #. Stable TextMoney key: ui.split_between_categories; do not translate this identifier.
 msgid "ui.split_between_categories"

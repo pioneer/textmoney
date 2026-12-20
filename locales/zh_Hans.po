@@ -119,14 +119,14 @@ msgstr "查看交易"
 msgid "ui.home_view_accounts"
 msgstr "查看账户"
 
-msgid "ui.show_codes_setting"
-msgstr "显示账户和分类代码"
+msgid "ui.beancount_section"
+msgstr "Beancount"
 
-msgid "ui.show_codes_section"
-msgstr "账户和分类代码"
+msgid "ui.beancount_setting"
+msgstr "显示 Beancount 功能"
 
-msgid "ui.show_codes_help"
-msgstr "在列表、选择器和规则选项中，于名称旁显示内部代码。创建和编辑账户或分类时始终会显示其代码。此选项属于账本文件夹，并会随文件夹同步到其他设备。"
+msgid "ui.beancount_help"
+msgstr "在列表、选择器和规则选项中于名称旁显示账户和分类代码，并可查看账本文件。创建和编辑账户或分类时始终会显示其代码。此选项属于账本文件夹，并会随文件夹同步到其他设备。"
 
 msgid "ui.root_assets"
 msgstr "资产"
@@ -1395,13 +1395,6 @@ msgstr "TextMoney"
 msgid "ui.timezone"
 msgstr "时区"
 
-#. Stable TextMoney key: ui.advanced; do not translate this identifier.
-msgid "ui.advanced"
-msgstr "高级"
-
-msgid "ui.journal_viewer_setting"
-msgstr "显示账本查看器"
-
 msgid "ui.journal_viewer_open"
 msgstr "查看账本文件"
 
@@ -1461,7 +1454,6 @@ msgstr "修复无法解决该问题，因此未做任何更改。"
 msgid "ui.comment_repair_stale"
 msgstr "显示后账本已更改。未做任何更改。请重新加载后再试。"
 
-
 msgid "ui.refused_reason"
 msgstr "第 {line} 行：{reason}"
 
@@ -1501,9 +1493,6 @@ msgstr "该文件不是有效的 UTF-8。TextMoney 未修改它。请用外部�
 msgid "ui.journal_viewer_recovery"
 msgstr "Android 保存需要先恢复才能读取此快照。请查看下方中断的保存。"
 
-msgid "ui.journal_viewer_setting_invalid"
-msgstr "已保存的账本查看器偏好设置无效。"
-
 msgid "ui.new_engine_setting"
 msgstr "使用新引擎打开账本"
 
@@ -1521,9 +1510,6 @@ msgstr "已保存的引擎设置无效。"
 
 msgid "ui.new_engine_setting_failed"
 msgstr "无法保存引擎设置。"
-
-msgid "ui.journal_viewer_setting_failed"
-msgstr "无法保存账本查看器偏好设置。"
 
 msgid "ui.journal_viewer_refresh_failed"
 msgstr "无法刷新快照。请查看应用消息后重试。"
@@ -2633,10 +2619,8 @@ msgstr "留空表示使用当前时间，或输入 2026-01-01T12:00:00+02:00"
 msgid "ui.crud_operating"
 msgstr "账本显示币种"
 
-#. Stable TextMoney key: ui.crud_operating_help; do not translate this
-#. identifier.
-msgid "ui.crud_operating_help"
-msgstr "在兼容的应用中查看此账本时，用于整理金额的币种。账户保留各自的币种；此设置不会换算金额，也不会合并余额。"
+msgid "ui.home_currencies_help"
+msgstr "首页上币种的排列顺序。读取账本的应用（例如 Fava）也会使用它。账户保留各自的币种；此设置不会换算金额，也不会合并余额。"
 
 #. Stable TextMoney key: ui.crud_confirm; do not translate this identifier.
 msgid "ui.crud_confirm"
@@ -4966,7 +4950,6 @@ msgstr[0] "{count} 个分类"
 msgid "ui.setup_count_transactions"
 msgid_plural "ui.setup_count_transactions.plural"
 msgstr[0] "{count} 笔交易"
-
 
 #. Stable TextMoney key: ui.split_between_categories; do not translate this identifier.
 msgid "ui.split_between_categories"

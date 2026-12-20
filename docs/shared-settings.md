@@ -53,10 +53,12 @@ read-only panel when the stored defaults are stale or conflicting.
 ## Showing codes
 
 Account and category codes (for example `Expenses:Food`) are hidden by default;
-the app shows display names. **Show account and category codes**, in its own
-**Account and category codes** section directly before **Defaults**
-in Settings, publishes one boolean to the shared `show_codes` group in
-`textmoney-settings/`, so the choice follows the journal folder to other devices.
+the app shows display names. **Show Beancount features**, in the **Beancount**
+section near the end of Settings, publishes one boolean to the shared
+`show_codes` group in `textmoney-settings/`, so the choice follows the journal
+folder to other devices. The group keeps its name so that older versions still
+read it, and a folder where codes were shown before the switch was renamed opens
+with it on. The same switch also shows **View journal file** below it.
 It is saved when toggled, with the same stale-save, conflict and
 write-uncertainty rules as the other groups; a conflicting history is treated as
 off until the switch is used.

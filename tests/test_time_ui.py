@@ -797,7 +797,7 @@ def test_new_expense_starts_empty_even_with_a_legacy_default_payee_preference(
     asyncio.run(scenario())
 
 
-def test_description_is_prominent_and_currency_settings_are_advanced_in_all_languages(
+def test_description_is_prominent_and_currency_settings_are_in_home_in_all_languages(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     page = MagicMock(spec=ft.Page)
@@ -816,20 +816,15 @@ def test_description_is_prominent_and_currency_settings_are_advanced_in_all_lang
         assert description.text_size == 17
         assert form.payee not in dialog.content.controls
         assert not tile.expanded
-        assert view.advanced_section in view.settings_screen.controls
-        assert view.advanced_section.content is view.advanced_settings
-        assert not view.advanced_settings.expanded
-        controls = view.advanced_settings.controls or []
-        assert controls[1] is view.operating_currencies
-        assert isinstance(controls[0], ft.Text)
+        home = view.settings_screen.controls[2]
+        assert isinstance(home, ft.Container) and isinstance(home.content, ft.Column)
+        assert view.operating_currencies in home.content.controls
         assert isinstance(view.operating_currencies.margin, ft.Margin)
         assert view.operating_currencies.margin.top >= 8
         assert view.operating_currencies.label == translate(language, "crud_operating")
         assert isinstance(view.operating_currencies.label, str)
         assert "Fava" not in view.operating_currencies.label
-        assert translate(language, "crud_operating_help") in texts(
-            ft.Column(view.advanced_settings.controls or [])
-        )
+        assert translate(language, "home_currencies_help") in texts(home.content)
     view.startup_complete = True
     view._apply_layout(390)
     assert page.floating_action_button is view.fab

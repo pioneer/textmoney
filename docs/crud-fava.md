@@ -459,13 +459,13 @@ balance may require an external editor; the app refuses unsafe changes.
 
 ## Fava and operating currencies
 
-**Settings → Advanced → Journal display currencies** accepts one or more
+**Settings → Home → Journal display currencies** accepts one or more
 space-separated currency codes, e.g. `UAH USD EUR`. The UI explains their purpose
 without requiring knowledge of Fava:
 
-> Currencies used to organize amounts when viewing this journal in compatible
-> applications. Accounts keep their own currencies; this setting does not
-> convert money or combine balances.
+> The order of currencies on Home. Apps that read the journal, such as Fava, use
+> it too. Accounts keep their own currencies; this setting does not convert money
+> or combine balances.
 
 The root file contains separate standard Beancount options:
 

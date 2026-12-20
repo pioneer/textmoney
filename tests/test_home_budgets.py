@@ -484,7 +484,8 @@ def test_preference_load_change_and_restart(
         assert isinstance(home_section.content, ft.Column)
         assert isinstance(home_section.content.controls[0], ft.Text)
         assert home_section.content.controls[0].value == host.tr("home_section")
-        assert home_section.content.controls[1:] == [host.home_budgets_toggle]
+        assert home_section.content.controls[1] is host.home_budgets_toggle
+        assert host.operating_currencies in home_section.content.controls
         assert await preferences.get(HOME_BUDGETS_KEY) == ("off" if expected else "on")
         restarted = FinanceView()
         with pytest.raises(asyncio.CancelledError):

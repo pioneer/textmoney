@@ -205,14 +205,14 @@ msgstr "Посмотреть операции"
 msgid "ui.home_view_accounts"
 msgstr "Посмотреть счета"
 
-msgid "ui.show_codes_setting"
-msgstr "Показывать коды счетов и категорий"
+msgid "ui.beancount_section"
+msgstr "Beancount"
 
-msgid "ui.show_codes_section"
-msgstr "Коды счетов и категорий"
+msgid "ui.beancount_setting"
+msgstr "Показывать возможности Beancount"
 
-msgid "ui.show_codes_help"
-msgstr "Показывает служебные коды рядом с названиями в списках, выборе и правилах. При создании и редактировании счёта или категории код виден всегда. Выбор принадлежит папке журнала и переносится вместе с ней на другие устройства."
+msgid "ui.beancount_help"
+msgstr "Показывает коды счетов и категорий рядом с названиями в списках, выборе и правилах, а также позволяет просмотреть файл журнала. При создании и редактировании счёта или категории код виден всегда. Выбор принадлежит папке журнала и переносится вместе с ней на другие устройства."
 
 msgid "ui.root_assets"
 msgstr "Активы"
@@ -1417,13 +1417,6 @@ msgstr "TextMoney"
 msgid "ui.timezone"
 msgstr "Часовой пояс"
 
-#. Stable TextMoney key: ui.advanced; do not translate this identifier.
-msgid "ui.advanced"
-msgstr "Дополнительные настройки"
-
-msgid "ui.journal_viewer_setting"
-msgstr "Показывать просмотр журнала"
-
 msgid "ui.journal_viewer_open"
 msgstr "Просмотреть файл журнала"
 
@@ -1487,7 +1480,6 @@ msgstr "Исправление не устранило бы проблему, п
 msgid "ui.comment_repair_stale"
 msgstr "Журнал изменился после показа. Ничего не изменено. Перезагрузите и попробуйте снова."
 
-
 msgid "ui.refused_reason"
 msgstr "Строка {line}: {reason}"
 
@@ -1527,9 +1519,6 @@ msgstr "Файл не является корректным UTF-8. TextMoney е�
 msgid "ui.journal_viewer_recovery"
 msgstr "Сохранение Android требует восстановления, прежде чем можно будет прочитать этот снимок. Проверьте прерванное сохранение ниже."
 
-msgid "ui.journal_viewer_setting_invalid"
-msgstr "Сохранённая настройка просмотра журнала некорректна."
-
 msgid "ui.new_engine_setting"
 msgstr "Открывать журналы новым движком"
 
@@ -1547,9 +1536,6 @@ msgstr "Сохранённая настройка движка некоррек�
 
 msgid "ui.new_engine_setting_failed"
 msgstr "Не удалось сохранить настройку движка."
-
-msgid "ui.journal_viewer_setting_failed"
-msgstr "Не удалось сохранить настройку просмотра журнала."
 
 msgid "ui.journal_viewer_refresh_failed"
 msgstr "Не удалось обновить снимок. Проверьте сообщение приложения и повторите попытку."
@@ -2657,13 +2643,8 @@ msgstr "Оставьте пустым для текущего времени и�
 msgid "ui.crud_operating"
 msgstr "Валюты отображения журнала"
 
-#. Stable TextMoney key: ui.crud_operating_help; do not translate this
-#. identifier.
-msgid "ui.crud_operating_help"
-msgstr ""
-"Валюты для упорядочивания сумм при просмотре журнала в совместимых "
-"приложениях. Счета сохраняют собственные валюты; эта настройка не "
-"конвертирует деньги и не объединяет балансы."
+msgid "ui.home_currencies_help"
+msgstr "Порядок валют на Главной. Приложения, которые читают журнал, например Fava, тоже его используют. Счета сохраняют собственные валюты; эта настройка не конвертирует деньги и не объединяет балансы."
 
 #. Stable TextMoney key: ui.crud_confirm; do not translate this identifier.
 msgid "ui.crud_confirm"

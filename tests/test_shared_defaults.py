@@ -19,7 +19,7 @@ from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.preferences import FeePreferences
 from app.infrastructure.record_files import AndroidRecordFiles, DesktopRecordFiles
-from app.journal import FILENAME
+from app.journal import FILENAME, JournalSnapshot, JournalSnapshotState
 from app.shared_defaults import POLICY, SharedDefaults, SharedDefaultsError, _heads
 from app.ui.finance import FinanceView
 
@@ -495,18 +495,18 @@ def test_show_codes_switch_publishes_for_other_devices_and_reverts_on_failure(
     async def scenario() -> None:
         (tmp_path / FILENAME).write_text(SOURCE)
         view, _ = await view_at(tmp_path, monkeypatch)
-        assert view.show_codes is False and view.show_codes_toggle.value is False
-        view.show_codes_toggle.value = True
-        await view._show_codes_changed(MagicMock(control=view.show_codes_toggle))
+        assert view.show_codes is False and view.beancount_toggle.value is False
+        view.beancount_toggle.value = True
+        await view._beancount_changed(MagicMock(control=view.beancount_toggle))
         assert view.show_codes is True and view.error_message is None
         other, _ = await view_at(tmp_path, monkeypatch)
-        assert other.show_codes is True and other.show_codes_toggle.value is True
+        assert other.show_codes is True and other.beancount_toggle.value is True
 
-        other.show_codes_toggle.value = False
-        await other._show_codes_changed(MagicMock(control=other.show_codes_toggle))
+        other.beancount_toggle.value = False
+        await other._beancount_changed(MagicMock(control=other.beancount_toggle))
         view.next_icon_poll = 0
         await view._poll_journal()
-        assert view.show_codes is False and view.show_codes_toggle.value is False
+        assert view.show_codes is False and view.beancount_toggle.value is False
         assert (tmp_path / FILENAME).read_text() == SOURCE
 
         async def refuse(*_args: object) -> None:
@@ -514,10 +514,53 @@ def test_show_codes_switch_publishes_for_other_devices_and_reverts_on_failure(
 
         assert view.shared_defaults is not None
         monkeypatch.setattr(view.shared_defaults.files, "create_record", refuse)
-        view.show_codes_toggle.value = True
-        await view._show_codes_changed(MagicMock(control=view.show_codes_toggle))
-        assert view.show_codes is False and view.show_codes_toggle.value is False
+        view.beancount_toggle.value = True
+        await view._beancount_changed(MagicMock(control=view.beancount_toggle))
+        assert view.show_codes is False and view.beancount_toggle.value is False
         assert view.error_message == "shared_settings_write_uncertain"
+
+    asyncio.run(scenario())
+
+
+def test_codes_shown_by_an_older_version_turn_the_beancount_switch_on_everywhere(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        (tmp_path / FILENAME).write_text(SOURCE)
+        directory = tmp_path / "textmoney-settings"
+        directory.mkdir()
+        name, data = record({"show_codes": {"parents": [], "value": True}})
+        (directory / name).write_bytes(data)
+        for _ in range(2):
+            view, _page = await view_at(tmp_path, monkeypatch)
+            assert view.show_codes is True
+            assert view.beancount_toggle.value is True
+            assert view.journal_viewer_open.visible is True
+
+    asyncio.run(scenario())
+
+
+def test_turning_the_beancount_switch_off_clears_the_journal_viewer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        (tmp_path / FILENAME).write_text(SOURCE)
+        view, _page = await view_at(tmp_path, monkeypatch)
+        view.beancount_toggle.value = True
+        await view._beancount_changed(MagicMock(control=view.beancount_toggle))
+        assert view.journal_viewer_open.visible is True
+        view.journal_viewer.show(
+            JournalSnapshot(JournalSnapshotState.READABLE, 'option "title" "Synthetic"\n')
+        )
+        assert view.journal_viewer.snapshot is not None
+
+        view.beancount_toggle.value = False
+        await view._beancount_changed(MagicMock(control=view.beancount_toggle))
+
+        assert view.show_codes is False
+        assert view.journal_viewer_open.visible is False
+        assert view.journal_viewer.snapshot is None
+        assert view.journal_viewer.displayed_source == ""
 
     asyncio.run(scenario())
 
@@ -534,8 +577,8 @@ def test_conflicting_show_codes_stay_hidden_until_the_user_chooses(
             (directory / name).write_bytes(data)
         view, _ = await view_at(tmp_path, monkeypatch)
         assert view.show_codes is False
-        view.show_codes_toggle.value = True
-        await view._show_codes_changed(MagicMock(control=view.show_codes_toggle))
+        view.beancount_toggle.value = True
+        await view._beancount_changed(MagicMock(control=view.beancount_toggle))
         assert view.show_codes is True
         assert view.shared_defaults is not None and not view.shared_defaults.conflicts
 

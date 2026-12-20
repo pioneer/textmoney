@@ -680,47 +680,58 @@ def test_settings_keep_group_frames_and_right_aligned_local_actions(
     view, page = navigation
     page.width = width
     view._navigate("settings")
-    storage, device, home, codes, journal, about = view.settings_screen.controls[:6]
+    storage, device, home, journal, about = view.settings_screen.controls[:5]
     assert isinstance(storage, ft.Container)
     assert isinstance(device, ft.Container)
     assert isinstance(home, ft.Container)
-    assert isinstance(codes, ft.Container)
     assert isinstance(journal, ft.Container)
     assert isinstance(about, ft.Container)
-    for section in (storage, device, home, codes, journal, about):
+    for section in (storage, device, home, journal, about):
         assert isinstance(section, ft.Container)
         assert section.padding == 16 and section.border_radius == 12
         assert section.border == ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
     assert view.settings_screen.horizontal_alignment == ft.CrossAxisAlignment.STRETCH
-    for section, tile in (
-        (view.ai_section, view.ai_panel.control),
-        (view.advanced_section, view.advanced_settings),
-    ):
-        assert section in view.settings_screen.controls
-        assert section.content is tile
-        assert section.border == ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
-        assert section.border_radius == 12
-        assert section.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
-        assert tile.tile_padding == 16
+    assert view.ai_section in view.settings_screen.controls
+    assert view.ai_section.content is view.ai_panel.control
+    assert view.ai_section.border == ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
+    assert view.ai_section.border_radius == 12
+    assert view.ai_section.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
+    assert view.ai_panel.control.tile_padding == 16
     assert isinstance(storage.content, ft.Column)
     assert isinstance(device.content, ft.Column)
     assert isinstance(home.content, ft.Column)
-    assert isinstance(codes.content, ft.Column)
     assert isinstance(journal.content, ft.Column)
     home_heading = home.content.controls[0]
     assert isinstance(home_heading, ft.Text)
     assert home_heading.value == view.tr("home_section")
-    assert home.content.controls[1:] == [view.home_budgets_toggle]
-    codes_heading = codes.content.controls[0]
-    assert isinstance(codes_heading, ft.Text)
-    assert codes_heading.value == view.tr("show_codes_section")
-    assert codes.content.controls[1:] == [view.show_codes_toggle, view.show_codes_help]
+    assert home.content.controls[1] is view.home_budgets_toggle
+    assert view.operating_currencies in home.content.controls
+    assert isinstance(home.content.controls[2], ft.Divider)
+    beancount = view.settings_screen.controls[
+        view.settings_screen.controls.index(view.ai_section) + 1
+    ]
+    assert isinstance(beancount, ft.Container) and isinstance(beancount.content, ft.Column)
+    assert beancount.padding == 16 and beancount.border_radius == 12
+    beancount_heading, switch, viewer_entry, divider, engine = beancount.content.controls
+    assert isinstance(beancount_heading, ft.Text)
+    assert beancount_heading.value == view.tr("beancount_section")
+    assert isinstance(switch, ft.MergeSemantics)
+    assert switch.content is view.beancount_toggle_tile
+    assert view.beancount_toggle_tile.toggle_inputs
+    assert view.beancount_toggle_tile.trailing is view.beancount_toggle
+    assert view.beancount_toggle_tile.subtitle is view.beancount_help
+    assert viewer_entry is view.journal_viewer_open
+    assert isinstance(divider, ft.Divider)
+    assert isinstance(engine, ft.MergeSemantics)
+    assert engine.content is view.new_engine_toggle_tile
+    after = view.settings_screen.controls[view.settings_screen.controls.index(beancount) + 1]
+    assert isinstance(after, ft.Row) and after.controls == [view.diagnostics_toggle]
+    assert view.operating_currencies not in beancount.content.controls
     journal_heading = journal.content.controls[0]
     assert isinstance(journal_heading, ft.Text)
     assert journal_heading.value == view.tr("journal_defaults")
     assert view.home_budgets_toggle not in device.content.controls
-    assert view.show_codes_toggle not in journal.content.controls
-    assert view.show_codes_help not in journal.content.controls
+    assert view.beancount_toggle_tile not in journal.content.controls
     for root, groups in (
         (
             storage.content.controls,
@@ -734,7 +745,7 @@ def test_settings_keep_group_frames_and_right_aligned_local_actions(
             journal.content.controls,
             [[view.default_account_save], [view.default_fee_save]],
         ),
-        (view.advanced_settings.controls or [], [[view.operating_cancel, view.operating_save]]),
+        (home.content.controls, [[view.operating_cancel, view.operating_save]]),
     ):
         for buttons in groups:
             row = next(
@@ -756,23 +767,20 @@ def test_settings_selectors_share_bounded_field_layout(
     view._refresh_labels()
     device = view.settings_screen.controls[1]
     home = view.settings_screen.controls[2]
-    codes = view.settings_screen.controls[3]
-    journal = view.settings_screen.controls[4]
+    journal = view.settings_screen.controls[3]
     assert isinstance(device, ft.Container) and isinstance(device.content, ft.Column)
     assert isinstance(home, ft.Container) and isinstance(home.content, ft.Column)
-    assert isinstance(codes, ft.Container) and isinstance(codes.content, ft.Column)
     assert isinstance(journal, ft.Container) and isinstance(journal.content, ft.Column)
     device_items = device.content.controls
     home_items = home.content.controls
-    codes_items = codes.content.controls
     journal_items = journal.content.controls
     device_headings = [item.value for item in device_items if isinstance(item, ft.Text)]
     home_headings = [item.value for item in home_items if isinstance(item, ft.Text)]
-    codes_headings = [item.value for item in codes_items if isinstance(item, ft.Text)]
     journal_headings = [item.value for item in journal_items if isinstance(item, ft.Text)]
     assert view.tr("device_settings") in device_headings
-    assert home_headings == [view.tr("home_section")]
-    assert view.tr("show_codes_section") in codes_headings
+    assert home_headings[0] == view.tr("home_section")
+    assert view.tr("home_currencies_help") in home_headings
+    assert view.operating_currencies in home_items
     assert view.tr("journal_defaults") in journal_headings
     fields = [
         item
@@ -815,9 +823,9 @@ def test_settings_refresh_preserves_expanded_sections_and_drafts(
 ) -> None:
     view, _page = navigation
     view._navigate("settings")
-    view.advanced_settings.expanded = True
     view.ai_panel.control.expanded = True
     view.ai_panel.key.value = "draft"
+    view.operating_currencies.value = "EUR"
     view.timezone_choice.text = "Europe/Kyiv"
 
     view._refresh_labels()
@@ -825,8 +833,8 @@ def test_settings_refresh_preserves_expanded_sections_and_drafts(
     view._apply_layout(1366)
 
     assert view.ai_section.content is view.ai_panel.control
-    assert view.advanced_section.content is view.advanced_settings
-    assert view.ai_panel.control.expanded and view.advanced_settings.expanded
+    assert view.ai_panel.control.expanded
+    assert view.operating_currencies.value == "EUR"
     assert view.ai_panel.key.value == "draft"
     assert view.timezone_choice.text == "Europe/Kyiv"
     assert view.operating_cancel.on_click == view._reset_operating_currencies

@@ -110,10 +110,10 @@ def test_toggling_codes_and_renaming_update_the_summary_at_once(
         view, _ = await view_of(tmp_path, monkeypatch)
         event = MagicMock()
         event.control.value = True
-        await view._show_codes_changed(event)
+        await view._beancount_changed(event)
         assert "Everyday card (USD) (Assets:Bank:Example)" in summary_lines(view)
         event.control.value = False
-        await view._show_codes_changed(event)
+        await view._beancount_changed(event)
         assert "Everyday card (USD)" in summary_lines(view)
         journal = tmp_path / FILENAME
         journal.write_text(journal.read_text().replace("Everyday card", "Daily card"))

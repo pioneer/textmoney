@@ -883,15 +883,19 @@ class Journal:
     def _editable(
         self, transaction: Transaction, accounts: set[str], categories: set[str]
     ) -> Transaction:
-        # A transaction with an amount beyond cents is shown as written and never rewritten: the
-        # forms keep two decimals.
-        if transaction.kind == "padding" or any(
-            p.unit_price is not None
+        # A transaction with an amount beyond cents, or dated after today, is shown as written and
+        # never rewritten: the forms keep two decimals and dates up to today.
+        if (
+            transaction.kind == "padding"
+            or transaction.date > self.today()
             or any(
-                value is not None and beyond_cents(value)
-                for value in (p.amount, p.total_price, p.unit_price)
+                p.unit_price is not None
+                or any(
+                    value is not None and beyond_cents(value)
+                    for value in (p.amount, p.total_price, p.unit_price)
+                )
+                for p in transaction.postings
             )
-            for p in transaction.postings
         ):
             raise LedgerError("crud_transaction_readonly")
         if transaction.kind == "transfer":
@@ -1273,7 +1277,7 @@ class Journal:
         }:
             raise LedgerError("crud_opening_complex")
         amount = next(p.amount for p in transaction.postings if p.account == identifier)
-        if beyond_cents(amount):
+        if beyond_cents(amount) or transaction.date > self.today():
             raise LedgerError("crud_opening_complex")
         account = next(a for a in self.ledger.accounts if a.id == identifier)
         return -amount if account.liability else amount

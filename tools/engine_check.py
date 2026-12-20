@@ -38,7 +38,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CURATED = ROOT / "tests/fixtures/engine_check"
 FIXTURE = ROOT / "tests/fixtures/compatibility.beancount"
 OUTPUT = ROOT / "build/engine-check"
-TODAY = date(2099, 1, 1)
+# Generated dates span 2026, so about half the journals hold transactions after today.
+TODAY = date(2026, 7, 1)
 CURRENCIES = ("EUR", "USD", "UAH", "BRK.B")
 BOOKINGS = ("FIFO", "LIFO", "HIFO", "STRICT")
 # Options TextMoney opens, besides `operating_currency`. `documents` is left out: Beancount reports

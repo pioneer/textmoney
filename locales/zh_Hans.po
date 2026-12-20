@@ -2700,6 +2700,10 @@ msgstr "描述最多 500 个字符。允许换行；不允许其他控制字符�
 msgid "ui.crud_currencies"
 msgstr "请至少指定一种显示币种，例如 UAH USD。"
 
+#. Stable TextMoney key: ui.upcoming_day; do not translate this identifier.
+msgid "ui.upcoming_day"
+msgstr "预定 · {date}"
+
 #. Stable TextMoney key: ui.crud_opening_complex; do not translate this
 #. identifier.
 msgid "ui.crud_opening_complex"

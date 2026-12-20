@@ -199,7 +199,6 @@ REFUSED = [
     transaction("Expenses:Food 2 EUR", "Assets:Cash -1 EUR"),
     transaction("Expenses:Other 1 EUR", "Assets:Cash -1 EUR"),
     transaction(*GOOD, head='2025-12-31 * "Too early"'),
-    transaction(*GOOD, head='2027-01-01 * "Future"'),
     transaction("Expenses:Food 1 USD", "Assets:Cash -1 USD"),
     transaction("Expenses:Food 1 EUR"),
     transaction("Assets:Usd 2 USD @@ (1.5 * 2) EUR", "Assets:Cash -3 EUR"),
@@ -296,6 +295,7 @@ def test_the_earliest_problem_in_the_file_wins(faults: tuple[str, str]) -> None:
 
 # Journals only the new engine opens: the established reader refuses each at the line that holds it.
 OPENED_BY_THE_ENGINE = [
+    transaction(*GOOD, head='2027-01-01 * "Future"'),
     transaction("Expenses:Food 0.001 EUR", "Assets:Cash -0.001 EUR"),
     transaction("Expenses:Food (1/3) EUR", "Assets:Cash -(1/3) EUR"),
     transaction("Expenses:Food (10/3) EUR", "Assets:Cash -(10/3) EUR"),
@@ -1519,20 +1519,18 @@ def test_a_pad_that_adds_nothing_is_refused_at_its_line(text: str) -> None:
     assert str(error) == (f"Line {PAD_LINE} (Pad directive): {UNUSED_PAD_REASON} {KEPT}")
 
 
-def test_a_pad_after_today_is_refused_at_its_line() -> None:
+def test_a_pad_after_today_opens_and_is_upcoming_like_a_transaction() -> None:
     text = (
         PAD_HEAD
         + "2027-01-01 pad Assets:Cash Equity:Opening-Balances\n"
         + "2027-01-10 balance Assets:Cash 5 EUR\n"
     )
 
-    error = pad_error(text)
+    ledger = candidate(text)
 
-    assert (error.line, error.reason) == (
-        PAD_LINE,
-        "Future-dated transactions are not supported in MVP 0.1.",
-    )
-    assert str(error).startswith(f"Line {PAD_LINE} (Pad directive): ")
+    assert ledger.balances(today=TODAY)["Assets:Cash"]["EUR"] == 0
+    assert ledger.balances(today=date(2027, 2, 1))["Assets:Cash"]["EUR"] == 5
+    assert [t.date for t in ledger.transactions if t.padding is not None] == [date(2027, 1, 1)]
 
 
 def test_a_pad_before_its_account_opens_is_refused_at_its_line() -> None:
@@ -1995,8 +1993,53 @@ def test_a_posting_over_twelve_integer_digits_is_refused_at_its_line() -> None:
     assert (error.line, error.reason) == (DECIMALS.count("\n") + 1, AMOUNT_DIGITS_REASON)
 
 
-def test_the_established_reader_refuses_amounts_beyond_cents() -> None:
-    text = HEAD + transaction("Expenses:Food 1.125 EUR", "Assets:Cash -1.125 EUR")
+def test_the_established_reader_refuses_amounts_beyond_cents_and_future_dates() -> None:
+    for fault in (
+        transaction("Expenses:Food 1.125 EUR", "Assets:Cash -1.125 EUR"),
+        transaction(*GOOD, head='2099-01-01 * "Later"'),
+    ):
+        text = HEAD + fault
+        assert refusal(current, text).line == HEAD.count("\n") + 1
+        assert candidate(text).transactions
 
-    assert refusal(current, text).line == HEAD.count("\n") + 1
-    assert candidate(text).transactions
+
+FUTURE = (
+    HEAD
+    + transaction(
+        "Expenses:Food 4 EUR", "Assets:Cash -4 EUR", head='2026-12-01 * "Today or before"'
+    )
+    + transaction("Expenses:Food 5 EUR", "Assets:Cash -5 EUR", head='2027-02-01 * "Next year"')
+)
+
+
+def test_a_transaction_after_today_opens_and_counts_from_its_day() -> None:
+    before = balances_of(FUTURE)
+    after = balances_of(FUTURE, today=date(2027, 2, 1))
+
+    assert before["Assets:Cash", "EUR"] == -4
+    assert after["Assets:Cash", "EUR"] == -9
+    assert after == {key: beancount_by_currency(FUTURE).get(key, Decimal(0)) for key in after}
+
+
+@pytest.mark.parametrize(
+    ("fault", "reason"),
+    [
+        (
+            transaction("Expenses:Nope 1 EUR", "Assets:Cash -1 EUR", head='2099-01-01 * "x"'),
+            "Posting references an undeclared account. Create accounts explicitly.",
+        ),
+        (
+            "2098-01-01 close Assets:Cash\n"
+            + transaction(*GOOD, head='2099-01-01 * "After the close"'),
+            "Transaction is dated after its account/category was closed.",
+        ),
+        (
+            transaction("Expenses:Food 1 EUR", "Assets:Cash -2 EUR", head='2099-01-01 * "x"'),
+            "Unbalanced or multi-currency transaction. No journal changes allowed.",
+        ),
+    ],
+)
+def test_a_transaction_after_today_is_still_checked_in_full(fault: str, reason: str) -> None:
+    error = refusal(candidate, HEAD + fault)
+
+    assert error.reason == reason

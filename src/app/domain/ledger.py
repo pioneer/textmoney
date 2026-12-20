@@ -636,7 +636,10 @@ class Ledger:
     def balances(
         self, *, today: date | None = None, negative_assets: set[str] | None = None
     ) -> dict[str, dict[str, Decimal]]:
-        """Each account's balance per currency, which are never added together."""
+        """Each account's balance per currency, which are never added together, on `today`.
+
+        A transaction dated later is checked like any other but not counted.
+        """
         balances: dict[str, dict[str, Decimal]] = {
             account.id: {currency: ZERO for currency in self.account_currencies(account.id)}
             for account in self.accounts
@@ -650,14 +653,16 @@ class Ledger:
         if self.adjustments_opened is not None:
             declared.add(ADJUSTMENTS)
         ids: set[str] = set()
+        day = today or date.today()
         with localcontext() as context:
             context.prec = 50
             for transaction in sorted(
                 self.transactions,
                 key=lambda t: (t.date, datetime.fromisoformat(t.timestamp).time()),
             ):
-                if transaction.date > (today or date.today()):
+                if self.mvp_limits and transaction.date > day:
                     raise LedgerError("Future-dated transactions are not supported in MVP 0.1.")
+                counted = transaction.date <= day
                 if transaction.id in ids:
                     raise LedgerError(
                         "Duplicate transaction ID. Journal unchanged; "
@@ -728,7 +733,7 @@ class Ledger:
                     elif posting.price_currency is not None:
                         raise LedgerError("exchange_invalid")
                     totals[currency] = totals.get(currency, ZERO) + weight
-                    if posting.account in accounts:
+                    if counted and posting.account in accounts:
                         held = balances[posting.account]
                         held[posting.currency] = held.get(posting.currency, ZERO) + posting.amount
                 if any(p.has_price for p in transaction.postings):
@@ -739,7 +744,7 @@ class Ledger:
                     raise LedgerError(
                         "Unbalanced or multi-currency transaction. No journal changes allowed."
                     )
-                if negative_assets is not None:
+                if counted and negative_assets is not None:
                     negative_assets.update(
                         identifier
                         for identifier, held in balances.items()

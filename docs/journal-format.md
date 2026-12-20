@@ -38,7 +38,8 @@ option "operating_currency" "UAH"
 2026-01-01 custom "budget" Expenses:Food "monthly" 1000 UAH
 ```
 
-Budget dates may be in the future; accounting transactions may not. Budget
+Budget dates may be in the future. Accounting transactions may be too, with the new engine only;
+forms save dates up to today. Budget
 allocation follows effective dates, not the directive's physical position in the
 file. See [Category budgets](budgets.md) for intervals, precision and history.
 

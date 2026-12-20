@@ -3135,6 +3135,10 @@ msgstr ""
 msgid "ui.crud_currencies"
 msgstr "Indique al menos una moneda de visualización, p. ej. UAH USD."
 
+#. Stable TextMoney key: ui.upcoming_day; do not translate this identifier.
+msgid "ui.upcoming_day"
+msgstr "Previsto · {date}"
+
 #. Stable TextMoney key: ui.crud_opening_complex; do not translate this
 #. identifier.
 msgid "ui.crud_opening_complex"

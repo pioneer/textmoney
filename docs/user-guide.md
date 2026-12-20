@@ -319,7 +319,8 @@ The same form opens for editing, with its operation type fixed to preserve the
 accounting treatment; transfer direction can still be reversed. Advanced starts
 collapsed with a summary of saved fees, payee and time. Opening balances can be
 edited from the account or its opening transaction. Some readable, externally
-authored transactions have no editor/deleter; see [format limits](journal-format.md).
+authored transactions have no editor/deleter, among them those with an amount of more than
+two decimals and those dated after today; see [format limits](journal-format.md).
 
 Accounts/categories with history can be deactivated and reactivated without
 losing records. Deleting one with history, or a category with children, opens an
@@ -349,7 +350,9 @@ rather than resubmitting the old form.
 
 ## Review balances, budgets and spending
 
-Home groups balances by currency and recent transactions by date.
+Home groups balances by currency and recent transactions by date. With the new engine, a
+transaction dated after today appears under an **Upcoming** day heading and is left out of the
+balances until its day; reports and budgets count it by its date.
 Assigned category icons lead expense, income and reimbursement rows; transfers
 use the destination-account icon and opening balances the opened-account icon.
 These leading icons are not repeated beside their movement label.

@@ -1,0 +1,21 @@
+option "operating_currency" "EUR"
+
+2026-01-01 open Assets:Bank EUR
+2026-01-01 open Expenses:Food
+2026-01-01 open Income:Pay
+2026-01-01 open Equity:Opening-Balances
+
+2026-01-02 * "Employer" "Salary"
+  Assets:Bank  500.00 EUR
+  Income:Pay  -500.00 EUR
+
+2026-12-01 * "Shop" "A day that has not come"
+  Expenses:Food  20.00 EUR
+  Assets:Bank  -20.00 EUR
+
+2027-03-01 * "Employer" "A later salary"
+  Assets:Bank  600.00 EUR
+  Income:Pay  -600.00 EUR
+
+2026-12-15 pad Assets:Bank Equity:Opening-Balances
+2026-12-20 balance Assets:Bank 700.00 EUR

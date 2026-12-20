@@ -939,3 +939,64 @@ def test_an_amount_over_twelve_integer_digits_is_refused(amount: str) -> None:
         ledger.balances(today=TODAY)
 
     assert str(raised.value) == AMOUNT_DIGITS_REASON
+
+
+def test_a_transaction_after_today_is_checked_but_not_counted() -> None:
+    ledger = with_transactions(funded_ledger(), spending("4", date(2026, 7, 1)))
+    negative: set[str] = set()
+
+    assert ledger.balances(today=TODAY, negative_assets=negative)["Assets:Cash"]["UAH"] == 10
+    assert negative == set()
+    assert ledger.balances(today=date(2026, 7, 1))["Assets:Cash"]["UAH"] == 6
+    # Counted on its day, it overdraws the account then and not before.
+    overdrawn = with_transactions(ledger, spending("40", date(2026, 7, 2)))
+    assert overdrawn.balance_warnings(today=TODAY) == set()
+    assert overdrawn.balance_warnings(today=date(2026, 7, 2)) == {"Assets:Cash"}
+
+
+def test_a_transaction_after_today_is_still_validated() -> None:
+    late = spending("1", date(2026, 7, 1))
+    unknown = replace(
+        late, postings=(Posting("Expenses:Nope", Decimal("1"), "UAH"), late.postings[1])
+    )
+
+    with pytest.raises(LedgerError, match="undeclared"):
+        with_transactions(funded_ledger(), unknown).balances(today=TODAY)
+    with pytest.raises(LedgerError, match="at least two"):
+        with_transactions(funded_ledger(), replace(late, postings=late.postings[:1])).balances(
+            today=TODAY
+        )
+
+
+def test_the_established_reader_keeps_refusing_transactions_after_today() -> None:
+    ledger = with_transactions(funded_ledger(), spending("4", date(2026, 7, 1)), mvp_limits=True)
+
+    with pytest.raises(LedgerError, match="Future-dated"):
+        ledger.balances(today=TODAY)
+
+
+def test_a_builder_works_on_a_ledger_that_holds_a_later_transaction() -> None:
+    ledger = with_transactions(funded_ledger(), spending("4", date(2026, 7, 1)))
+
+    added = ledger.expense(
+        "Assets:Cash",
+        "Expenses:Food",
+        Decimal("1"),
+        "Shop",
+        date(2026, 5, 1),
+        datetime(2026, 5, 1, 10, tzinfo=UTC),
+        "later",
+        today=TODAY,
+    )
+
+    assert added.date == date(2026, 5, 1)
+
+
+def test_reports_count_a_transaction_after_today_for_a_period_that_includes_its_date() -> None:
+    ledger = with_transactions(funded_ledger(), spending("4", date(2026, 7, 1)))
+
+    july = ledger.period_totals(date(2026, 7, 1), date(2026, 7, 31))
+    june = ledger.period_totals(date(2026, 6, 1), date(2026, 6, 30))
+
+    assert july["expenses"] == {"UAH": Decimal("4")}
+    assert june["expenses"] == {}

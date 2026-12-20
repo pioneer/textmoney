@@ -3872,6 +3872,7 @@ class FinanceView(ft.Row):
         focus: Focus | None = None,
     ) -> list[ft.Control]:
         controls: list[ft.Control] = []
+        today = self.journal.today() if self.journal is not None else self._today()
         for day, entries in groupby(transactions, key=lambda item: item.date):
             controls.append(
                 ft.Container(
@@ -3888,6 +3889,8 @@ class FinanceView(ft.Row):
                             ft.Text(
                                 self.tr("initial_date")
                                 if day == EPOCH
+                                else self.tr("upcoming_day", date=format_date(day, self.language))
+                                if day > today
                                 else format_date(day, self.language),
                                 size=14,
                                 weight=ft.FontWeight.W_600,

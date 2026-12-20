@@ -107,8 +107,10 @@ only the copy of the engine it built; this one loads the installed `textmoney_en
 the app's own reader on top of it, on synthetic journals:
 
 - seeded random journals with plain and left-out amounts, calculations, several currencies,
-  prices, `balance`, `pad`, `close`, metadata, tags, links and, in some, lots and amounts beyond
-  two decimals, which TextMoney refuses but the engine must still get right;
+  prices, `balance`, `pad`, `close`, metadata, tags, links, a currency code with a dot, dates on
+  both sides of the checked `TODAY`, saved queries, one of the supported options and, in some, lots
+  and amounts beyond two decimals; TextMoney refuses the lots and the engine must still get them
+  right;
 - a small random edit (a deleted, doubled, swapped or reworded line) of half of them, which often
   leaves a journal Beancount still reads, with other balances;
 - the hand-written journals in `tests/fixtures/engine_check`, and the compatibility fixture.
@@ -130,8 +132,8 @@ reader. The report counts the outcomes for the engine and for the app separately
 - `same`: the same verdict, the same postings, the same failing balance checks;
 - `known`: a difference listed in `KNOWN` in `tools/engine_check.py`, each with its reason: lots bought
   on one day sold in another order, a `document` whose file does not exist, numbers over 28 digits,
-  and TextMoney's own rules (no lots, two decimals, two postings, one currency per entry, the
-  `time` format);
+  and TextMoney's own rules (no lots, twelve integer digits, two postings, one currency per entry,
+  the `time` format);
 - `new`: a difference that is not listed;
 - `failure`: a crash, or balances that differ from Beancount without an error. A balance check that
   fails in one and passes in the other counts here too.
@@ -970,6 +972,27 @@ phone-sized layout, in light and dark.
    read-only at that fault, with the repaired comments written. Check phone
    width, light and dark, and tap feedback on the card button and both dialog
    buttons.
+
+## Other currency codes, small fractions, later dates, queries and options (#143)
+
+With **Open journals with the new engine** on, use a synthetic journal with `option "render_commas"
+"TRUE"`, a `query`, an account in `VT` with an exchange from EUR, an account with `0.00012345 BTC`,
+a `1.500 EUR` income and two transactions dated next week and next month:
+
+1. It opens. Home shows the BTC balance with all its decimals and today's EUR balance without the
+   later transactions. A long code such as `VANGUARD` fits rows, currency cards and menus on a
+   narrow phone.
+2. The Home recent list and Transactions show `Upcoming · <date>` headings above the later rows,
+   and ordinary headings for today and earlier.
+3. Tap a later row, a BTC row and the `1.500` row: tap feedback inside the row, **Details** opens,
+   there is no editor, and scrolling over the rows opens nothing.
+4. Record an expense in `VT` from the account's currency menu, edit it, and save.
+5. **Journal display currencies**: `EUR VT` saves and `EUR.` shows the new message. In the
+   journal file the options and the `query` are unchanged.
+6. Reports for next month count the later transactions; category percentages show two decimals.
+7. Add `option "name_assets" "Actifs"` on a desktop copy: the refused screen names the line and the
+   option. Remove it and reload.
+8. Turn the switch off: the journal is refused with the established reader's message.
 
 ## Sequential-file workflow regression checklist
 

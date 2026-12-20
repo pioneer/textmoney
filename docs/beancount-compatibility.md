@@ -374,7 +374,10 @@ and first-run setup keep three-letter codes. Amounts keep all their decimals (up
 digits) and are shown without rounding, at least two decimals: `0.125`, `1.500` shown as `1.50`. A
 transaction with an amount of more than two decimals, or a price of that kind, is read-only
 (**Details** only), and so is an account's opening balance of that kind: the forms keep two
-decimals, so nothing is ever rounded. An exchange written with a total price (`@@`) whose other amount is left out is still refused
+decimals, so nothing is ever rounded. Transactions dated after today open and are checked in full.
+Today's balances on Home and Accounts leave them out until their day, they are listed under an
+**Upcoming** day heading and are read-only, and reports and budgets count them by their date, as
+Fava does. An exchange written with a total price (`@@`) whose other amount is left out is still refused
 when the total does not divide evenly by the units: Beancount works the left-out amount out with
 rounding noise (`490.5599999999999999999999998` for `490.56`), which no longer matches the written
 total exactly. The established reader still refuses all of these.
@@ -393,8 +396,8 @@ accepts it. `option "documents"` pointing at a missing folder opens, as a `docum
 file does. The established reader still refuses `query` and all options but `title` and
 `operating_currency`.
 
-A padding is refused like any other transaction when it is dated before the account's `open`, after
-its `close`, or in the future. Changing an earlier transaction
+A padding is refused like any other transaction when it is dated before the account's `open` or
+after its `close`. Dated after today it is upcoming, like a transaction. Changing an earlier transaction
 changes the calculated amount, so the check still passes: a transaction missing before the check
 therefore stays unnoticed. TextMoney does not add, edit or remove `pad` lines. The established reader
 still refuses `pad`.
@@ -415,7 +418,7 @@ closed, unchanged, with the line named:
 | A line holding only `*` or `#` | Beancount refuses it too |
 | An indented comment with no entry above it (after a blank line, a heading, an option or an unindented comment) | Beancount refuses it too; TextMoney offers to repair it (#131) |
 | A letter used as a flag, such as `P`, or a number ending in a decimal point, such as `2.` | Refused on purpose, with its own message |
-| A date whose year has more than four digits, such as `02026-01-03` | #143 |
+| A date whose year has more than four digits, such as `02026-01-03` | |
 | An unindented comment between an entry's first line and its indented lines | Beancount refuses it too |
 | `close` of `Equity:Opening-Balances` or `Equity:Balance-Adjustments` | Refused on purpose: TextMoney records opening balances and adjustments there |
 | A `balance` with a negative tolerance, such as `~ -0.5` | Refused as a syntax error at its line; Beancount reads it and always fails the check |

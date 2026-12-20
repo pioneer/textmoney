@@ -2734,6 +2734,10 @@ msgstr "説明は 500 文字以内にしてください。改行は使えます�
 msgid "ui.crud_currencies"
 msgstr "UAH USD のように、表示通貨を 1 つ以上指定してください。"
 
+#. Stable TextMoney key: ui.upcoming_day; do not translate this identifier.
+msgid "ui.upcoming_day"
+msgstr "予定 · {date}"
+
 #. Stable TextMoney key: ui.crud_opening_complex; do not translate this
 #. identifier.
 msgid "ui.crud_opening_complex"

@@ -176,6 +176,10 @@ Linux, `xvfb-run` and the Flutter SDK that Flet installs; the one test that pres
   synthetic (`ui_tests/journal.py`). Dates use UTC, so a test that runs across UTC
   midnight can disagree about "today" (about one full run in 700, at 00:00 UTC): rerun
   first. The remedy, if it recurs, is documented in `today()` in `ui_tests/journal.py`.
+- Every feature that can be driven here gets tests in `ui_tests/` next to its unit tests:
+  the main flow, a cancel or refusal that leaves the journal untouched, and both layouts
+  (the `layout` fixture runs each test twice). `ui_tests/test_transaction_source.py` is a
+  model.
 - To write a test, use `ui_tests/driver.py`: look text up with the app's own
   `translate` labels (`label("key")`), wait with `wait_for_text`, bring a control into
   view with `reveal(ScrollKey)`, and address text fields and navigation by their

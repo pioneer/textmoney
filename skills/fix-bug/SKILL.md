@@ -8,7 +8,8 @@ description: "Fix reproducible defects at their root cause using a failing regre
 Read [architecture](../../docs/architecture.md) and [debugging](../../docs/debugging.md).
 Reproduce the problem and state one falsifiable cause. Follow the nearest
 controlling boundary, inspect the actual traceback/state, and add a regression
-that fails for the original defect.
+that fails for the original defect. For a defect users see on screen, make that a
+real-window test in `ui_tests/` whenever it can be driven there.
 
 Repair the cause without unrelated refactoring. Verify Flet contracts through MCP
 when involved. Preserve tracebacks and explicit errors. `except Exception: pass`,

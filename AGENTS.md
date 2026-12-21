@@ -56,6 +56,14 @@
 - Add focused tests for changed behavior and failure paths. Run format, lint,
   Pyright, and tests through Invoke. Finish with `uv run inv check`; disclose
   untested platforms or blocked checks.
+- Whenever a feature or a UI bug fix can be driven through the real window, add or
+  extend real-window tests in `ui_tests/` (see [testing](docs/testing.md)) alongside
+  the unit tests: the main flow, a refusal or cancel that writes nothing, and each
+  layout (phone and desktop). Run the new and affected ones with
+  `uv run inv test-ui --keyword ...`, and the whole suite once at the end when a
+  shared screen changed; it is not part of `check`. If a behavior cannot be driven
+  there (for example Android-only or needing a key the tester cannot press), say so
+  and cover it with unit tests and a manual checklist item.
 - For a new app, replace names/identifiers and assets/icon.png. It is the only
   maintained 1024-square icon source; Flet generates platform icons. Do not add
   duplicate icon sets or mandatory splash artwork. Never ship the template icon.

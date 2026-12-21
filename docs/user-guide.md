@@ -161,13 +161,13 @@ One payment can cover several categories. Under the category, choose **Split
 between categories**. The amount becomes the **Total** the bank shows, and the
 first line takes the category and amount you had entered. Pick a category and
 amount for each further line, or choose **Add category** to add a line filled with
-what is left. The counter shows what is **left to assign** or the amount you are
+what is left. Until you type into its amount, the first line always shows what is
+left to assign, so entering the other lines adjusts it. The counter shows what is **left to assign** or the amount you are
 **over by**; **Save** stays disabled until the lines plus any fee equal the total.
 A fee you enter under **Advanced** is included in the total. Drag a line by its
 handle to reorder; reopening shows the same order. Remove lines with ×; with one
 line left you are back to the usual form. A category can be used on one line only.
-Splitting is not offered when reviewing a notification or adding several
-transactions.
+Splitting is not offered when adding several transactions.
 
 An income splits the same way, for example salary and a bonus. Choose **+**, then
 **Split between categories** under the category. The **Total** is what arrives in the
@@ -633,7 +633,13 @@ dismissed in Android cannot be read.
   A **Possible duplicate** card (see below) offers **Apply rules** and **Skip**.
 
 Saving a suggestion needs a transaction type, amount, currency, account, category
-(for expenses and income), date and time. When the notification has no time but
+(for expenses and income), date and time. A suggested expense, income or refund can
+be split between categories like any transaction. Until the lines add up to the
+**Total** and each has a category and an amount, **Categories** is listed among the
+fields still to complete, the line at fault is outlined, and **Save** says what is
+missing instead of saving. Going back and reopening the card keeps the split, and
+applying a changed rule keeps it too: the rule's amount and fee become the total and the
+preview says "Your split between categories stays." When the notification has no time but
 its date is the day it arrived, the form offers the arrival time and says so.
 Accounts and categories are checked against the journal that is open when you
 review.

@@ -165,6 +165,29 @@ def test_counter_and_save_follow_the_remaining_amount(
     asyncio.run(scenario())
 
 
+def test_the_first_income_line_follows_what_is_left_after_the_fee(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, page, _ = await income_setup(tmp_path, monkeypatch)
+        _, form = open_new(view, page)
+        fill_income(form)
+        with_fee(form)
+        await start_split(form)
+        first, second = form.split_rows()
+        assert first[1].value == "3000"
+        pick(second[0], BONUS)
+        type_amount(second[1], "500")
+        assert first[1].value == "2500"
+        type_amount(form.fee, "100")
+        assert first[1].value == "2550"
+        type_amount(first[1], "2000")
+        type_amount(second[1], "400")
+        assert first[1].value == "2000"
+
+    asyncio.run(scenario())
+
+
 def test_saving_writes_account_then_lines_then_fee(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -4187,6 +4187,9 @@ msgstr ""
 msgid "ui.notification_apply_no_changes"
 msgstr "Rien ne change dans le brouillon ouvert."
 
+msgid "ui.notification_apply_lines_kept"
+msgstr "Votre répartition entre des catégories est conservée."
+
 msgid "ui.notification_apply_yes"
 msgstr "Oui"
 

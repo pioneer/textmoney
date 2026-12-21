@@ -26,6 +26,11 @@ class ExpenseLines:
     ``kind`` is ``"expense"``, ``"income"`` or ``"reimbursement"``. It decides how the
     lines add up to the total (an income total arrives after its fee was taken off; a
     refund has no fee, so its lines add up to the total) and the wording.
+
+    A *following* line, set with ``set_lines(follow=...)``, always shows what is left to
+    assign until the user types into its amount or removes it. A review marks the line a
+    problem lies in through ``flag``; rows are fixed-height, so the mark is an outline and
+    the explanation lives in the review's summary and dialog.
     """
 
     def __init__(
@@ -52,6 +57,8 @@ class ExpenseLines:
         self.collapsed = collapsed
         self.kind = "expense"
         self.rows: list[LineRow] = []
+        self._follower: LineRow | None = None
+        self._flagged: tuple[int, str] | None = None
         self.listing = ft.ReorderableListView(
             show_default_drag_handles=False,
             item_extent=ROW_HEIGHT,
@@ -93,11 +100,32 @@ class ExpenseLines:
 
     # -- content ---------------------------------------------------------------------------
 
-    def set_lines(self, lines: Sequence[tuple[str | None, str]]) -> None:
+    def set_lines(self, lines: Sequence[tuple[str | None, str]], follow: int | None = None) -> None:
+        """Show ``lines``; the one at ``follow``, if any, takes what the others leave."""
         self.rows.clear()
         for category, amount in lines:
             self.rows.append(self._make_row(category, amount))
+        self._follower = (
+            self.rows[follow] if follow is not None and follow < len(self.rows) else None
+        )
         self._layout()
+
+    def follower_index(self) -> int | None:
+        """Where the following line is now, or None when no line follows."""
+        return self.rows.index(self._follower) if self._follower in self.rows else None
+
+    def flag(self, index: int | None, part: str | None) -> None:
+        """Outline the category (``"category"``) or amount of line ``index``; None clears."""
+        self._flagged = (index, part) if index is not None and part is not None else None
+        self._paint()
+
+    def target(self, index: int | None, part: str | None) -> ft.Dropdown | ft.TextField | None:
+        """The field of a line to fill, or the last line's amount when no line is at fault."""
+        if not self.rows:
+            return None
+        if index is None or not 0 <= index < len(self.rows):
+            return self.rows[-1].amount
+        return self.rows[index].category if part == "category" else self.rows[index].amount
 
     def append(self, category: str | None, amount: str) -> None:
         self.rows.append(self._make_row(category, amount))
@@ -130,7 +158,7 @@ class ExpenseLines:
             label=self.currency(),
             value=amount,
             text_align=ft.TextAlign.END,
-            on_change=lambda _: self.changed(),
+            on_change=self._amount_typed,
         )
         remove = ft.IconButton(
             ft.Icons.CLOSE,
@@ -163,10 +191,16 @@ class ExpenseLines:
         return row
 
     def _layout(self) -> None:
+        self._flagged = None  # Positions moved, so the next check marks them again.
         self.listing.controls = [row.control for row in self.rows]
         self.listing.height = ROW_HEIGHT * len(self.rows)
 
     # -- events ----------------------------------------------------------------------------
+
+    def _amount_typed(self, event: ft.Event[ft.TextField]) -> None:
+        if self._follower is not None and self._follower.amount is event.control:
+            self._follower = None  # Typing into the line makes its amount the user's.
+        self.changed()
 
     def _category_selected(self, event: ft.Event[ft.Dropdown]) -> None:
         event.control.leading_icon = self.icon(event.control.value or "")
@@ -177,6 +211,8 @@ class ExpenseLines:
         if row is None:
             return
         self.rows.remove(row)
+        if row is self._follower:
+            self._follower = None
         self._layout()
         if len(self.rows) <= 1:
             self.collapsed(self.rows[0].category.value if self.rows else None)
@@ -237,11 +273,36 @@ class ExpenseLines:
             and self.remaining(total, fee, [a for a in amounts if a is not None]) == ZERO
         )
 
-    def refresh(self) -> None:
-        """Update the counter and the error marks from the current values."""
+    def _follow(self) -> None:
+        """Give the following line what the other lines leave, if the totals are readable."""
+        total, fee = self.totals()
+        follower = self._follower
+        if follower is None or total is None or fee is None or follower not in self.rows:
+            return
+        others = [
+            amount
+            for row, amount in zip(self.rows, self._amounts(), strict=True)
+            if row is not follower and amount is not None
+        ]
+        left = self.remaining(total, fee, others)
+        follower.amount.value = str(left) if left > ZERO else ""
+
+    def _paint(self) -> None:
+        """Outline duplicate categories and the line a review flagged."""
         duplicates = self.duplicated()
+        flagged, part = self._flagged or (None, None)
         for index, row in enumerate(self.rows):
-            row.category.border_color = ft.Colors.ERROR if index in duplicates else None
+            marked = index in duplicates or (index == flagged and part == "category")
+            row.category.border_color = ft.Colors.ERROR if marked else None
+            row.amount.border_color = (
+                ft.Colors.ERROR if index == flagged and part == "amount" else None
+            )
+
+    def refresh(self) -> None:
+        """Update the following line, the counter and the error marks from the values."""
+        self._follow()
+        duplicates = self.duplicated()
+        self._paint()
         total, fee = self.totals()
         language, currency = self.language(), self.currency()
         if duplicates:

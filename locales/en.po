@@ -3627,6 +3627,9 @@ msgstr "This removes the suggestion. The open draft closes without saving."
 msgid "ui.notification_apply_no_changes"
 msgstr "Nothing in the open draft changes."
 
+msgid "ui.notification_apply_lines_kept"
+msgstr "Your split between categories stays."
+
 msgid "ui.notification_apply_yes"
 msgstr "Yes"
 

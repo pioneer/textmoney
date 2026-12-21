@@ -3577,6 +3577,9 @@ msgstr "这会移除该建议。已打开的草稿将关闭且不保存。"
 msgid "ui.notification_apply_no_changes"
 msgstr "已打开的草稿不会有任何变化。"
 
+msgid "ui.notification_apply_lines_kept"
+msgstr "按类别拆分将保留。"
+
 msgid "ui.notification_apply_yes"
 msgstr "是"
 

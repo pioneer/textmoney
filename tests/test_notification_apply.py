@@ -56,6 +56,8 @@ def _view(
     current_fields: dict[str, str | None] | None = None,
     ledger: Ledger | None = None,
     show_codes: bool = False,
+    line_kinds: frozenset[str] = frozenset(),
+    proposed: dict[str, str | None] | None = None,
 ) -> tuple[NotificationRuleApplication, MagicMock]:
     callback = MagicMock()
     view = NotificationRuleApplication(
@@ -67,10 +69,13 @@ def _view(
         today=date(2026, 11, 23),
         journal_id=None,
         current_fields=current_fields,
-        proposed_fields=None if current_fields is None else lambda _: current_fields,
+        proposed_fields=None
+        if current_fields is None
+        else lambda _: current_fields | (proposed or {}),
         prefilled_fields=None if current_fields is None else {name: None for name, _ in _FIELDS},
         on_applied=callback,
         show_codes=lambda: show_codes,
+        line_kinds=line_kinds,
     )
     return view, callback
 
@@ -236,6 +241,89 @@ def test_rule_application_from_a_card_shows_the_transition_and_the_new_fee(
         assert not any(value.startswith("notification_apply_replaces_edit") for value in texts)
         assert not any(value.startswith("notification_apply_changes_section") for value in texts)
         assert store.count(("unmatched",)) == 1
+
+
+def _suggesting_item(store: NotificationStore) -> QueueItem:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    store.intake(
+        IncomingNotification("bank.app", "first", 100, "v1", "Bank", "Paid 5"),
+        now=101,
+        source="manual",
+        evaluate=lambda _: Evaluation("unmatched"),
+    )
+    (item,) = store.items(("unmatched",))
+    store.save_rule(
+        "purchase",
+        Rule(
+            "Card purchase",
+            "bank.app",
+            "suggest",
+            body=Pattern("Paid {amount}"),
+            mapping=TransactionMapping(
+                kind=Value("expense"), amount=Value("amount", captured=True)
+            ),
+        ),
+    )
+    return item
+
+
+def _fields(**values: str) -> dict[str, str | None]:
+    return {name: None for name, _ in _FIELDS} | values
+
+
+@pytest.mark.parametrize("changes", [True, False], ids=["with changes", "no changes"])
+def test_a_pending_draft_with_lines_says_the_split_stays(tmp_path: Path, changes: bool) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        item = _suggesting_item(store)
+        current = _fields(kind="expense", amount="5")
+        view, _callback = _view(
+            store,
+            item,
+            current_fields=current,
+            line_kinds=frozenset({"expense"}),
+            proposed={"amount": "7"} if changes else None,
+        )
+        texts = _texts(view)
+
+        assert "notification_apply_lines_kept {}" in texts
+        assert any(value.startswith("notification_apply_change") for value in texts) is changes
+        assert ("notification_apply_no_changes {}" in texts) is not changes
+
+
+def test_a_draft_of_a_type_without_lines_does_not_mention_the_split(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        item = _suggesting_item(store)
+        view, _callback = _view(
+            store,
+            item,
+            current_fields=_fields(kind="expense", amount="5"),
+            line_kinds=frozenset({"income"}),
+        )
+
+        assert "notification_apply_lines_kept {}" not in _texts(view)
+
+
+def test_removing_the_suggestion_names_the_split_among_the_discarded_edits(
+    tmp_path: Path,
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        item = _suggesting_item(store)
+        store.save_rule("purchase", Rule("Noise", "bank.app", "ignore", body=Pattern("Paid {x}")))
+        view, _callback = _view(
+            store,
+            item,
+            current_fields=_fields(kind="expense", amount="5"),
+            line_kinds=frozenset({"expense"}),
+        )
+
+        warnings = [
+            value
+            for value in _texts(view)
+            if value.startswith("notification_apply_edits_discarded")
+        ]
+        # No field was edited, yet the split would be lost.
+        assert len(warnings) == 1 and "split_categories" in warnings[0]
 
 
 def _texts(view: NotificationRuleApplication) -> list[str]:

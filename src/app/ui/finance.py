@@ -8,6 +8,7 @@ from collections import Counter, defaultdict
 from collections.abc import Awaitable, Callable, Collection, Iterable, Mapping
 from concurrent.futures import Future
 from dataclasses import dataclass, replace
+from dataclasses import field as dataclass_field
 from datetime import UTC, date, datetime
 from decimal import Decimal, localcontext
 from enum import StrEnum
@@ -326,6 +327,10 @@ class NotificationFormState:
     category_values: dict[str, str | None]
     fee_drafts: dict[str, tuple[bool, str, str | None, str | None, str | None]]
     destination_currency: str | None = None
+    # Category lines per type, the types that show them and each one's following line.
+    lines_on: frozenset[str] = frozenset()
+    line_drafts: dict[str, list[tuple[str | None, str]]] = dataclass_field(default_factory=dict)
+    line_follow: dict[str, int | None] = dataclass_field(default_factory=dict)
 
 
 @dataclass
@@ -7536,6 +7541,7 @@ class FinanceView(ft.Row):
                 sign=sign,
                 sign_hint=sign_hint,
                 clock=when.clock,
+                money=lambda text: format_amount(Decimal(text), self.language, source_currency()),
                 fields={
                     "currency": notification_currency,
                     "amount": amount,
@@ -7872,6 +7878,8 @@ class FinanceView(ft.Row):
         # Directions with category lines open, and the lines each keeps while hidden.
         lines_on: set[str] = set()
         line_drafts: dict[str, list[tuple[str | None, str]]] = {}
+        # The line of each draft that still takes what is left to assign.
+        line_follow: dict[str, int | None] = {}
         save_button: ft.TextButton | None = None
         split_button = ft.TextButton(
             self.tr("split_between_categories"),
@@ -7899,15 +7907,14 @@ class FinanceView(ft.Row):
             return total, commission
 
         def save_blocked() -> bool:
-            return lines_active() and not split.balanced()
+            # A review lists what is missing when Save is tapped, lines included.
+            return review is None and lines_active() and not split.balanced()
 
         def sync_split() -> None:
             active = lines_active()
             split.control.visible = active
             split_button.visible = (
-                review is None
-                and operation() in {"expense", "income", "reimbursement"}
-                and not lines_active()
+                operation() in {"expense", "income", "reimbursement"} and not lines_active()
             )
             if active:
                 split.refresh()
@@ -7928,6 +7935,7 @@ class FinanceView(ft.Row):
         def lines_changed() -> None:
             refresh_currency_menus()
             sync_split()
+            mark_gaps()
             self.page.update()
 
         def collapse_lines(remaining: str | None) -> None:
@@ -7935,6 +7943,7 @@ class FinanceView(ft.Row):
             kind = operation()
             lines_on.discard(kind)
             line_drafts.pop(kind, None)
+            line_follow.pop(kind, None)
             if remaining is not None:
                 category.value = remaining
                 category.leading_icon = self._entity_dropdown_icon(remaining)
@@ -7954,14 +7963,25 @@ class FinanceView(ft.Row):
             changed=lines_changed,
             collapsed=collapse_lines,
         )
+        if marks is not None:
+            marks.lines = split
+
+        def park_lines(kind: str) -> None:
+            """Keep the lines on show as ``kind``'s hidden draft."""
+            if kind in lines_on:
+                line_drafts[kind] = [(name or None, value) for name, value in split.values()]
+                line_follow[kind] = split.follower_index()
+
+        def show_lines(kind: str) -> None:
+            """Show ``kind``'s lines, when it has any, in the editor."""
+            if kind in {"expense", "income", "reimbursement"}:
+                split.kind = kind
+            if kind in lines_on:
+                split.set_lines(line_drafts.get(kind, []), follow=line_follow.get(kind))
 
         async def start_split(event: ft.Event[ft.TextButton]) -> None:
             kind = operation()
-            if (
-                review is not None
-                or kind not in {"expense", "income", "reimbursement"}
-                or lines_active()
-            ):
+            if kind not in {"expense", "income", "reimbursement"} or lines_active():
                 return
             try:
                 if kind == "reimbursement":
@@ -7982,7 +8002,8 @@ class FinanceView(ft.Row):
                 [
                     (category.value, str(principal) if principal is not None else ""),
                     (None, ""),
-                ]
+                ],
+                follow=0,
             )
             configure()
             self.page.update()
@@ -8038,7 +8059,7 @@ class FinanceView(ft.Row):
                     kind=operation(),
                     currency=notification_currency.value or "",
                     account=account.value,
-                    category=category.value,
+                    category=None if lines_active() else category.value,
                     amount=amount.value or "",
                     destination=destination.value,
                     destination_amount=received.value or "",
@@ -8053,6 +8074,9 @@ class FinanceView(ft.Row):
                     destination_currency=(
                         entered(received_currency) or None if received_currency.visible else None
                     ),
+                    lines=tuple((name or None, value) for name, value in split.values())
+                    if lines_active()
+                    else None,
                 ),
                 journal.ledger,
                 today=journal.today(),
@@ -8392,14 +8416,8 @@ class FinanceView(ft.Row):
             kind = operation()
             changed = previous_kind != kind
             if changed:
-                if previous_kind in lines_on:
-                    line_drafts[previous_kind] = [
-                        (name or None, value) for name, value in split.values()
-                    ]
-                if kind in {"expense", "income", "reimbursement"}:
-                    split.kind = kind
-                if kind in lines_on:
-                    split.set_lines(line_drafts.get(kind, []))
+                park_lines(previous_kind)
+                show_lines(kind)
                 category_values[previous_kind] = category.value
                 category.value = category_values.get(kind)
                 fee_drafts[previous_kind] = (
@@ -8494,7 +8512,7 @@ class FinanceView(ft.Row):
                     usable = [
                         p for p in visible if journal.ledger.category_usable(p.account, today)
                     ]
-                    if len(usable) > 1 and review is None:
+                    if len(usable) > 1:
                         # A split expense is refunded line by line; the user trims it.
                         lines_on.add("reimbursement")
                         split.kind = "reimbursement"
@@ -8765,6 +8783,22 @@ class FinanceView(ft.Row):
                 "reference": reference.value,
             }
 
+        def split_total(principal: Decimal, values: dict[str, str | None]) -> Decimal:
+            """The total a draft's amount makes with the fee held in ``values``."""
+            if values["kind"] == "reimbursement":
+                return principal
+            try:
+                commission = (
+                    money(values["fee"] or "0")
+                    if values["fee_enabled"] == str(True)
+                    else Decimal("0")
+                )
+                return cashflow_amounts(
+                    principal, commission, values["fee_mode"] or "added", values["kind"] or ""
+                )[1]
+            except LedgerError:
+                return principal
+
         def draft_form_values(draft: NotificationDraft) -> dict[str, str | None]:
             """What the form will hold once ``draft`` replaces its values.
 
@@ -8801,6 +8835,13 @@ class FinanceView(ft.Row):
                     fee_mode=draft.fee_mode or "added",
                     fee_currency=draft.fee_currency or draft.currency,
                 )
+            if kind in lines_on and draft.amount is not None:
+                # A rule never replaces a split: its amount, with the fee, becomes the total
+                # the lines add up to, and the single category and fee mode stay hidden.
+                values["amount"] = str(split_total(draft.amount, values))
+                if operation() == kind:
+                    values["category"] = category.value
+                    values["fee_mode"] = fee_mode.value
             # A transfer's fee is always in one of its accounts' currencies.
             if kind == "transfer":
 
@@ -8849,6 +8890,7 @@ class FinanceView(ft.Row):
                 if previous_kind != new_kind:
                     # Switching back later restores what the old type held.
                     category_values[previous_kind] = category.value
+                    park_lines(previous_kind)
                     fee_drafts[previous_kind] = (
                         bool(fee_enabled.value),
                         fee.value,
@@ -8858,6 +8900,7 @@ class FinanceView(ft.Row):
                     )
                     # The values below already belong to the new type.
                     previous_kind = new_kind
+                    show_lines(new_kind)
                 category_values[new_kind] = values["category"]
                 sign.selected = (
                     ["-"]
@@ -8917,6 +8960,7 @@ class FinanceView(ft.Row):
                     proposed_fields=draft_form_values,
                     prefilled_fields=active_review.prefilled,
                     on_applied=applied,
+                    line_kinds=frozenset(lines_on),
                     language=lambda: self.language,
                     show_codes=lambda: self.show_codes,
                 ).open()
@@ -9080,6 +9124,13 @@ class FinanceView(ft.Row):
             batch_button,
             batch_help,
         ]
+        if review is not None and review.state is not None:
+            lines_on.update(review.state.lines_on)
+            line_drafts.update(
+                {kind: list(lines) for kind, lines in review.state.line_drafts.items()}
+            )
+            line_follow.update(review.state.line_follow)
+            show_lines(operation())
         if cashflow is not None and len(original_lines) > 1:
             lines_on.add(cashflow.kind)
             split.kind = cashflow.kind
@@ -9097,11 +9148,12 @@ class FinanceView(ft.Row):
         def remember_review() -> None:
             if review is None:
                 return
-            if review.state is None and form_fields() == review.prefilled:
+            if review.state is None and not lines_on and form_fields() == review.prefilled:
                 # Nothing was typed: the next open reads the suggestion again,
                 # so a rule changed meanwhile may refresh it.
                 self.notification_reviews.pop(review.item.id, None)
                 return
+            park_lines(operation())
             review.state = NotificationFormState(
                 list(sign.selected),
                 special.value,
@@ -9124,6 +9176,9 @@ class FinanceView(ft.Row):
                 dict(category_values),
                 dict(fee_drafts),
                 entered(received_currency) or None,
+                frozenset(lines_on),
+                {kind: list(lines) for kind, lines in line_drafts.items()},
+                dict(line_follow),
             )
 
         def ready_to_save() -> bool:

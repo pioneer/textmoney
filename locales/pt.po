@@ -4122,6 +4122,9 @@ msgstr "Isto remove a sugestão. O rascunho aberto é fechado sem salvar."
 msgid "ui.notification_apply_no_changes"
 msgstr "Nada muda no rascunho aberto."
 
+msgid "ui.notification_apply_lines_kept"
+msgstr "A divisão entre categorias mantém-se."
+
 msgid "ui.notification_apply_yes"
 msgstr "Sim"
 

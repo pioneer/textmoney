@@ -229,6 +229,45 @@ def test_a_linked_split_expense_fills_the_refund_line_by_line(
     asyncio.run(scenario())
 
 
+def test_the_first_refund_line_follows_what_is_left(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, page, _ = await setup(tmp_path, monkeypatch)
+        _, form = open_new(view, page)
+        fill_refund(form, "30")
+        await start_split(form)
+        first, second = form.split_rows()
+        assert first[1].value == "30"
+        pick(second[0], HOME)
+        type_amount(second[1], "12")
+        assert first[1].value == "18"
+        type_amount(form.amount, "40")
+        assert first[1].value == "28"
+        type_amount(first[1], "20")
+        type_amount(second[1], "5")
+        assert first[1].value == "20"
+
+    asyncio.run(scenario())
+
+
+def test_a_linked_split_expense_fills_lines_that_follow_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, page, journal = await setup(tmp_path, monkeypatch)
+        split = await expense(journal, [(FOOD, "20"), (HOME, "10")], "30")
+        _, form = open_new(view, page)
+        form.choose("reimbursement")
+        form.account.value = CASH
+        link(form, split)
+        first, second = form.split_rows()
+        type_amount(second[1], "4")
+        assert first[1].value == "20"
+
+    asyncio.run(scenario())
+
+
 def test_a_linked_one_category_expense_leaves_lines_mode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

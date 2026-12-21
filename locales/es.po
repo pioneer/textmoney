@@ -4138,6 +4138,9 @@ msgstr "Esto quita la sugerencia. El borrador abierto se cierra sin guardar."
 msgid "ui.notification_apply_no_changes"
 msgstr "No cambia nada en el borrador abierto."
 
+msgid "ui.notification_apply_lines_kept"
+msgstr "Tu división entre categorías se mantiene."
+
 msgid "ui.notification_apply_yes"
 msgstr "Sí"
 

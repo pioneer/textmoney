@@ -2063,6 +2063,134 @@ def test_edits_to_values_a_rule_leaves_alone_stay_marked_for_a_later_rule(
     asyncio.run(scenario())
 
 
+async def _split_review(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, store: NotificationStore, **changes: str | None
+) -> tuple[FinanceView, ft.AlertDialog, NotificationReview, Journal]:
+    """Open a review of a 5 EUR expense and split it between Food and Home."""
+    journal = Journal(DesktopFolder(str(tmp_path), FILENAME), today=lambda: date(2026, 11, 23))
+    await journal.load()
+    await journal.create_account("Cash", "Cash", "EUR", "100", opened=EPOCH)
+    await journal.create_category("Food", "Food", opened=EPOCH)
+    await journal.create_category("Home", "Home", opened=EPOCH)
+    await journal.create_category("Salary", "Salary", root="Income", opened=EPOCH)
+    monkeypatch.setattr(ft.Dropdown, "focus", AsyncMock())
+    view, _page, dialog, review = _open_review(store, journal, monkeypatch, **changes)
+    form = transaction_form(dialog)
+    await click_async(form.split_button)
+    first, second = form.split_rows()
+    second[0].value = "Expenses:Home"
+    change(second[0])
+    second[1].value = "2"
+    change(second[1])
+    assert first[1].value == "3"
+    return view, dialog, review, journal
+
+
+def test_a_rule_applied_to_a_split_review_keeps_the_lines_and_updates_the_total(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        store = NotificationStore(tmp_path / "notifications.sqlite")
+        try:
+            view, dialog, _review, _ = await _split_review(tmp_path, monkeypatch, store, fee="1")
+            form = transaction_form(dialog)
+            assert form.amount.value == "6"
+            previews = _capture_applications(monkeypatch)
+            _save_review_rule(
+                store,
+                kind="expense",
+                amount="9",
+                fee="2",
+                fee_mode="added",
+                account="Assets:Cash",
+                category="Expenses:Home",
+                date="2026-11-20",
+                time="12:30",
+            )
+            _apply_open_rule(view, dialog, monkeypatch)
+
+            texts = _dialog_texts(previews[0].form)
+            assert view.tr("notification_apply_lines_kept") in texts
+            changes = [text for text in texts if " → " in text]
+            assert [text.split(":")[0] for text in changes] == ["Amount", "Fee"]
+            assert changes[0] == "Amount: 6 → 11"
+
+            await previews[0]._apply(MagicMock())
+
+            assert form.amount.value == "11" and form.fee.value == "2"
+            assert form.split_lines.visible and form.category.value == "Expenses:Food"
+            first, second = form.split_rows()
+            assert (first[0].value, second[0].value) == ("Expenses:Food", "Expenses:Home")
+            # The line that followed takes the new difference.
+            assert (first[1].value, second[1].value) == ("7", "2")
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
+
+
+def test_a_rule_that_changes_the_type_parks_the_lines_and_switching_back_restores_them(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        store = NotificationStore(tmp_path / "notifications.sqlite")
+        try:
+            view, dialog, _review, _ = await _split_review(tmp_path, monkeypatch, store)
+            form = transaction_form(dialog)
+            previews = _capture_applications(monkeypatch)
+            _save_review_rule(
+                store,
+                kind="income",
+                amount="9",
+                account="Assets:Cash",
+                category="Income:Salary",
+                date="2026-11-20",
+                time="12:30",
+            )
+            _apply_open_rule(view, dialog, monkeypatch)
+            assert view.tr("notification_apply_lines_kept") not in _dialog_texts(previews[0].form)
+
+            await previews[0]._apply(MagicMock())
+
+            assert form.sign.selected == ["+"]
+            assert not form.split_lines.visible and form.split_button.visible
+            assert form.category.value == "Income:Salary" and form.amount.value == "9"
+            form.sign.selected = ["-"]
+            change(form.sign)
+            # The total is the rule's; the line that followed takes what the other leaves.
+            assert form.split_lines.visible and form.amount.value == "9"
+            assert [(row[0].value, row[1].value) for row in form.split_rows()] == [
+                ("Expenses:Food", "7"),
+                ("Expenses:Home", "2"),
+            ]
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
+
+
+def test_a_rule_that_removes_the_suggestion_warns_that_the_split_is_discarded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        store = NotificationStore(tmp_path / "notifications.sqlite")
+        try:
+            view, dialog, _review, _ = await _split_review(tmp_path, monkeypatch, store)
+            previews = _capture_applications(monkeypatch)
+            store.save_rule(
+                "purchase", Rule("Noise", "bank.app", "ignore", body=Pattern("Paid 5 EUR"))
+            )
+            _apply_open_rule(view, dialog, monkeypatch)
+
+            texts = _dialog_texts(previews[0].form)
+            assert view.tr("notification_apply_removes_suggestion") in texts
+            assert view.tr("notification_apply_edits_discarded", fields="Categories") in texts
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
+
+
 def test_an_ignore_rule_from_review_names_discarded_edits_and_saves_nothing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

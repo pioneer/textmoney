@@ -36,7 +36,7 @@ def category_content(option: ft.DropdownOption) -> ft.Container:
 def change(control: ft.Dropdown | ft.Checkbox | ft.SegmentedButton | ft.TextField) -> None:
     handler = control.on_select if isinstance(control, ft.Dropdown) else control.on_change
     assert handler is not None
-    cast(Callable[[object], object], handler)(MagicMock())
+    cast(Callable[[object], object], handler)(MagicMock(control=control))
 
 
 def click(control: ft.Button | ft.IconButton | ft.OutlinedButton | ft.TextButton) -> object:

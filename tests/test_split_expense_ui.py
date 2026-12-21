@@ -204,6 +204,118 @@ def test_counter_and_save_follow_the_remaining_amount(
     asyncio.run(scenario())
 
 
+def test_the_first_line_follows_what_is_left_until_its_amount_is_typed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, page, _ = await setup(tmp_path, monkeypatch)
+        _, form = open_new(view, page)
+        fill_basics(form, "100")
+        form.fee_enabled.value, form.fee.value = True, "5"
+        form.fee_category.value = BANK_FEES
+        change(form.fee_enabled)
+        await start_split(form)
+        (first, second) = form.split_rows()
+        assert form.amount.value == "105" and first[1].value == "100"
+        pick(second[0], HOME)
+        type_amount(second[1], "30")
+        assert first[1].value == "70"
+        type_amount(second[1], "")
+        assert first[1].value == "100"
+        type_amount(second[1], "30")
+        # The total and the fee move what is left.
+        type_amount(form.amount, "115")
+        assert first[1].value == "80"
+        type_amount(form.fee, "15")
+        assert first[1].value == "70"
+        # Typing into the line makes its amount the user's own.
+        type_amount(first[1], "50")
+        type_amount(second[1], "20")
+        assert first[1].value == "50"
+        assert counter(form).value == view.tr(
+            "split_left", amount=format_amount(Decimal("30"), "en", "USD")
+        )
+
+    asyncio.run(scenario())
+
+
+def test_a_following_line_with_nothing_left_is_empty_and_the_counter_says_over(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, page, _ = await setup(tmp_path, monkeypatch)
+        _, form = open_new(view, page)
+        fill_basics(form, "100")
+        await start_split(form)
+        (first, second) = form.split_rows()
+        pick(second[0], HOME)
+        type_amount(second[1], "130")
+        assert first[1].value == ""
+        assert counter(form).value == view.tr(
+            "split_over", amount=format_amount(Decimal("30"), "en", "USD")
+        )
+        # An unreadable total leaves the line as it was.
+        type_amount(second[1], "40")
+        assert first[1].value == "60"
+        type_amount(form.amount, "abc")
+        assert first[1].value == "60"
+
+    asyncio.run(scenario())
+
+
+def test_dragging_keeps_the_same_line_following_and_removing_it_stops_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, page, _ = await setup(tmp_path, monkeypatch)
+        _, form = open_new(view, page)
+        fill_basics(form, "100")
+        await start_split(form)
+        followed, other = form.split_rows()
+        pick(other[0], HOME)
+        type_amount(other[1], "30")
+        reorder = cast(Callable[[object], None], listing(form).on_reorder)
+        reorder(MagicMock(old_index=0, new_index=1))
+        assert [row[0].value for row in form.split_rows()] == [HOME, FOOD]
+        type_amount(other[1], "10")
+        assert followed[1].value == "90"
+        click(add_button(form))
+        third = form.split_rows()[2]
+        assert third[1].value == ""
+        pick(third[0], CAFE)
+        type_amount(third[1], "5")
+        assert followed[1].value == "85"
+        click(followed[2])
+        assert [row[0].value for row in form.split_rows()] == [HOME, CAFE]
+        type_amount(third[1], "7")
+        assert other[1].value == "10"
+
+    asyncio.run(scenario())
+
+
+def test_a_saved_split_has_no_following_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, page, journal = await setup(tmp_path, monkeypatch)
+        await journal.add_expense(
+            "Assets:Cash",
+            "",
+            "50",
+            "",
+            "2026-01-10",
+            "Synthetic split",
+            "2026-01-10T12:00:00",
+            lines=[(FOOD, "30"), (HOME, "20")],
+        )
+        _, form = open_edit(view, page, journal.ledger.transactions[-1])
+        first, second = form.split_rows()
+        type_amount(second[1], "15")
+        assert first[1].value == "30"
+
+    asyncio.run(scenario())
+
+
 def test_add_category_prefills_the_remainder(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

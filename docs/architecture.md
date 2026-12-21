@@ -754,7 +754,10 @@ left out for lack of space.
 
 The review form marks each field the journal would refuse with an error and a
 short instruction, summarises them above the form, and updates both as the
-values change. Saving with gaps lists all of them and writes nothing. Optional
+values change. Saving with gaps lists all of them and writes nothing. A split between
+categories is checked line by line and reported as one "Categories" gap that outlines
+the first line at fault; the review's Save is not disabled for it, and applying a rule
+keeps the lines, with the rule's amount and fee as their total. Optional
 text is never marked. A time the notification did not yield is shown under the
 date rather than under Advanced; it is estimated from the arrival time, and
 labelled so, only when the extracted date is the arrival date. Advanced opens
@@ -1128,7 +1131,9 @@ it has no fee, so its lines add up to the total. Choosing a split expense as the
 original expense fills the refund line by line, and a refund linked to an expense, new
 or saved, offers only that expense's categories (a saved one also keeps the categories
 it already has), both in the form and in `Journal.add_incoming` and `edit_transaction`.
-Notification review and the batch dialog do not offer it. Same-currency transfers extend
+Notification review offers it for the same three types; the batch dialog does not. The
+first line of a split follows what is left to assign until its amount is typed into.
+Same-currency transfers extend
 this form and use two account postings plus an optional expense-fee posting.
 Standard `Liabilities:` accounts use the existing account model, with credit
 (negative) debt balances and positive repayment postings. Opening amount owed

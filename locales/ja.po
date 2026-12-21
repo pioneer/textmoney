@@ -3621,6 +3621,9 @@ msgstr "これにより提案が削除されます。開いている下書きは
 msgid "ui.notification_apply_no_changes"
 msgstr "開いている下書きに変更はありません。"
 
+msgid "ui.notification_apply_lines_kept"
+msgstr "カテゴリへの分割はそのまま残ります。"
+
 msgid "ui.notification_apply_yes"
 msgstr "はい"
 

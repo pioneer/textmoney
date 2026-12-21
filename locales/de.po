@@ -4260,6 +4260,9 @@ msgstr ""
 msgid "ui.notification_apply_no_changes"
 msgstr "Am geöffneten Entwurf ändert sich nichts."
 
+msgid "ui.notification_apply_lines_kept"
+msgstr "Ihre Aufteilung auf Kategorien bleibt erhalten."
+
 msgid "ui.notification_apply_yes"
 msgstr "Ja"
 

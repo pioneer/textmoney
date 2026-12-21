@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Mapping
 from dataclasses import replace
+from typing import Protocol
 
 import flet as ft
 
@@ -13,12 +14,22 @@ Translate = Callable[..., str]
 
 _FEE_ERRORS = {"fee", "fee_currency", "fee_mode"}
 
+
+class LineMarks(Protocol):
+    """The split's line editor, as the review marks and focuses it."""
+
+    def flag(self, index: int | None, part: str | None) -> None: ...
+
+    def target(self, index: int | None, part: str | None) -> ft.TextField | ft.Dropdown | None: ...
+
+
 # The order in which a person fills the form in: Amount first, then top to bottom.
 _FILL_ORDER = (
     "amount",
     "currency",
     "account",
     "category",
+    "lines",
     "destination",
     "destination_amount",
     "date",
@@ -34,6 +45,8 @@ class ReviewMarks:
 
     Add ``summary`` and ``fee_note`` to the form. ``fields`` maps gap names to the
     inputs they mark; the transaction type is marked on ``sign`` and ``sign_hint``.
+    A split's lines are one gap, ``"lines"``, marked on the line editor set as ``lines``;
+    ``money`` writes an amount the way the form shows it.
     """
 
     def __init__(
@@ -44,6 +57,7 @@ class ReviewMarks:
         sign_hint: ft.Text,
         fields: Mapping[str, ft.TextField | ft.Dropdown],
         clock: ft.TextField,
+        money: Callable[[str], str] = str,
     ) -> None:
         self._tr = translate
         self._sign = sign
@@ -51,6 +65,8 @@ class ReviewMarks:
         self._sign_hint = sign_hint
         self._fields = dict(fields)
         self._clock = clock
+        self._money = money
+        self.lines: LineMarks | None = None
         self._estimate: str | None = None
         for control in self._fields.values():
             if isinstance(control, ft.TextField):
@@ -84,18 +100,19 @@ class ReviewMarks:
 
         The transaction type is a button group, not an input, so it is never chosen.
         """
-        names = {gap.name for gap in gaps}
-        return next(
-            (
-                control
-                for name in _FILL_ORDER
-                if name in names
-                and (control := self._fields.get(name)) is not None
-                and control.visible is not False
-                and not control.disabled
-            ),
-            None,
-        )
+        found = {gap.name: gap for gap in gaps}
+        for name in _FILL_ORDER:
+            if name not in found:
+                continue
+            gap = found[name]
+            control = (
+                self.lines.target(gap.line, gap.part)
+                if name == "lines" and self.lines is not None
+                else self._fields.get(name)
+            )
+            if control is not None and control.visible is not False and not control.disabled:
+                return control
+        return None
 
     def show(self, gaps: tuple[Gap, ...]) -> None:
         problems = {gap.name: self._message(gap) for gap in gaps}
@@ -116,6 +133,9 @@ class ReviewMarks:
             if self._estimate is not None and self._clock.value == self._estimate
             else None
         )
+        if self.lines is not None:
+            line = next((gap for gap in gaps if gap.name == "lines"), None)
+            self.lines.flag(line.line if line else None, line.part if line else None)
         self.summary.visible = bool(gaps)
         self._summary_text.value = self._tr(
             "notification_gap_summary", fields=", ".join(self._label(gap) for gap in gaps)
@@ -144,9 +164,13 @@ class ReviewMarks:
         values = dict(gap.values)
         if gap.message == "notification_gap_date_format":
             values["format"] = self._tr("date_hint")
+        if gap.name == "lines" and "amount" in values:
+            values["amount"] = self._money(values["amount"])
         return self._tr(gap.message, **values)
 
     def _label(self, gap: Gap) -> str:
+        if gap.name == "lines":
+            return self._tr("split_categories")
         control = self._fields.get(gap.name)
         if control is None:
             return self._tr("notification_gap_type_label")

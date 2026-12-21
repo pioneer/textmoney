@@ -3640,6 +3640,9 @@ msgstr "Предложение будет убрано. Открытый чер�
 msgid "ui.notification_apply_no_changes"
 msgstr "В открытом черновике ничего не изменится."
 
+msgid "ui.notification_apply_lines_kept"
+msgstr "Разделение между категориями сохранится."
+
 msgid "ui.notification_apply_yes"
 msgstr "Да"
 

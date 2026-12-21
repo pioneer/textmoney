@@ -3639,6 +3639,9 @@ msgstr "Пропозицію буде прибрано. Відкрита чер�
 msgid "ui.notification_apply_no_changes"
 msgstr "У відкритій чернетці нічого не зміниться."
 
+msgid "ui.notification_apply_lines_kept"
+msgstr "Розподіл між категоріями збережеться."
+
 msgid "ui.notification_apply_yes"
 msgstr "Так"
 

@@ -76,6 +76,7 @@ class NotificationRuleApplication:
         language: Callable[[], str] = lambda: "en",
         show_codes: Callable[[], bool] = lambda: False,
         split: bool = False,
+        line_kinds: frozenset[str] = frozenset(),
         now: Callable[[], int] = lambda: int(time.time()),
     ) -> None:
         self.page = page
@@ -85,6 +86,8 @@ class NotificationRuleApplication:
         self.on_applied = on_applied
         self.language = language
         self.split = split
+        # The transaction types whose open draft is split between categories.
+        self.line_kinds = line_kinds
         self.now = now
         self.overwrite_edits = current_fields is not None
         if split and current_fields is not None:
@@ -258,27 +261,39 @@ class NotificationRuleApplication:
         names = tuple(_LABELS)
         if self.preview.evaluation.outcome != "pending":
             lines: list[ft.Control] = [ft.Text(self.tr("notification_apply_removes_suggestion"))]
-            if prefilled is not None:
-                edited = field_changes(current, prefilled, prefilled, names=names)
-                if edited:
-                    lines.append(
-                        self._warning(
-                            "notification_apply_edits_discarded", [entry.name for entry in edited]
-                        )
-                    )
+            edited = (
+                field_changes(current, prefilled, prefilled, names=names)
+                if prefilled is not None
+                else ()
+            )
+            # Removing the suggestion also drops a split between categories.
+            labels = [self.tr(_LABELS[entry.name]) for entry in edited]
+            if self.line_kinds:
+                labels.append(self.tr("split_categories"))
+            if labels:
+                lines.append(self._warning("notification_apply_edits_discarded", labels))
             return lines
-        changes = field_changes(
-            current,
-            proposed(decode_review_draft(self.preview.evaluation.draft)),
-            prefilled,
-            names=names,
+        values = proposed(decode_review_draft(self.preview.evaluation.draft))
+        changes = field_changes(current, values, prefilled, names=names)
+        kept = (
+            [self.tr("notification_apply_lines_kept")]
+            if values.get("kind") in self.line_kinds
+            else []
         )
         if not changes:
-            return [ft.Text(self.tr("notification_apply_no_changes"))]
+            return [
+                ft.Text(self.tr("notification_apply_no_changes")),
+                *(ft.Text(text) for text in kept),
+            ]
         rows: list[ft.Control] = []
         replaced = [entry.name for entry in changes if entry.edited]
         if replaced:
-            rows.append(self._warning("notification_apply_edits_replaced", replaced))
+            rows.append(
+                self._warning(
+                    "notification_apply_edits_replaced",
+                    [self.tr(_LABELS[name]) for name in replaced],
+                )
+            )
         for entry in changes:
             text = ft.Text(
                 self.tr(
@@ -306,11 +321,11 @@ class NotificationRuleApplication:
                 spacing=4,
             )
             rows.append(ft.Column([text, marker], spacing=2, tight=True))
+        rows.extend(ft.Text(text, size=14) for text in kept)
         return [self._section(self.tr("notification_apply_changes_section"), rows)]
 
-    def _warning(self, key: str, names: list[str]) -> ft.Text:
-        fields = ", ".join(self.tr(_LABELS[name]) for name in names)
-        return ft.Text(self.tr(key, fields=fields), weight=ft.FontWeight.W_600)
+    def _warning(self, key: str, labels: list[str]) -> ft.Text:
+        return ft.Text(self.tr(key, fields=", ".join(labels)), weight=ft.FontWeight.W_600)
 
     def _display(self, field: str, value: str | None, ledger: Ledger | None) -> str:
         """One form or draft value in the words the user knows it by."""

@@ -14,6 +14,7 @@ from app.domain.ledger import (
     cashflow_amounts,
     currency_code,
     exchange_values,
+    lines_remaining,
     money,
 )
 from app.timekeeping import local_datetime, wall_timestamp
@@ -21,7 +22,11 @@ from app.timekeeping import local_datetime, wall_timestamp
 
 @dataclass(frozen=True)
 class ReviewForm:
-    """Current form values; ``occurred`` is None when the date is empty or unreadable."""
+    """Current form values; ``occurred`` is None when the date is empty or unreadable.
+
+    ``lines`` is None for a single category. Otherwise it holds the split's
+    ``(category, amount text)`` pairs in form order, and ``category`` is not used.
+    """
 
     kind: str
     currency: str
@@ -39,15 +44,23 @@ class ReviewForm:
     fee_category: str | None
     fee_currency: str | None
     destination_currency: str | None = None
+    lines: tuple[tuple[str | None, str], ...] | None = None
 
 
 @dataclass(frozen=True)
 class Gap:
-    """A field the journal would refuse, with the translation key explaining why."""
+    """A field the journal would refuse, with the translation key explaining why.
+
+    A problem in the split's lines is one gap named ``"lines"``. ``line`` is the
+    position of the line at fault and ``part`` its ``"category"`` or ``"amount"``;
+    both are None when the lines do not add up.
+    """
 
     name: str
     message: str
     values: Mapping[str, str] = field(default_factory=dict)
+    line: int | None = None
+    part: str | None = None
 
 
 _AMOUNT_FIELDS = frozenset({"amount", "destination_amount", "fee"})
@@ -115,7 +128,8 @@ def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, 
     """List the first problem of each blocking field, in the order the form shows them.
 
     Mirrors the journal's refusals for a new transaction. Optional text, and a
-    category before the transaction type is chosen, are never listed.
+    category before the transaction type is chosen, are never listed. A split
+    between categories is checked line by line and reported as one ``"lines"`` gap.
     """
     gaps: list[Gap] = []
 
@@ -169,18 +183,22 @@ def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, 
         refuse("account", "notification_rule_error_account_date")
 
     if form.kind in {"expense", "income", "reimbursement"}:
-        root = "Income:" if form.kind == "income" else "Expenses:"
-        category = categories.get(form.category or "")
-        if (
-            category is None
-            or not category.id.startswith(root)
-            or not ledger.category_active(category.id)
-        ):
-            refuse("category", "notification_gap_category")
-        elif (day is not None and day < category.opened) or category.closed_by(day or today):
-            refuse("category", "notification_rule_error_category_date")
-        elif currency is not None and not category.allows(currency):
-            refuse("category", "error_currency_mismatch")
+        if form.lines is not None:
+            if gap := _line_gaps(form, ledger, amount, day, currency, today):
+                gaps.append(gap)
+        else:
+            root = "Income:" if form.kind == "income" else "Expenses:"
+            category = categories.get(form.category or "")
+            if (
+                category is None
+                or not category.id.startswith(root)
+                or not ledger.category_active(category.id)
+            ):
+                refuse("category", "notification_gap_category")
+            elif (day is not None and day < category.opened) or category.closed_by(day or today):
+                refuse("category", "notification_rule_error_category_date")
+            elif currency is not None and not category.allows(currency):
+                refuse("category", "error_currency_mismatch")
 
     received: Decimal | None = None
     if form.kind == "transfer":
@@ -227,7 +245,9 @@ def review_gaps(form: ReviewForm, ledger: Ledger, *, today: date) -> tuple[Gap, 
     if amount is not None:
         try:
             if form.kind != "transfer":
-                cashflow_amounts(amount, fee, form.fee_mode, form.kind)
+                # With lines, the fee is checked by their sum against the total.
+                if form.lines is None:
+                    cashflow_amounts(amount, fee, form.fee_mode, form.kind)
             elif source is not None and target is not None and exchange:
                 if (
                     received is not None
@@ -277,3 +297,62 @@ def _positive(text: str) -> tuple[Decimal | None, str | None]:
     except LedgerError:
         return None, "error_amount_format"
     return (value, None) if value > ZERO else (None, "notification_gap_amount")
+
+
+def _line_gaps(
+    form: ReviewForm,
+    ledger: Ledger,
+    total: Decimal | None,
+    day: date | None,
+    currency: str | None,
+    today: date,
+) -> Gap | None:
+    """The first problem of a split's lines, or None when they are complete.
+
+    A line is checked for its category, then its amount; a repeated category and
+    the sum against the total come after every line. An unreadable total is the
+    Total field's problem, so the sum is not checked then.
+    """
+    lines = form.lines or ()
+    root = "Income:" if form.kind == "income" else "Expenses:"
+    categories = {item.id: item for item in ledger.categories}
+
+    def refuse(index: int | None, part: str | None, message: str, **values: str) -> Gap:
+        return Gap("lines", message, values, index, part)
+
+    amounts: list[Decimal] = []
+    for index, (identifier, text) in enumerate(lines):
+        category = categories.get(identifier or "")
+        if (
+            category is None
+            or not category.id.startswith(root)
+            or not ledger.category_active(category.id)
+        ):
+            return refuse(index, "category", "notification_gap_category")
+        if (day is not None and day < category.opened) or category.closed_by(day or today):
+            return refuse(index, "category", "notification_rule_error_category_date")
+        if currency is not None and not category.allows(currency):
+            return refuse(index, "category", "error_currency_mismatch")
+        value, problem = _positive(text)
+        if value is None:
+            return refuse(index, "amount", problem or "notification_gap_amount")
+        amounts.append(value)
+    seen: set[str] = set()
+    for index, (identifier, _) in enumerate(lines):
+        if identifier in seen:
+            return refuse(index, "category", "split_duplicate")
+        seen.add(identifier or "")
+    if total is None:
+        return None
+    fee = ZERO
+    if form.fee_enabled and form.kind != "reimbursement":
+        try:
+            fee = money(form.fee or "0")
+        except LedgerError:
+            return None  # The fee field reports its own format.
+    left = lines_remaining(total, fee, amounts, form.kind)
+    if left > ZERO:
+        return refuse(None, None, "split_left", amount=str(left))
+    if left < ZERO:
+        return refuse(None, None, "split_over", amount=str(-left))
+    return None

@@ -130,7 +130,7 @@ msgid "ui.beancount_setting"
 msgstr "Beancount の機能を表示"
 
 msgid "ui.beancount_help"
-msgstr "一覧、選択画面、ルールの選択肢で名前の横に口座とカテゴリのコードを表示し、帳簿ファイルの表示と、取引を Beancount テキストとして表示・編集できるようにします。口座やカテゴリの作成・編集では常にコードが表示されます。この設定は帳簿フォルダに属し、他の端末にも引き継がれます。"
+msgstr "一覧、選択画面、ルールの選択肢で名前の横に口座とカテゴリのコードを表示し、帳簿ファイルの表示、取引の Beancount テキストとしての表示・編集、さらに新しいエンジンでは Beancount テキストによる取引の追加ができるようにします。口座やカテゴリの作成・編集では常にコードが表示されます。この設定は帳簿フォルダに属し、他の端末にも引き継がれます。"
 
 msgid "ui.root_assets"
 msgstr "資産"
@@ -5331,6 +5331,49 @@ msgstr "テキストの変更を破棄"
 
 msgid "ui.source_error_line"
 msgstr "この取引の {line} 行目: {reason}"
+
+msgid "ui.paste_help"
+msgstr "Beancount ファイルと同じ書き方の取引を 1 件以上入力します。書かれたとおりに帳簿の末尾へ追加されます。"
+
+msgid "ui.paste_button"
+msgstr "貼り付け"
+
+msgid "ui.paste_clipboard_empty"
+msgstr "クリップボードにテキストがありません。"
+
+msgid "ui.paste_add"
+msgstr "追加"
+
+msgid "ui.paste_error_line"
+msgstr "テキストの {line} 行目: {reason}"
+
+#. Stable TextMoney key: ui.paste_empty; do not translate this
+#. identifier.
+msgid "ui.paste_empty"
+msgstr "取引を 1 件以上貼り付けるか入力してください。"
+
+#. Stable TextMoney key: ui.paste_only_transactions; do not translate this
+#. identifier.
+msgid "ui.paste_only_transactions"
+msgstr "ここで追加できるのは取引とコメントだけです。"
+
+#. Stable TextMoney key: ui.paste_needs_engine; do not translate this
+#. identifier.
+msgid "ui.paste_needs_engine"
+msgstr "Beancount テキストの追加には新しい会計エンジンが必要です。設定で「新しいエンジンで帳簿を開く」をオンにしてください。"
+
+msgid "ui.paste_duplicates_title"
+msgstr "すでに帳簿にあります"
+
+msgid "ui.paste_duplicates_body"
+msgid_plural "ui.paste_duplicates_body.plural"
+msgstr[0] "貼り付けた取引のうち {count} 件は、まったく同じ内容ですでに帳簿にあります。"
+
+msgid "ui.paste_add_anyway"
+msgstr "それでも追加"
+
+msgid "ui.paste_saved"
+msgstr "追加した取引: {count} 件。保存し、検証しました。バックアップを作成しました。"
 
 #. Stable TextMoney key: ui.source_empty; do not translate this
 #. identifier.

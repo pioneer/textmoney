@@ -59,7 +59,8 @@ section near the end of Settings, publishes one boolean to the shared
 folder to other devices. The group keeps its name so that older versions still
 read it, and a folder where codes were shown before the switch was renamed opens
 with it on. The same switch also shows **View journal file** below it and offers the Beancount view in the
-transaction editor (an editor already open keeps what it was opened with).
+transaction editor, and with the new engine in use, in the editor for a new transaction, where it
+adds pasted transactions (an editor already open keeps what it was opened with).
 It is saved when toggled, with the same stale-save, conflict and
 write-uncertainty rules as the other groups; a conflicting history is treated as
 off until the switch is used.

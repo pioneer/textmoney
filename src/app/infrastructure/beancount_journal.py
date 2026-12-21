@@ -57,6 +57,15 @@ def append(source: str, addition: str) -> str:
     )
 
 
+def appended_line(source: str) -> int:
+    """The line, counted from 1, where `append(source, addition)` puts the addition's first line.
+
+    It must change together with `append`: one blank line follows a source that ends in a line
+    break, and two line breaks follow one that does not.
+    """
+    return source.count("\n") + (1 if source.endswith(("\n", "\r")) else 2) + 1
+
+
 # Tokens that only lay a directive out. Reformatting changes these and nothing else.
 _LAYOUT = (models.Whitespace, models.Newline, models.Indent, models.DedentMark, models.Eol)
 _COMMENTS = (models.BlockComment, models.InlineComment)
@@ -81,6 +90,15 @@ def _impossible_date(text: str) -> tuple[int, int] | None:
             start = match.start()
             return text.count("\n", 0, start) + 1, start - text.rfind("\n", 0, start)
     return None
+
+
+def _entry_line(entry: models.RawTreeModel) -> int:
+    """The line, from 1, of an entry's own first line, not of the comments above it."""
+    first = next(
+        (token for token in entry.tokens if not isinstance(token, (*_LAYOUT, *_COMMENTS))),
+        entry.first_token,
+    )
+    return entry.token_store.get_position(first).line + 1
 
 
 def _syntax_refusal(text: str, error: Exception) -> JournalRefused:
@@ -127,6 +145,33 @@ def parse_transaction_text(parser: Parser, text: str) -> models.Transaction:
     ):
         raise LedgerError("source_one_transaction")
     return entry
+
+
+def parse_transactions_text(parser: Parser, text: str) -> tuple[models.Transaction, ...]:
+    """The transactions `text` holds, and nothing but comments around and between them.
+
+    `text` has `"\\n"` line endings and no blank lines around it. Empty text or text with no
+    transaction (`paste_empty`), a syntax error (with the line counted in `text`) and any other
+    directive (`paste_only_transactions` at that directive's first line) are refused. The text is
+    never logged.
+    """
+    if not text.strip():
+        raise LedgerError("paste_empty")
+    try:
+        file = parser.parse(text, models.File)
+    except (UnexpectedInput, ValueError) as exc:
+        raise _syntax_refusal(text, exc) from None
+    if render(file) != text:
+        raise LedgerError("paste_only_transactions")
+    found: list[models.Transaction] = []
+    for entry in file.raw_directives:
+        if isinstance(entry, models.Transaction):
+            found.append(entry)
+        elif not isinstance(entry, (models.BlockComment, models.IgnoredLine)):
+            raise entry_error(type(entry).__name__, _entry_line(entry), "paste_only_transactions")
+    if not found:
+        raise LedgerError("paste_empty")
+    return tuple(found)
 
 
 def transaction_fingerprint(entry: models.Transaction) -> str:
@@ -441,13 +486,7 @@ class JournalCodec:
 
     @staticmethod
     def _entry_error(entry: models.RawTreeModel, reason: str) -> LedgerError:
-        # The entry's own line: the model also starts at the comment block above it.
-        first = next(
-            (token for token in entry.tokens if not isinstance(token, (*_LAYOUT, *_COMMENTS))),
-            entry.first_token,
-        )
-        line = entry.token_store.get_position(first).line + 1
-        return entry_error(type(entry).__name__, line, reason)
+        return entry_error(type(entry).__name__, _entry_line(entry), reason)
 
     @staticmethod
     def _validate_entry(entry: models.RawTreeModel) -> None:

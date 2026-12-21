@@ -141,7 +141,7 @@ msgid "ui.beancount_setting"
 msgstr "Afficher les fonctions Beancount"
 
 msgid "ui.beancount_help"
-msgstr "Affiche les codes des comptes et des catégories à côté des noms dans les listes, les sélecteurs et les choix de règles, permet de voir le fichier du journal et de voir et modifier une transaction comme texte Beancount. La création et la modification d’un compte ou d’une catégorie affichent toujours son code. Ce choix appartient au dossier du journal et le suit sur vos autres appareils."
+msgstr "Affiche les codes des comptes et des catégories à côté des noms dans les listes, les sélecteurs et les choix de règles, permet de voir le fichier du journal, de voir et modifier une transaction comme texte Beancount et, avec le nouveau moteur, d’ajouter des transactions comme texte Beancount. La création et la modification d’un compte ou d’une catégorie affichent toujours son code. Ce choix appartient au dossier du journal et le suit sur vos autres appareils."
 
 msgid "ui.root_assets"
 msgstr "Actifs"
@@ -6092,6 +6092,50 @@ msgstr "Abandonner les modifications du texte"
 
 msgid "ui.source_error_line"
 msgstr "Ligne {line} de cette transaction : {reason}"
+
+msgid "ui.paste_help"
+msgstr "Une ou plusieurs transactions, écrites comme dans un fichier Beancount. Elles sont ajoutées à la fin du journal telles qu’elles sont écrites."
+
+msgid "ui.paste_button"
+msgstr "Coller"
+
+msgid "ui.paste_clipboard_empty"
+msgstr "Le presse-papiers ne contient pas de texte."
+
+msgid "ui.paste_add"
+msgstr "Ajouter"
+
+msgid "ui.paste_error_line"
+msgstr "Ligne {line} du texte : {reason}"
+
+#. Stable TextMoney key: ui.paste_empty; do not translate this
+#. identifier.
+msgid "ui.paste_empty"
+msgstr "Collez ou saisissez au moins une transaction."
+
+#. Stable TextMoney key: ui.paste_only_transactions; do not translate this
+#. identifier.
+msgid "ui.paste_only_transactions"
+msgstr "Seules des transactions et des commentaires peuvent être ajoutés ici."
+
+#. Stable TextMoney key: ui.paste_needs_engine; do not translate this
+#. identifier.
+msgid "ui.paste_needs_engine"
+msgstr "L’ajout de texte Beancount nécessite le nouveau moteur comptable. Activez « Ouvrir les journaux avec le nouveau moteur » dans les Réglages."
+
+msgid "ui.paste_duplicates_title"
+msgstr "Déjà dans le journal"
+
+msgid "ui.paste_duplicates_body"
+msgid_plural "ui.paste_duplicates_body.plural"
+msgstr[0] "{count} transaction collée est déjà dans le journal, écrite exactement de la même façon."
+msgstr[1] "{count} transactions collées sont déjà dans le journal, écrites exactement de la même façon."
+
+msgid "ui.paste_add_anyway"
+msgstr "Ajouter quand même"
+
+msgid "ui.paste_saved"
+msgstr "Transactions ajoutées : {count}. Enregistré et vérifié. Une sauvegarde a été créée."
 
 #. Stable TextMoney key: ui.source_empty; do not translate this
 #. identifier.

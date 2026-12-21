@@ -221,7 +221,7 @@ msgid "ui.beancount_setting"
 msgstr "Показувати можливості Beancount"
 
 msgid "ui.beancount_help"
-msgstr "Показує коди рахунків і категорій поруч з назвами у списках, виборі та правилах, дає змогу переглянути файл журналу, а також переглядати й редагувати операцію як текст Beancount. Під час створення й редагування рахунку чи категорії код видно завжди. Вибір належить папці журналу й переноситься з нею на інші пристрої."
+msgstr "Показує коди рахунків і категорій поруч з назвами у списках, виборі та правилах, дає змогу переглянути файл журналу, переглядати й редагувати операцію як текст Beancount, а з новим рушієм — додавати операції як текст Beancount. Під час створення й редагування рахунку чи категорії код видно завжди. Вибір належить папці журналу й переноситься з нею на інші пристрої."
 
 msgid "ui.root_assets"
 msgstr "Активи"
@@ -5287,6 +5287,51 @@ msgstr "Скасувати зміни тексту"
 
 msgid "ui.source_error_line"
 msgstr "Рядок {line} цієї операції: {reason}"
+
+msgid "ui.paste_help"
+msgstr "Одна або кілька операцій у такому вигляді, як у файлі Beancount. Їх буде додано в кінець журналу саме в такому вигляді."
+
+msgid "ui.paste_button"
+msgstr "Вставити"
+
+msgid "ui.paste_clipboard_empty"
+msgstr "У буфері обміну немає тексту."
+
+msgid "ui.paste_add"
+msgstr "Додати"
+
+msgid "ui.paste_error_line"
+msgstr "Рядок {line} тексту: {reason}"
+
+#. Stable TextMoney key: ui.paste_empty; do not translate this
+#. identifier.
+msgid "ui.paste_empty"
+msgstr "Вставте або введіть принаймні одну операцію."
+
+#. Stable TextMoney key: ui.paste_only_transactions; do not translate this
+#. identifier.
+msgid "ui.paste_only_transactions"
+msgstr "Тут можна додати лише операції та коментарі."
+
+#. Stable TextMoney key: ui.paste_needs_engine; do not translate this
+#. identifier.
+msgid "ui.paste_needs_engine"
+msgstr "Для додавання тексту Beancount потрібен новий рушій обліку. Увімкніть «Відкривати журнали новим рушієм» у налаштуваннях."
+
+msgid "ui.paste_duplicates_title"
+msgstr "Уже є в журналі"
+
+msgid "ui.paste_duplicates_body"
+msgid_plural "ui.paste_duplicates_body.plural"
+msgstr[0] "{count} вставлена операція вже є в журналі в точно такому самому вигляді."
+msgstr[1] "{count} вставлені операції вже є в журналі в точно такому самому вигляді."
+msgstr[2] "{count} вставлених операцій уже є в журналі в точно такому самому вигляді."
+
+msgid "ui.paste_add_anyway"
+msgstr "Усе одно додати"
+
+msgid "ui.paste_saved"
+msgstr "Додано операцій: {count}. Зміни збережено та перевірено. Створено резервну копію."
 
 #. Stable TextMoney key: ui.source_empty; do not translate this
 #. identifier.

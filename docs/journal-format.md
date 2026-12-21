@@ -152,6 +152,12 @@ using the selected default clock timezone.
 Bulk entry writes each ordinary expense or income as a separate standard
 transaction in one conflict-checked journal save; it adds no batch metadata.
 
+With **Show Beancount features** and the new engine on, text with one or more transactions can be
+pasted into the editor for a new transaction. It is appended to the end of the journal exactly as
+written, after one blank line, in one conflict-checked save, and only when the new engine reads the
+journal with it added. Only transactions and comments are accepted. The app adds no metadata, `time`
+or other data to it; a transaction that is identical to one already there is asked about first.
+
 Supported operations include expenses, income, reimbursements, opening balances,
 balance adjustments and transfers, including bounded currency exchanges.
 Settings offers an optional **Default transaction account**, shared through the

@@ -239,7 +239,8 @@ multi-price exchanges, costs/lots, inferred amounts, plugins, includes and
 other unsupported accounting directives remain blocked. Transactions carrying
 `@` are read-only in TextMoney's transaction editor/deleter so an unrelated edit
 cannot silently rewrite them; with **Show Beancount features** on they can be edited as Beancount
-text from **Details**. The lossless directive-splice/append paths retain
+text from **Details**. Transactions pasted as Beancount text follow the file's own rules (new
+engine only; costs stay refused). The lossless directive-splice/append paths retain
 their original text. New TextMoney exchange serialization remains `@@`; it was
 not changed.
 

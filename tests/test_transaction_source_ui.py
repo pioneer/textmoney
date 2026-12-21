@@ -162,11 +162,14 @@ def test_the_editor_has_no_source_view_while_the_setting_is_off(
     run(scenario())
 
 
-def test_the_source_view_is_only_for_editing_an_existing_transaction(
+def test_a_new_transaction_has_no_source_view_with_the_established_engine(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """With the new engine the new transaction has its own Beancount view: see #144's tests."""
+
     async def scenario() -> None:
         harness = await build(tmp_path, monkeypatch)
+        harness.view.new_engine_enabled = False
         dialog = harness.edit("Synthetic coffee")
         assert switch_of(dialog).selected == ["form"]
         assert not source_view_of(dialog).visible

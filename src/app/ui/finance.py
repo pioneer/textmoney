@@ -133,12 +133,14 @@ from app.journal import (
     Journal,
     JournalRefusal,
     JournalSnapshotSession,
+    PastedDuplicates,
     TransactionDraft,
     TransactionTextRefused,
     normalized_text,
 )
 from app.localization import (
     LANGUAGES,
+    catalog_keys,
     date_input,
     format_amount,
     format_date,
@@ -5574,6 +5576,12 @@ class FinanceView(ft.Row):
             self._clipboard = ft.Clipboard()
         await self._clipboard.set(text)
 
+    async def _paste_from_clipboard(self) -> str | None:
+        """The text on the clipboard, or None when it holds none."""
+        if self._clipboard is None:
+            self._clipboard = ft.Clipboard()
+        return await self._clipboard.get()
+
     async def _attach(self, location: str) -> None:
         self.journal_viewer.clear()
         folder = (
@@ -5911,10 +5919,14 @@ class FinanceView(ft.Row):
             self.sibling_scan_failed = True
             logger.warning("Optional journal sibling-name scan failed (%s)", type(exc).__name__)
 
-    def _saved(self, backup: str | None) -> None:
+    def _saved(self, backup: str | None, *, added: int | None = None) -> None:
+        """Say a save went through; `added` is how many transactions a paste added."""
         warning = self.journal is not None and bool(self.journal.storage.cleanup_error)
         key = "backups_saved_warning" if warning else "saved_backup" if backup else "saved_new"
         values: dict[str, object] = {}
+        if added is not None and key in ("saved_backup", "saved_new"):
+            key = "paste_saved"
+            values = {"count": added}
         failed = self.journal.new_check_failures if self.journal is not None and not warning else ()
         if failed and self.journal is not None:
             ledger = self.journal.ledger
@@ -6113,8 +6125,15 @@ class FinanceView(ft.Row):
         precheck: Callable[[], bool] | None = None,
         save_blocked: Callable[[], bool] | None = None,
         on_refused: Callable[[LedgerError], bool] | None = None,
+        expose_save: Callable[[Callable[[], Awaitable[None]]], None] | None = None,
+        saved_count: Callable[[], int | None] | None = None,
     ) -> ft.TextButton:
-        """Show an editor. `on_refused` may show a refusal in the editor itself and say so."""
+        """Show an editor. `on_refused` may show a refusal in the editor itself and say so.
+
+        `expose_save` is given the function that runs Save, so that something shown over the
+        editor can run it again. `saved_count` is how many transactions a save added, if the
+        status message should say so.
+        """
 
         def cancel_edit() -> None:
             if cancel.disabled:
@@ -6129,7 +6148,7 @@ class FinanceView(ft.Row):
             disabled=save_blocked is not None and save_blocked(),
         )
 
-        async def commit(event: ft.Event[ft.TextButton]) -> None:
+        async def run_save() -> None:
             if precheck is not None and not precheck():
                 return
             disabled_states = [(control, control.disabled) for control in controls]
@@ -6154,7 +6173,7 @@ class FinanceView(ft.Row):
                     self._error(exc, notify=True, dialog_validation=True)
                     return
                 self.page.pop_dialog()
-                self._saved(backup)
+                self._saved(backup, added=saved_count() if saved_count is not None else None)
                 if after_save is not None:
                     await after_save()
 
@@ -6167,7 +6186,12 @@ class FinanceView(ft.Row):
                     control.disabled = disabled
                 self.page.update()
 
+        async def commit(event: ft.Event[ft.TextButton]) -> None:
+            await run_save()
+
         submit.on_click = commit
+        if expose_save is not None:
+            expose_save(run_save)
         form = ft.Column(
             controls,
             tight=True,
@@ -6462,6 +6486,18 @@ class FinanceView(ft.Row):
             self._transaction_dialog(journal, transaction)
         except Exception as exc:
             self._error(exc, notify=True)
+
+    def _paste_view(self, journal: Journal) -> TransactionSourceView:
+        """The field of the new-transaction editor that takes transactions written as Beancount."""
+        return TransactionSourceView(
+            translate=self.tr,
+            localize_error=lambda exc: localized_error(self.language, str(exc)),
+            update=lambda: self.page.update(),
+            check=journal.check_pasted_text,
+            paste=self._paste_from_clipboard,
+            line_key="paste_error_line",
+            help_text=self.tr("paste_help"),
+        )
 
     def _source_view(self, journal: Journal) -> TransactionSourceView:
         return TransactionSourceView(
@@ -7998,6 +8034,8 @@ class FinanceView(ft.Row):
         # The line of each draft that still takes what is left to assign.
         line_follow: dict[str, int | None] = {}
         save_button: ft.TextButton | None = None
+        # Whether the Beancount view of a new transaction is shown: Save is then not the form's.
+        adding_text = False
         split_button = ft.TextButton(
             self.tr("split_between_categories"),
             icon=ft.Icons.CALL_SPLIT,
@@ -8025,7 +8063,7 @@ class FinanceView(ft.Row):
 
         def save_blocked() -> bool:
             # A review lists what is missing when Save is tapped, lines included.
-            return review is None and lines_active() and not split.balanced()
+            return review is None and not adding_text and lines_active() and not split.balanced()
 
         def sync_split() -> None:
             active = lines_active()
@@ -9319,10 +9357,23 @@ class FinanceView(ft.Row):
             and review is None
             and transaction.id.startswith("source-")
         )
+        # Adding transactions written as Beancount takes the new engine, which reads them with the
+        # journal. Both are read now: a change elsewhere leaves an open editor alone.
+        paste_enabled = (
+            self.show_codes
+            and self._new_engine_used()
+            and transaction is None
+            and review is None
+            and base is None
+        )
         view_switch = self._view_switch(form_available=True)
         source_view = self._source_view(journal)
+        paste_view = self._paste_view(journal) if paste_enabled else None
         view_busy = ft.ProgressRing(width=16, height=16, visible=False)
         shown_text: str | None = None
+        duplicates_allowed_for: str | None = None
+        added_count: int | None = None
+        run_save: list[Callable[[], Awaitable[None]]] = []
 
         def source_selected() -> bool:
             return source_enabled and view_switch.selected == ["source"]
@@ -9429,6 +9480,71 @@ class FinanceView(ft.Row):
 
         view_switch.on_change = switch_view
 
+        def paste_switched(event: ft.Event[ft.SegmentedButton]) -> None:
+            """Show the form or the text of the new transactions; nothing is converted."""
+            nonlocal adding_text
+            assert paste_view is not None and save_button is not None
+            adding_text = view_switch.selected == ["source"]
+            form_body.visible = not adding_text
+            paste_view.visible = adding_text
+            save_button.content = self.tr("paste_add" if adding_text else "crud_save")
+            save_button.disabled = save_blocked()
+            self.page.update()
+
+        async def add_pasted() -> str | None:
+            nonlocal added_count
+            assert paste_view is not None
+            text = paste_view.text
+            backup, added_count = await journal.add_transactions_text(
+                text, source, allow_duplicates=duplicates_allowed_for == text
+            )
+            return backup
+
+        def ask_about_duplicates(duplicates: PastedDuplicates) -> None:
+            def keep(event: ft.Event[ft.TextButton]) -> None:
+                self.page.pop_dialog()
+
+            async def add_anyway(event: ft.Event[ft.TextButton]) -> None:
+                nonlocal duplicates_allowed_for
+                assert paste_view is not None
+                self.page.pop_dialog()
+                duplicates_allowed_for = paste_view.text
+                await run_save[0]()
+
+            show_dialog(
+                self.page,
+                ft.AlertDialog(
+                    modal=True,
+                    title=self.tr("paste_duplicates_title"),
+                    content=ft.Text(
+                        translate_plural(
+                            self.language,
+                            "paste_duplicates_body",
+                            "paste_duplicates_body.plural",
+                            duplicates.count,
+                        )
+                    ),
+                    actions=[
+                        ft.TextButton(self.tr("keep_editing"), on_click=keep),
+                        ft.TextButton(self.tr("paste_add_anyway"), on_click=add_anyway),
+                    ],
+                ),
+            )
+
+        def paste_refused(error: LedgerError) -> bool:
+            """A refusal of the text is shown under it, and duplicates are asked about."""
+            assert paste_view is not None
+            if not adding_text:
+                return False
+            if isinstance(error, PastedDuplicates):
+                ask_about_duplicates(error)
+                return True
+            if isinstance(error, TransactionTextRefused) or str(error) in catalog_keys()["en"]:
+                paste_view.show_refusal(error)
+                self.page.update()
+                return True
+            return False
+
         def source_refused(error: LedgerError) -> bool:
             """A refusal of the text is shown under it, while the text is what is saved."""
             if not source_selected() or not isinstance(error, TransactionTextRefused):
@@ -9449,7 +9565,12 @@ class FinanceView(ft.Row):
             marks.explain(self.page, gaps)
             return False
 
+        if paste_enabled:
+            view_switch.on_change = paste_switched
+
         async def submit() -> str | None:
+            if adding_text:
+                return await add_pasted()
             if source_selected():
                 return await write_text(source_view.text)
             if base is not None:
@@ -9492,11 +9613,15 @@ class FinanceView(ft.Row):
         form_body = ft.Column(
             controls, spacing=12, tight=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
         )
+        if paste_view is not None:
+            body: list[ft.Control] = [ft.Row([view_switch]), form_body, paste_view]
+        elif source_enabled:
+            body = [ft.Row([view_switch, view_busy], spacing=12), form_body, source_view]
+        else:
+            body = controls
         save_button = self._edit_dialog(
             self.tr("crud_edit" if transaction else "add_transaction"),
-            [ft.Row([view_switch, view_busy], spacing=12), form_body, source_view]
-            if source_enabled
-            else controls,
+            body,
             journal,
             submit,
             stretch=True,
@@ -9506,7 +9631,13 @@ class FinanceView(ft.Row):
             on_cancel=remember_review if review is not None else None,
             precheck=ready_to_save,
             save_blocked=save_blocked,
-            on_refused=source_refused if source_enabled else None,
+            on_refused=paste_refused
+            if paste_enabled
+            else source_refused
+            if source_enabled
+            else None,
+            expose_save=run_save.append if paste_enabled else None,
+            saved_count=(lambda: added_count) if paste_enabled else None,
         )
 
     def _edit_entity(self, event: ft.Event[ft.IconButton]) -> None:

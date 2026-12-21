@@ -269,3 +269,17 @@ async def test_enter_adds_a_line_and_ctrl_enter_saves_the_text(app: Driver) -> N
     after = await app.wait_for_journal(lambda text: text != before, "Ctrl+Enter to save")
     # The line Enter added is blank lines after the text, which are never written.
     assert after == before.replace(original, original.replace(BAKERY_AMOUNT, "131.00"))
+
+
+async def test_the_new_transaction_has_no_beancount_view_with_the_established_engine(
+    app: Driver,
+) -> None:
+    before = app.journal_bytes()
+    await turn_on_beancount_features(app)
+    await app.navigate("home")
+    await app.wait_for_text(BAKERY)
+    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    # Adding text needs the new engine, which is off here.
+    assert await app.count(label("source_view_beancount")) == 0
+    assert await app.count(label("source_view_form")) == 0
+    assert app.journal_bytes() == before

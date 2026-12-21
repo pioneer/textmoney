@@ -124,7 +124,7 @@ msgid "ui.beancount_setting"
 msgstr "Show Beancount features"
 
 msgid "ui.beancount_help"
-msgstr "Shows account and category codes next to names in lists, selectors and rule choices, lets you view the journal file, and lets you view and edit a transaction as Beancount text. Creating and editing an account or category always shows its code. This choice belongs to the journal folder and follows it to other devices."
+msgstr "Shows account and category codes next to names in lists, selectors and rule choices, lets you view the journal file, view and edit a transaction as Beancount text and, with the new engine, add transactions as Beancount text. Creating and editing an account or category always shows its code. This choice belongs to the journal folder and follows it to other devices."
 
 msgid "ui.root_assets"
 msgstr "Assets"
@@ -5256,6 +5256,50 @@ msgstr "Discard text changes"
 
 msgid "ui.source_error_line"
 msgstr "Line {line} of this transaction: {reason}"
+
+msgid "ui.paste_help"
+msgstr "One or more transactions, written as in a Beancount file. They are added to the end of the journal exactly as written."
+
+msgid "ui.paste_button"
+msgstr "Paste"
+
+msgid "ui.paste_clipboard_empty"
+msgstr "The clipboard has no text."
+
+msgid "ui.paste_add"
+msgstr "Add"
+
+msgid "ui.paste_error_line"
+msgstr "Line {line} of the text: {reason}"
+
+#. Stable TextMoney key: ui.paste_empty; do not translate this
+#. identifier.
+msgid "ui.paste_empty"
+msgstr "Paste or type at least one transaction."
+
+#. Stable TextMoney key: ui.paste_only_transactions; do not translate this
+#. identifier.
+msgid "ui.paste_only_transactions"
+msgstr "Only transactions and comments can be added here."
+
+#. Stable TextMoney key: ui.paste_needs_engine; do not translate this
+#. identifier.
+msgid "ui.paste_needs_engine"
+msgstr "Adding Beancount text needs the new accounting engine. Turn on \"Open journals with the new engine\" in Settings."
+
+msgid "ui.paste_duplicates_title"
+msgstr "Already in the journal"
+
+msgid "ui.paste_duplicates_body"
+msgid_plural "ui.paste_duplicates_body.plural"
+msgstr[0] "{count} pasted transaction is already in the journal, written exactly the same way."
+msgstr[1] "{count} pasted transactions are already in the journal, written exactly the same way."
+
+msgid "ui.paste_add_anyway"
+msgstr "Add anyway"
+
+msgid "ui.paste_saved"
+msgstr "Transactions added: {count}. Saved and verified. A backup was created."
 
 #. Stable TextMoney key: ui.source_empty; do not translate this
 #. identifier.

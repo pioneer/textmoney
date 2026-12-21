@@ -4,6 +4,7 @@ from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import cast
 from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
@@ -1337,5 +1338,67 @@ def test_notification_discard_keys_never_discard(platform: ft.PagePlatform, key:
             review.assert_not_called()
         else:
             review.assert_called_once_with(item)
+
+    asyncio.run(scenario())
+
+
+def test_ctrl_enter_adds_the_pasted_text_and_enter_only_starts_a_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.infrastructure.engines import new_engine_status, reader_factory
+    from app.ui.transaction_source import TRANSACTION_SOURCE_KEY
+
+    if new_engine_status() != "available":
+        pytest.skip("needs the new accounting engine")
+    head = (
+        "2026-01-01 open Assets:Cash EUR\n2026-01-01 open Expenses:Food\n"
+        "2026-01-01 open Equity:Opening-Balances\n"
+    )
+    text = '2026-02-01 * "Pasted"\n  Expenses:Food  2.00 EUR\n  Assets:Cash  -2.00 EUR'
+
+    async def scenario() -> None:
+        (tmp_path / FILENAME).write_text(head)
+        session = keyboard_session()
+        session.connection.loop = asyncio.get_running_loop()
+        monkeypatch.setattr(FinanceView, "page", property(lambda _: session.page))
+        view = FinanceView()
+        journal = Journal(
+            DesktopFolder(str(tmp_path), FILENAME),
+            today=lambda: date(2026, 6, 1),
+            reader=reader_factory(True),
+        )
+        await journal.load()
+        view.journal, view.timezone_name = journal, "UTC"
+        view.show_codes = view.new_engine_enabled = True
+        view._transaction_dialog(journal)
+        dialog = session.page._dialogs.controls[-1]
+        assert isinstance(dialog, EditorDialog)
+        controls: list[ft.Control] = []
+
+        def collect(control: ft.Control) -> None:
+            controls.append(control)
+            for name in ("content", "controls"):
+                inner = getattr(control, name, None)
+                for child in inner if isinstance(inner, list) else [inner] if inner else []:
+                    if isinstance(child, ft.Control):
+                        collect(child)
+
+        collect(dialog.form)
+        switch = next(c for c in controls if isinstance(c, ft.SegmentedButton))
+        field = next(c for c in controls if c.key == TRANSACTION_SOURCE_KEY)
+        assert isinstance(field, NewlineTextField)
+        switch.selected = ["source"]
+        assert switch.on_change is not None
+        cast(Callable[[object], object], switch.on_change)(MagicMock())
+        field.value = text
+        await session.dispatch_event(field._i, "focus", None)
+
+        await press(session, "Enter")
+        assert journal.source == head
+
+        await press(session, "Control Left")
+        await press(session, "Enter")
+        assert journal.source == head + "\n" + text + "\n"
+        assert (tmp_path / FILENAME).read_text() == journal.source
 
     asyncio.run(scenario())

@@ -126,7 +126,7 @@ msgid "ui.beancount_setting"
 msgstr "显示 Beancount 功能"
 
 msgid "ui.beancount_help"
-msgstr "在列表、选择器和规则选项中于名称旁显示账户和分类代码，可查看账本文件，并可将交易作为 Beancount 文本查看和编辑。创建和编辑账户或分类时始终会显示其代码。此选项属于账本文件夹，并会随文件夹同步到其他设备。"
+msgstr "在列表、选择器和规则选项中于名称旁显示账户和分类代码，可查看账本文件，可将交易作为 Beancount 文本查看和编辑，并可在使用新引擎时以 Beancount 文本添加交易。创建和编辑账户或分类时始终会显示其代码。此选项属于账本文件夹，并会随文件夹同步到其他设备。"
 
 msgid "ui.root_assets"
 msgstr "资产"
@@ -5281,6 +5281,49 @@ msgstr "放弃文本更改"
 
 msgid "ui.source_error_line"
 msgstr "此交易第 {line} 行：{reason}"
+
+msgid "ui.paste_help"
+msgstr "一笔或多笔交易，按 Beancount 文件的写法书写。它们会按原样添加到账本末尾。"
+
+msgid "ui.paste_button"
+msgstr "粘贴"
+
+msgid "ui.paste_clipboard_empty"
+msgstr "剪贴板中没有文本。"
+
+msgid "ui.paste_add"
+msgstr "添加"
+
+msgid "ui.paste_error_line"
+msgstr "文本第 {line} 行：{reason}"
+
+#. Stable TextMoney key: ui.paste_empty; do not translate this
+#. identifier.
+msgid "ui.paste_empty"
+msgstr "请粘贴或输入至少一笔交易。"
+
+#. Stable TextMoney key: ui.paste_only_transactions; do not translate this
+#. identifier.
+msgid "ui.paste_only_transactions"
+msgstr "这里只能添加交易和注释。"
+
+#. Stable TextMoney key: ui.paste_needs_engine; do not translate this
+#. identifier.
+msgid "ui.paste_needs_engine"
+msgstr "添加 Beancount 文本需要新的记账引擎。请在设置中打开“使用新引擎打开账本”。"
+
+msgid "ui.paste_duplicates_title"
+msgstr "账本中已有"
+
+msgid "ui.paste_duplicates_body"
+msgid_plural "ui.paste_duplicates_body.plural"
+msgstr[0] "粘贴的交易中有 {count} 笔已以完全相同的写法存在于账本中。"
+
+msgid "ui.paste_add_anyway"
+msgstr "仍然添加"
+
+msgid "ui.paste_saved"
+msgstr "已添加交易：{count} 笔。已保存并验证。已创建备份。"
 
 #. Stable TextMoney key: ui.source_empty; do not translate this
 #. identifier.

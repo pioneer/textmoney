@@ -125,6 +125,16 @@ would also append something is refused. These use a parser and reader of their o
 lock, because polls and saves use the main ones on other threads. A draft keeps one more copy of
 the journal text and ledger while its editor is open.
 
+`Journal.add_transactions_text` appends pasted Beancount text, exactly as written, in one
+`_commit`: the chosen reader checks the whole journal with the text appended, so a transaction is
+accepted exactly when the file would accept it, and the write is the usual backed-up,
+conflict-checked one. It needs the new engine (`paste_needs_engine` otherwise) and accepts only
+transactions and comments (`parse_transactions_text`). A transaction whose content fingerprint is
+already in the loaded journal raises `PastedDuplicates` until the caller allows duplicates; a
+refusal inside the text carries its line counted in the field as shown. `check_pasted_text` is the
+live syntax check. `TransactionSourceView` also serves the new-transaction editor, with Paste in
+place of Copy, when **Show Beancount features** and the new engine are on.
+
 Category code/parent migrations are planned from the positions the chosen reader recorded:
 only the entries whose text names the branch, and the branch's budgets, are parsed and changed,
 and the chosen reader checks the whole result. `Journal` rechecks the plan against its reviewed

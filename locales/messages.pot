@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.34-alpha14\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-21 05:25+0200\n"
-"PO-Revision-Date: 2026-12-21 05:25+0200\n"
+"POT-Creation-Date: 2026-12-21 23:04+0200\n"
+"PO-Revision-Date: 2026-12-21 23:04+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -5266,6 +5266,50 @@ msgid "ui.source_discard"
 msgstr ""
 
 msgid "ui.source_error_line"
+msgstr ""
+
+msgid "ui.paste_help"
+msgstr ""
+
+msgid "ui.paste_button"
+msgstr ""
+
+msgid "ui.paste_clipboard_empty"
+msgstr ""
+
+msgid "ui.paste_add"
+msgstr ""
+
+msgid "ui.paste_error_line"
+msgstr ""
+
+#. Stable TextMoney key: ui.paste_empty; do not translate this
+#. identifier.
+msgid "ui.paste_empty"
+msgstr ""
+
+#. Stable TextMoney key: ui.paste_only_transactions; do not translate this
+#. identifier.
+msgid "ui.paste_only_transactions"
+msgstr ""
+
+#. Stable TextMoney key: ui.paste_needs_engine; do not translate this
+#. identifier.
+msgid "ui.paste_needs_engine"
+msgstr ""
+
+msgid "ui.paste_duplicates_title"
+msgstr ""
+
+msgid "ui.paste_duplicates_body"
+msgid_plural "ui.paste_duplicates_body.plural"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "ui.paste_add_anyway"
+msgstr ""
+
+msgid "ui.paste_saved"
 msgstr ""
 
 #. Stable TextMoney key: ui.source_empty; do not translate this

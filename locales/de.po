@@ -144,7 +144,7 @@ msgid "ui.beancount_setting"
 msgstr "Beancount-Funktionen anzeigen"
 
 msgid "ui.beancount_help"
-msgstr "Zeigt Konto- und Kategoriecodes neben den Namen in Listen, Auswahlfeldern und Regelauswahlen an, lässt Sie die Journaldatei ansehen und eine Buchung als Beancount-Text ansehen und bearbeiten. Beim Anlegen und Bearbeiten eines Kontos oder einer Kategorie wird der Code immer angezeigt. Diese Einstellung gehört zum Journal-Ordner und folgt ihm auf andere Geräte."
+msgstr "Zeigt Konto- und Kategoriecodes neben den Namen in Listen, Auswahlfeldern und Regelauswahlen an, lässt Sie die Journaldatei ansehen, eine Buchung als Beancount-Text ansehen und bearbeiten und mit der neuen Engine Buchungen als Beancount-Text hinzufügen. Beim Anlegen und Bearbeiten eines Kontos oder einer Kategorie wird der Code immer angezeigt. Diese Einstellung gehört zum Journal-Ordner und folgt ihm auf andere Geräte."
 
 msgid "ui.root_assets"
 msgstr "Vermögen"
@@ -6215,6 +6215,50 @@ msgstr "Textänderungen verwerfen"
 
 msgid "ui.source_error_line"
 msgstr "Zeile {line} dieser Buchung: {reason}"
+
+msgid "ui.paste_help"
+msgstr "Eine oder mehrere Buchungen, geschrieben wie in einer Beancount-Datei. Sie werden unverändert am Ende des Journals angefügt."
+
+msgid "ui.paste_button"
+msgstr "Einfügen"
+
+msgid "ui.paste_clipboard_empty"
+msgstr "Die Zwischenablage enthält keinen Text."
+
+msgid "ui.paste_add"
+msgstr "Hinzufügen"
+
+msgid "ui.paste_error_line"
+msgstr "Zeile {line} des Textes: {reason}"
+
+#. Stable TextMoney key: ui.paste_empty; do not translate this
+#. identifier.
+msgid "ui.paste_empty"
+msgstr "Fügen Sie mindestens eine Buchung ein oder geben Sie sie ein."
+
+#. Stable TextMoney key: ui.paste_only_transactions; do not translate this
+#. identifier.
+msgid "ui.paste_only_transactions"
+msgstr "Hier können nur Buchungen und Kommentare hinzugefügt werden."
+
+#. Stable TextMoney key: ui.paste_needs_engine; do not translate this
+#. identifier.
+msgid "ui.paste_needs_engine"
+msgstr "Zum Hinzufügen von Beancount-Text wird die neue Buchhaltungs-Engine benötigt. Schalten Sie in den Einstellungen „Journale mit der neuen Engine öffnen“ ein."
+
+msgid "ui.paste_duplicates_title"
+msgstr "Bereits im Journal"
+
+msgid "ui.paste_duplicates_body"
+msgid_plural "ui.paste_duplicates_body.plural"
+msgstr[0] "{count} eingefügte Buchung ist bereits genau so im Journal."
+msgstr[1] "{count} eingefügte Buchungen sind bereits genau so im Journal."
+
+msgid "ui.paste_add_anyway"
+msgstr "Trotzdem hinzufügen"
+
+msgid "ui.paste_saved"
+msgstr "Hinzugefügte Buchungen: {count}. Gespeichert und verifiziert. Eine Sicherung wurde erstellt."
 
 #. Stable TextMoney key: ui.source_empty; do not translate this
 #. identifier.

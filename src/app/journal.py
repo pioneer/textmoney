@@ -64,6 +64,7 @@ from app.domain.storage import ConflictError
 from app.infrastructure.beancount_journal import (
     JournalCodec,
     append,
+    appended_line,
     balance_text,
     budget_text,
     entry_text,
@@ -71,6 +72,7 @@ from app.infrastructure.beancount_journal import (
     open_account,
     open_category,
     parse_transaction_text,
+    parse_transactions_text,
     render,
     transaction_fingerprint,
     transaction_text,
@@ -234,6 +236,18 @@ class TransactionTextRefused(LedgerError):
         self.entry_line = entry_line
 
 
+class PastedDuplicates(LedgerError):
+    """Pasted transactions that are already in the journal, written exactly the same way.
+
+    `count` of the `total` transactions in the text are identical to one in the loaded journal.
+    """
+
+    def __init__(self, count: int, total: int) -> None:
+        super().__init__("paste_duplicates")
+        self.count = count
+        self.total = total
+
+
 @dataclass(frozen=True)
 class TransactionDraft:
     """A transaction's edited text, read in its place in the journal. Nothing is written."""
@@ -259,6 +273,24 @@ def normalized_text(text: str) -> str:
     if lines:
         lines[-1] = lines[-1].rstrip()
     return "\n".join(lines)
+
+
+def _leading_blank_lines(text: str) -> int:
+    """How many blank lines `normalized_text` drops at the top of `text`."""
+    count = 0
+    for line in text.replace("\r\n", "\n").split("\n"):
+        if line.strip():
+            return count
+        count += 1
+    return count
+
+
+def _pasted_refusal(error: LedgerError, leading: int) -> TransactionTextRefused:
+    """A refusal of pasted text; its line counts the field, with the blank lines above the text."""
+    if isinstance(error, JournalRefused):
+        line = None if error.line is None else error.line + leading
+        return TransactionTextRefused(str(error), reason=error.reason, entry_line=line)
+    return TransactionTextRefused(str(error), reason=str(error))
 
 
 def _text_refusal(error: LedgerError) -> TransactionTextRefused:
@@ -1092,15 +1124,74 @@ class Journal:
         except LedgerError as exc:
             raise _text_refusal(exc) from None
 
+    async def check_pasted_text(self, text: str) -> None:
+        """Refuse text that is not transactions and comments in valid syntax; nothing else."""
+        self._require_ready()
+        leading = _leading_blank_lines(text)
+        text = normalized_text(text)
+
+        def check() -> None:
+            with self._preview_lock:
+                parse_transactions_text(self._preview_tools()[0].parser, text)
+
+        try:
+            await asyncio.to_thread(check)
+        except LedgerError as exc:
+            raise _pasted_refusal(exc, leading) from None
+
+    async def add_transactions_text(
+        self, text: str, expected_source: str, *, allow_duplicates: bool = False
+    ) -> tuple[str | None, int]:
+        """Append the transactions `text` holds, as written, in one save. Returns backup, count.
+
+        Nothing is written when any part is refused: the text itself, the journal with the text
+        appended (read by the chosen reader, so a transaction is accepted exactly when the file
+        would be), or, unless `allow_duplicates`, a transaction identical to one already in the
+        journal (`PastedDuplicates`). It needs the new accounting engine. The text is never logged.
+        """
+        self._require_ready()
+        if self._reader_factory is codec_reader:
+            raise LedgerError("paste_needs_engine")
+        if expected_source != self.source:
+            raise ConflictError("crud_stale")
+        leading = _leading_blank_lines(text)
+        text = normalized_text(text)
+
+        def parse() -> list[str]:
+            with self._preview_lock:
+                entries = parse_transactions_text(self._preview_tools()[0].parser, text)
+                return [transaction_fingerprint(entry) for entry in entries]
+
+        try:
+            pasted = await asyncio.to_thread(parse)
+        except LedgerError as exc:
+            raise _pasted_refusal(exc, leading) from None
+        if not allow_duplicates:
+            known = await self.fingerprints()
+            if count := sum(fingerprint in known for fingerprint in pasted):
+                raise PastedDuplicates(count, len(pasted))
+        first = appended_line(self.source)
+        try:
+            backup = await self._commit(append(self.source, text))
+        except JournalRefused as refused:
+            raise self._refused_in_journal(refused, first, text, offset=leading) from None
+        logger.info("Added %d pasted transactions", len(pasted))
+        return backup, len(pasted)
+
     def _refused_in_journal(
-        self, refused: JournalRefused, line: int, text: str
+        self, refused: JournalRefused, line: int, text: str, *, offset: int = 0
     ) -> TransactionTextRefused:
-        """A refusal of the whole journal with `text` in place, at a line inside the text or not."""
+        """A refusal of the whole journal with `text` in place, at a line inside the text or not.
+
+        `offset` is how many lines the shown text has above `text`.
+        """
         inside = refused.line is not None and line <= refused.line < line + text.count("\n") + 1
         return TransactionTextRefused(
             str(refused),
             reason=refused.reason,
-            entry_line=refused.line - line + 1 if inside and refused.line is not None else None,
+            entry_line=(
+                refused.line - line + 1 + offset if inside and refused.line is not None else None
+            ),
         )
 
     async def transaction_draft(

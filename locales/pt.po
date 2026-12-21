@@ -142,7 +142,7 @@ msgid "ui.beancount_setting"
 msgstr "Mostrar recursos do Beancount"
 
 msgid "ui.beancount_help"
-msgstr "Mostra os códigos de contas e categorias ao lado dos nomes em listas, seletores e opções de regras, permite ver o arquivo do diário e ver e editar uma transação como texto Beancount. Ao criar ou editar uma conta ou categoria, o código sempre aparece. Esta escolha pertence à pasta do diário e acompanha a pasta em outros dispositivos."
+msgstr "Mostra os códigos de contas e categorias ao lado dos nomes em listas, seletores e opções de regras, permite ver o arquivo do diário, ver e editar uma transação como texto Beancount e, com o novo motor, adicionar transações como texto Beancount. Ao criar ou editar uma conta ou categoria, o código sempre aparece. Esta escolha pertence à pasta do diário e acompanha a pasta em outros dispositivos."
 
 msgid "ui.root_assets"
 msgstr "Ativos"
@@ -6010,6 +6010,50 @@ msgstr "Descartar alterações do texto"
 
 msgid "ui.source_error_line"
 msgstr "Linha {line} desta transação: {reason}"
+
+msgid "ui.paste_help"
+msgstr "Uma ou mais transações, escritas como em um arquivo Beancount. Elas são adicionadas ao fim do diário exatamente como escritas."
+
+msgid "ui.paste_button"
+msgstr "Colar"
+
+msgid "ui.paste_clipboard_empty"
+msgstr "A área de transferência não tem texto."
+
+msgid "ui.paste_add"
+msgstr "Adicionar"
+
+msgid "ui.paste_error_line"
+msgstr "Linha {line} do texto: {reason}"
+
+#. Stable TextMoney key: ui.paste_empty; do not translate this
+#. identifier.
+msgid "ui.paste_empty"
+msgstr "Cole ou digite pelo menos uma transação."
+
+#. Stable TextMoney key: ui.paste_only_transactions; do not translate this
+#. identifier.
+msgid "ui.paste_only_transactions"
+msgstr "Aqui só é possível adicionar transações e comentários."
+
+#. Stable TextMoney key: ui.paste_needs_engine; do not translate this
+#. identifier.
+msgid "ui.paste_needs_engine"
+msgstr "Para adicionar texto Beancount é preciso o novo motor contábil. Ative \"Abrir diários com o novo motor\" nas Configurações."
+
+msgid "ui.paste_duplicates_title"
+msgstr "Já está no diário"
+
+msgid "ui.paste_duplicates_body"
+msgid_plural "ui.paste_duplicates_body.plural"
+msgstr[0] "{count} transação colada já está no diário, escrita exatamente igual."
+msgstr[1] "{count} transações coladas já estão no diário, escritas exatamente igual."
+
+msgid "ui.paste_add_anyway"
+msgstr "Adicionar mesmo assim"
+
+msgid "ui.paste_saved"
+msgstr "Transações adicionadas: {count}. Salvo e verificado. Um backup foi criado."
 
 #. Stable TextMoney key: ui.source_empty; do not translate this
 #. identifier.

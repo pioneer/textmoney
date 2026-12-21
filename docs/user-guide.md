@@ -364,6 +364,33 @@ same editor on the text only. A calculated amount that fills a balance check is 
 file and has no such action. On desktop, **Enter** in the text starts a new line;
 **Ctrl+Enter** (**Cmd+Enter** on macOS) saves and **Escape** cancels.
 
+### Add transactions as Beancount text
+
+With **Show Beancount features** on and **Open journals with the new engine** on, the editor
+for a new transaction has the same **Form | Beancount** choice. **Beancount** starts empty and
+takes one or more transactions written as in a Beancount file. **Paste** puts the text on the
+clipboard into the field, after one blank line when the field already has text. The form's draft
+is kept while you look at the text, and the text while you look at the form. The button reads
+**Add** instead of **Save**. Nothing is converted between the two views.
+
+**Add** writes the text exactly as written at the end of the journal, in the order given, with
+left-out amounts, prices, tags, links, metadata and comments kept. Blank lines around the text
+are dropped. Only transactions and comments are accepted; any other directive (an `open`, a
+`balance`, an `option` and so on) is refused with its line. The new engine reads the journal
+with the text added, so a transaction is accepted exactly when it would be accepted in the
+file; it may use inactive accounts and categories and `Equity:` accounts, but not an unknown or
+closed account, a currency the account does not take, an unbalanced transaction or a cost
+(`{…}`). A transaction with more than two decimals is read-only once added, and one dated
+after today is shown as upcoming, as when written by hand.
+
+All or nothing: one refused transaction adds none of them, the error under the field names the
+line of the text, and the journal is not changed. Everything is written in one conflict-checked,
+backed-up save, and the message says how many transactions were added. If a transaction is
+identical to one already in the journal (the same content, whatever the layout), a warning asks
+first: **Keep editing** or **Add anyway**. Cancel, Escape or Back closes the editor without
+writing. On desktop, **Enter** starts a new line and **Ctrl+Enter** (**Cmd+Enter** on macOS)
+adds.
+
 On wider layouts, a subtle row-wide hover highlight connects actions to the
 account, category, transaction or budget. **Escape** cancels the active desktop
 popup; **Enter** submits through its normal checks, except in the AI icon prompt,
@@ -501,7 +528,8 @@ balances. See [journal display settings](journal-format.md#journal-display-setti
 Beancount. It is off by default. When it is on, account and category codes appear
 next to names in lists, selectors and rule choices (creating or editing an account
 or category always shows its code), **View journal file** appears below the
-switch, and the transaction editor offers the transaction as Beancount text. The choice belongs to the journal folder, so it follows the folder to other
+switch, and the transaction editor offers the transaction as Beancount text and, with the new
+engine, adding transactions as Beancount text. The choice belongs to the journal folder, so it follows the folder to other
 devices; a folder where codes were shown before keeps showing them.
 
 For a read-only source view, turn the switch on, then choose **View journal

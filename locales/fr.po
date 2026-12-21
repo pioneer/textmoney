@@ -141,7 +141,7 @@ msgid "ui.beancount_setting"
 msgstr "Afficher les fonctions Beancount"
 
 msgid "ui.beancount_help"
-msgstr "Affiche les codes des comptes et des catégories à côté des noms dans les listes, les sélecteurs et les choix de règles, et permet de voir le fichier du journal. La création et la modification d’un compte ou d’une catégorie affichent toujours son code. Ce choix appartient au dossier du journal et le suit sur vos autres appareils."
+msgstr "Affiche les codes des comptes et des catégories à côté des noms dans les listes, les sélecteurs et les choix de règles, permet de voir le fichier du journal et de voir et modifier une transaction comme texte Beancount. La création et la modification d’un compte ou d’une catégorie affichent toujours son code. Ce choix appartient au dossier du journal et le suit sur vos autres appareils."
 
 msgid "ui.root_assets"
 msgstr "Actifs"
@@ -6056,3 +6056,54 @@ msgstr "Toute devise"
 
 msgid "ui.crud_opening_several"
 msgstr "Un solde d’ouverture ne peut être défini ici que pour un compte à une seule devise."
+
+msgid "ui.source_view_form"
+msgstr "Formulaire"
+
+msgid "ui.source_view_beancount"
+msgstr "Beancount"
+
+msgid "ui.source_text_label"
+msgstr "Texte Beancount"
+
+msgid "ui.source_copy"
+msgstr "Copier"
+
+msgid "ui.source_copied"
+msgstr "Copié"
+
+msgid "ui.source_edit"
+msgstr "Modifier en Beancount"
+
+msgid "ui.source_form_unavailable"
+msgstr "Le formulaire ne peut pas afficher cette transaction. Modifiez-la comme texte Beancount."
+
+msgid "ui.source_form_warning_title"
+msgstr "Le formulaire ne peut pas afficher ces modifications"
+
+msgid "ui.source_form_warning_body"
+msgstr "Le texte utilise quelque chose que le formulaire ne peut pas afficher, comme un prix ou un coût, plus de deux décimales, une date postérieure à aujourd’hui ou d’autres lignes. Continuez à modifier le texte, ou abandonnez vos modifications du texte et revenez au formulaire tel qu’il était."
+
+msgid "ui.source_form_kind_changed"
+msgstr "Le texte change le type de la transaction, ce que le formulaire ne sait pas faire. Continuez à modifier le texte, ou abandonnez vos modifications du texte et revenez au formulaire tel qu’il était."
+
+msgid "ui.source_discard"
+msgstr "Abandonner les modifications du texte"
+
+msgid "ui.source_error_line"
+msgstr "Ligne {line} de cette transaction : {reason}"
+
+#. Stable TextMoney key: ui.source_empty; do not translate this
+#. identifier.
+msgid "ui.source_empty"
+msgstr "Saisissez le texte de la transaction. Pour la retirer, utilisez Supprimer."
+
+#. Stable TextMoney key: ui.source_one_transaction; do not translate this
+#. identifier.
+msgid "ui.source_one_transaction"
+msgstr "Saisissez exactement une transaction : sa ligne de date et les lignes en retrait en dessous, sans rien avant ni après."
+
+#. Stable TextMoney key: ui.source_form_adds; do not translate this
+#. identifier.
+msgid "ui.source_form_adds"
+msgstr "L’enregistrement de ce formulaire ajoute aussi une catégorie au journal, que le texte Beancount ne peut pas afficher. Enregistrez d’abord le formulaire."

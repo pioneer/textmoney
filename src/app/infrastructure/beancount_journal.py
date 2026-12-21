@@ -100,6 +100,35 @@ def _syntax_refusal(text: str, error: Exception) -> JournalRefused:
     return syntax_error(line, column)
 
 
+def parse_transaction_text(parser: Parser, text: str) -> models.Transaction:
+    """The one transaction `text` holds, and nothing around it.
+
+    `text` is a transaction's own text with `"\\n"` line endings. Empty text, a syntax error (with
+    the line counted in `text`) and anything but exactly that one transaction are refused. The
+    text is never logged.
+    """
+    if not text.strip():
+        raise LedgerError("source_empty")
+    try:
+        file = parser.parse(text, models.File)
+    except (UnexpectedInput, ValueError) as exc:
+        raise _syntax_refusal(text, exc) from None
+    entries = [
+        entry
+        for entry in file.raw_directives
+        if not isinstance(entry, (models.BlockComment, models.IgnoredLine))
+    ]
+    entry = entries[0] if len(entries) == 1 else None
+    if (
+        render(file) != text
+        or len(file.raw_directives) != 1
+        or not isinstance(entry, models.Transaction)
+        or own_span(entry) != (0, len(text))
+    ):
+        raise LedgerError("source_one_transaction")
+    return entry
+
+
 def transaction_fingerprint(entry: models.Transaction) -> str:
     """A transaction's content, unchanged by whitespace but by any edit to it.
 
@@ -510,16 +539,48 @@ def balance_text(day: date, account: str, amount: Decimal, currency: str) -> str
     return render(models.Balance.from_value(day, account, amount, None, currency))
 
 
+def own_span(entry: models.RawTreeModel) -> tuple[int, int]:
+    """Where an entry's own text lies inside `render(entry)`.
+
+    The entry's tokens also hold the column-0 `;` comments directly above and below it. The own
+    text begins at its date line and ends with its last line that is not such a comment.
+    """
+    start: int | None = None
+    end = offset = 0
+    for token in entry.tokens:
+        length = len(token.raw_text)
+        offset += length
+        if isinstance(token, _LAYOUT) or not length:
+            continue
+        if isinstance(token, models.BlockComment):
+            if start is None or token.raw_text[:1] not in (" ", "\t"):
+                # A comment above the date line, or a column-0 one: the entry's neighbour's.
+                continue
+        elif start is None:
+            start = offset - length
+        end = offset
+    return (0 if start is None else start), end
+
+
+def entry_text(entry: models.RawTreeModel) -> str:
+    """The entry's own text, as `own_span` bounds it, with `"\\n"` line endings."""
+    start, end = own_span(entry)
+    return render(entry)[start:end].replace("\r\n", "\n")
+
+
 def replace_directive(
     source: str,
     entry: models.RawTreeModel,
     change: Callable[[], None] | None,
     *,
     newline: str | None = None,
+    text: str | None = None,
 ) -> str:
     """Splice only the selected directive; all other bytes remain untouched.
 
-    `newline` is the journal's line ending when `source` is only a part of it.
+    `newline` is the journal's line ending when `source` is only a part of it. With `text`, the
+    entry's own text (`own_span`) is replaced by it, written with that line ending, and nothing
+    else of the directive changes; `change` is then not used.
     """
     before = render(entry)
     position = entry.token_store.get_position(entry.first_token)
@@ -527,6 +588,11 @@ def replace_directive(
     start = sum(len(line) for line in lines[: position.line]) + position.column
     if source[start : start + len(before)] != before:
         raise LedgerError("crud_lossless")
+    if text is not None:
+        newline = newline or ("\r\n" if "\r\n" in source else "\n")
+        first, last = own_span(entry)
+        written = text.replace("\r\n", "\n").replace("\n", newline)
+        return source[: start + first] + written + source[start + last :]
     if change is None:
         # Comments outlive the entry. Their raw text keeps the entry's indentation, and an
         # indented line with no directive above it is a syntax error in Beancount.

@@ -130,7 +130,7 @@ msgid "ui.beancount_setting"
 msgstr "Beancount の機能を表示"
 
 msgid "ui.beancount_help"
-msgstr "一覧、選択画面、ルールの選択肢で名前の横に口座とカテゴリのコードを表示し、帳簿ファイルを表示できるようにします。口座やカテゴリの作成・編集では常にコードが表示されます。この設定は帳簿フォルダに属し、他の端末にも引き継がれます。"
+msgstr "一覧、選択画面、ルールの選択肢で名前の横に口座とカテゴリのコードを表示し、帳簿ファイルの表示と、取引を Beancount テキストとして表示・編集できるようにします。口座やカテゴリの作成・編集では常にコードが表示されます。この設定は帳簿フォルダに属し、他の端末にも引き継がれます。"
 
 msgid "ui.root_assets"
 msgstr "資産"
@@ -5295,3 +5295,54 @@ msgstr "任意の通貨"
 
 msgid "ui.crud_opening_several"
 msgstr "ここで期首残高を設定できるのは、通貨が1つの口座だけです。"
+
+msgid "ui.source_view_form"
+msgstr "フォーム"
+
+msgid "ui.source_view_beancount"
+msgstr "Beancount"
+
+msgid "ui.source_text_label"
+msgstr "Beancount テキスト"
+
+msgid "ui.source_copy"
+msgstr "コピー"
+
+msgid "ui.source_copied"
+msgstr "コピーしました"
+
+msgid "ui.source_edit"
+msgstr "Beancount で編集"
+
+msgid "ui.source_form_unavailable"
+msgstr "この取引はフォームで表示できません。Beancount テキストとして編集してください。"
+
+msgid "ui.source_form_warning_title"
+msgstr "この変更はフォームで表示できません"
+
+msgid "ui.source_form_warning_body"
+msgstr "テキストに、価格や取得原価、小数点以下 3 桁以上、今日より後の日付、その他の明細など、フォームで表示できない内容が含まれています。テキストの編集を続けるか、テキストへの変更を破棄して元のフォームに戻ってください。"
+
+msgid "ui.source_form_kind_changed"
+msgstr "テキストで取引の種類が変わっていますが、フォームでは種類を変更できません。テキストの編集を続けるか、テキストへの変更を破棄して元のフォームに戻ってください。"
+
+msgid "ui.source_discard"
+msgstr "テキストの変更を破棄"
+
+msgid "ui.source_error_line"
+msgstr "この取引の {line} 行目: {reason}"
+
+#. Stable TextMoney key: ui.source_empty; do not translate this
+#. identifier.
+msgid "ui.source_empty"
+msgstr "取引のテキストを入力してください。取引を削除するには「削除」を使います。"
+
+#. Stable TextMoney key: ui.source_one_transaction; do not translate this
+#. identifier.
+msgid "ui.source_one_transaction"
+msgstr "取引を 1 件だけ入力してください。日付の行とその下のインデントされた行のみで、前後には何も書かないでください。"
+
+#. Stable TextMoney key: ui.source_form_adds; do not translate this
+#. identifier.
+msgid "ui.source_form_adds"
+msgstr "このフォームを保存すると帳簿にカテゴリも追加されますが、Beancount テキストでは表示できません。先にフォームを保存してください。"

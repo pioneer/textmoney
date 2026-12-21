@@ -180,6 +180,13 @@ see [Purchase and income commissions](#purchase-and-income-commissions).
 Opening balances use their separate guarded editor. Editing keeps the transaction
 kind fixed; it does not turn an expense into income.
 
+With **Show Beancount features** on, any written transaction can also be edited as text, the
+form-less ones included. The text is its own lines (a column-0 comment above or below it and the
+blank lines after it are not part of it) and is written as typed, in place of the transaction,
+after the chosen reader has accepted the whole journal with it; only the user's own text is
+written, so no metadata is generated. Everything else in the file stays byte for byte,
+and a CRLF journal keeps CRLF.
+
 Negative asset balances, including historical overdrafts caused by backdated
 changes, produce warnings rather than blocking a valid save. Balanced amounts,
 declarations, currencies and date validation remain mandatory. Negative

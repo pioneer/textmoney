@@ -238,7 +238,8 @@ the unit price with Decimal arithmetic and the posting sign. Ambiguous
 multi-price exchanges, costs/lots, inferred amounts, plugins, includes and
 other unsupported accounting directives remain blocked. Transactions carrying
 `@` are read-only in TextMoney's transaction editor/deleter so an unrelated edit
-cannot silently rewrite them. The lossless directive-splice/append paths retain
+cannot silently rewrite them; with **Show Beancount features** on they can be edited as Beancount
+text from **Details**. The lossless directive-splice/append paths retain
 their original text. New TextMoney exchange serialization remains `@@`; it was
 not changed.
 
@@ -373,7 +374,7 @@ open, are shown as written, and are offered by the currency menus of the forms; 
 and first-run setup keep three-letter codes. Amounts keep all their decimals (up to 12 integer
 digits) and are shown without rounding, at least two decimals: `0.125`, `1.500` shown as `1.50`. A
 transaction with an amount of more than two decimals, or a price of that kind, is read-only
-(**Details** only), and so is an account's opening balance of that kind: the forms keep two
+(**Details** only, with **Edit as Beancount** while **Show Beancount features** is on), and so is an account's opening balance of that kind: the forms keep two
 decimals, so nothing is ever rounded. Transactions dated after today open and are checked in full.
 Today's balances on Home and Accounts leave them out until their day, they are listed under an
 **Upcoming** day heading and are read-only, and reports and budgets count them by their date, as

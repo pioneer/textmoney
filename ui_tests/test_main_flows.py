@@ -3,7 +3,10 @@
 Each test checks what the screen shows and what reached the journal folder.
 """
 
+import os
 import re
+import shutil
+import subprocess
 from decimal import Decimal
 
 import pytest
@@ -17,6 +20,7 @@ from app.ui.finance import (
     TRANSACTION_AMOUNT_KEY,
     TRANSACTION_DESCRIPTION_KEY,
 )
+from app.ui.transaction_source import TRANSACTION_SOURCE_KEY
 from ui_tests.driver import Driver, label, money, transactions
 from ui_tests.journal import (
     BAKERY,
@@ -175,3 +179,93 @@ async def test_settings_show_beancount_features(app: Driver) -> None:
 async def test_view_journal_file_appears_at_once(app: Driver) -> None:
     await turn_on_beancount_features(app)
     await app.wait_for_text(label("journal_viewer_open"), timeout=5)
+
+
+def bakery_text(journal: str) -> str:
+    """The seeded expense as written: its date line and the indented lines under it."""
+    lines = journal.split("\n")
+    first = next(number for number, line in enumerate(lines) if f'"{BAKERY}"' in line)
+    last = first
+    while last + 1 < len(lines) and lines[last + 1].startswith(" "):
+        last += 1
+    return "\n".join(lines[first : last + 1])
+
+
+async def test_edit_expense_as_beancount_text(app: Driver) -> None:
+    await turn_on_beancount_features(app)
+    await app.navigate("home")
+    await app.wait_for_text(BAKERY)
+    before = app.journal_text()
+    original = bakery_text(before)
+    await open_bakery_editor(app)
+    await app.tap_text(label("source_view_beancount"))
+    await app.wait_for_text(label("source_text_label"))
+
+    await app.enter_text(TRANSACTION_SOURCE_KEY, original.replace(BAKERY_AMOUNT, "130.00"))
+    await app.tap_text(label("crud_save"))
+
+    after = await app.wait_for_journal(lambda text: text != before, "the edited text")
+    await app.wait_for_gone(label("crud_save"))
+    await app.wait_for_text(money("-130.00", CURRENCY))
+    assert after == before.replace(original, original.replace(BAKERY_AMOUNT, "130.00"))
+    assert len(transactions(after)) == len(transactions(before))
+
+
+async def test_text_changes_carry_over_to_the_form(app: Driver) -> None:
+    await turn_on_beancount_features(app)
+    await app.navigate("home")
+    await app.wait_for_text(BAKERY)
+    before = app.journal_text()
+    original = bakery_text(before)
+    header, rest = original.split("\n", 1)
+    await open_bakery_editor(app)
+    await app.tap_text(label("source_view_beancount"))
+    await app.wait_for_text(label("source_text_label"))
+
+    # A tag is not on the form, so only the text can add it and the form must keep it.
+    await app.enter_text(TRANSACTION_SOURCE_KEY, f"{header} #added\n{rest}")
+    await app.tap_text(label("source_view_form"))
+    await app.wait_for_text(label("crud_save"))
+
+    async def form_open() -> bool:
+        return (await app.tester.find_by_key(TRANSACTION_AMOUNT_KEY)).count == 1
+
+    await app.wait_until(form_open, "the form to open again")
+    await app.enter_text(TRANSACTION_AMOUNT_KEY, "130.00")
+    await app.tap_text(label("crud_save"))
+
+    after = await app.wait_for_journal(lambda text: text != before, "the edited form")
+    await app.wait_for_gone(label("crud_save"))
+    assert after == before.replace(
+        original, f"{header} #added\n{rest}".replace(BAKERY_AMOUNT, "130.00")
+    )
+    assert len(transactions(after)) == len(transactions(before))
+
+
+async def test_enter_adds_a_line_and_ctrl_enter_saves_the_text(app: Driver) -> None:
+    """Flet's tester cannot press keys, so a real key is sent to the window with `xdotool`."""
+    if app.phone:
+        pytest.skip("a keyboard shortcut of the desktop layout")
+    if shutil.which("xdotool") is None:
+        pytest.skip("needs xdotool to press keys in the hidden window")
+    await turn_on_beancount_features(app)
+    await app.navigate("home")
+    await app.wait_for_text(BAKERY)
+    before = app.journal_text()
+    original = bakery_text(before)
+    await open_bakery_editor(app)
+    await app.tap_text(label("source_view_beancount"))
+    await app.wait_for_text(label("source_text_label"))
+    # Typing focuses the field; keys then go to it.
+    await app.enter_text(TRANSACTION_SOURCE_KEY, original.replace(BAKERY_AMOUNT, "131.00"))
+
+    def press(key: str) -> None:
+        subprocess.run(["xdotool", "key", key], check=True, env=os.environ)
+
+    press("Return")
+    await app.pump(1500)
+    assert app.journal_text() == before, "Enter saved instead of adding a line"
+    press("ctrl+Return")
+    after = await app.wait_for_journal(lambda text: text != before, "Ctrl+Enter to save")
+    # The line Enter added is blank lines after the text, which are never written.
+    assert after == before.replace(original, original.replace(BAKERY_AMOUNT, "131.00"))

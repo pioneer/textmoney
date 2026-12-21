@@ -9,6 +9,17 @@ import flet as ft
 from popup_keyboard import PopupKeyboardListener, PopupMenuBackScope
 
 
+class NewlineTextField(ft.TextField):
+    """A multiline input whose Enter key types a new line, in dialogs on desktop too.
+
+    Other multiline inputs of a dialog submit it on Enter and take Shift+Enter for a new line.
+    This one is for text where lines matter; Ctrl+Enter (Cmd+Enter on macOS) submits instead.
+    """
+
+
+_MODIFIERS = {"control left", "control right", "meta left", "meta right"}
+
+
 class EditorDialog(ft.AlertDialog):
     """Keep the editor body scrollable without scrolling its title or actions."""
 
@@ -150,6 +161,8 @@ def show_dialog(
         inputs: list[ft.TextField | ft.SearchBar] = []
         focused: ft.TextField | ft.SearchBar | None = None
         dispatching = False
+        # Control and Meta keys held now; `KeyDownEvent` carries no modifier flags.
+        modifiers: set[str] = set()
 
         async def click(button: ft.TextButton) -> None:
             nonlocal dispatching
@@ -172,6 +185,8 @@ def show_dialog(
 
             async def track(event: ft.Event) -> None:
                 nonlocal focused
+                # A key released while another window had focus is never seen.
+                modifiers.clear()
                 if event.name == "focus":
                     focused = field
                 elif focused is field:
@@ -186,7 +201,11 @@ def show_dialog(
                         await result
 
             field.on_focus = field.on_blur = track
-            if isinstance(field, ft.TextField) and field.multiline:
+            if isinstance(field, NewlineTextField):
+                if field.on_submit is not None:
+                    raise ValueError("A newline input must use the dialog submit action.")
+                field.shift_enter = False
+            elif isinstance(field, ft.TextField) and field.multiline:
                 if field.on_submit is not None:
                     raise ValueError("Modal multiline inputs must use the dialog submit action.")
                 field.shift_enter = True
@@ -223,8 +242,22 @@ def show_dialog(
             if event.key.casefold() == "escape":
                 await click(cancel)
 
+        async def content_key_up(event: ft.KeyUpEvent) -> None:
+            modifiers.discard(event.key.casefold())
+
         async def content_key(event: ft.KeyDownEvent) -> None:
             await cancel_key(event)
+            key = event.key.casefold()
+            if key in _MODIFIERS:
+                modifiers.add(key)
+            elif (
+                key in {"enter", "numpad enter"}
+                and modifiers
+                and isinstance(focused, NewlineTextField)
+                and _enabled(focused)
+            ):
+                await click(submit)
+                return
             if event.key.casefold() in {"enter", "numpad enter"} and (
                 not inputs
                 or (
@@ -249,6 +282,7 @@ def show_dialog(
             restore_focus=True,
             include_semantics=False,
             on_key_down=content_key,
+            on_key_up=content_key_up,
         )
         dialog.actions = [
             PopupKeyboardListener(action, include_semantics=False, on_key_down=cancel_key)

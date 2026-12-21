@@ -144,7 +144,7 @@ msgid "ui.beancount_setting"
 msgstr "Beancount-Funktionen anzeigen"
 
 msgid "ui.beancount_help"
-msgstr "Zeigt Konto- und Kategoriecodes neben den Namen in Listen, Auswahlfeldern und Regelauswahlen an und lässt Sie die Journaldatei ansehen. Beim Anlegen und Bearbeiten eines Kontos oder einer Kategorie wird der Code immer angezeigt. Diese Einstellung gehört zum Journal-Ordner und folgt ihm auf andere Geräte."
+msgstr "Zeigt Konto- und Kategoriecodes neben den Namen in Listen, Auswahlfeldern und Regelauswahlen an, lässt Sie die Journaldatei ansehen und eine Buchung als Beancount-Text ansehen und bearbeiten. Beim Anlegen und Bearbeiten eines Kontos oder einer Kategorie wird der Code immer angezeigt. Diese Einstellung gehört zum Journal-Ordner und folgt ihm auf andere Geräte."
 
 msgid "ui.root_assets"
 msgstr "Vermögen"
@@ -6179,3 +6179,54 @@ msgstr "Jede Währung"
 
 msgid "ui.crud_opening_several"
 msgstr "Ein Anfangssaldo lässt sich hier nur für ein Konto mit einer Währung festlegen."
+
+msgid "ui.source_view_form"
+msgstr "Formular"
+
+msgid "ui.source_view_beancount"
+msgstr "Beancount"
+
+msgid "ui.source_text_label"
+msgstr "Beancount-Text"
+
+msgid "ui.source_copy"
+msgstr "Kopieren"
+
+msgid "ui.source_copied"
+msgstr "Kopiert"
+
+msgid "ui.source_edit"
+msgstr "Als Beancount bearbeiten"
+
+msgid "ui.source_form_unavailable"
+msgstr "Das Formular kann diese Buchung nicht darstellen. Bearbeiten Sie sie als Beancount-Text."
+
+msgid "ui.source_form_warning_title"
+msgstr "Das Formular kann diese Änderungen nicht darstellen"
+
+msgid "ui.source_form_warning_body"
+msgstr "Der Text enthält etwas, das das Formular nicht darstellen kann, etwa einen Preis oder Anschaffungswert, mehr als zwei Nachkommastellen, ein Datum nach heute oder weitere Buchungszeilen. Bearbeiten Sie den Text weiter oder verwerfen Sie Ihre Änderungen daran und kehren Sie zum unveränderten Formular zurück."
+
+msgid "ui.source_form_kind_changed"
+msgstr "Der Text ändert die Art der Buchung, was das Formular nicht kann. Bearbeiten Sie den Text weiter oder verwerfen Sie Ihre Änderungen daran und kehren Sie zum unveränderten Formular zurück."
+
+msgid "ui.source_discard"
+msgstr "Textänderungen verwerfen"
+
+msgid "ui.source_error_line"
+msgstr "Zeile {line} dieser Buchung: {reason}"
+
+#. Stable TextMoney key: ui.source_empty; do not translate this
+#. identifier.
+msgid "ui.source_empty"
+msgstr "Geben Sie den Text der Buchung ein. Zum Entfernen der Buchung verwenden Sie Löschen."
+
+#. Stable TextMoney key: ui.source_one_transaction; do not translate this
+#. identifier.
+msgid "ui.source_one_transaction"
+msgstr "Geben Sie genau eine Buchung ein: ihre Datumszeile und die eingerückten Zeilen darunter, ohne etwas davor oder danach."
+
+#. Stable TextMoney key: ui.source_form_adds; do not translate this
+#. identifier.
+msgid "ui.source_form_adds"
+msgstr "Beim Speichern dieses Formulars wird auch eine Kategorie zum Journal hinzugefügt, die der Beancount-Text nicht zeigen kann. Speichern Sie zuerst das Formular."

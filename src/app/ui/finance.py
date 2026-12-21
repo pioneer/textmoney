@@ -128,7 +128,15 @@ from app.infrastructure.preferences import (
     parse_default_account,
 )
 from app.infrastructure.record_files import AndroidRecordFiles, DesktopRecordFiles
-from app.journal import FILENAME, Journal, JournalRefusal, JournalSnapshotSession
+from app.journal import (
+    FILENAME,
+    Journal,
+    JournalRefusal,
+    JournalSnapshotSession,
+    TransactionDraft,
+    TransactionTextRefused,
+    normalized_text,
+)
 from app.localization import (
     LANGUAGES,
     date_input,
@@ -214,6 +222,7 @@ from app.ui.theme import (
     selection_gradient,
     summary_theme,
 )
+from app.ui.transaction_source import TransactionSourceView
 from app.ui.tree_style import (
     TREE_MENU_ROW_HEIGHT,
     TREE_MOBILE_MENU_ROW_HEIGHT,
@@ -244,7 +253,13 @@ TRANSACTION_BODY_HEIGHT = 760
 # Keys the real-window UI tests find the transaction form's text fields by (`ui_tests/`).
 TRANSACTION_DESCRIPTION_KEY = "transaction-description"
 TRANSACTION_AMOUNT_KEY = "transaction-amount"
+# The Form | Beancount switch of the transaction editor (`ui_tests/`).
+TRANSACTION_VIEW_SWITCH_KEY = "transaction-view-switch"
 BEANCOUNT_SECTION_KEY = "beancount-settings-section"
+
+
+class NothingToSave(Exception):
+    """Raised by an editor's save when its text is already the journal's: close, write nothing."""
 
 
 def navigation_key(screen: str) -> str:
@@ -515,6 +530,8 @@ class FinanceView(ft.Row):
         self.new_engine_enabled = False
         self.new_engine_status: NewEngineStatus = "available"
         self.show_codes = False
+        # Made on the first copy: a service registers with the page when it is built.
+        self._clipboard: ft.Clipboard | None = None
         self.default_account_id: str | None = None
         self.default_account_original: str | None = None
         self.shared_defaults: SharedDefaults | None = None
@@ -5552,6 +5569,11 @@ class FinanceView(ft.Row):
     def _dismiss(self, event: ft.Event[ft.TextButton]) -> None:
         self.page.pop_dialog()
 
+    async def _copy_to_clipboard(self, text: str) -> None:
+        if self._clipboard is None:
+            self._clipboard = ft.Clipboard()
+        await self._clipboard.set(text)
+
     async def _attach(self, location: str) -> None:
         self.journal_viewer.clear()
         folder = (
@@ -6090,7 +6112,10 @@ class FinanceView(ft.Row):
         on_cancel: Callable[[], None] | None = None,
         precheck: Callable[[], bool] | None = None,
         save_blocked: Callable[[], bool] | None = None,
+        on_refused: Callable[[LedgerError], bool] | None = None,
     ) -> ft.TextButton:
+        """Show an editor. `on_refused` may show a refusal in the editor itself and say so."""
+
         def cancel_edit() -> None:
             if cancel.disabled:
                 return
@@ -6118,9 +6143,14 @@ class FinanceView(ft.Row):
                     raise ConflictError("crud_stale")
                 try:
                     backup = await save()
+                except NothingToSave:
+                    self.page.pop_dialog()
+                    return
                 except LedgerError as exc:
                     if not journal.ready or not journal.storage.loaded:
                         raise
+                    if on_refused is not None and on_refused(exc):
+                        return
                     self._error(exc, notify=True, dialog_validation=True)
                     return
                 self.page.pop_dialog()
@@ -6361,6 +6391,12 @@ class FinanceView(ft.Row):
                     self._padding_details(journal, transaction)
                     return
                 names = self._display_names(journal)
+                details = transaction
+
+                async def edit_as_text(event: ft.Event[ft.TextButton]) -> None:
+                    self.page.pop_dialog()
+                    await self._action(lambda: self._open_transaction_source(journal, details))
+
                 show_dialog(
                     self.page,
                     ft.AlertDialog(
@@ -6410,13 +6446,79 @@ class FinanceView(ft.Row):
                             ],
                             tight=True,
                         ),
-                        actions=[ft.TextButton(self.tr("crud_cancel"), on_click=self._dismiss)],
+                        actions=[
+                            ft.TextButton(self.tr("crud_cancel"), on_click=self._dismiss),
+                            *(
+                                [ft.TextButton(self.tr("source_edit"), on_click=edit_as_text)]
+                                if self.show_codes
+                                and transaction.kind != "padding"
+                                and transaction.id.startswith("source-")
+                                else []
+                            ),
+                        ],
                     ),
                 )
                 return
             self._transaction_dialog(journal, transaction)
         except Exception as exc:
             self._error(exc, notify=True)
+
+    def _source_view(self, journal: Journal) -> TransactionSourceView:
+        return TransactionSourceView(
+            translate=self.tr,
+            localize_error=lambda exc: localized_error(self.language, str(exc)),
+            update=lambda: self.page.update(),
+            check=journal.check_transaction_text,
+            copy=self._copy_to_clipboard,
+        )
+
+    def _view_switch(self, *, form_available: bool) -> ft.SegmentedButton:
+        """The Form | Beancount choice at the top of a transaction editor."""
+        return ft.SegmentedButton(
+            key=TRANSACTION_VIEW_SWITCH_KEY,
+            segments=[
+                ft.Segment(
+                    value="form", label=self.tr("source_view_form"), disabled=not form_available
+                ),
+                ft.Segment(value="source", label=self.tr("source_view_beancount")),
+            ],
+            selected=["form" if form_available else "source"],
+            show_selected_icon=False,
+        )
+
+    async def _open_transaction_source(self, journal: Journal, transaction: Transaction) -> None:
+        """Edit a transaction the form cannot open as Beancount text only."""
+        shown = await journal.transaction_source(transaction.id)
+        source = journal.source
+        view = self._source_view(journal)
+        view.set_text(shown.text)
+        view.visible = True
+
+        async def save() -> str | None:
+            if normalized_text(view.text) == shown.text:
+                raise NothingToSave
+            return await journal.save_transaction_text(shown.identifier, view.text, source)
+
+        def refused(error: LedgerError) -> bool:
+            if not isinstance(error, TransactionTextRefused):
+                return False
+            view.show_refusal(error)
+            self.page.update()
+            return True
+
+        self._edit_dialog(
+            self.tr("crud_edit"),
+            [
+                self._view_switch(form_available=False),
+                ft.Text(self.tr("source_form_unavailable"), size=12),
+                view,
+            ],
+            journal,
+            save,
+            stretch=True,
+            body_height=TRANSACTION_BODY_HEIGHT,
+            on_refused=refused,
+        )
 
     def _delete_transaction(self, event: ft.Event[ft.IconButton]) -> None:
         try:
@@ -7261,9 +7363,24 @@ class FinanceView(ft.Row):
         *,
         review: NotificationReview | None = None,
         after_review: Callable[[], Awaitable[None]] | None = None,
+        base: TransactionDraft | None = None,
     ) -> None:
+        """The form for a new or an existing transaction.
+
+        `base` is a transaction's text as edited in the Beancount view: the form then shows that
+        transaction (`transaction` is left out) and saves what the form changes on top of that
+        text.
+        """
         if review is not None and transaction is not None:
             raise ValueError("A notification review must create a new transaction.")
+        if base is not None:
+            if transaction is not None or review is not None:
+                raise ValueError("A text draft is the transaction to edit.")
+            if journal.source != base.base_source:
+                raise ConflictError("crud_stale")
+            transaction = base.transaction
+        # The journal as the transaction being edited belongs to it.
+        ledger = base.ledger if base is not None else journal.ledger
         initial: NotificationDraft | None = None
         if review is not None:
             initial = read_review_draft(review.item)
@@ -7292,14 +7409,14 @@ class FinanceView(ft.Row):
             return control.dropdown if isinstance(control, CategoryMenuAnchor) else control
 
         transfer = (
-            journal.transfer_details(transaction)
+            ledger.transfer_details(transaction)
             if transaction and transaction.kind == "transfer"
             else None
         )
         # Fixed while the form is open: later settings changes must not reinterpret it.
         fee_rule = self.fee_preferences.rule()
         cashflow = (
-            journal.ledger.cashflow_details(transaction, fee_rule)
+            ledger.cashflow_details(transaction, fee_rule)
             if transaction and transaction.kind in {"expense", "income", "reimbursement"}
             else None
         )
@@ -8663,14 +8780,15 @@ class FinanceView(ft.Row):
 
         when.watch(date_edited)
 
-        async def save() -> str | None:
+        async def save_to(target: Journal, expected: str) -> str | None:
+            """What the form saves, to the journal or to a preview of it."""
             occurred, timestamp = when.values()
             kind = operation()
             if review is not None:
                 if not kind:
                     raise LedgerError("notification_kind_required")
                 selected_account = next(
-                    (entry for entry in journal.ledger.accounts if entry.id == account.value), None
+                    (entry for entry in target.ledger.accounts if entry.id == account.value), None
                 )
                 if (
                     not notification_currency.value
@@ -8681,7 +8799,7 @@ class FinanceView(ft.Row):
             if transaction and kind != transaction.kind:
                 raise LedgerError("crud_transaction_readonly")
             if kind == "transfer":
-                return await journal.save_transfer(
+                return await target.save_transfer(
                     account.value or "",
                     destination.value or "",
                     amount.value or "",
@@ -8692,7 +8810,7 @@ class FinanceView(ft.Row):
                     timestamp,
                     description.value or "",
                     payee.value or "",
-                    source,
+                    expected,
                     identifier=transaction.id if transaction else None,
                     default_fee_name=self.tr("transfer_bank_fees"),
                     destination_amount=(received.value or "") if is_exchange() else None,
@@ -8701,7 +8819,7 @@ class FinanceView(ft.Row):
                     destination_currency=target_currency() or None,
                 )
             if transaction:
-                return await journal.edit_transaction(
+                return await target.edit_transaction(
                     transaction.id,
                     account.value or "",
                     category.value or "",
@@ -8710,7 +8828,7 @@ class FinanceView(ft.Row):
                     occurred,
                     timestamp,
                     description.value or "",
-                    source,
+                    expected,
                     fee=(fee.value or "0")
                     if kind in {"expense", "income"} and fee_enabled.value
                     else "0",
@@ -8721,10 +8839,10 @@ class FinanceView(ft.Row):
                     fees=fee_rule,
                     currency=source_currency() or None,
                 )
-            if journal.source != source:
+            if target.source != expected:
                 raise ConflictError("crud_stale")
             if kind == "expense":
-                return await journal.add_expense(
+                return await target.add_expense(
                     account.value or "",
                     category.value or "",
                     amount.value or "",
@@ -8739,7 +8857,7 @@ class FinanceView(ft.Row):
                     lines=split.values() if lines_active() else None,
                     currency=source_currency() or None,
                 )
-            return await journal.add_incoming(
+            return await target.add_incoming(
                 account.value or "",
                 category.value or "",
                 amount.value or "",
@@ -8751,7 +8869,7 @@ class FinanceView(ft.Row):
                 related_expense=reference.value
                 if kind == "reimbursement" and reference.value
                 else None,
-                expected_source=source,
+                expected_source=expected,
                 fee=(fee.value or "0") if kind == "income" and fee_enabled.value else "0",
                 fee_category=fee_category.value or "",
                 fee_mode=fee_mode.value or "added",
@@ -8760,6 +8878,9 @@ class FinanceView(ft.Row):
                 fees=fee_rule,
                 currency=source_currency() or None,
             )
+
+        async def save() -> str | None:
+            return await save_to(journal, source)
 
         def form_fields() -> dict[str, str | None]:
             """The review form's values, as the rule application preview compares them."""
@@ -9181,6 +9302,141 @@ class FinanceView(ft.Row):
                 dict(line_follow),
             )
 
+        def form_state() -> tuple[object, ...]:
+            """Everything the form holds that a save reads, to tell whether it was changed."""
+            return (
+                tuple(form_fields().items()),
+                source_currency(),
+                target_currency(),
+                tuple(split.values()) if lines_active() else None,
+            )
+
+        # Taken once the form is set up: later differences are the user's changes.
+        filled_state = form_state()
+        source_enabled = (
+            self.show_codes
+            and transaction is not None
+            and review is None
+            and transaction.id.startswith("source-")
+        )
+        view_switch = self._view_switch(form_available=True)
+        source_view = self._source_view(journal)
+        view_busy = ft.ProgressRing(width=16, height=16, visible=False)
+        shown_text: str | None = None
+
+        def source_selected() -> bool:
+            return source_enabled and view_switch.selected == ["source"]
+
+        async def form_text() -> str:
+            """The text a save of the form would put in place of the transaction."""
+            assert transaction is not None
+            if form_state() == filled_state:
+                if base is not None:
+                    return base.text
+                return (await journal.transaction_source(transaction.id)).text
+            preview = journal.preview(base)
+            await save_to(preview, preview.source)
+            return preview.text
+
+        async def write_text(text: str) -> str | None:
+            assert transaction is not None
+            current = (await journal.transaction_source(transaction.id)).text
+            if normalized_text(text) == current:
+                raise NothingToSave
+            return await journal.save_transaction_text(transaction.id, text, source)
+
+        def show_view(name: str) -> None:
+            view_switch.selected = [name]
+            form_body.visible = name == "form"
+            source_view.visible = name == "source"
+            self.page.update()
+
+        def converting(active: bool) -> None:
+            view_busy.visible = active
+            view_switch.disabled = active
+            if save_button is not None:
+                save_button.disabled = active or save_blocked()
+            self.page.update()
+
+        def keep_or_discard(message_key: str) -> None:
+            def discard(event: ft.Event[ft.TextButton]) -> None:
+                nonlocal shown_text
+                self.page.pop_dialog()
+                shown_text = None
+                show_view("form")
+
+            def keep(event: ft.Event[ft.TextButton]) -> None:
+                self.page.pop_dialog()
+
+            show_dialog(
+                self.page,
+                ft.AlertDialog(
+                    modal=True,
+                    title=self.tr("source_form_warning_title"),
+                    content=ft.Text(self.tr(message_key)),
+                    actions=[
+                        ft.TextButton(self.tr("keep_editing"), on_click=keep),
+                        ft.TextButton(self.tr("source_discard"), on_click=discard),
+                    ],
+                ),
+            )
+
+        async def switch_view(event: ft.Event[ft.SegmentedButton]) -> None:
+            nonlocal shown_text
+            assert transaction is not None
+            wanted = "source" if view_switch.selected == ["source"] else "form"
+            converting(True)
+            try:
+                if wanted == "source":
+                    try:
+                        text = await form_text()
+                    except Exception as exc:
+                        view_switch.selected = ["form"]
+                        self._error(exc, notify=True, dialog_validation=True)
+                        return
+                    shown_text = text
+                    source_view.set_text(text)
+                    show_view("source")
+                    return
+                text = source_view.text
+                if text == shown_text:
+                    show_view("form")
+                    return
+                try:
+                    draft = await journal.transaction_draft(transaction.id, text, source)
+                except TransactionTextRefused as exc:
+                    view_switch.selected = ["source"]
+                    source_view.show_refusal(exc)
+                    self.page.update()
+                    return
+                except Exception as exc:
+                    view_switch.selected = ["source"]
+                    self._error(exc, notify=True, dialog_validation=True)
+                    return
+                if draft.form_error is not None:
+                    view_switch.selected = ["source"]
+                    self.page.update()
+                    keep_or_discard(
+                        draft.form_error
+                        if draft.form_error == "source_form_kind_changed"
+                        else "source_form_warning_body"
+                    )
+                    return
+                self.page.pop_dialog()
+                self._transaction_dialog(journal, base=draft)
+            finally:
+                converting(False)
+
+        view_switch.on_change = switch_view
+
+        def source_refused(error: LedgerError) -> bool:
+            """A refusal of the text is shown under it, while the text is what is saved."""
+            if not source_selected() or not isinstance(error, TransactionTextRefused):
+                return False
+            source_view.show_refusal(error)
+            self.page.update()
+            return True
+
         def ready_to_save() -> bool:
             """Name every remaining field at once instead of letting save refuse one."""
             if marks is None or not journal.ready or self.journal is not journal:
@@ -9194,6 +9450,10 @@ class FinanceView(ft.Row):
             return False
 
         async def submit() -> str | None:
+            if source_selected():
+                return await write_text(source_view.text)
+            if base is not None:
+                return await write_text(await form_text())
             if review is None:
                 return await save()
             try:
@@ -9229,9 +9489,14 @@ class FinanceView(ft.Row):
                                 review.item, review.snapshot = bound, bound.review_snapshot
                 raise
 
+        form_body = ft.Column(
+            controls, spacing=12, tight=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
+        )
         save_button = self._edit_dialog(
             self.tr("crud_edit" if transaction else "add_transaction"),
-            controls,
+            [ft.Row([view_switch, view_busy], spacing=12), form_body, source_view]
+            if source_enabled
+            else controls,
             journal,
             submit,
             stretch=True,
@@ -9241,6 +9506,7 @@ class FinanceView(ft.Row):
             on_cancel=remember_review if review is not None else None,
             precheck=ready_to_save,
             save_blocked=save_blocked,
+            on_refused=source_refused if source_enabled else None,
         )
 
     def _edit_entity(self, event: ft.Event[ft.IconButton]) -> None:

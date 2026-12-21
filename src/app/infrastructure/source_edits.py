@@ -18,6 +18,7 @@ from app.domain.category_migration import CategoryMigration, migrated_category
 from app.domain.ledger import LedgerError, Transaction, account_path
 from app.infrastructure.beancount_journal import (
     append,
+    entry_text,
     parse_budget,
     render,
     replace_directive,
@@ -115,6 +116,8 @@ class SourceEdits:
         # Which position holds an entry given out here, by the entry's identity.
         self._owners: dict[int, int] = {}
         self._changes: dict[int, str] = {}
+        # The own text each changed entry has in the result, by position.
+        self._texts: dict[int, str] = {}
         self._appends: list[str] = []
 
     @property
@@ -209,15 +212,56 @@ class SourceEdits:
 
     def change(self, entry: models.RawTreeModel, update: Callable[[], None] | None) -> None:
         """Apply `update` to an entry given out here, or delete it when there is none."""
+        position = self._given(entry)
+        self._changes[position] = replace_directive(
+            self._chunks[position].text, entry, update, newline=self._newline
+        )
+        if update is not None:
+            self._texts[position] = entry_text(entry)
+
+    def replace(self, entry: models.RawTreeModel, text: str) -> None:
+        """Write `text` in place of the own text of an entry given out here.
+
+        `text` has `"\\n"` line endings; the comments around the entry and everything after it
+        stay as they are.
+        """
+        position = self._given(entry)
+        self._changes[position] = replace_directive(
+            self._chunks[position].text, entry, None, newline=self._newline, text=text
+        )
+        self._texts[position] = text.replace("\r\n", "\n")
+
+    def entry_text(self, entry: models.RawTreeModel) -> str:
+        """The own text a changed entry has in the result, with `"\\n"` line endings."""
+        position = self._owners.get(id(entry))
+        if position is None or position not in self._texts:
+            raise LedgerError("crud_lossless")
+        return self._texts[position]
+
+    @property
+    def changed_texts(self) -> tuple[str, ...]:
+        """The own text of every entry given a new text, in file order; deletions give none."""
+        return tuple(self._texts[position] for position in sorted(self._texts))
+
+    @property
+    def changed(self) -> int:
+        """How many entries are changed or deleted."""
+        return len(self._changes)
+
+    @property
+    def appended(self) -> bool:
+        """Whether anything is added to the end of the journal."""
+        return bool(self._appends)
+
+    @property
+    def _newline(self) -> str:
+        return "\r\n" if "\r\n" in self._source else "\n"
+
+    def _given(self, entry: models.RawTreeModel) -> int:
         position = self._owners.get(id(entry))
         if position is None or position in self._changes:
             raise LedgerError("crud_lossless")
-        self._changes[position] = replace_directive(
-            self._chunks[position].text,
-            entry,
-            update,
-            newline="\r\n" if "\r\n" in self._source else "\n",
-        )
+        return position
 
     def mentioning(self, text: str) -> list[models.RawTreeModel]:
         """The entries whose own text holds `text`, each once, in file order.

@@ -142,7 +142,7 @@ msgid "ui.beancount_setting"
 msgstr "Mostrar recursos do Beancount"
 
 msgid "ui.beancount_help"
-msgstr "Mostra os códigos de contas e categorias ao lado dos nomes em listas, seletores e opções de regras, e permite ver o arquivo do diário. Ao criar ou editar uma conta ou categoria, o código sempre aparece. Esta escolha pertence à pasta do diário e acompanha a pasta em outros dispositivos."
+msgstr "Mostra os códigos de contas e categorias ao lado dos nomes em listas, seletores e opções de regras, permite ver o arquivo do diário e ver e editar uma transação como texto Beancount. Ao criar ou editar uma conta ou categoria, o código sempre aparece. Esta escolha pertence à pasta do diário e acompanha a pasta em outros dispositivos."
 
 msgid "ui.root_assets"
 msgstr "Ativos"
@@ -5974,3 +5974,54 @@ msgstr "Qualquer moeda"
 
 msgid "ui.crud_opening_several"
 msgstr "Aqui só é possível definir o saldo inicial de uma conta com uma única moeda."
+
+msgid "ui.source_view_form"
+msgstr "Formulário"
+
+msgid "ui.source_view_beancount"
+msgstr "Beancount"
+
+msgid "ui.source_text_label"
+msgstr "Texto Beancount"
+
+msgid "ui.source_copy"
+msgstr "Copiar"
+
+msgid "ui.source_copied"
+msgstr "Copiado"
+
+msgid "ui.source_edit"
+msgstr "Editar como Beancount"
+
+msgid "ui.source_form_unavailable"
+msgstr "O formulário não consegue mostrar esta transação. Edite-a como texto Beancount."
+
+msgid "ui.source_form_warning_title"
+msgstr "O formulário não consegue mostrar estas alterações"
+
+msgid "ui.source_form_warning_body"
+msgstr "O texto usa algo que o formulário não consegue mostrar, como um preço ou custo, mais de duas casas decimais, uma data depois de hoje ou outros lançamentos. Continue editando o texto ou descarte suas alterações nele e volte ao formulário como estava."
+
+msgid "ui.source_form_kind_changed"
+msgstr "O texto muda o tipo da transação, o que o formulário não consegue fazer. Continue editando o texto ou descarte suas alterações nele e volte ao formulário como estava."
+
+msgid "ui.source_discard"
+msgstr "Descartar alterações do texto"
+
+msgid "ui.source_error_line"
+msgstr "Linha {line} desta transação: {reason}"
+
+#. Stable TextMoney key: ui.source_empty; do not translate this
+#. identifier.
+msgid "ui.source_empty"
+msgstr "Digite o texto da transação. Para remover a transação, use Excluir."
+
+#. Stable TextMoney key: ui.source_one_transaction; do not translate this
+#. identifier.
+msgid "ui.source_one_transaction"
+msgstr "Digite exatamente uma transação: a linha da data e as linhas recuadas abaixo dela, sem nada antes ou depois."
+
+#. Stable TextMoney key: ui.source_form_adds; do not translate this
+#. identifier.
+msgid "ui.source_form_adds"
+msgstr "Salvar este formulário também adiciona uma categoria ao diário, que o texto Beancount não consegue mostrar. Salve o formulário primeiro."

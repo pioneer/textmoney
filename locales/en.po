@@ -124,7 +124,7 @@ msgid "ui.beancount_setting"
 msgstr "Show Beancount features"
 
 msgid "ui.beancount_help"
-msgstr "Shows account and category codes next to names in lists, selectors and rule choices, and lets you view the journal file. Creating and editing an account or category always shows its code. This choice belongs to the journal folder and follows it to other devices."
+msgstr "Shows account and category codes next to names in lists, selectors and rule choices, lets you view the journal file, and lets you view and edit a transaction as Beancount text. Creating and editing an account or category always shows its code. This choice belongs to the journal folder and follows it to other devices."
 
 msgid "ui.root_assets"
 msgstr "Assets"
@@ -5220,3 +5220,54 @@ msgstr "Any currency"
 
 msgid "ui.crud_opening_several"
 msgstr "An opening balance can be set here only for an account with one currency."
+
+msgid "ui.source_view_form"
+msgstr "Form"
+
+msgid "ui.source_view_beancount"
+msgstr "Beancount"
+
+msgid "ui.source_text_label"
+msgstr "Beancount text"
+
+msgid "ui.source_copy"
+msgstr "Copy"
+
+msgid "ui.source_copied"
+msgstr "Copied"
+
+msgid "ui.source_edit"
+msgstr "Edit as Beancount"
+
+msgid "ui.source_form_unavailable"
+msgstr "The form can't show this transaction. Edit it as Beancount text."
+
+msgid "ui.source_form_warning_title"
+msgstr "The form can't show these changes"
+
+msgid "ui.source_form_warning_body"
+msgstr "The text uses something the form can't show, such as a price or cost, more than two decimals, a date after today or other postings. Keep editing the text, or discard your changes to it and return to the form as it was."
+
+msgid "ui.source_form_kind_changed"
+msgstr "The text changes the type of the transaction, which the form can't do. Keep editing the text, or discard your changes to it and return to the form as it was."
+
+msgid "ui.source_discard"
+msgstr "Discard text changes"
+
+msgid "ui.source_error_line"
+msgstr "Line {line} of this transaction: {reason}"
+
+#. Stable TextMoney key: ui.source_empty; do not translate this
+#. identifier.
+msgid "ui.source_empty"
+msgstr "Enter the transaction's text. To remove the transaction, use Delete."
+
+#. Stable TextMoney key: ui.source_one_transaction; do not translate this
+#. identifier.
+msgid "ui.source_one_transaction"
+msgstr "Enter exactly one transaction: its date line and the indented lines under it, with nothing before or after."
+
+#. Stable TextMoney key: ui.source_form_adds; do not translate this
+#. identifier.
+msgid "ui.source_form_adds"
+msgstr "Saving this form also adds a category to the journal, which the Beancount text can't show. Save the form first."

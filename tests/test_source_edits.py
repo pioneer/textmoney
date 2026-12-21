@@ -9,7 +9,7 @@ import pytest
 from autobean_refactor import models
 
 from app.domain.ledger import LedgerError
-from app.infrastructure.beancount_journal import JournalCodec, replace_directive
+from app.infrastructure.beancount_journal import JournalCodec, entry_text, replace_directive
 from app.infrastructure.engines import new_engine_status, reader_factory
 from app.infrastructure.journal_rules import SourceIndex
 from app.infrastructure.source_edits import SourceEdits
@@ -352,6 +352,91 @@ def test_an_entry_from_another_edit_is_refused() -> None:
     with pytest.raises(LedgerError, match="crud_lossless"):
         edits.change(foreign, None)
     assert edits.result() == WRITTEN
+
+
+def written_transaction(edits: SourceEdits, source: str, number: int) -> models.Transaction:
+    ledger, _index = codec().read(source)
+    return edits.transaction(ledger.transactions[number].id, ledger.transactions[number])
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"], ids=["lf", "crlf"])
+def test_replacing_an_entry_changes_only_its_own_text(newline: str) -> None:
+    source = WRITTEN.replace("\n", newline)
+    edits = edits_of(source)
+    entry = written_transaction(edits, source, 0)
+
+    edits.replace(entry, '2026-01-02 * "Shop"\n  Expenses:Food  5 EUR\n  Assets:Cash  -5 EUR')
+
+    old = '2026-01-02 * "Shop" "two\nlines" ; header note\n  ; inside\n  Expenses:Food  1 EUR\n'
+    old += "  Assets:Cash  -1 EUR\n  ; last line of the entry"
+    new = '2026-01-02 * "Shop"\n  Expenses:Food  5 EUR\n  Assets:Cash  -5 EUR'
+    assert edits.result() == source.replace(old.replace("\n", newline), new.replace("\n", newline))
+    # The comment above it, the next entries and the trailing comments are as they were.
+    assert "; above the transaction" + newline in edits.result()
+    assert edits.result().endswith(source[source.index("2026-01-03") :])
+
+
+def test_replacing_an_entry_keeps_the_comments_around_it() -> None:
+    edits = edits_of(WRITTEN)
+    second = written_transaction(edits, WRITTEN, 1)
+
+    edits.replace(second, '2026-01-03 * "Changed"\n  Expenses:Food  2 EUR\n  Assets:Cash  -2 EUR')
+
+    assert edits.result() == WRITTEN.replace('"Directly after"', '"Changed"')
+
+
+def test_the_own_text_leaves_out_comments_at_column_zero() -> None:
+    edits = edits_of(WRITTEN)
+    entries = [written_transaction(edits, WRITTEN, number) for number in range(3)]
+
+    assert [entry_text(entry) for entry in entries] == [
+        '2026-01-02 * "Shop" "two\nlines" ; header note\n  ; inside\n  Expenses:Food  1 EUR\n'
+        "  Assets:Cash  -1 EUR\n  ; last line of the entry",
+        '2026-01-03 * "Directly after"\n  Expenses:Food  2 EUR\n  Assets:Cash  -2 EUR',
+        '2026-01-04 * "Last"\n  Expenses:Food  3 EUR\n  Assets:Cash  -3 EUR',
+    ]
+
+
+def test_replacing_with_the_same_text_returns_the_source() -> None:
+    edits = edits_of(WRITTEN)
+    entry = written_transaction(edits, WRITTEN, 0)
+
+    edits.replace(entry, entry_text(entry))
+
+    assert edits.result() == WRITTEN
+
+
+def test_an_entry_is_replaced_once_and_only_by_its_own_edits() -> None:
+    edits = edits_of(WRITTEN)
+    entry = written_transaction(edits, WRITTEN, 0)
+    edits.replace(entry, entry_text(entry))
+    foreign = written_transaction(edits_of(WRITTEN), WRITTEN, 1)
+
+    with pytest.raises(LedgerError, match="crud_lossless"):
+        edits.replace(entry, entry_text(entry))
+    with pytest.raises(LedgerError, match="crud_lossless"):
+        edits.change(entry, None)
+    with pytest.raises(LedgerError, match="crud_lossless"):
+        edits.replace(foreign, "x")
+
+
+def test_the_text_of_a_changed_entry_and_what_is_added() -> None:
+    edits = edits_of(WRITTEN)
+    first = written_transaction(edits, WRITTEN, 0)
+    second = written_transaction(edits, WRITTEN, 1)
+    with pytest.raises(LedgerError, match="crud_lossless"):
+        edits.entry_text(first)
+
+    edits.change(second, lambda: setattr(second, "narration", "Renamed"))
+    edits.replace(first, '2026-01-02 * "New"\n  Expenses:Food  1 EUR\n  Assets:Cash  -1 EUR')
+
+    assert edits.entry_text(second) == (
+        '2026-01-03 * "Renamed"\n  Expenses:Food  2 EUR\n  Assets:Cash  -2 EUR'
+    )
+    assert edits.entry_text(first).startswith('2026-01-02 * "New"')
+    assert not edits.appended
+    edits.append("2026-01-05 open Assets:New EUR")
+    assert edits.appended
 
 
 FULL = (

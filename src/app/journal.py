@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import threading
 import time
 from collections.abc import Callable, MutableSequence, Sequence
 from dataclasses import dataclass, replace
@@ -13,6 +14,7 @@ from uuid import uuid4
 
 from autobean_refactor import models
 
+from app.domain.backups import BackupEntry
 from app.domain.balance_checks import (
     BalanceCheck,
     RunningBalance,
@@ -64,9 +66,11 @@ from app.infrastructure.beancount_journal import (
     append,
     balance_text,
     budget_text,
+    entry_text,
     equity_declaration,
     open_account,
     open_category,
+    parse_transaction_text,
     render,
     transaction_fingerprint,
     transaction_text,
@@ -205,6 +209,63 @@ class JournalRefusal:
     error: JournalRefused
     # Set when the refused line is an indented comment an old deletion left behind (#131).
     repair: CommentRepair | None = None
+
+
+@dataclass(frozen=True)
+class TransactionSource:
+    """What a transaction's own text is in the loaded journal."""
+
+    identifier: str
+    text: str  # "\n" line endings
+    line: int  # of its date line, counted from 1 in the journal; comments above it come first
+    form: bool  # whether the form can open it
+
+
+class TransactionTextRefused(LedgerError):
+    """A transaction's text the journal does not accept.
+
+    `entry_line` counts from 1 inside the text, or is None when the problem is not at a line of
+    it. `reason` is the readers' own wording, or the message key of a refusal of the text itself.
+    """
+
+    def __init__(self, message: str, *, reason: str, entry_line: int | None = None) -> None:
+        super().__init__(message)
+        self.reason = reason
+        self.entry_line = entry_line
+
+
+@dataclass(frozen=True)
+class TransactionDraft:
+    """A transaction's edited text, read in its place in the journal. Nothing is written."""
+
+    identifier: str
+    text: str  # "\n" line endings, as it would be written
+    base_source: str  # the loaded journal text it was made against
+    candidate: str  # `base_source` with the transaction replaced by `text`
+    ledger: Ledger
+    index: SourceIndex
+    transaction: Transaction  # as the text makes it
+    # Why the form cannot show it: None, "source_form_kind_changed" or "source_form_unavailable".
+    form_error: str | None
+
+
+def normalized_text(text: str) -> str:
+    """A transaction's text without blank lines around it, with `"\n"` line endings."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if lines:
+        lines[-1] = lines[-1].rstrip()
+    return "\n".join(lines)
+
+
+def _text_refusal(error: LedgerError) -> TransactionTextRefused:
+    """A refusal of the text itself, as the one error type of this feature."""
+    if isinstance(error, JournalRefused):
+        return TransactionTextRefused(str(error), reason=error.reason, entry_line=error.line)
+    return TransactionTextRefused(str(error), reason=str(error))
 
 
 class JournalSnapshotSession:
@@ -354,6 +415,11 @@ class Journal:
         # Built on demand for one source; a parser of its own, as it runs off-thread.
         self._fingerprints: tuple[str, dict[str, tuple[str, ...]]] | None = None
         self._fingerprint_codec: JournalCodec | None = None
+        # Everything that works on one transaction's text without writing (see `preview`) uses a
+        # parser and reader of its own: polls and saves are using the main ones in other threads.
+        self._preview_lock = threading.Lock()
+        self._preview_codec: JournalCodec | None = None
+        self._preview_reader: JournalReader | None = None
 
     @property
     def codec(self) -> JournalCodec:
@@ -366,6 +432,8 @@ class Journal:
         """Read with another engine from the next load on."""
         self._reader_factory = reader
         self._reader = None
+        with self._preview_lock:
+            self._preview_reader = None
 
     def known_fingerprints(self) -> dict[str, tuple[str, ...]] | None:
         """The index of the loaded source, if it has been built."""
@@ -881,8 +949,14 @@ class Journal:
         return tuple(sorted(found, key=lambda t: (t.date, t.id), reverse=True))
 
     def _editable(
-        self, transaction: Transaction, accounts: set[str], categories: set[str]
+        self,
+        transaction: Transaction,
+        accounts: set[str],
+        categories: set[str],
+        ledger: Ledger | None = None,
     ) -> Transaction:
+        """`transaction` if the form can open it; `ledger` is the one it belongs to."""
+        ledger = ledger or self.ledger
         # A transaction with an amount beyond cents, or dated after today, is shown as written and
         # never rewritten: the forms keep two decimals and dates up to today.
         if (
@@ -899,13 +973,13 @@ class Journal:
         ):
             raise LedgerError("crud_transaction_readonly")
         if transaction.kind == "transfer":
-            self.transfer_details(transaction)
+            ledger.transfer_details(transaction)
             return transaction
         if transaction.kind in {"expense", "income"}:
-            self.ledger.cashflow_details(transaction)
+            ledger.cashflow_details(transaction)
             return transaction
         if transaction.kind == "reimbursement":
-            details = self.ledger.cashflow_details(transaction)
+            details = ledger.cashflow_details(transaction)
             if any(line.account not in categories for line in details.lines):
                 raise LedgerError("crud_transaction_readonly")
             return transaction
@@ -933,6 +1007,166 @@ class Journal:
         if len(asset) != 1 or len(expense) != 1:
             raise LedgerError("crud_transaction_readonly")
         return transaction
+
+    def _written(self, identifier: str) -> Transaction:
+        """A transaction that has text in the journal, whether or not the form can open it."""
+        self._require_ready()
+        transaction = self.ledger.transactions_by_id.get(identifier)
+        if transaction is None:
+            raise LedgerError("crud_missing")
+        if transaction.kind == "padding" or not identifier.startswith("source-"):
+            raise LedgerError("crud_transaction_readonly")
+        return transaction
+
+    def _date_line(self, identifier: str) -> int:
+        """The line of a written transaction's date line in the loaded journal, from 1.
+
+        Its identifier names where its comments begin, which may be lines above.
+        """
+        index = self._index
+        assert index is not None, "a ready journal has an index"
+        return index.transactions[int(identifier.split("-")[1])]
+
+    def _preview_tools(self) -> tuple[JournalCodec, JournalReader]:
+        """The parser and the chosen reader that work on texts apart from the saves.
+
+        Hold `_preview_lock` while using them.
+        """
+        if self._preview_codec is None:
+            self._preview_codec = JournalCodec(today=self.today)
+        if self._preview_reader is None:
+            self._preview_reader = (
+                self._preview_codec
+                if self._reader_factory is codec_reader
+                else self._reader_factory(self.today)
+            )
+        return self._preview_codec, self._preview_reader
+
+    def _preview_read(self, source: str) -> tuple[Ledger, SourceIndex]:
+        ledger, index = self._preview_tools()[1].read(source)
+        return replace(ledger, default_fee_category=self.default_fee_category), index
+
+    def can_open_in_form(self, transaction: Transaction, ledger: Ledger | None = None) -> bool:
+        """Whether the transaction form can show it."""
+        ledger = ledger or self.ledger
+        try:
+            self._editable(
+                transaction,
+                {a.id for a in ledger.accounts},
+                {c.id for c in ledger.categories},
+                ledger,
+            )
+        except LedgerError:
+            return False
+        return True
+
+    async def transaction_source(self, identifier: str) -> TransactionSource:
+        """The text of one written transaction as the journal has it."""
+        original = self._written(identifier)
+        source, index = self.source, self._index
+        assert index is not None, "a ready journal has an index"
+
+        def find() -> str:
+            with self._preview_lock:
+                edits = SourceEdits(source, index, self._preview_tools()[0].parser)
+                return entry_text(edits.transaction(identifier, original))
+
+        text = await asyncio.to_thread(find)
+        return TransactionSource(
+            identifier,
+            text,
+            self._date_line(identifier),
+            self.can_open_in_form(original),
+        )
+
+    async def check_transaction_text(self, text: str) -> None:
+        """Refuse a text that is not exactly one transaction in valid syntax; nothing else."""
+        text = normalized_text(text)
+
+        def check() -> None:
+            with self._preview_lock:
+                parse_transaction_text(self._preview_tools()[0].parser, text)
+
+        try:
+            await asyncio.to_thread(check)
+        except LedgerError as exc:
+            raise _text_refusal(exc) from None
+
+    def _refused_in_journal(
+        self, refused: JournalRefused, line: int, text: str
+    ) -> TransactionTextRefused:
+        """A refusal of the whole journal with `text` in place, at a line inside the text or not."""
+        inside = refused.line is not None and line <= refused.line < line + text.count("\n") + 1
+        return TransactionTextRefused(
+            str(refused),
+            reason=refused.reason,
+            entry_line=refused.line - line + 1 if inside and refused.line is not None else None,
+        )
+
+    async def transaction_draft(
+        self, identifier: str, text: str, expected_source: str
+    ) -> TransactionDraft:
+        """Read the journal with one transaction's text replaced, and write nothing."""
+        original = self._written(identifier)
+        if expected_source != self.source:
+            raise ConflictError("crud_stale")
+        text = normalized_text(text)
+        source, index = self.source, self._index
+        assert index is not None, "a ready journal has an index"
+        line = self._date_line(identifier)
+        await self.check_transaction_text(text)
+
+        def build() -> tuple[str, Ledger, SourceIndex]:
+            with self._preview_lock:
+                edits = SourceEdits(source, index, self._preview_tools()[0].parser)
+                edits.replace(edits.transaction(identifier, original), text)
+                candidate = edits.result()
+                try:
+                    return (candidate, *self._preview_read(candidate))
+                except JournalRefused as refused:
+                    raise _unused_pad_in_source(refused, source, candidate) from None
+
+        try:
+            candidate, ledger, new_index = await asyncio.to_thread(build)
+        except JournalRefused as refused:
+            raise self._refused_in_journal(refused, line, text) from None
+        except LedgerError as exc:
+            raise _text_refusal(exc) from None
+        draft = ledger.transactions_by_id.get(identifier)
+        if draft is None:
+            raise LedgerError("crud_lossless")
+        form_error = None
+        if draft.kind != original.kind:
+            form_error = "source_form_kind_changed"
+        elif not self.can_open_in_form(draft, ledger):
+            form_error = "source_form_unavailable"
+        return TransactionDraft(
+            identifier, text, source, candidate, ledger, new_index, draft, form_error
+        )
+
+    async def save_transaction_text(
+        self, identifier: str, text: str, expected_source: str
+    ) -> str | None:
+        """Write `text` in place of one transaction, whether or not the form can open it."""
+        original = self._written(identifier)
+        if expected_source != self.source:
+            raise ConflictError("crud_stale")
+        text = normalized_text(text)
+        line = self._date_line(identifier)
+        await self.check_transaction_text(text)
+
+        def change(edits: SourceEdits) -> None:
+            edits.replace(edits.transaction(identifier, original), text)
+
+        try:
+            return await self._change(change, expected_source)
+        except JournalRefused as refused:
+            raise self._refused_in_journal(refused, line, text) from None
+
+    def preview(self, draft: TransactionDraft | None = None) -> "JournalPreview":
+        """This journal, or its read with a draft's text in place, that never writes."""
+        self._require_ready()
+        return JournalPreview(self, draft)
 
     def transfer_details(self, transaction: Transaction) -> TransferDetails:
         return self.ledger.transfer_details(transaction)
@@ -2172,3 +2406,89 @@ class Journal:
         if errors:
             raise OrdinaryBatchValidationError(tuple(errors))
         return transactions
+
+
+class _ClosedFolder:
+    """The folder of a preview: any use is a bug, not a missing file."""
+
+    @staticmethod
+    def _refuse() -> RuntimeError:
+        return RuntimeError("a preview never touches storage")
+
+    async def status(self) -> str:
+        raise self._refuse()
+
+    async def read(self) -> bytes | None:
+        raise self._refuse()
+
+    async def backup(self, data: bytes) -> str:
+        raise self._refuse()
+
+    async def write(self, data: bytes, *, expected_hash: str | None) -> None:
+        raise self._refuse()
+
+    async def commit_backup(self, path: str) -> str:
+        raise self._refuse()
+
+    async def list_backups(self) -> list[BackupEntry]:
+        raise self._refuse()
+
+    async def delete_backup(self, entry: BackupEntry) -> None:
+        raise self._refuse()
+
+
+class JournalPreview(Journal):
+    """What the saves of the journal would write for one transaction, without writing it.
+
+    The edits of one transaction run as they do on the journal, over the journal's text or over a
+    draft's. Afterwards `text` is what they put in place of the transaction. An edit that would
+    also add something elsewhere is refused with `source_form_adds`: the text cannot show it.
+    """
+
+    def __init__(self, parent: Journal, draft: TransactionDraft | None = None) -> None:
+        super().__init__(
+            _ClosedFolder(),
+            today=parent.today,
+            reader=parent._reader_factory,
+        )
+        self._parent = parent
+        self.default_fee_category = parent.default_fee_category
+        if draft is None:
+            self.source, self.ledger, self._index = parent.source, parent.ledger, parent._index
+        else:
+            self.source, self.ledger, self._index = draft.candidate, draft.ledger, draft.index
+        self.ready = True
+        self.existed = True
+        # The text the last edit put in place of the transaction, with `"\n"` line endings.
+        self.text = ""
+
+    def _require_ready(self) -> None:
+        if not self.ready:
+            raise LedgerError("Reload a valid journal first. Unsaved form input is retained.")
+
+    async def _save(self, addition: str) -> str | None:
+        raise RuntimeError("a preview only edits a transaction")
+
+    async def _edit(
+        self,
+        operation: Callable[[SourceEdits], None],
+        verify: Callable[[Ledger], None] | None = None,
+    ) -> str | None:
+        self._require_ready()
+        source, index = self.source, self._index
+        assert index is not None, "a preview has an index"
+        parent = self._parent
+
+        def prepare() -> str:
+            with parent._preview_lock:
+                edits = SourceEdits(source, index, parent._preview_tools()[0].parser)
+                operation(edits)
+                if edits.appended:
+                    raise LedgerError("source_form_adds")
+                texts = edits.changed_texts
+                if edits.changed != 1 or len(texts) != 1:
+                    raise LedgerError("crud_lossless")
+                return texts[0]
+
+        self.text = await asyncio.to_thread(prepare)
+        return None

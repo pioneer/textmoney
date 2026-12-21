@@ -331,10 +331,38 @@ closed account out once its balance is zero.
 An amount that a `pad` line in the journal fills in for a balance check is shown as **Filled in for
 a balance check** with **Calculated**. It has no Edit or Delete: **Details** explains it, and it
 changes only by changing the `pad` or `balance` lines in the file.
-Cancel or Escape leaves it unchanged. Unused items have a permanent-deletion
+Cancel or Escape leaves it unchanged. With **Show Beancount features** on, a transaction's editor
+also offers the transaction as Beancount text; see [Edit a transaction as Beancount
+text](#edit-a-transaction-as-beancount-text). Unused items have a permanent-deletion
 confirmation. A display-name edit does not rename posting codes; guarded desktop
 [category migration](journal-format.md#moving-and-renaming-an-existing-category)
 is a separate operation.
+
+### Edit a transaction as Beancount text
+
+With **Settings → Beancount → Show Beancount features** on, the editor of an existing
+transaction opens on **Form** and has a **Form | Beancount** choice at its top. **Beancount**
+shows the transaction's own text: its date line and the indented lines under it. Comments
+above it and the blank lines after it are not part of it and are never changed. The text is
+checked as you type, and **Copy** puts it on the clipboard. **Save** writes exactly what is in
+the field in place of that transaction and nothing else in the journal. A text the journal
+does not accept is refused with the line inside the transaction, under the field, and nothing
+is written. Saving text identical to the transaction's own closes the editor without a
+backup. Cancel, Escape or Back leaves the journal unchanged. The field must hold exactly one
+transaction; to remove one, use Delete.
+
+Changes carry over when you switch. From the form, **Beancount** shows the text the form's
+unsaved changes would write. From the text, **Form** fills the form from what you typed and keeps
+what the form does not show (tags, links, metadata, comments) for the save. If the form cannot
+show the text (a price or cost, more than two decimals, a date after today, other postings, or a
+different type of transaction), a warning offers **Keep editing** or **Discard text changes**,
+which returns to the form as it was. If saving the form would also add a category to the
+journal, the text cannot show that: save the form first.
+
+A transaction the form cannot open has **Details** with **Edit as Beancount**, which opens the
+same editor on the text only. A calculated amount that fills a balance check is not text in the
+file and has no such action. On desktop, **Enter** in the text starts a new line;
+**Ctrl+Enter** (**Cmd+Enter** on macOS) saves and **Escape** cancels.
 
 On wider layouts, a subtle row-wide hover highlight connects actions to the
 account, category, transaction or budget. **Escape** cancels the active desktop
@@ -472,8 +500,8 @@ balances. See [journal display settings](journal-format.md#journal-display-setti
 **Settings → Beancount → Show Beancount features** is for people who already use
 Beancount. It is off by default. When it is on, account and category codes appear
 next to names in lists, selectors and rule choices (creating or editing an account
-or category always shows its code), and **View journal file** appears below the
-switch. The choice belongs to the journal folder, so it follows the folder to other
+or category always shows its code), **View journal file** appears below the
+switch, and the transaction editor offers the transaction as Beancount text. The choice belongs to the journal folder, so it follows the folder to other
 devices; a folder where codes were shown before keeps showing them.
 
 For a read-only source view, turn the switch on, then choose **View journal

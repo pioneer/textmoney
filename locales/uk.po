@@ -221,7 +221,7 @@ msgid "ui.beancount_setting"
 msgstr "Показувати можливості Beancount"
 
 msgid "ui.beancount_help"
-msgstr "Показує коди рахунків і категорій поруч з назвами у списках, виборі та правилах, а також дає змогу переглянути файл журналу. Під час створення й редагування рахунку чи категорії код видно завжди. Вибір належить папці журналу й переноситься з нею на інші пристрої."
+msgstr "Показує коди рахунків і категорій поруч з назвами у списках, виборі та правилах, дає змогу переглянути файл журналу, а також переглядати й редагувати операцію як текст Beancount. Під час створення й редагування рахунку чи категорії код видно завжди. Вибір належить папці журналу й переноситься з нею на інші пристрої."
 
 msgid "ui.root_assets"
 msgstr "Активи"
@@ -5251,3 +5251,54 @@ msgstr "Будь-яка валюта"
 
 msgid "ui.crud_opening_several"
 msgstr "Тут початковий залишок можна задати лише для рахунку з однією валютою."
+
+msgid "ui.source_view_form"
+msgstr "Форма"
+
+msgid "ui.source_view_beancount"
+msgstr "Beancount"
+
+msgid "ui.source_text_label"
+msgstr "Текст Beancount"
+
+msgid "ui.source_copy"
+msgstr "Копіювати"
+
+msgid "ui.source_copied"
+msgstr "Скопійовано"
+
+msgid "ui.source_edit"
+msgstr "Редагувати як Beancount"
+
+msgid "ui.source_form_unavailable"
+msgstr "Форма не може показати цю операцію. Редагуйте її як текст Beancount."
+
+msgid "ui.source_form_warning_title"
+msgstr "Форма не може показати ці зміни"
+
+msgid "ui.source_form_warning_body"
+msgstr "У тексті є те, чого форма не може показати: ціна чи вартість, більше двох знаків після коми, дата після сьогоднішньої або інші проведення. Продовжте редагувати текст або скасуйте зміни в ньому й поверніться до форми в попередньому вигляді."
+
+msgid "ui.source_form_kind_changed"
+msgstr "Текст змінює тип операції, а форма цього не вміє. Продовжте редагувати текст або скасуйте зміни в ньому й поверніться до форми в попередньому вигляді."
+
+msgid "ui.source_discard"
+msgstr "Скасувати зміни тексту"
+
+msgid "ui.source_error_line"
+msgstr "Рядок {line} цієї операції: {reason}"
+
+#. Stable TextMoney key: ui.source_empty; do not translate this
+#. identifier.
+msgid "ui.source_empty"
+msgstr "Введіть текст операції. Щоб видалити операцію, скористайтеся «Видалити»."
+
+#. Stable TextMoney key: ui.source_one_transaction; do not translate this
+#. identifier.
+msgid "ui.source_one_transaction"
+msgstr "Введіть рівно одну операцію: рядок із датою та рядки з відступом під ним, без нічого до чи після."
+
+#. Stable TextMoney key: ui.source_form_adds; do not translate this
+#. identifier.
+msgid "ui.source_form_adds"
+msgstr "Під час збереження цієї форми до журналу також додасться категорія, яку текст Beancount показати не може. Спершу збережіть форму."

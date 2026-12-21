@@ -329,6 +329,12 @@ the current transaction forms:
 - The helper focuses the first input unless an input already requests autofocus.
   In multiline inputs, Enter submits and **Shift+Enter inserts a newline**.
   Reserve their `on_submit` handler for the shared helper.
+- The one exception is `NewlineTextField` (`app/ui/dialogs.py`), for text where lines matter,
+  such as a transaction's Beancount text: Enter inserts a newline and **Ctrl+Enter**
+  (**Cmd+Enter** on macOS) submits. `KeyDownEvent` carries no modifier flags, so the helper tracks
+  the Control and Meta keys itself from key down and key up and forgets them when the input gains
+  or loses focus. Flet's tester cannot press keys: unit tests cover the logic, and a UI test
+  sends real keys to the hidden Linux window with `xdotool` (skipped when it is missing).
 - A single-line input can explicitly set `shift_enter=True` and its own
   `on_submit` when Enter must invoke an action other than the popup's primary
   action. The AI icon prompt uses this to generate without saving the picker.

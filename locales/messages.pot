@@ -2,10 +2,10 @@
 # Stable msgids are translation keys; translate msgstr values only.
 msgid ""
 msgstr ""
-"Project-Id-Version: TextMoney 0.4.34-alpha13\n"
+"Project-Id-Version: TextMoney 0.4.34-alpha14\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-21 03:55+0200\n"
-"PO-Revision-Date: 2026-12-21 03:55+0200\n"
+"POT-Creation-Date: 2026-12-21 05:25+0200\n"
+"PO-Revision-Date: 2026-12-21 05:25+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -5230,5 +5230,56 @@ msgid "ui.account_any_currency"
 msgstr ""
 
 msgid "ui.crud_opening_several"
+msgstr ""
+
+msgid "ui.source_view_form"
+msgstr ""
+
+msgid "ui.source_view_beancount"
+msgstr ""
+
+msgid "ui.source_text_label"
+msgstr ""
+
+msgid "ui.source_copy"
+msgstr ""
+
+msgid "ui.source_copied"
+msgstr ""
+
+msgid "ui.source_edit"
+msgstr ""
+
+msgid "ui.source_form_unavailable"
+msgstr ""
+
+msgid "ui.source_form_warning_title"
+msgstr ""
+
+msgid "ui.source_form_warning_body"
+msgstr ""
+
+msgid "ui.source_form_kind_changed"
+msgstr ""
+
+msgid "ui.source_discard"
+msgstr ""
+
+msgid "ui.source_error_line"
+msgstr ""
+
+#. Stable TextMoney key: ui.source_empty; do not translate this
+#. identifier.
+msgid "ui.source_empty"
+msgstr ""
+
+#. Stable TextMoney key: ui.source_one_transaction; do not translate this
+#. identifier.
+msgid "ui.source_one_transaction"
+msgstr ""
+
+#. Stable TextMoney key: ui.source_form_adds; do not translate this
+#. identifier.
+msgid "ui.source_form_adds"
 msgstr ""
 

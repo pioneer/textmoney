@@ -21,7 +21,7 @@ from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.notification_store import QueueItem
 from app.journal import FILENAME, Journal
 from app.localization import date_input
-from app.ui.dialogs import EditorDialog, show_dialog
+from app.ui.dialogs import EditorDialog, NewlineTextField, show_dialog
 from app.ui.finance import FinanceView
 from app.ui.notification_discard import NotificationDiscardDialog
 
@@ -996,6 +996,85 @@ def test_enter_respects_disabled_and_hidden_actions_or_inputs(
             await press(session, "Enter")
         callback.assert_not_called()
         assert dialog.open
+
+    asyncio.run(scenario())
+
+
+async def release(session: Session, key: str) -> None:
+    dialog = session.page._dialogs.controls[-1]
+    assert isinstance(dialog, ft.AlertDialog)
+    assert isinstance(dialog.content, ft.KeyboardListener)
+    await session.dispatch_event(dialog.content._i, "key_up", {"key": key})
+
+
+def newline_dialog(session: Session) -> tuple[NewlineTextField, ft.TextField, MagicMock, MagicMock]:
+    save, cancel = MagicMock(), MagicMock()
+    text = NewlineTextField(multiline=True)
+    other = ft.TextField(multiline=True)
+    dialog = ft.AlertDialog(
+        modal=True,
+        content=ft.Column([text, other]),
+        actions=[ft.TextButton("Cancel", on_click=cancel), ft.TextButton("Save", on_click=save)],
+    )
+    show_dialog(session.page, dialog)
+    return text, other, save, cancel
+
+
+def test_enter_in_a_newline_input_does_not_submit_but_escape_cancels() -> None:
+    async def scenario() -> None:
+        session = keyboard_session()
+        text, _other, save, cancel = newline_dialog(session)
+        assert text.multiline and not text.shift_enter and text.on_submit is None
+        await session.dispatch_event(text._i, "focus", None)
+        await press(session, "Enter")
+        save.assert_not_called()
+        await press(session, "Escape")
+        cancel.assert_called_once()
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("key", ["Control Left", "Control Right", "Meta Left", "Meta Right"])
+def test_a_modifier_with_enter_submits_a_newline_input_once(key: str) -> None:
+    async def scenario() -> None:
+        session = keyboard_session()
+        text, _other, save, _cancel = newline_dialog(session)
+        await session.dispatch_event(text._i, "focus", None)
+        await press(session, key)
+        await press(session, "Enter")
+        save.assert_called_once()
+        await release(session, key)
+        await press(session, "Enter")
+        save.assert_called_once()
+
+    asyncio.run(scenario())
+
+
+def test_a_modifier_is_forgotten_when_the_input_loses_focus() -> None:
+    async def scenario() -> None:
+        session = keyboard_session()
+        text, _other, save, _cancel = newline_dialog(session)
+        await session.dispatch_event(text._i, "focus", None)
+        await press(session, "Control Left")
+        await session.dispatch_event(text._i, "blur", None)
+        await session.dispatch_event(text._i, "focus", None)
+        await press(session, "Enter")
+        save.assert_not_called()
+
+    asyncio.run(scenario())
+
+
+def test_ordinary_multiline_inputs_keep_enter_as_submit() -> None:
+    async def scenario() -> None:
+        session = keyboard_session()
+        _text, other, save, _cancel = newline_dialog(session)
+        assert other.shift_enter and other.on_submit is not None
+        await session.dispatch_event(other._i, "focus", None)
+        await press(session, "Control Left")
+        await press(session, "Enter")
+        save.assert_not_called()  # a modifier changes nothing for them
+        await session.dispatch_event(other._i, "submit", None)
+        save.assert_called_once()
 
     asyncio.run(scenario())
 

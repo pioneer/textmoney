@@ -126,7 +126,7 @@ msgid "ui.beancount_setting"
 msgstr "显示 Beancount 功能"
 
 msgid "ui.beancount_help"
-msgstr "在列表、选择器和规则选项中于名称旁显示账户和分类代码，并可查看账本文件。创建和编辑账户或分类时始终会显示其代码。此选项属于账本文件夹，并会随文件夹同步到其他设备。"
+msgstr "在列表、选择器和规则选项中于名称旁显示账户和分类代码，可查看账本文件，并可将交易作为 Beancount 文本查看和编辑。创建和编辑账户或分类时始终会显示其代码。此选项属于账本文件夹，并会随文件夹同步到其他设备。"
 
 msgid "ui.root_assets"
 msgstr "资产"
@@ -5245,3 +5245,54 @@ msgstr "任意币种"
 
 msgid "ui.crud_opening_several"
 msgstr "只有单一币种的账户才能在此设置期初余额。"
+
+msgid "ui.source_view_form"
+msgstr "表单"
+
+msgid "ui.source_view_beancount"
+msgstr "Beancount"
+
+msgid "ui.source_text_label"
+msgstr "Beancount 文本"
+
+msgid "ui.source_copy"
+msgstr "复制"
+
+msgid "ui.source_copied"
+msgstr "已复制"
+
+msgid "ui.source_edit"
+msgstr "以 Beancount 编辑"
+
+msgid "ui.source_form_unavailable"
+msgstr "表单无法显示此交易。请以 Beancount 文本编辑。"
+
+msgid "ui.source_form_warning_title"
+msgstr "表单无法显示这些更改"
+
+msgid "ui.source_form_warning_body"
+msgstr "文本包含表单无法显示的内容，例如价格或成本、超过两位小数、晚于今天的日期或其他分录。请继续编辑文本，或放弃对文本的更改并返回原来的表单。"
+
+msgid "ui.source_form_kind_changed"
+msgstr "文本更改了交易类型，而表单无法做到这一点。请继续编辑文本，或放弃对文本的更改并返回原来的表单。"
+
+msgid "ui.source_discard"
+msgstr "放弃文本更改"
+
+msgid "ui.source_error_line"
+msgstr "此交易第 {line} 行：{reason}"
+
+#. Stable TextMoney key: ui.source_empty; do not translate this
+#. identifier.
+msgid "ui.source_empty"
+msgstr "请输入交易文本。要删除交易，请使用“删除”。"
+
+#. Stable TextMoney key: ui.source_one_transaction; do not translate this
+#. identifier.
+msgid "ui.source_one_transaction"
+msgstr "请只输入一笔交易：日期行及其下方缩进的行，前后不要有其他内容。"
+
+#. Stable TextMoney key: ui.source_form_adds; do not translate this
+#. identifier.
+msgid "ui.source_form_adds"
+msgstr "保存此表单还会向账本添加一个分类，而 Beancount 文本无法显示它。请先保存表单。"

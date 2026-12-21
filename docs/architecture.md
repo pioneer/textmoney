@@ -14,6 +14,7 @@ src/app/ui/finance.py      MVP screens, forms, polling and lifecycle
 src/app/ui/home.py         home composition and preserved storage diagnostics
 src/app/ui/home_budgets.py cached, filter-independent current-month Home summary
 src/app/ui/journal_viewer.py bounded read-only source lines, highlighting and snapshot states
+src/app/ui/transaction_source.py one transaction's Beancount text field, its error line and Copy
 src/app/ui/refused_journal.py what replaces every data screen while the journal is refused
 src/app/localization.py    gettext catalog loading, runtime language discovery and locale formatting
 src/app/timekeeping.py     default clock and native date-picker timezone transport
@@ -111,6 +112,18 @@ base classes in anticipation of features.
 `JournalSnapshotSession` reads the selected adapter directly and records an immutable
 state/source snapshot without touching the journal load/save baseline. Folder and read
 generations discard stale results after a folder change or overlapping refresh.
+
+A transaction's text is its own lines, from its date line to its last line that is not a
+column-0 comment (`own_span`). `Journal.transaction_source` gives it, `check_transaction_text`
+checks only its syntax, and `save_transaction_text` writes it in place through the usual
+conflict-checked, backed-up `_change`/`_commit` (the chosen reader reads the whole result), for
+any written transaction, including the ones the form cannot open. `transaction_draft` reads the
+journal with the edited text in place and says whether the form can show it. `JournalPreview`
+(`Journal.preview`) runs the form's own save code over the journal or a draft with a closed
+folder, so that its `text` is what the form would write in place of the transaction; a save that
+would also append something is refused. These use a parser and reader of their own, behind a
+lock, because polls and saves use the main ones on other threads. A draft keeps one more copy of
+the journal text and ledger while its editor is open.
 
 Category code/parent migrations are planned from the positions the chosen reader recorded:
 only the entries whose text names the branch, and the branch's budgets, are parsed and changed,
@@ -283,8 +296,8 @@ Local legacy choices are draft seeds only; new forms use journal-scoped shared
 values, while open forms retain their choices. Sidecar failures never disable
 valid financial journal access. No settings are written into Beancount.
 A third shared group, `show_codes`, is the value of **Show Beancount features**: it controls
-whether account/category codes appear outside the create/edit forms and whether the journal
-viewer entry is shown (the name stays for compatibility with older versions); names are formatted only through `app/ui/entity_labels.py`
+whether account/category codes appear outside the create/edit forms, whether the journal
+viewer entry is shown and whether the transaction editor offers the Beancount view (the name stays for compatibility with older versions); names are formatted only through `app/ui/entity_labels.py`
 (see [shared settings](shared-settings.md#showing-codes)).
 
 GNU gettext PO files in `locales/` are the editable translation source;

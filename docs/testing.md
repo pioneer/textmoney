@@ -160,7 +160,8 @@ within what TextMoney opens, since the tool reports a refusal of one as new.
 pytest and a real Flutter window, drawn on a virtual display, connects to it and is
 driven by taps and typed text. Each test checks what the screen shows and what was
 written to the journal, which it re-reads with the official Beancount loader. It needs
-Linux, `xvfb-run` and the Flutter SDK that Flet installs. It is not part of
+Linux, `xvfb-run` and the Flutter SDK that Flet installs; the one test that presses keys
+(Ctrl+Enter in the Beancount text) also needs `xdotool` and is skipped without it. It is not part of
 `uv run inv check` or CI.
 
 - The first run builds a small Flutter host in `build/ui-test-host/` (about one to two
@@ -668,7 +669,10 @@ With a disposable journal on a desktop:
    forms exactly once. Invalid amounts, names, dates, times, selections and
    stale sources must follow click validation and preserve unsaved input.
    Check Enter in nested date/time inputs, keypad Enter, and multiline
-   descriptions; Shift+Enter must add a newline without saving.
+   descriptions; Shift+Enter must add a newline without saving. In the Beancount text of a
+   transaction (**Show Beancount features** on) Enter must add a newline, Ctrl+Enter
+   (Cmd+Enter on macOS) must save exactly once without leaving a stray blank line, and Escape
+   must cancel.
 5. Test Enter in delete/cleanup/recovery confirmations and single-action notices.
    A disabled or hidden confirm action must never run. Check report month
    selection with invalid/valid years and searchable-tree keyboard selection.
@@ -871,6 +875,11 @@ financial data. These are checks to perform, not claims of completed device test
    no **View journal file**, and no codes outside the forms. Turn it on, restart,
    and confirm **View journal file** and the codes remain while it is on; a
    second device on the same folder shows the switch on after its next poll.
+   The transaction editor has **Form | Beancount** only while it is on (an editor already open
+   keeps what it had): switch to Beancount and back without a change, edit the text and
+   save, check that only that transaction changed in **View journal file**, and that Cancel
+   writes nothing. From **Details** of a read-only transaction, **Edit as Beancount** opens the text
+   editor with **Form** disabled.
    Turning it off while that device shows the viewer returns it to Settings.
    Open and refresh
    synthetic readable, unloadable, missing, empty, invalid-UTF-8 and Android

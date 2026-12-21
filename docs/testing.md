@@ -181,6 +181,9 @@ Linux, `xvfb-run` and the Flutter SDK that Flet installs. It is not part of
   keys. `find_by_text` sees off-screen controls too, so repeated words need a key
   or `tap_option`, which taps the topmost match. Wait for the journal to be written
   with `wait_for_journal` instead of sleeping.
+- A test module starts from another journal or device setting by overriding the
+  `journal_text` or `extra_preferences` fixture (see `ui_tests/test_trailing_spaces.py`,
+  which also turns the new engine on).
 - The host is a profile build. A debug build fails at startup on a layout assertion
   in the main body (a scrollable column with an expanded child) that the release
   client does not hit. Profile builds also lack Flutter's debug-only text shortcut,

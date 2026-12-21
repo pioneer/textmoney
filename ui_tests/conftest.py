@@ -28,15 +28,32 @@ def layout(request: pytest.FixtureRequest) -> str:
 
 
 @pytest.fixture
-def journal_folder(tmp_path: Path) -> Path:
+def journal_text() -> str:
+    """The journal the app starts with; a test module overrides this to start from another."""
+    return synthetic_journal()
+
+
+@pytest.fixture
+def extra_preferences() -> dict[str, str]:
+    """Device settings added to the defaults below; a test module overrides this."""
+    return {}
+
+
+@pytest.fixture
+def journal_folder(tmp_path: Path, journal_text: str) -> Path:
     folder = tmp_path / "journal"
     folder.mkdir()
-    (folder / FILENAME).write_text(synthetic_journal(), encoding="utf-8", newline="")
+    (folder / FILENAME).write_text(journal_text, encoding="utf-8", newline="")
     return folder
 
 
 @pytest.fixture
-def isolated_env(tmp_path: Path, journal_folder: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def isolated_env(
+    tmp_path: Path,
+    journal_folder: Path,
+    extra_preferences: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> Path:
     """Point every place the app and the Flutter client write to into tmp_path."""
     for variable, name in (
         ("XDG_CONFIG_HOME", "config"),
@@ -63,6 +80,7 @@ def isolated_env(tmp_path: Path, journal_folder: Path, monkeypatch: pytest.Monke
                 # Fewer animations settle sooner.
                 MOTION_KEY: "reduced",
                 TIMEZONE_KEY: "UTC",
+                **extra_preferences,
             }
         ),
         encoding="utf-8",

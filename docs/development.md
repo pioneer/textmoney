@@ -26,6 +26,7 @@ uv run inv run --mobile   # Preview phone-width UI in a desktop window
 uv run inv build-web-client  # Build extension-enabled browser preview client
 uv run inv run-web        # Local browser UI preview
 uv run inv check          # Format check, lint, Pyright (Linux, Windows, macOS), catalogs, tests
+uv run inv test-ui        # Drive the real app on Linux under a virtual display; not part of check
 uv run inv build-android-dev  # Standalone TextMoney Dev APK for phone UX testing
 uv run inv build-android-dev --upload-telegram  # Also send the APK to Saved Messages
 uv run inv upload-telegram  # Upload the existing dev APK; --apk=PATH selects another APK

@@ -97,6 +97,8 @@ tools/engine_check.py     the shipped engine against official Beancount; run by 
 src/app/notices/          generated licence notices that ship with the app
 assets/                   canonical maintained assets
 tests/                    non-GUI behavior and task contract tests
+ui_tests/                 real-window flows on Linux, run by `inv test-ui`, not by `check`
+tools/ui_test_host.py     Flutter host project for ui_tests
 tasks.py                  the sole project automation interface
 ```
 

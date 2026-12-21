@@ -24,7 +24,7 @@ from invoke.exceptions import Exit
 from invoke.tasks import task
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-from tools import engine_build, linux_appimage, release_notes, windows_installer
+from tools import engine_build, linux_appimage, release_notes, ui_test_host, windows_installer
 from tools import release as release_tools
 
 ROOT = Path(__file__).resolve().parent
@@ -33,6 +33,13 @@ HOSTS = {"linux": "Linux", "windows": "Windows", "macos": "Darwin"}
 UNATTENDED = "--yes"
 LINUX_DEV_APP_ID = "dev.textmoney.app"
 STOCK_CLIENT_APP_ID = b"com.appveyor.flet"
+UI_TEST_HOST = ROOT / "build/ui-test-host"
+UI_TEST_BUILD_MODE = "profile"
+UI_TEST_HOST_BINARY = (
+    UI_TEST_HOST / f"build/linux/x64/{UI_TEST_BUILD_MODE}/bundle/{ui_test_host.PROJECT_NAME}"
+)
+UI_TEST_HOST_MARKER = UI_TEST_HOST / ".textmoney-ui-host"
+UI_TEST_TIMEOUT_SECONDS = 300
 ANDROID_ICON_CANVAS_SIZE = 620
 ANDROID_ICON_BACKGROUND = "#E0F8EF"
 ANDROID_SIGNING_ENV = (
@@ -855,6 +862,113 @@ def build_web_client(context: Context) -> None:
     (destination / ".textmoney-client").write_text(web_client_fingerprint(), encoding="ascii")
 
 
+def flutter_executable() -> Path:
+    """Flet's own Flutter SDK, the one the desktop client is built with."""
+    from flet.version import flutter_version
+    from flet_cli.utils.flutter import get_flutter_dir
+
+    executable = Path(get_flutter_dir(flutter_version)) / "bin/flutter"
+    if not executable.is_file():
+        raise Exit(
+            f"Flutter {flutter_version} not found at {executable}. "
+            "Run uv run inv run once; it installs Flutter while building the desktop client.",
+            code=1,
+        )
+    return executable
+
+
+def ui_test_host_inputs() -> tuple[str, str, str]:
+    """The generated pubspec, extension list and the fingerprint of everything they build from."""
+    from flet.version import flet_version, flutter_version
+
+    root = ROOT / "build/flutter-packages"
+    packages = {
+        path.name: path.resolve()
+        for path in sorted(root.iterdir() if root.is_dir() else [])
+        if (path / "pubspec.yaml").is_file()
+    }
+    if not packages:
+        raise Exit(
+            "build/flutter-packages is missing. Run uv run inv run once to build the client.",
+            code=1,
+        )
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    overrides = project["tool"]["flet"]["flutter"]["pubspec"]["dependency_overrides"]
+    pubspec = ui_test_host.pubspec(
+        flet_version=flet_version, packages=packages, overrides=overrides
+    )
+    extensions = ui_test_host.extensions_dart(packages)
+    digest = hashlib.sha256()
+    for text in (flet_version, flutter_version, pubspec, extensions, web_client_fingerprint()):
+        digest.update(text.encode("utf-8"))
+    sources = sorted((ROOT / "ui_tests/flutter_host").rglob("*"))
+    for package in packages.values():
+        sources += sorted(package.glob("pubspec.yaml")) + sorted(package.glob("lib/**/*"))
+    for path in sources:
+        if path.is_file():
+            digest.update(str(path).encode("utf-8"))
+            digest.update(path.read_bytes())
+    return pubspec, extensions, digest.hexdigest()
+
+
+def prepare_ui_test_host() -> Path:
+    """Build the Flutter host of the UI tests unless it is current; return its executable."""
+    flutter = flutter_executable()
+    pubspec, extensions, fingerprint = ui_test_host_inputs()
+    if (
+        UI_TEST_HOST_BINARY.is_file()
+        and UI_TEST_HOST_MARKER.is_file()
+        and UI_TEST_HOST_MARKER.read_text(encoding="ascii") == fingerprint
+    ):
+        return UI_TEST_HOST_BINARY
+
+    progress("UI test host missing or stale; building it...")
+    UI_TEST_HOST_MARKER.unlink(missing_ok=True)
+    if UI_TEST_HOST.is_symlink():
+        raise Exit("build/ui-test-host must not be a symlink.", code=1)
+    if UI_TEST_HOST.exists() and not (UI_TEST_HOST / "linux").is_dir():
+        raise Exit("Refusing to reuse an unrecognized build/ui-test-host directory.", code=1)
+    env = {"PATH": f"{flutter.parent}{os.pathsep}{os.environ.get('PATH', '')}", "CI": "true"}
+    if not UI_TEST_HOST.exists():
+        execute(
+            str(flutter),
+            "create",
+            "--platforms=linux",
+            "--org",
+            "com.pioneer",
+            "--project-name",
+            ui_test_host.PROJECT_NAME,
+            str(UI_TEST_HOST),
+            env=env,
+        )
+    shutil.rmtree(UI_TEST_HOST / "test", ignore_errors=True)
+    shutil.rmtree(UI_TEST_HOST / "lib", ignore_errors=True)
+    shutil.rmtree(UI_TEST_HOST / "integration_test", ignore_errors=True)
+    shutil.copytree(ROOT / "ui_tests/flutter_host", UI_TEST_HOST, dirs_exist_ok=True)
+    (UI_TEST_HOST / "pubspec.yaml").write_text(pubspec, encoding="utf-8")
+    (UI_TEST_HOST / "lib/extensions.dart").write_text(extensions, encoding="utf-8")
+    # The app's own resolution is the one known to build with this Flutter SDK.
+    lock = ROOT / "build/flutter/pubspec.lock"
+    if lock.is_file():
+        shutil.copyfile(lock, UI_TEST_HOST / "pubspec.lock")
+    execute(str(flutter), "pub", "get", cwd=UI_TEST_HOST, env=env, progress_label="Flutter pub get")
+    execute(
+        str(flutter),
+        "build",
+        "linux",
+        f"--{UI_TEST_BUILD_MODE}",
+        "-t",
+        "integration_test/app_test.dart",
+        cwd=UI_TEST_HOST,
+        env=env | {"FLET_NO_IMPELLER": "1"},
+        progress_label="UI test host build",
+    )
+    if not UI_TEST_HOST_BINARY.is_file():
+        raise Exit("The UI test host build did not produce its executable.", code=1)
+    UI_TEST_HOST_MARKER.write_text(fingerprint, encoding="ascii")
+    return UI_TEST_HOST_BINARY
+
+
 def run_app(
     *, web: bool = False, debug: bool = False, port: int = 8550, mobile: bool = False
 ) -> None:
@@ -1457,6 +1571,113 @@ def test_popup_keyboard(context: Context, flutter: str = "flutter") -> None:
     execute(flutter, "pub", "get", cwd=directory)
     execute(flutter, "analyze", cwd=directory)
     execute(flutter, "test", "--no-pub", cwd=directory)
+
+
+def ui_test_env(binary: Path) -> dict[str, str]:
+    """Settings that run the Flutter host without a window, on software rendering."""
+    return {
+        "FLET_TEST_DEVICE_MODE": "0",
+        "FLET_TEST_FLUTTER_APP_DIR": str(UI_TEST_HOST),
+        "FLET_TEST_APP_BINARY": str(binary),
+        "FLET_TEST_DISABLE_FVM": "1",
+        "FLET_NO_IMPELLER": "1",
+        "LIBGL_ALWAYS_SOFTWARE": "true",
+        "GALLIUM_DRIVER": "llvmpipe",
+        "GDK_BACKEND": "x11",
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+
+
+def ui_test_command(*, keyword: str, report: Path) -> list[str]:
+    command = [
+        "xvfb-run",
+        "-a",
+        "-s",
+        "-screen 0 1600x1200x24",
+        sys.executable,
+        "-m",
+        "pytest",
+        "ui_tests",
+        "-p",
+        "no:xdist",
+        "-p",
+        "no:cacheprovider",
+        f"--timeout={UI_TEST_TIMEOUT_SECONDS}",
+        f"--junitxml={report}",
+    ]
+    return command + (["-k", keyword] if keyword else [])
+
+
+def ui_test_summary(report: Path) -> tuple[int, int, list[str]]:
+    """Passed and failed counts and the failing test ids of one JUnit report."""
+    import xml.etree.ElementTree as ElementTree
+
+    try:
+        suites = ElementTree.parse(report).getroot().iter("testcase")
+    except (OSError, ElementTree.ParseError):
+        return 0, 0, []
+    passed = 0
+    failed: list[str] = []
+    for case in suites:
+        if case.find("skipped") is not None:
+            continue
+        if case.find("failure") is not None or case.find("error") is not None:
+            failed.append(f"{case.get('classname', '')}::{case.get('name', '')}")
+        else:
+            passed += 1
+    return passed, len(failed), failed
+
+
+@task(
+    help={
+        "runs": "Run the UI tests this many times and report each run.",
+        "keyword": "Only tests matching this pytest -k expression.",
+    }
+)
+def test_ui(context: Context, runs: int = 1, keyword: str = "") -> None:
+    """Drive the real app in a hidden window (Linux only; not part of check)."""
+    if runs < 1:
+        raise Exit("--runs must be at least 1.", code=1)
+    if platform.system() != "Linux":
+        raise Exit(f"test-ui runs on Linux only; this host is {platform.system()}.", code=1)
+    if shutil.which("xvfb-run") is None:
+        raise Exit("xvfb-run not found. Install the xvfb package.", code=1)
+    compile_translations()
+    require_desktop_client()
+    binary = prepare_ui_test_host()
+    env = ui_test_env(binary)
+    results: list[tuple[int, float, int, int, list[str], int]] = []
+    with tempfile.TemporaryDirectory(prefix="textmoney-ui-") as scratch:
+        for number in range(1, runs + 1):
+            report = Path(scratch) / f"run-{number}.xml"
+            started = time.monotonic()
+            code = 0
+            try:
+                execute(
+                    *ui_test_command(keyword=keyword, report=report),
+                    env=env,
+                    unset_env=("WAYLAND_DISPLAY",),
+                )
+            except Exit as failure:
+                code = failure.code or 1
+            elapsed = time.monotonic() - started
+            passed, failed, names = ui_test_summary(report)
+            results.append((number, elapsed, passed, failed, names, code))
+            if runs > 1:
+                progress(
+                    f"run {number}/{runs}: {format_elapsed(elapsed)}, "
+                    f"{passed} passed, {failed} failed"
+                    + (f" ({', '.join(names)})" if names else "")
+                )
+    if runs > 1:
+        total = sum(item[1] for item in results)
+        bad = [item for item in results if item[3] or item[5]]
+        progress(
+            f"{runs} runs in {format_elapsed(total)} "
+            f"(average {format_elapsed(total / runs)}); {len(bad)} with failures."
+        )
+    if any(item[3] or item[5] for item in results):
+        raise Exit("UI tests failed.", code=1)
 
 
 @task(help={"workers": WORKERS_HELP})

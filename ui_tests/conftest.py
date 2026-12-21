@@ -1,0 +1,106 @@
+"""Fixtures that start the real app in a Flutter window, with everything isolated in tmp_path."""
+
+import json
+import os
+from collections.abc import AsyncIterator
+from functools import partial
+from pathlib import Path
+
+import pytest
+import pytest_asyncio
+
+from app.application import main as app_main
+from app.infrastructure.preferences import desktop_preferences_path
+from app.journal import FILENAME
+from app.ui.finance import FOLDER_KEY, LANGUAGE_KEY, MOTION_KEY, THEME_KEY, TIMEZONE_KEY
+from ui_tests.driver import Driver
+from ui_tests.journal import synthetic_journal
+
+ROOT = Path(__file__).resolve().parent.parent
+# Phone preview is what `uv run inv run --mobile` shows; desktop is the navigation rail.
+WINDOW_SIZES = {"phone": (390, 844), "desktop": (1280, 900)}
+START_TIMEOUT_SECONDS = 60
+
+
+@pytest.fixture(params=sorted(WINDOW_SIZES), ids=sorted(WINDOW_SIZES))
+def layout(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture
+def journal_folder(tmp_path: Path) -> Path:
+    folder = tmp_path / "journal"
+    folder.mkdir()
+    (folder / FILENAME).write_text(synthetic_journal(), encoding="utf-8", newline="")
+    return folder
+
+
+@pytest.fixture
+def isolated_env(tmp_path: Path, journal_folder: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Point every place the app and the Flutter client write to into tmp_path."""
+    for variable, name in (
+        ("XDG_CONFIG_HOME", "config"),
+        ("XDG_DATA_HOME", "data"),
+        ("XDG_CACHE_HOME", "cache"),
+        ("XDG_STATE_HOME", "state"),
+        ("FLET_APP_STORAGE_DATA", "app-data"),
+        ("FLET_APP_STORAGE_CACHE", "app-cache"),
+        ("FLET_APP_STORAGE_TEMP", "app-temp"),
+    ):
+        directory = tmp_path / name
+        directory.mkdir()
+        monkeypatch.setenv(variable, str(directory))
+    preferences = desktop_preferences_path()
+    # Never write beside the maintainer's own settings.
+    assert preferences.is_relative_to(tmp_path), preferences
+    preferences.parent.mkdir(parents=True)
+    preferences.write_text(
+        json.dumps(
+            {
+                FOLDER_KEY: str(journal_folder),
+                LANGUAGE_KEY: "en",
+                THEME_KEY: "light",
+                # Fewer animations settle sooner.
+                MOTION_KEY: "reduced",
+                TIMEZONE_KEY: "UTC",
+            }
+        ),
+        encoding="utf-8",
+    )
+    return tmp_path
+
+
+@pytest_asyncio.fixture
+async def app(
+    request: pytest.FixtureRequest, layout: str, isolated_env: Path, journal_folder: Path
+) -> AsyncIterator[Driver]:
+    host = os.environ.get("FLET_TEST_FLUTTER_APP_DIR")
+    if not host:
+        pytest.skip("Run these tests with `uv run inv test-ui`; it builds the Flutter host.")
+    # Imported here: flet.testing needs numpy and scikit-image.
+    from flet.testing import FletTestApp
+
+    test_app = FletTestApp(
+        flutter_app_dir=Path(host),
+        flet_app_main=partial(app_main, mobile_preview=layout == "phone"),
+        assets_dir=ROOT / "assets",
+        test_path=str(request.path),
+        skip_pump_and_settle=True,
+        start_timeout=START_TIMEOUT_SECONDS,
+    )
+    await test_app.start()
+    try:
+        width, height = WINDOW_SIZES[layout]
+        window = test_app.page.window
+        # The app hides its window until it is ready; a hidden window draws no frames,
+        # so a pump would wait for ever.
+        window.visible = True
+        window.width = width
+        window.height = height
+        window.update()
+        driver = Driver(test_app, journal_folder, layout)
+        await driver.pump(500)
+        await driver.wait_until_loaded()
+        yield driver
+    finally:
+        await test_app.teardown()

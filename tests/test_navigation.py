@@ -167,6 +167,22 @@ def test_mobile_rail_remains_native(navigation: tuple[FinanceView, MagicMock]) -
     assert not view.desktop_rail_buttons
 
 
+def test_navigation_controls_have_stable_keys_for_ui_tests(
+    navigation: tuple[FinanceView, MagicMock],
+) -> None:
+    view, _page = navigation
+    assert view.overflow_menu.key == finance.navigation_key("more")
+    assert [button.key for button in view.bottom_buttons] == [
+        finance.navigation_key(button.data) for button in view.bottom_buttons
+    ]
+    assert len({button.key for button in view.bottom_buttons}) == len(view.bottom_buttons)
+    view._desktop_pointer = True
+    view._apply_layout(1280)
+    assert [button.key for button in view.desktop_rail_buttons] == [
+        finance.navigation_key(screen) for screen in finance.RAIL_DESTINATIONS
+    ]
+
+
 def test_mobile_screen_history_back_forward_and_branching(
     navigation: tuple[FinanceView, MagicMock],
 ) -> None:
@@ -712,6 +728,7 @@ def test_settings_keep_group_frames_and_right_aligned_local_actions(
     ]
     assert isinstance(beancount, ft.Container) and isinstance(beancount.content, ft.Column)
     assert beancount.padding == 16 and beancount.border_radius == 12
+    assert beancount.key == ft.ScrollKey(finance.BEANCOUNT_SECTION_KEY)
     beancount_heading, switch, viewer_entry, divider, engine = beancount.content.controls
     assert isinstance(beancount_heading, ft.Text)
     assert beancount_heading.value == view.tr("beancount_section")

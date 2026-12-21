@@ -18,6 +18,7 @@ from app.infrastructure.engines import new_engine_status, reader_factory
 from app.infrastructure.preferences import DesktopPreferences
 from app.journal import FILENAME, Journal
 from app.localization import format_amount, localized_error
+from app.ui import finance
 from app.ui.finance import FinanceView
 
 SOURCE = """option "operating_currency" "EUR"
@@ -255,6 +256,18 @@ def test_an_account_with_no_currency_yet_offers_no_balance_check(
 def open_form(view: FinanceView, page: MagicMock):  # noqa: ANN201
     view._new_transaction(MagicMock())
     return transaction_form(page.show_dialog.call_args.args[0])
+
+
+def test_the_transaction_fields_have_stable_keys_for_ui_tests(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, page, _ = await opened(tmp_path, monkeypatch)
+        form = open_form(view, page)
+        assert form.description.key == finance.TRANSACTION_DESCRIPTION_KEY
+        assert form.amount.key == finance.TRANSACTION_AMOUNT_KEY
+
+    asyncio.run(scenario())
 
 
 def choose_account(form, identifier: str) -> None:  # noqa: ANN001

@@ -27,7 +27,9 @@ CPU. `--workers=0` runs in one process, which suits small selections, `--pdb` an
 task. Direct `pytest` runs stay serial. Tests must not depend on execution order
 or on state shared between processes, such as fixed ports or fixed file paths.
 
-Tests do not open a window or build Flutter. Current coverage checks
+`uv run inv check` and `uv run inv test` do not open a window or build Flutter
+(see [Driving the real app](#driving-the-real-app-linux) for the separate task that
+does). Current coverage checks
 settings parsing, pure readiness decisions, side-effect-free entry point,
 imperative view construction, Flet event failure tracebacks, sanitized logging,
 Invoke host selection/command contracts, and mobile debug marker cleanup. Flet
@@ -151,6 +153,44 @@ still show it, in `build/engine-check` (replay the original with `--replay`). Fo
 Keep a hand-written journal for every valid way of writing a journal that the engine once refused
 (#130), because random journals reach rare constructs only by chance. The journals there must stay
 within what TextMoney opens, since the tool reports a refusal of one as new.
+
+## Driving the real app (Linux)
+
+`uv run inv test-ui` runs `ui_tests/` against the real app: the Python app runs inside
+pytest and a real Flutter window, drawn on a virtual display, connects to it and is
+driven by taps and typed text. Each test checks what the screen shows and what was
+written to the journal, which it re-reads with the official Beancount loader. It needs
+Linux, `xvfb-run` and the Flutter SDK that Flet installs. It is not part of
+`uv run inv check` or CI.
+
+- The first run builds a small Flutter host in `build/ui-test-host/` (about one to two
+  minutes) and reuses it until the Flet version or an extension changes.
+- `--runs N` repeats the whole suite and reports each run's time and failures, which
+  is how flaky tests are found. `--keyword TEXT` selects tests by name.
+- Every flow runs twice: `phone` (the mobile preview, 390 by 844) and `desktop` (the
+  rail, 1280 by 900).
+- Preferences, the shared-settings folder and the journal live under pytest's
+  temporary directory with every `XDG_*` and `FLET_APP_STORAGE_*` path redirected, so
+  the real configuration and journals are never read or written. The data is
+  synthetic (`ui_tests/journal.py`). Dates use UTC, so a test that runs across UTC
+  midnight can disagree about "today" (about one full run in 700, at 00:00 UTC): rerun
+  first. The remedy, if it recurs, is documented in `today()` in `ui_tests/journal.py`.
+- To write a test, use `ui_tests/driver.py`: look text up with the app's own
+  `translate` labels (`label("key")`), wait with `wait_for_text`, bring a control into
+  view with `reveal(ScrollKey)`, and address text fields and navigation by their
+  keys. `find_by_text` sees off-screen controls too, so repeated words need a key
+  or `tap_option`, which taps the topmost match. Wait for the journal to be written
+  with `wait_for_journal` instead of sleeping.
+- The host is a profile build. A debug build fails at startup on a layout assertion
+  in the main body (a scrollable column with an expanded child) that the release
+  client does not hit. Profile builds also lack Flutter's debug-only text shortcut,
+  so the host registers the test text-input mock.
+- A hidden window draws no frames, so the fixture shows the window and sizes it in one
+  update before the first pump.
+- Limits: no hardware keys, Android Back or IME, no ripple or tap-feedback checks,
+  no screenshot comparison, Linux only. Check those on a device or desktop as before.
+- Without `xvfb-run`, point `FLET_TEST_FLUTTER_APP_DIR` and `FLET_TEST_APP_BINARY` at
+  the built host and run `pytest ui_tests` on a desktop to watch the window.
 
 ## Android popup Back
 

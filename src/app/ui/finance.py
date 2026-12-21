@@ -240,6 +240,17 @@ MOTION_KEY = "textmoney.motion.v1"
 TIMEZONE_KEY = "textmoney.timezone.v1"
 # Logical pixels of form body before a wide-layout transaction editor scrolls.
 TRANSACTION_BODY_HEIGHT = 760
+# Keys the real-window UI tests find the transaction form's text fields by (`ui_tests/`).
+TRANSACTION_DESCRIPTION_KEY = "transaction-description"
+TRANSACTION_AMOUNT_KEY = "transaction-amount"
+BEANCOUNT_SECTION_KEY = "beancount-settings-section"
+
+
+def navigation_key(screen: str) -> str:
+    """The key of a navigation button (bottom bar or rail); `more` is the overflow menu."""
+    return f"navigation-{screen}"
+
+
 BACKUP_CLEANUP_KEY = "textmoney.backup-cleanup.v1"
 HOME_BUDGETS_KEY = "textmoney.home-budgets.v1"
 NEW_ENGINE_KEY = "textmoney.new-engine.v1"
@@ -950,6 +961,7 @@ class FinanceView(ft.Row):
             visible=False,
         )
         self.overflow_menu = ft.PopupMenuButton(
+            key=navigation_key("more"),
             padding=0,
             menu_position=ft.PopupMenuPosition.OVER,
         )
@@ -1443,6 +1455,7 @@ class FinanceView(ft.Row):
                 )
                 self.bottom_buttons.append(
                     ft.TextButton(
+                        key=navigation_key(screen),
                         content=content,
                         data=screen,
                         height=80,
@@ -1529,6 +1542,7 @@ class FinanceView(ft.Row):
             if tuple(button.data for button in self.desktop_rail_buttons) != RAIL_DESTINATIONS:
                 self.desktop_rail_buttons = [
                     ft.TextButton(
+                        key=navigation_key(screen),
                         data=screen,
                         on_click=self._bottom_selected,
                         style=ft.ButtonStyle(
@@ -1803,6 +1817,8 @@ class FinanceView(ft.Row):
         )
         about_section.key = ft.ScrollKey("about-section")
         about_section.on_size_change = self._reveal_about
+        beancount_section = settings_section(ft.Column(self._beancount_controls(), spacing=12))
+        beancount_section.key = ft.ScrollKey(BEANCOUNT_SECTION_KEY)
         self.settings_screen.controls = [
             settings_section(
                 ft.Column(
@@ -1882,7 +1898,7 @@ class FinanceView(ft.Row):
             ),
             about_section,
             self.ai_section,
-            settings_section(ft.Column(self._beancount_controls(), spacing=12)),
+            beancount_section,
             ft.Row([self.diagnostics_toggle]),
             self.diagnostics,
         ]
@@ -7382,6 +7398,7 @@ class FinanceView(ft.Row):
         category_row = ft.Row([self._category_menu_anchor(category), category_create], spacing=0)
         amount = ft.TextField(
             data="amount",
+            key=TRANSACTION_AMOUNT_KEY,
             expand=True,
             label=self.tr("amount"),
             value=str(abs(original_asset.amount)) if original_asset else "",
@@ -7487,6 +7504,7 @@ class FinanceView(ft.Row):
         )
         description = ft.TextField(
             data="description",
+            key=TRANSACTION_DESCRIPTION_KEY,
             label=self.tr("crud_description_label"),
             value=transaction.narration if transaction else "",
             multiline=True,

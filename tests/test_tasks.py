@@ -10,6 +10,7 @@ from base64 import b64encode
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 from unittest.mock import MagicMock
 from zipfile import ZipFile
 
@@ -1579,7 +1580,7 @@ def test_flet_runtime_tooling_and_native_extension_pins_stay_aligned() -> None:
     runtime = next(item for item in project["project"]["dependencies"] if item.startswith("flet=="))
     version = runtime.removeprefix("flet==")
     assert f"flet-secure-storage=={version}" in project["project"]["dependencies"]
-    assert f"flet[all]=={version}" in project["dependency-groups"]["dev"]
+    assert f"flet[all,test]=={version}" in project["dependency-groups"]["dev"]
     assert f"flet-mcp=={version}" in project["dependency-groups"]["dev"]
     for name in ("browser-history-bridge", "finance-saf", "notification-bridge", "popup-keyboard"):
         extension = tasks.ROOT / "extensions" / name
@@ -2425,3 +2426,261 @@ def test_release_apk_without_the_engine_is_refused(
     )
     with pytest.raises(Exit, match="accounting engine"):
         tasks.verify_android_release_apk(apk, "arm64-v8a")
+
+
+def ui_host_paths(tmp_path: Path) -> tuple[Path, Path, Path]:
+    host = tmp_path / "build/ui-test-host"
+    return host, host / "build/linux/x64/profile/bundle/textmoney_ui_host", host / ".marker"
+
+
+def prepare_ui_host(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fingerprint: str = "current"
+) -> list[tuple[str, ...]]:
+    """Fake the Flutter SDK and record the commands that would build the UI test host."""
+    host, binary, marker = ui_host_paths(tmp_path)
+    (tmp_path / "ui_tests/flutter_host/lib").mkdir(parents=True)
+    (tmp_path / "ui_tests/flutter_host/lib/main.dart").write_text("// host", encoding="utf-8")
+    monkeypatch.setattr(tasks, "ROOT", tmp_path)
+    monkeypatch.setattr(tasks, "UI_TEST_HOST", host)
+    monkeypatch.setattr(tasks, "UI_TEST_HOST_BINARY", binary)
+    monkeypatch.setattr(tasks, "UI_TEST_HOST_MARKER", marker)
+    monkeypatch.setattr(tasks, "flutter_executable", lambda: tmp_path / "flutter/bin/flutter")
+    monkeypatch.setattr(
+        tasks, "ui_test_host_inputs", lambda: ("name: host\n", "// extensions\n", fingerprint)
+    )
+    commands: list[tuple[str, ...]] = []
+
+    def execute(*args: str, **options: object) -> None:
+        commands.append(args)
+        assert not marker.exists(), "the old marker must go before any build step"
+        if args[1] == "create":
+            (host / "linux").mkdir(parents=True)
+            (host / "lib").mkdir()
+            (host / "lib/main.dart").write_text("// default", encoding="utf-8")
+        if args[1] == "build":
+            binary.parent.mkdir(parents=True, exist_ok=True)
+            binary.write_bytes(b"synthetic host")
+
+    monkeypatch.setattr(tasks, "execute", execute)
+    return commands
+
+
+def test_ui_test_host_is_built_once_and_then_reused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = prepare_ui_host(tmp_path, monkeypatch)
+    host, binary, marker = ui_host_paths(tmp_path)
+    assert tasks.prepare_ui_test_host() == binary
+    assert [command[1] for command in commands] == ["create", "pub", "build"]
+    assert commands[2][2:] == ("linux", "--profile", "-t", "integration_test/app_test.dart")
+    assert (host / "pubspec.yaml").read_text(encoding="utf-8") == "name: host\n"
+    assert (host / "lib/extensions.dart").read_text(encoding="utf-8") == "// extensions\n"
+    # The checked-in driver replaces the project template's own files.
+    assert (host / "lib/main.dart").read_text(encoding="utf-8") == "// host"
+    assert marker.read_text(encoding="ascii") == "current"
+
+    commands.clear()
+    assert tasks.prepare_ui_test_host() == binary
+    assert commands == []
+
+
+def test_ui_test_host_is_rebuilt_when_its_inputs_changed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = prepare_ui_host(tmp_path, monkeypatch, fingerprint="new")
+    host, binary, marker = ui_host_paths(tmp_path)
+    (host / "linux").mkdir(parents=True)
+    binary.parent.mkdir(parents=True)
+    binary.write_bytes(b"old host")
+    marker.write_text("old", encoding="ascii")
+    # The marker is removed first, so the checks in the fake execute pass.
+    assert tasks.prepare_ui_test_host() == binary
+    assert [command[1] for command in commands] == ["pub", "build"]
+    assert marker.read_text(encoding="ascii") == "new"
+
+
+def test_failed_ui_test_host_build_is_never_reused(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = prepare_ui_host(tmp_path, monkeypatch)
+    _host, _binary, marker = ui_host_paths(tmp_path)
+    execute = tasks.execute
+
+    def failing(*args: str, **options: Any) -> None:
+        execute(*args, **options)
+        if args[1] == "build":
+            raise Exit("flutter failed with exit code 1", code=1)
+
+    monkeypatch.setattr(tasks, "execute", failing)
+    with pytest.raises(Exit, match="flutter failed"):
+        tasks.prepare_ui_test_host()
+    assert not marker.exists()
+    assert [command[1] for command in commands] == ["create", "pub", "build"]
+
+
+def test_ui_test_host_refuses_an_unrecognized_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    commands = prepare_ui_host(tmp_path, monkeypatch)
+    host, _binary, _marker = ui_host_paths(tmp_path)
+    host.mkdir(parents=True)
+    (host / "precious.txt").write_text("not ours", encoding="utf-8")
+    with pytest.raises(Exit, match="unrecognized"):
+        tasks.prepare_ui_test_host()
+    assert commands == []
+    assert (host / "precious.txt").is_file()
+
+
+def test_ui_test_host_inputs_follow_the_installed_extensions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    packages = tmp_path / "build/flutter-packages"
+    for name in ("finance_saf", "popup_keyboard"):
+        (packages / name / "lib").mkdir(parents=True)
+        (packages / name / "pubspec.yaml").write_text(f"name: {name}\n", encoding="utf-8")
+        (packages / name / "lib" / f"{name}.dart").write_text("// code", encoding="utf-8")
+    (tmp_path / "ui_tests/flutter_host").mkdir(parents=True)
+    (tmp_path / "ui_tests/flutter_host/main.dart").write_text("// host", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text(
+        '[tool.flet.flutter.pubspec.dependency_overrides]\njni = "1.1.2"\n', encoding="utf-8"
+    )
+    monkeypatch.setattr(tasks, "ROOT", tmp_path)
+    monkeypatch.setattr(tasks, "web_client_fingerprint", lambda: "client")
+    pubspec, extensions, first = tasks.ui_test_host_inputs()
+
+    from flet.version import flet_version
+
+    assert f"  flet: {flet_version}\n" in pubspec
+    assert f"    path: {(packages / 'finance_saf').resolve().as_posix()}\n" in pubspec
+    assert f"      ref: v{flet_version}\n" in pubspec
+    assert "  jni: 1.1.2\n" in pubspec
+    assert "import 'package:popup_keyboard/popup_keyboard.dart' as popup_keyboard;" in extensions
+    assert "finance_saf.Extension()," in extensions
+    (packages / "popup_keyboard/lib/popup_keyboard.dart").write_text("// new", encoding="utf-8")
+    assert tasks.ui_test_host_inputs()[2] != first
+
+
+def test_ui_test_host_needs_the_built_extensions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tasks, "ROOT", tmp_path)
+    with pytest.raises(Exit, match="build/flutter-packages is missing"):
+        tasks.ui_test_host_inputs()
+
+
+def prepare_ui_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcomes: list[tuple[int, int]]
+) -> list[dict[str, object]]:
+    """Fake pytest runs: each outcome is (passed, failed); every failed run exits with 1."""
+    monkeypatch.setattr(tasks.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(tasks.shutil, "which", lambda name: "/usr/bin/xvfb-run")
+    monkeypatch.setattr(tasks, "compile_translations", lambda: None)
+    monkeypatch.setattr(tasks, "require_desktop_client", lambda: None)
+    binary = tmp_path / "textmoney_ui_host"
+    monkeypatch.setattr(tasks, "prepare_ui_test_host", lambda: binary)
+    calls: list[dict[str, object]] = []
+    remaining = list(outcomes)
+
+    def execute(*args: str, **options: object) -> None:
+        passed, failed = remaining.pop(0)
+        report = Path(next(arg for arg in args if arg.startswith("--junitxml=")).split("=", 1)[1])
+        cases = [f'<testcase classname="ui_tests.t" name="ok{n}"/>' for n in range(passed)]
+        cases += [
+            f'<testcase classname="ui_tests.t" name="bad{n}"><failure/></testcase>'
+            for n in range(failed)
+        ]
+        report.write_text(f"<testsuites><testsuite>{''.join(cases)}</testsuite></testsuites>")
+        calls.append({"args": args, **options})
+        if failed:
+            raise Exit("pytest failed with exit code 1", code=1)
+
+    monkeypatch.setattr(tasks, "execute", execute)
+    return calls
+
+
+def test_ui_tests_run_pytest_under_a_hidden_display(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls = prepare_ui_run(tmp_path, monkeypatch, [(3, 0)])
+    tasks.test_ui(Context(), keyword="budgets")
+    (call,) = calls
+    args = call["args"]
+    assert isinstance(args, tuple)
+    assert args[:3] == ("xvfb-run", "-a", "-s")
+    assert args[4:7] == (sys.executable, "-m", "pytest")
+    assert "ui_tests" in args and "no:xdist" in args
+    assert args[-2:] == ("-k", "budgets")
+    assert "--timeout=300" in args
+    env = call["env"]
+    assert isinstance(env, dict)
+    assert env["FLET_TEST_DEVICE_MODE"] == "0"
+    assert env["FLET_TEST_APP_BINARY"] == str(tmp_path / "textmoney_ui_host")
+    assert env["FLET_TEST_FLUTTER_APP_DIR"] == str(tasks.UI_TEST_HOST)
+    assert env["LIBGL_ALWAYS_SOFTWARE"] == "true"
+    assert env["GDK_BACKEND"] == "x11"
+    assert call["unset_env"] == ("WAYLAND_DISPLAY",)
+
+
+def test_ui_tests_report_every_run_and_fail_when_one_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls = prepare_ui_run(tmp_path, monkeypatch, [(5, 0), (4, 1), (5, 0)])
+    with pytest.raises(Exit) as failure:
+        tasks.test_ui(Context(), runs=3)
+    assert failure.value.code == 1
+    assert len(calls) == 3
+    output = capsys.readouterr().out
+    assert "run 1/3" in output and "5 passed, 0 failed" in output
+    assert "run 2/3" in output and "4 passed, 1 failed (ui_tests.t::bad0)" in output
+    assert "3 runs in" in output and "1 with failures" in output
+
+
+def test_ui_tests_with_several_clean_runs_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    prepare_ui_run(tmp_path, monkeypatch, [(2, 0), (2, 0)])
+    tasks.test_ui(Context(), runs=2)
+    assert "0 with failures" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("runs", [0, -1])
+def test_ui_tests_need_at_least_one_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, runs: int
+) -> None:
+    prepare_ui_run(tmp_path, monkeypatch, [])
+    with pytest.raises(Exit, match="at least 1"):
+        tasks.test_ui(Context(), runs=runs)
+
+
+def test_ui_tests_are_linux_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = prepare_ui_run(tmp_path, monkeypatch, [])
+    monkeypatch.setattr(tasks.platform, "system", lambda: "Windows")
+    with pytest.raises(Exit, match="Linux only") as failure:
+        tasks.test_ui(Context())
+    assert failure.value.code == 1
+    assert calls == []
+
+
+def test_ui_tests_name_the_missing_virtual_display(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    prepare_ui_run(tmp_path, monkeypatch, [])
+    monkeypatch.setattr(tasks.shutil, "which", lambda name: None)
+    with pytest.raises(Exit, match="xvfb"):
+        tasks.test_ui(Context())
+
+
+def test_unreadable_ui_test_report_counts_nothing(tmp_path: Path) -> None:
+    assert tasks.ui_test_summary(tmp_path / "missing.xml") == (0, 0, [])
+    broken = tmp_path / "broken.xml"
+    broken.write_text("<testsuites", encoding="utf-8")
+    assert tasks.ui_test_summary(broken) == (0, 0, [])
+
+
+def test_ui_tests_stay_out_of_the_ordinary_checks() -> None:
+    import inspect
+
+    project = tomllib.loads((tasks.ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert project["tool"]["pytest"]["ini_options"]["testpaths"] == ["tests"]
+    assert "test_ui" not in inspect.getsource(tasks.check)
+    assert "test_ui" not in inspect.getsource(tasks.test)

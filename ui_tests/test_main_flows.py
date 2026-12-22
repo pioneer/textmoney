@@ -168,14 +168,6 @@ async def test_settings_show_beancount_features(app: Driver) -> None:
     assert app.journal_bytes() == before
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Found by this pilot: after the switch is turned on, View journal file stays hidden "
-        "until Settings is opened again. The button's visibility is changed in Python but "
-        "never sent to the window."
-    ),
-)
 async def test_view_journal_file_appears_at_once(app: Driver) -> None:
     await turn_on_beancount_features(app)
     await app.wait_for_text(label("journal_viewer_open"), timeout=5)

@@ -711,6 +711,27 @@ class FinanceView(ft.Row):
             content_padding=0,
             shape=ft.RoundedRectangleBorder(radius=8),
         )
+        # The keyed sections are built once and only their texts and lists change afterwards.
+        # A keyed container rebuilt around controls that live on makes Flet drop them: they
+        # stay on screen, but their new values no longer reach Python.
+        self.beancount_heading = ft.Text(size=18)
+        self.beancount_section = settings_section(
+            ft.Column(
+                [
+                    self.beancount_heading,
+                    ft.MergeSemantics(content=self.beancount_toggle_tile),
+                    self.journal_viewer_open,
+                    ft.Divider(),
+                    ft.MergeSemantics(content=self.new_engine_toggle_tile),
+                ],
+                spacing=12,
+            )
+        )
+        self.beancount_section.key = ft.ScrollKey(BEANCOUNT_SECTION_KEY)
+        self.about_content = ft.Column(spacing=12)
+        self.about_section = settings_section(self.about_content)
+        self.about_section.key = ft.ScrollKey("about-section")
+        self.about_section.on_size_change = self._reveal_about
         self.ai_section = settings_expander(self.ai_panel.control)
         self.operating_source = ""
         self.operating_original = ""
@@ -1278,15 +1299,6 @@ class FinanceView(ft.Row):
             action_toolbar(self.operating_cancel, self.operating_save),
         ]
 
-    def _beancount_controls(self) -> list[ft.Control]:
-        return [
-            ft.Text(self.tr("beancount_section"), size=18),
-            ft.MergeSemantics(content=self.beancount_toggle_tile),
-            self.journal_viewer_open,
-            ft.Divider(),
-            ft.MergeSemantics(content=self.new_engine_toggle_tile),
-        ]
-
     def _new_engine_used(self) -> bool:
         return self.new_engine_enabled and self.new_engine_status == "available"
 
@@ -1830,21 +1842,13 @@ class FinanceView(ft.Row):
         if self.current_screen != "settings":
             self.ai_panel.clear_draft()
         self.ai_panel.render()
-        about_section = settings_section(
-            ft.Column(
-                [
-                    ft.Text(self.tr("about"), size=18),
-                    ft.Text(self.tr("about_body")),
-                    ft.Text(f"{self.tr('app_version')}: {version} ({build})"),
-                    *self._update_controls(),
-                ],
-                spacing=12,
-            ),
-        )
-        about_section.key = ft.ScrollKey("about-section")
-        about_section.on_size_change = self._reveal_about
-        beancount_section = settings_section(ft.Column(self._beancount_controls(), spacing=12))
-        beancount_section.key = ft.ScrollKey(BEANCOUNT_SECTION_KEY)
+        self.beancount_heading.value = self.tr("beancount_section")
+        self.about_content.controls = [
+            ft.Text(self.tr("about"), size=18),
+            ft.Text(self.tr("about_body")),
+            ft.Text(f"{self.tr('app_version')}: {version} ({build})"),
+            *self._update_controls(),
+        ]
         self.settings_screen.controls = [
             settings_section(
                 ft.Column(
@@ -1922,9 +1926,9 @@ class FinanceView(ft.Row):
                     spacing=12,
                 ),
             ),
-            about_section,
+            self.about_section,
             self.ai_section,
-            beancount_section,
+            self.beancount_section,
             ft.Row([self.diagnostics_toggle]),
             self.diagnostics,
         ]
@@ -1949,7 +1953,7 @@ class FinanceView(ft.Row):
                     self.notification_retry,
                 ]
             self.settings_screen.controls.insert(
-                self.settings_screen.controls.index(about_section), self.notification_section
+                self.settings_screen.controls.index(self.about_section), self.notification_section
             )
         self.backup_cleanup.label = self.tr("backups_automatic")
         self.backup_cleanup.value = self.auto_backup_cleanup

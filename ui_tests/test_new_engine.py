@@ -201,6 +201,13 @@ async def test_a_journal_both_engines_refuse_shows_the_same_line_and_reason(app:
     assert app.journal_bytes() == before
 
 
+async def test_the_switch_can_be_turned_back_without_leaving_settings(app: Driver) -> None:
+    before = app.journal_bytes()
+    for on in (True, False, True):
+        await set_new_engine(app, on)
+    assert app.journal_bytes() == before
+
+
 async def test_an_expense_is_saved_after_turning_the_new_engine_on(app: Driver) -> None:
     before = app.journal_text()
     await set_new_engine(app, True)

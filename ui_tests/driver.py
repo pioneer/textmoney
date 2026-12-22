@@ -13,7 +13,7 @@ import flet as ft
 
 from app.journal import FILENAME
 from app.localization import format_amount, translate
-from app.ui.finance import navigation_key
+from app.ui.finance import mobile_destination_groups, navigation_key
 
 if TYPE_CHECKING:
     from flet.testing import FletTestApp
@@ -202,10 +202,11 @@ class Driver:
         await self.pump()
 
     async def navigate(self, screen: str) -> None:
-        """Open a screen from the bottom bar or the rail; on the phone Settings is under More."""
-        if screen == "settings" and self.phone:
+        """Open a screen from the bottom bar or the rail; on the phone some are under More."""
+        if self.phone and screen in mobile_destination_groups()[1]:
+            titles = {"accounts": "accounts_title", "categories": "categories_title"}
             await self.tap_key(navigation_key("more"))
-            await self.tap_option(label("nav_settings"))
+            await self.tap_option(label(titles.get(screen, f"nav_{screen}")))
         else:
             await self.tap_key(navigation_key(screen))
 

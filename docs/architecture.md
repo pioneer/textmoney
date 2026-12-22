@@ -221,7 +221,8 @@ without losing a parent draft; Shift+Enter inserts multiline text.
 Application-owned dialogs must use the shared `app.ui.dialogs.show_dialog` helper.
 Main add/edit forms use its `EditorDialog` shell: compact widths through 599
 logical pixels fill the available safe area; wider layouts keep a centered,
-bounded dialog. The form body scrolls independently of the title and actions.
+bounded dialog with a 560-pixel form, clamped by narrower windows. The form body
+scrolls independently of the title and actions.
 Flutter constrains it above the software keyboard, without Python-side inset
 calculations or new navigation routes. The existing width classifier drives
 layout updates without replacing the form controls or drafts. Editors opened

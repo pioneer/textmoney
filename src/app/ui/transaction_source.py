@@ -81,6 +81,7 @@ class TransactionSourceView(ft.Column):
             spacing=8,
             tight=True,
             visible=False,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
         )
 
     @property

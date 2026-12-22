@@ -18,6 +18,8 @@ class NewlineTextField(ft.TextField):
 
 
 _MODIFIERS = {"control left", "control right", "meta left", "meta right"}
+# Form width of the main add and edit popups outside compact layouts; narrower windows clamp it.
+EDITOR_WIDTH = 560
 
 
 class EditorDialog(ft.AlertDialog):

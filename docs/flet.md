@@ -276,10 +276,13 @@ branches remain eight pixels long.
 Main transaction, account, category and budget add/edit forms share
 `app.ui.dialogs.EditorDialog`. At compact widths (up to 599 logical pixels)
 its zero-inset, square-cornered surface fills the available safe area. Wider
-layouts retain the existing 360-pixel form width and themed dialog appearance,
-with the body capped at 560 pixels to avoid stretching short forms across a
-tall desktop window; the transaction editor allows 760 so its Advanced summary
-stays in view. The bulk transaction editor uses that cap for up to three
+layouts keep the themed dialog appearance and give these main editors, including
+opening balance, and Create category opened from a form a 560-pixel form
+(`EDITOR_WIDTH`), which narrower windows clamp. Other `EditorDialog` popups keep
+its 360-pixel default. The body is capped at 560 pixels high to avoid stretching
+short forms across a tall desktop window; the transaction editor allows 760 so
+its Advanced summary stays in view. The bulk transaction editor uses that cap
+for up to three
 rows. With four or more rows, its body can use the available dialog height.
 The title and Cancel/Save actions remain outside the scrollable body. The body's
 preferred compact dimensions fill Flutter's constraints; the native dialog

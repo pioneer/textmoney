@@ -14,6 +14,7 @@ from form_controls import transaction_form
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.engines import new_engine_status, reader_factory
 from app.journal import FILENAME, Journal, TransactionTextRefused
+from app.ui.dialogs import EDITOR_WIDTH, EditorDialog
 from app.ui.finance import TRANSACTION_VIEW_SWITCH_KEY, FinanceView
 from app.ui.transaction_source import TRANSACTION_SOURCE_KEY, TransactionSourceView
 
@@ -491,6 +492,19 @@ def make_source_view(
     )
 
 
+@pytest.mark.parametrize("action", ["copy", "paste"])
+def test_the_text_field_fills_the_width_of_its_form(action: str) -> None:
+    view = TransactionSourceView(
+        translate=lambda key, **values: key,
+        localize_error=str,
+        update=MagicMock(),
+        check=AsyncMock(),
+        copy=AsyncMock() if action == "copy" else None,
+        paste=AsyncMock() if action == "paste" else None,
+    )
+    assert view.horizontal_alignment == ft.CrossAxisAlignment.STRETCH
+
+
 def test_typing_checks_the_text_after_a_pause_and_shows_the_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -556,6 +570,8 @@ def test_details_of_a_transaction_the_form_cannot_open_can_edit_it_as_text(
         harness = await build(
             tmp_path, monkeypatch, engine=True, source=SOURCE + "\n" + FUTURE + "\n"
         )
+        harness.page.width = 1920
+        harness.view._apply_layout(1920)
         details = harness.edit("Not yet")
         assert [a.content for a in cast(list[ft.TextButton], details.actions)] == [
             harness.view.tr("crud_cancel"),
@@ -567,6 +583,8 @@ def test_details_of_a_transaction_the_form_cannot_open_can_edit_it_as_text(
 
         editor = harness.dialog()
         assert editor is not details
+        # The text-only editor is as wide as the other editors.
+        assert isinstance(editor, EditorDialog) and editor.form.width == EDITOR_WIDTH
         switch = switch_of(editor)
         assert switch.selected == ["source"] and switch.segments[0].disabled
         assert field_of(editor).value == FUTURE and source_view_of(editor).visible

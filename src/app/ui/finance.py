@@ -161,7 +161,7 @@ from app.ui.ai_settings import AISettingsPanel
 from app.ui.balance_checks import BalanceCheckDialog
 from app.ui.budgets import BudgetView
 from app.ui.datetime_fields import DateTimeFields
-from app.ui.dialogs import EditorDialog, deletion_title, show_dialog
+from app.ui.dialogs import EDITOR_WIDTH, EditorDialog, deletion_title, show_dialog
 from app.ui.entity_labels import (
     account_label,
     ambiguous_identifiers,
@@ -672,7 +672,7 @@ class FinanceView(ft.Row):
             on_select=self._account_suggestion_selected,
         )
         self.category_suggestion_alternatives = ft.Dropdown(
-            width=320,
+            expand=True,
             visible=False,
             on_select=self._category_suggestion_selected,
         )
@@ -6193,7 +6193,7 @@ class FinanceView(ft.Row):
             controls,
             tight=True,
             spacing=12,
-            width=360,
+            width=360 if deleting else EDITOR_WIDTH,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH
             if stretch
             else ft.CrossAxisAlignment.START,
@@ -6205,6 +6205,7 @@ class FinanceView(ft.Row):
                 [cancel, submit],
                 compact=lambda: self.screen_class == ScreenClass.COMPACT,
                 cancel_on_back=cancel_edit if on_cancel is not None else None,
+                width=EDITOR_WIDTH,
                 body_height=body_height,
             )
         else:
@@ -6305,6 +6306,7 @@ class FinanceView(ft.Row):
             ],
             journal,
             save,
+            stretch=True,
         )
 
     def _equity_label(self, account: str, padding: bool) -> str:
@@ -6644,7 +6646,7 @@ class FinanceView(ft.Row):
         category_status = ft.Text(size=12, color=ft.Colors.OUTLINE)
         category_alternatives = ft.Dropdown(
             label=self.tr("code_suggestion_alternatives"),
-            width=320,
+            expand=True,
             visible=False,
         )
         regenerate = ft.TextButton(self.tr("code_suggestion_regenerate"), disabled=True)
@@ -6834,11 +6836,11 @@ class FinanceView(ft.Row):
                         category_opened,
                         category_status,
                         regenerate,
-                        category_alternatives,
+                        ft.Row([category_alternatives]),
                     ],
                     tight=True,
                     spacing=12,
-                    width=360,
+                    width=EDITOR_WIDTH,
                     horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
                 ),
                 actions=[cancel, create],
@@ -7385,6 +7387,7 @@ class FinanceView(ft.Row):
             compact=lambda: self.screen_class == ScreenClass.COMPACT,
             expand_body=lambda: len(rows) > 3,
             cancel_on_back=cancel_batch,
+            width=EDITOR_WIDTH,
         )
         self.page.pop_dialog()
         show_dialog(self.page, dialog, register_dynamic_inputs=remember_registration)
@@ -11058,7 +11061,7 @@ class FinanceView(ft.Row):
                 self.category_id,
                 self.category_suggestion_status,
                 self.category_suggestion_regenerate,
-                self.category_suggestion_alternatives,
+                ft.Row([self.category_suggestion_alternatives]),
                 category_opened,
             ],
             journal,

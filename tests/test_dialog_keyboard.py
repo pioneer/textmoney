@@ -22,7 +22,7 @@ from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.notification_store import QueueItem
 from app.journal import FILENAME, Journal
 from app.localization import date_input
-from app.ui.dialogs import EditorDialog, NewlineTextField, show_dialog
+from app.ui.dialogs import EDITOR_WIDTH, EditorDialog, NewlineTextField, show_dialog
 from app.ui.finance import FinanceView
 from app.ui.notification_discard import NotificationDiscardDialog
 
@@ -584,11 +584,112 @@ def test_main_editors_adapt_to_width_not_platform(
         # The transaction editor's body is taller so its Advanced summary stays in view.
         wide_height = 760 if kind == "transaction" else 560
         assert editor.form.max_height == (float("inf") if width == 599 else wide_height)
-        assert editor.form.width == (width if width == 599 else 360)
+        assert editor.form.width == (width if width == 599 else EDITOR_WIDTH)
         assert editor.inset_padding == (0 if width == 599 else None)
         assert editor.shape == (ft.RoundedRectangleBorder(radius=0) if width == 599 else None)
         assert len(editor.actions) == 2
         assert journal.source == original
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("kind", ["opening", "stop_budget"])
+def test_opening_balance_and_stop_budget_editors_are_wide_in_a_wide_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    async def scenario() -> None:
+        session, view, journal = await finance_session(tmp_path, monkeypatch)
+        session.page.width = 1920
+        view._apply_layout(1920)
+        if kind == "opening":
+            await journal.create_account("Cash", "Cash", "UAH", "100", opened=EPOCH)
+            opening = next(t for t in journal.ledger.transactions if t.kind == "opening")
+            view._edit_opening_balance(journal, opening)
+        else:
+            await journal.save_budget(
+                "Expenses:Food", date(2026, 1, 1), "monthly", "100", "UAH", journal.source
+            )
+            view.budgets._form(journal.ledger.budgets[0], new=True, stop=True)
+        editor = session.page._dialogs.controls[-1]
+        assert isinstance(editor, EditorDialog)
+        assert editor.form.width == EDITOR_WIDTH
+        # Fields reach the right edge only in a stretched column.
+        assert editor.form.horizontal_alignment == ft.CrossAxisAlignment.STRETCH
+
+    asyncio.run(scenario())
+
+
+def test_an_editor_dialog_keeps_the_narrow_width_unless_told_otherwise(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        session, _view, _journal = await finance_session(tmp_path, monkeypatch)
+        session.page.width = 1920
+        form = ft.Column([ft.Text("Body")])
+        dialog = EditorDialog(
+            "Title",
+            form,
+            [ft.TextButton("Cancel", on_click=lambda _: None), ft.TextButton("Save")],
+            compact=lambda: False,
+        )
+        session.page.show_dialog(dialog)
+        assert form.width == 360
+
+    asyncio.run(scenario())
+
+
+def test_create_category_is_as_wide_as_the_transaction_editor_and_its_fields_fill_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        session, view, journal = await finance_session(tmp_path, monkeypatch)
+        session.page.width = 1920
+        view._apply_layout(1920)
+        view._transaction_dialog(journal)
+        editor = session.page._dialogs.controls[-1]
+        assert isinstance(editor, EditorDialog)
+        create = transaction_form(editor).category_create
+        await session.dispatch_event(create._i, "click", None)
+        child = session.page._dialogs.controls[-1]
+        assert isinstance(child, ft.AlertDialog) and not isinstance(child, EditorDialog)
+        assert child is not editor
+        assert isinstance(child.content, ft.KeyboardListener)
+        column = child.content.content
+        assert isinstance(column, ft.Column)
+        assert column.width == editor.form.width == EDITOR_WIDTH
+
+        name = next(c for c in column.controls if c.data == "quick_category_name")
+        assert isinstance(name, ft.TextField)
+        name.value = "Продукти"
+        await session.dispatch_event(name._i, "change", None)
+        row = column.controls[-1]
+        assert isinstance(row, ft.Row)
+        (alternatives,) = row.controls
+        assert isinstance(alternatives, ft.Dropdown) and alternatives.visible
+        assert alternatives.expand is True and alternatives.width is None
+
+    asyncio.run(scenario())
+
+
+def test_category_editor_other_suggestions_fill_the_form(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        session, view, _journal = await finance_session(tmp_path, monkeypatch)
+        session.page.width = 1920
+        view._apply_layout(1920)
+        view._create_category(MagicMock())
+        editor = session.page._dialogs.controls[-1]
+        assert isinstance(editor, EditorDialog)
+        view.category_name.value = "Продукти"
+        view._category_attributes_changed(MagicMock())
+        alternatives = view.category_suggestion_alternatives
+        assert alternatives.visible
+        assert alternatives.expand is True and alternatives.width is None
+        assert any(
+            isinstance(row, ft.Row) and row.controls == [alternatives]
+            for row in editor.form.controls
+        )
 
     asyncio.run(scenario())
 
@@ -679,6 +780,7 @@ def test_top_level_delete_remains_a_small_confirmation(
         assert isinstance(dialog.content, ft.KeyboardListener)
         assert isinstance(dialog.content.content, ft.Column)
         assert dialog.content.content.height is None
+        assert dialog.content.content.width == 360
         await press(session)
         assert not dialog.open
 

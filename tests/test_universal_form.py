@@ -508,7 +508,14 @@ def test_inline_category_suggestion_uses_parent_and_preserves_transaction_draft(
         assert restore.disabled
         name.value = "Продукти"
         change(name)
-        alternatives = next(control for control in controls if isinstance(control, ft.Dropdown))
+        alternatives = next(
+            child
+            for control in controls
+            if isinstance(control, ft.Row)
+            for child in control.controls
+            if isinstance(child, ft.Dropdown)
+            and child.label == view.tr("code_suggestion_alternatives")
+        )
         assert alternatives.options
         alternatives.value = alternatives.options[0].key
         assert alternatives.on_select

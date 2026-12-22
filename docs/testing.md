@@ -617,6 +617,10 @@ budgets at phone and desktop widths:
   and wider it is a centered, bounded dialog. Resize an open editor across this
   boundary in both directions. Keep partially entered amounts, descriptions,
   dates/times, selections and expanded advanced fields; the draft must not reset.
+- In a maximized or full-screen desktop window, and again at about 640 pixels
+  wide, open each editor, Add multiple, opening balance and Create category from
+  a form. Every field, the Beancount text and Other suggestions reach the same
+  right edge; an open category menu is as wide as its field.
 - On a physical Android device, show numeric and text keyboards. Scroll to the
   last field, expand transfer/fee controls and verify the focused input remains
   reachable. The title and Cancel/Save actions must remain accessible above the

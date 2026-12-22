@@ -16,7 +16,7 @@ from app.journal import FILENAME, Journal
 from app.localization import date_input
 from app.storage import WriteError
 from app.ui.datetime_fields import DateTimeFields
-from app.ui.dialogs import EditorDialog, _controls
+from app.ui.dialogs import EDITOR_WIDTH, EditorDialog, _controls
 from app.ui.finance import FinanceView, MotionMode
 
 
@@ -112,7 +112,7 @@ def test_batch_body_grows_for_long_drafts_and_preserves_controls_on_resize(
             await session.dispatch_event(page._i, "resize", {"width": width, "height": height})
             assert page._dialogs.controls[-1] is dialog and dialog.form is form
             assert field(form, "batch_row_amount") is amount and amount.value == "17."
-            assert form.width == (390 if width == 390 else 360)
+            assert form.width == (390 if width == 390 else EDITOR_WIDTH)
             assert form.height == (float("inf") if width == 390 else None)
             assert form.max_height == float("inf")
             assert form.scroll == ft.ScrollMode.AUTO and not dialog.scrollable

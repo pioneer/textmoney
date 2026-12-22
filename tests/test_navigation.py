@@ -632,15 +632,17 @@ def test_management_actions_fill_narrow_content_and_align_right_on_wider_screens
 ) -> None:
     view, page = navigation
     view.language = language
-    for width, action_width in (
-        (320, 280),
-        (390, 350),
-        (599, 559),
-        (600, 470),
-        (689, 559),
-        (690, 240),
-        (1366, 240),
-        (390, 350),
+    for width, action_width, panel_width in (
+        (320, 280, 280),
+        (390, 350, 350),
+        (599, 559, 559),
+        (600, 470, 470),
+        (689, 559, 559),
+        (690, 240, 560),
+        (1366, 240, 1090),
+        (1600, 240, 1324),
+        (2560, 240, 2284),
+        (390, 350, 350),
     ):
         page.width = width
         view._resized(MagicMock(spec=ft.PageResizeEvent, width=width))
@@ -653,7 +655,7 @@ def test_management_actions_fill_narrow_content_and_align_right_on_wider_screens
             assert view.body.width is not None
             if panel is not None:
                 assert panel.border is None and panel.padding is None
-                assert panel.width == view.body.width - 40
+                assert panel.width == panel_width
                 assert isinstance(panel.content, ft.Column)
                 toolbar = panel.content.controls[0]
             else:

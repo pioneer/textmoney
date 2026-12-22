@@ -279,7 +279,6 @@ DEFAULT_ACCOUNT_KEY = "textmoney.default-account.v1"
 FEE_CATEGORIES_KEY = "textmoney.fee-categories.v1"
 COMPACT_MAX_WIDTH = 599
 MEDIUM_MAX_WIDTH = 1023
-MAX_CONTENT_WIDTH = 1180
 # Narrower content leaves too little room for a name, amount, share and button per column.
 REPORT_TWO_COLUMN_MIN_WIDTH = 1000
 RAIL_DESTINATIONS = (
@@ -2049,7 +2048,7 @@ class FinanceView(ft.Row):
             rail_width = 236 if expanded else 90
             self.nav_rail.extended = expanded
             self.nav_rail.label_type = ft.NavigationRailLabelType.ALL if not expanded else None
-            self.body.width = min(MAX_CONTENT_WIDTH, max(320, (width or 900) - rail_width))
+            self.body.width = max(320, (width or 900) - rail_width)
             self.controls = (
                 [self.desktop_rail_surface, self.desktop_rail_divider, self.body]
                 if self._desktop_pointer
@@ -2073,9 +2072,7 @@ class FinanceView(ft.Row):
                 self.page.bottom_appbar = None
         available = max(0, (self.body.width or 390) - 40)
         self.home_budgets_label.width = min(300, max(80, available - 108))
-        self.accounts_panel.width = self.categories_panel.width = min(
-            MAX_CONTENT_WIDTH - 40, available
-        )
+        self.accounts_panel.width = self.categories_panel.width = available
         action_width = available if available < 560 else 240
         self.account_save.width = self.category_save.width = action_width
         self.budgets.add.width = self.budgets.history.width = action_width

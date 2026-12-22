@@ -524,6 +524,8 @@ not only Python `width` values. In Flet 1.0.1, a standalone dropdown can keep it
 intrinsic width even in a stretched column; `expand=True` inside a row gives it
 the available horizontal space.
 
+- Accounts and Categories: in a window wider than 1416 px, their right edge, with
+  the Create button, matches Reports'. Check again while resizing across that width.
 - Add account and Add category: dropdowns align with the input fields, including
   the Parent dropdown in nested category creation and the account's Other
   variants dropdown when code suggestions are available.

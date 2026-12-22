@@ -426,8 +426,9 @@ and both report-month headings include a calendar icon. The main status line
 uses matching small outlined-circle success, information or error/warning icons.
 Assigned artwork, financial figures and interactions are unchanged.
 Primary screens share the same header/status shell and 20-pixel horizontal
-gutters. Accounts groups its existing editable rows in full-width, vertically
-stacked currency cards, matching Home's currency headings, ordering and border
+gutters, and fill the window at every width with no maximum. Accounts groups its
+existing editable rows in full-width, vertically stacked currency cards,
+matching Home's currency headings, ordering and border
 treatment. Both views include inactive and zero-balance accounts, order configured
 operating currencies first and remaining currencies alphabetically, and sort
 accounts by display name then identifier within each group. Home's balance

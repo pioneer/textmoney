@@ -40,6 +40,12 @@ def extra_preferences() -> dict[str, str]:
 
 
 @pytest.fixture
+def journal_opens() -> bool:
+    """False for a journal the app refuses: start-up then waits for the view that says so."""
+    return True
+
+
+@pytest.fixture
 def journal_folder(tmp_path: Path, journal_text: str) -> Path:
     folder = tmp_path / "journal"
     folder.mkdir()
@@ -90,7 +96,11 @@ def isolated_env(
 
 @pytest_asyncio.fixture
 async def app(
-    request: pytest.FixtureRequest, layout: str, isolated_env: Path, journal_folder: Path
+    request: pytest.FixtureRequest,
+    layout: str,
+    isolated_env: Path,
+    journal_folder: Path,
+    journal_opens: bool,
 ) -> AsyncIterator[Driver]:
     host = os.environ.get("FLET_TEST_FLUTTER_APP_DIR")
     if not host:
@@ -118,7 +128,10 @@ async def app(
         window.update()
         driver = Driver(test_app, journal_folder, layout)
         await driver.pump(500)
-        await driver.wait_until_loaded()
+        if journal_opens:
+            await driver.wait_until_loaded()
+        else:
+            await driver.wait_until_refused()
         yield driver
     finally:
         await test_app.teardown()

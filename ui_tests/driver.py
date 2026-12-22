@@ -102,6 +102,12 @@ class Driver:
         # The enabled button reaches the Flutter side with the next frames.
         await self.pump(300)
 
+    async def wait_until_refused(self, timeout: float = 30.0) -> None:
+        """Wait until the view that stands in for a refused journal is in the window."""
+        await self.wait_for_text(label("refused_title"), timeout)
+        # The navigation and the other controls around the view arrive with the next frames.
+        await self.pump(300)
+
     async def pump(self, milliseconds: int = 100) -> None:
         await self.tester.pump(milliseconds)
 

@@ -42,6 +42,8 @@ logger = logging.getLogger(__name__)
 FIRST_SHOWN = 5
 MORE_SHOWN = 20
 WIDTH = 360
+BALANCE_CHECK_DAY_KEY = "balance-check-day"
+BALANCE_CHECK_AMOUNT_KEY = "balance-check-amount"
 
 
 class BalanceCheckHost(Protocol):
@@ -107,8 +109,10 @@ class BalanceCheckDialog:
             show_accounting_date=True,
         )
         self.day.occurred.label = host.tr("balance_check_day")
+        self.day.occurred.key = BALANCE_CHECK_DAY_KEY
         self.day.watch(self._changed)
         self.amount = ft.TextField(
+            key=BALANCE_CHECK_AMOUNT_KEY,
             label=host.tr(
                 "balance_check_actual_debt" if account.liability else "balance_check_actual"
             ),

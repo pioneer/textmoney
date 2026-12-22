@@ -255,6 +255,9 @@ TRANSACTION_BODY_HEIGHT = 760
 # Keys the real-window UI tests find the transaction form's text fields by (`ui_tests/`).
 TRANSACTION_DESCRIPTION_KEY = "transaction-description"
 TRANSACTION_AMOUNT_KEY = "transaction-amount"
+TRANSACTION_CURRENCY_KEY = "transaction-currency"
+TRANSACTION_RECEIVED_KEY = "transaction-received"
+TRANSACTION_RECEIVED_CURRENCY_KEY = "transaction-received-currency"
 # The Form | Beancount switch of the transaction editor (`ui_tests/`).
 TRANSACTION_VIEW_SWITCH_KEY = "transaction-view-switch"
 BEANCOUNT_SECTION_KEY = "beancount-settings-section"
@@ -7621,11 +7624,13 @@ class FinanceView(ft.Row):
             amount.value = str(cashflow.amount)
         received = ft.TextField(
             data="second_amount",
+            key=TRANSACTION_RECEIVED_KEY,
             value=str(transfer.target.amount) if transfer and transfer.exchange else "",
         )
         # Shown only for an account that does not have exactly one currency.
         currency_menu = ft.Dropdown(
             data="currency_menu",
+            key=TRANSACTION_CURRENCY_KEY,
             expand=True,
             label=self.tr("currency"),
             value=original_asset.currency if original_asset else None,
@@ -7634,6 +7639,7 @@ class FinanceView(ft.Row):
         )
         received_currency = ft.Dropdown(
             data="received_currency",
+            key=TRANSACTION_RECEIVED_CURRENCY_KEY,
             expand=True,
             label=self.tr("currency"),
             value=transfer.target.currency if transfer else None,

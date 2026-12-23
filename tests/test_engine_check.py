@@ -7,6 +7,7 @@ import logging
 import random
 import sys
 from collections import Counter
+from collections.abc import Iterator
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -38,8 +39,12 @@ SAME = (row("Assets:Cash", "-5"), row("Expenses:Food", "5"))
 
 
 @pytest.fixture(autouse=True)
-def quiet() -> None:
+def quiet() -> Iterator[None]:
+    before = logging.root.manager.disable
     logging.disable(logging.CRITICAL)
+    yield
+    # The checks switch logging off too; later tests in this process read the log.
+    logging.disable(before)
 
 
 def test_equal_postings_are_the_same() -> None:

@@ -17,7 +17,11 @@ What changes (anything else, including all text in comments, ignored lines and d
   backslash inside quoted text. `\\0`-`\\7`, `\\u`, `\\v` and `\\x`, which the engine reads as other
   characters, stay: the reader refuses them;
 - an `option "operating_currency"` value such as `"usd"` or `"brk.b"` is upper-cased, padded to its
-  length;
+  length, also when a backslash dropped above stood in the value or in the option's name;
+- an `option` line that says again what an earlier one said becomes spaces, in `text` only
+  (`ledgermill-beancount-parser` 0.16.4 refuses the second; Beancount and the established reader
+  take it). `data` keeps the line: the reader and saves find every option line there. The same
+  option with another value stays, and is refused where the engine refuses it;
 - a last line of only spaces and tabs, with no line break after it, loses them. Ledgermill takes
   such a line for the start of an indented line that never comes (`ledgermill-beancount-parser`
   0.16.4); Beancount and the established reader read it as a blank line.
@@ -53,6 +57,10 @@ _OPTION_LITERAL = b'"operating_currency"'
 _OPTION = re.compile(rb'"operating_currency"(?=[ \t]*"(?![A-Z]{3}")[^"\\\n]*")')
 _OPTION_VALUE = re.compile(rb'[ \t]*("([^"\\\n]*)")')
 _OPTION_LINE = re.compile(rb"option[ \t]*")
+# A whole `option` line: its name, its value and nothing else but a comment.
+_OPTION_ENTRY = re.compile(
+    rb'option[ \t]*"((?:[^"\\\n]|\\.)*)"[ \t]*"((?:[^"\\\n]|\\.)*)"[ \t]*(?:;[^\n]*)?(?=\r?\n|\r?$)'
+)
 # What is not in a string, as far as one candidate: strings and comments are taken whole, and so is
 # an ignored line, so that a quote inside one starts nothing.
 _OUTSIDE = re.compile(
@@ -76,8 +84,9 @@ class Shift(NamedTuple):
 class EngineText:
     """The journal as the engine reads it."""
 
-    text: str
-    data: bytes  # `text` as UTF-8
+    text: str  # what the engine is given
+    # `text` as UTF-8, but still with the option lines `text` leaves blank or, at the end, out.
+    data: bytes
     shifts: tuple[Shift, ...] = ()  # ascending; empty when no change altered a length
 
     def original_offset(self, offset: int) -> int:
@@ -106,13 +115,11 @@ def engine_text(text: str) -> EngineText:
         resolved = end
     candidates = _candidates(data)
     first = next(candidates, None)
-    if first is None and not edits:
-        return EngineText(text, data)
     if first is not None:
         edits.extend(_edits(data, resolved, chain([first], candidates)))
-    if not edits:
-        return EngineText(text, data)
-    return _apply(data, edits)
+    prepared = _apply(data, edits) if edits else EngineText(text, data)
+    # In this order: two lines may say the same only once their codes are capitals.
+    return _once(_capitalized(prepared, resolved), resolved)
 
 
 def _is_heading(data: bytes) -> bool:
@@ -134,8 +141,58 @@ def _candidates(data: bytes) -> Iterator[tuple[int, str]]:
     )
     first = [(0, "date")] if _DATE_AT.match(data) else []
     escapes = ((match.start(), "escape") for match in _ESCAPE_CANDIDATE.finditer(data))
-    options = ((match.start(), "option") for match in _OPTION.finditer(data))
-    return merge(chain(first, dates), escapes, options, _trailing_blank(data))
+    return merge(chain(first, dates), escapes, _trailing_blank(data))
+
+
+def _capitalized(prepared: EngineText, resolved: int) -> EngineText:
+    """`prepared` with each lowercase operating currency in capitals.
+
+    Done on the copy, where a needless backslash in a value or an option name is gone. A change
+    here keeps the length, so the shifts stay right.
+    """
+    candidates = ((match.start(), "option") for match in _OPTION.finditer(prepared.data))
+    first = next(candidates, None)
+    if first is None:
+        return prepared
+    edits = list(_edits(prepared.data, resolved, chain([first], candidates)))
+    if not edits:
+        return prepared
+    copy = _apply(prepared.data, edits)
+    return EngineText(copy.text, copy.data, prepared.shifts)
+
+
+def _once(prepared: EngineText, resolved: int) -> EngineText:
+    """`prepared` giving the engine each `option` line once; a later copy of one is blank."""
+    data = prepared.data
+    starts = list(_option_lines(data))
+    if len(starts) < 2:
+        return prepared
+    seen: set[tuple[bytes, ...]] = set()
+    repeats: list[tuple[int, int]] = []
+    for start, end, _ in _edits(data, resolved, ((start, "entry") for start in starts)):
+        entry = _OPTION_ENTRY.match(data, start)
+        if entry is None:
+            continue  # A backslash the first pass left, in a journal that is refused anyway.
+        if entry.groups() in seen:
+            repeats.append((start, end))
+        seen.add(entry.groups())
+    if not repeats:
+        return prepared
+    copy = bytearray(data)
+    for start, end in reversed(repeats):
+        # Spaces on a last line with no line break are refused; nothing follows to move.
+        copy[start:end] = b"" if end == len(data) else _NOT_CR.sub(b" ", data[start:end])
+    return EngineText(copy.decode("utf-8"), data, prepared.shifts)
+
+
+def _option_lines(data: bytes) -> Iterator[int]:
+    """Where a line starts with `option`; `bytes.find` is far quicker than a pattern on 4 MB."""
+    if data.startswith(b"option"):
+        yield 0
+    found = data.find(b"\noption")
+    while found >= 0:
+        yield found + 1
+        found = data.find(b"\noption", found + 1)
 
 
 def _trailing_blank(data: bytes) -> Iterator[tuple[int, str]]:
@@ -182,6 +239,10 @@ def _edits(
             elif kind == "option":
                 resolved = position + len(_OPTION_LITERAL)
                 yield from _currency(data, resolved)
+            elif kind == "entry":
+                if entry := _OPTION_ENTRY.match(data, position):
+                    resolved = entry.end()
+                    yield position, resolved, entry[0]
             elif kind == "end":
                 resolved = len(data)
                 yield position, len(data), b""

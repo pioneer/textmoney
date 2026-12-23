@@ -441,6 +441,26 @@ def test_editing_a_hand_written_transaction_saves_the_same_bytes_with_both_engin
     assert f'option "operating_currency" "usd"{newline}' in new
 
 
+@NEW_ENGINE
+@NEWLINES
+def test_repeated_options_survive_saves_with_both_engines(
+    tmp_path: Path, newline: str, repeatable_saves: Callable[[], None]
+) -> None:
+    options = JOURNAL.split("\n\n", 1)[0] + "\n"
+    text = (options + JOURNAL).replace("\n", newline)
+    valid(text)
+
+    async def run(engine: bool) -> list[str]:
+        repeatable_saves()
+        directory = tmp_path / str(engine)
+        return await run_workflow(await opened(directory, text, engine), directory)
+
+    old, new = asyncio.run(run(False)), asyncio.run(run(True))
+
+    for (label, _step), expected, actual in zip(WORKFLOW, old, new, strict=True):
+        assert actual == expected, label
+
+
 @ENGINES
 def test_each_save_keeps_the_journal_valid(tmp_path: Path, engine: bool) -> None:
     async def scenario() -> None:

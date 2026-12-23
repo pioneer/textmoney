@@ -254,6 +254,75 @@ def test_the_option_may_be_written_without_spaces() -> None:
     assert prepared('option"operating_currency""usd"\n') == 'option"operating_currency""USD"\n'
 
 
+@pytest.mark.parametrize(
+    ("line", "read"),
+    [
+        ('option "operating_currency" "\\eur"', 'option "operating_currency" "EUR"'),
+        ('option "operating_currency" "u\\sd"', 'option "operating_currency" "USD"'),
+        ('option "op\\erating_currency" "eur"', 'option "operating_currency" "EUR"'),
+        ('option "op\\erating_currency" "\\eu\\r"', None),
+        ('option "operating_currency" "\\EUR"', 'option "operating_currency" "EUR"'),
+    ],
+    ids=["value", "inside value", "name", "a code Beancount reads as another", "capitals"],
+)
+def test_a_needless_backslash_does_not_keep_a_currency_in_lowercase(
+    line: str, read: str | None
+) -> None:
+    after = "\n2026-1-2 open A\n"
+
+    result = engine_text(line + after)
+
+    # `\\r` is a carriage return, so that value is no currency code and stays for the engine.
+    expected = read or 'option "operating_currency" "eu\\r"'
+    assert result.text == expected + "\n2026-01-02 open A\n"
+    # A column after the dropped backslashes is still the file's.
+    at = result.data.index(b"\n")
+    assert result.original_offset(at) == len(line)
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+@pytest.mark.parametrize(
+    ("first", "again"),
+    [
+        ('option "title" "a"', 'option "title" "a"'),
+        ('option "operating_currency" "EUR"', 'option "operating_currency" "eur"  ; again'),
+        ('option "render_commas" "TRUE" ; Ж', 'option"render_commas""TRUE"'),
+        ('option "title" "a \\"b\\""', 'option "t\\itle" "a \\"b\\""'),
+    ],
+    ids=["the same", "lowercase with a comment", "without spaces", "quotes"],
+)
+def test_an_option_written_again_is_blank_for_the_engine_only(
+    first: str, again: str, newline: str
+) -> None:
+    text = f"{first}\n{again}\n2026-01-02 open A\n".replace("\n", newline)
+
+    result = engine_text(text)
+
+    engine, read = result.text.split(newline), result.data.decode("utf-8").split(newline)
+    assert engine[0] == read[0] and engine[0].startswith("option")
+    # Blank for the engine, byte for byte; what reads the lines itself still finds it.
+    assert engine[1] == " " * len(read[1].encode("utf-8"))
+    assert read[1].startswith("option")
+    assert engine[2:] == read[2:] == text.split(newline)[2:]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        'option "title" "a"\noption "title" "b"\n',
+        'option "operating_currency" "EUR"\noption "operating_currency" "USD"\n',
+        'option "title" "a"\noption "documents" "a"\n',
+        'option "title" "a"\n; option "title" "a"\n',
+        'option "title" "a"\n* option "title" "a"\n',
+        'option "title" "a"\n2026-01-02 * "x\noption "title" "a"\n"\n',
+        'option "title" "a"\n  option "title" "a"\n',
+        'option "title" "a"\noption "title" "a" junk\n',
+    ],
+)
+def test_only_an_option_line_written_again_as_it_was_is_blanked(text: str) -> None:
+    assert engine_text(text).text is text
+
+
 def test_every_change_in_one_journal() -> None:
     text = (
         '* Book\noption "operating_currency" "usd"\n2026-1-2 open Assets:Cash EUR\n'

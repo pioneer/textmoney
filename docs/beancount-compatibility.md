@@ -392,10 +392,11 @@ them: `title`, `operating_currency`, `render_commas`, `documents`, `booking_meth
 options that change nothing in how TextMoney reads postings. Every other option closes the journal
 at its line with a message that names the option, among them the ones that rename the account
 roots (`name_assets` and the like), `display_precision`, `tolerance_multiplier` and the tolerance
-options the engine refuses. A supported option with a value the engine's parser refuses (a repeated
-`title`, `render_commas "maybe"`) is refused as a syntax error at its line, although Beancount
-accepts it. `option "documents"` pointing at a missing folder opens, as a `document` of a missing
-file does. The established reader still refuses `query` and all options but `title` and
+options the engine refuses. An option line written again with the same value opens. A supported
+option the engine's parser refuses (`render_commas "maybe"`, or a second `title` or other
+single-value option with another value) is refused as a syntax error at its line, although
+Beancount accepts it. `option "documents"` pointing at a missing folder opens, as a `document` of a
+missing file does. The established reader still refuses `query` and all options but `title` and
 `operating_currency`.
 
 A padding is refused like any other transaction when it is dated before the account's `open` or

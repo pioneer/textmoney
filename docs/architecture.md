@@ -174,8 +174,9 @@ earliest problem in the file with the same text; the
 are listed with the engine. Rust hands transactions over as ready rows, and
 calculations are evaluated in Python in the 28-digit context both readers use.
 The reader gives the engine a copy from `engine_text`: a first-line heading blanked, short dates
-padded, uncommon escapes and the operating currency written the engine's way. It keeps every line
-break, so lines need no mapping and columns are mapped back; the file and saves never see it.
+padded, uncommon escapes and the operating currency written the engine's way, and an option line
+written again blanked. It keeps every line break, so lines need no mapping and columns are mapped
+back; the file and saves never see it, and the reader still finds every option line.
 A letter flag and a number ending in a point are named in their refusal.
 `Account.currencies` holds the declared currencies in the written order (empty means any) and
 `Category.currencies` the ones a category is limited to; `Account.single_currency` and `allows`

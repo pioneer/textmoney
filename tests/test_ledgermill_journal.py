@@ -143,6 +143,13 @@ def test_bundled_and_generated_journals_read_the_same(source: str, newline: str)
         '2026-1-3 open Assets:B EUR\n  name: "F\\qood"\n',
         'option "title" "My \\q book"\n',
         'option "operating_currency" "usd"\n',
+        # An option written again as it was; HEAD already has the first currency line.
+        'option "operating_currency" "EUR"\n',
+        'option "operating_currency" "eur"  ; again\n',
+        'option "title" "Book"\noption "title" "Book"\n',
+        # A needless backslash in a lowercase currency, or in the option's name.
+        'option "operating_currency" "u\\sd"\n',
+        'option "op\\erating_currency" "usd"\n',
         'option "operating_currency" " Usd "\n2026-1-3 open Assets:B EUR\n',
         # A line that starts like a heading or a directive inside a description is text.
         transaction(*GOOD, head='2026-01-03 * "a\n* b\n2026-1-4 open Z\n\\q"'),
@@ -362,6 +369,57 @@ def test_every_supported_option_and_a_query_open_and_keep_their_lines() -> None:
         line.split('"')[1] for line in SUPPORTED_OPTIONS.splitlines()
     ]
     assert beancount_by_currency(text)
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+def test_an_option_written_again_on_a_last_line_with_no_line_break_opens(newline: str) -> None:
+    line = 'option "operating_currency" "EUR"'
+    text = (HEAD + ENTRY + line).replace("\n", newline)
+
+    assert assert_same_ledger(text) == candidate((HEAD + ENTRY).replace("\n", newline))
+
+
+@pytest.mark.parametrize(
+    "junk",
+    [
+        # A stray backslash makes the first pass skip the rest of its line, quote and all.
+        '" \\ "\noption "title" "a\\qb"\n',
+        'option\\ option "title" "a""""\\\r\noption "title" "a\\qb"',
+        '"\r\noption "title" "a\\qb"\\ \noption "title" "a\\qb""* Hoption "title" "a\\qb"',
+    ],
+)
+def test_a_broken_journal_with_option_lines_is_refused_not_a_crash(junk: str) -> None:
+    refusal(candidate, junk)
+
+
+def test_every_supported_option_may_be_written_again_as_it_was() -> None:
+    text = SUPPORTED_OPTIONS + SUPPORTED_OPTIONS + HEAD.split("\n", 1)[1] + ENTRY
+
+    ledger, index = LedgermillReader(today=today).read(text)
+
+    assert ledger.operating_currencies == ("EUR",)
+    # Saves still find both lines of each.
+    assert len(index.options) == 2 * SUPPORTED_OPTIONS.count("\n")
+    assert beancount_by_currency(text)
+
+
+@pytest.mark.parametrize(
+    ("fault", "line"),
+    [
+        ('option "title" "a"\noption "title" "b"\n', 2),
+        ('option "nonsense" "x"\noption "nonsense" "x"\n', 1),
+        (
+            'option "title" "a"\n2026-01-03 * "x"\n  Expenses:Food 1 EUR\n'
+            'option "title" "a"\n  Assets:Cash -1 EUR\n',
+            5,
+        ),
+    ],
+    ids=["another value", "not supported", "between postings"],
+)
+def test_a_repeated_option_line_that_stays_refused(fault: str, line: int) -> None:
+    error = refusal(candidate, HEAD + fault)
+
+    assert error.line == HEAD.count("\n") + line
 
 
 @pytest.mark.parametrize(

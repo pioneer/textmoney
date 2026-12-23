@@ -67,9 +67,9 @@ def backslash_journal() -> str:
     return BASE.replace(quoted, f'"{BACKSLASH_NARRATION}"')
 
 
-def second_currency_journal() -> str:
+def second_currency_journal(written: str = "usd") -> str:
     first, rest = BASE.split("\n", 1)
-    return first + '\noption "operating_currency" "usd"\n' + rest
+    return f'{first}\noption "operating_currency" "{written}"\n{rest}'
 
 
 @dataclass(frozen=True)
@@ -136,6 +136,20 @@ VARIANTS = {
         BASE_WALLET,
         BASE_ACTUAL,
         ('option "operating_currency" "EUR"\noption "operating_currency" "usd"\n',),
+    ),
+    "backslash-operating-currency": Variant(
+        second_currency_journal("u\\sd"),
+        BAKERY,
+        BASE_WALLET,
+        BASE_ACTUAL,
+        ('option "operating_currency" "EUR"\noption "operating_currency" "u\\sd"\n',),
+    ),
+    "repeated-operating-currency": Variant(
+        second_currency_journal("EUR"),
+        BAKERY,
+        BASE_WALLET,
+        BASE_ACTUAL,
+        ('option "operating_currency" "EUR"\noption "operating_currency" "EUR"\n',),
     ),
 }
 

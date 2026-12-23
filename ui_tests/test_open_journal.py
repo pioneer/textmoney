@@ -4,8 +4,8 @@ The native file dialog cannot be driven, so its answer is replaced. Android pick
 and then a file through its own bridge, which this window does not have; those steps are
 covered by `tests/test_open_journal_ui.py`.
 
-The app starts from a device setting written by an earlier version (the folder alone), so
-every test here also starts from an updated install.
+Except for the new install the setup assistant takes, the app starts from a device setting
+written by an earlier version (the folder alone), so those tests also cover an update.
 """
 
 from decimal import Decimal
@@ -177,3 +177,74 @@ async def test_a_renamed_folder_is_found_again(
     assert remembered.identity(journal) == document_hash(str(app.folder), FILENAME)
     assert files(moved)[FILENAME] == before[FILENAME]
     assert not app.folder.exists()
+
+
+async def test_a_journal_is_removed_from_the_list_without_touching_it(
+    app: Driver, other: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    picks(app, monkeypatch, other)
+    await open_picker(app)
+    await app.tap_text(label("journal_open_file"))
+    await wait_for_open(app, OTHER_NAME)
+    mine, theirs = files(app.folder), files(other.parent)
+
+    await app.tap_text_until(label("journal_open_another"), label("journal_open_file"))
+    assert await app.count(FILENAME) == 1
+    # Only a journal that is not open can be removed, so there is one such button.
+    await app.tap_tooltip(label("journal_forget"))
+    await app.wait_for_gone(FILENAME)
+    # The popup stays for another choice.
+    await app.wait_for_text(label("journal_open_file"))
+    await app.tap_option(label("crud_cancel"))
+    await app.wait_for_gone(label("journal_open_file"))
+
+    remembered = decode_journals(await app.view.preferences.get(JOURNALS_KEY))
+    assert [item.filename for item in remembered.journals] == [OTHER_NAME]
+    assert files(app.folder) == mine and files(other.parent) == theirs
+
+
+async def test_try_again_opens_a_journal_that_is_back(app: Driver, tmp_path: Path) -> None:
+    before = files(app.folder)
+    away = tmp_path / "away"
+    app.folder.rename(away)
+    lost = label("journal_lost_title", name=FILENAME)
+    await app.wait_for_text(lost, timeout=20)
+
+    await app.tap_text(label("journal_try_again"))
+    await app.pump(1000)
+    await app.wait_for_text(lost)
+    assert not app.folder.exists(), "an empty journal was started in its place"
+
+    away.rename(app.folder)
+    await app.tap_text_until(label("journal_try_again"), WALLET)
+    await app.wait_for_gone(lost)
+    assert files(app.folder) == before
+
+
+@pytest.mark.parametrize("first_start", [True])
+async def test_the_setup_assistant_opens_an_existing_file_under_another_name(
+    app: Driver, other: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mine, theirs = files(app.folder), files(other.parent)
+    picks(app, monkeypatch, None, other)
+
+    # Cancelling the file dialog leaves the first step as it was.
+    await app.tap_text(label("setup_existing_records"))
+    await app.pump(1000)
+    await app.wait_for_text(label("setup_existing_records"))
+    assert files(app.folder) == mine and files(other.parent) == theirs
+    assert await app.view.preferences.get(JOURNALS_KEY) is None
+
+    found = label("setup_folder_records", folder=other.parent.name)
+    await app.tap_text_until(label("setup_existing_records"), found)
+    await app.tap_text_until(label("setup_open_records"), label("setup_done_records"))
+    await app.tap_text_until(label("setup_go_home"), label("add_transaction"))
+    await app.wait_for_text(WALLET)
+
+    remembered = decode_journals(await app.view.preferences.get(JOURNALS_KEY))
+    assert [(item.location, item.filename) for item in remembered.journals] == [
+        (str(other.parent), OTHER_NAME)
+    ]
+    assert files(app.folder) == mine
+    assert other.read_bytes() == theirs[OTHER_NAME]
+    assert not (other.parent / FILENAME).exists()

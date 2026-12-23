@@ -13,7 +13,7 @@ from app.application import main as app_main
 from app.infrastructure.preferences import desktop_preferences_path
 from app.journal import FILENAME
 from app.ui.finance import FOLDER_KEY, LANGUAGE_KEY, MOTION_KEY, THEME_KEY, TIMEZONE_KEY
-from ui_tests.driver import Driver
+from ui_tests.driver import Driver, label
 from ui_tests.journal import synthetic_journal
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,6 +46,12 @@ def journal_opens() -> bool:
 
 
 @pytest.fixture
+def first_start() -> bool:
+    """True to start as a new install: no journal is remembered and the setup assistant opens."""
+    return False
+
+
+@pytest.fixture
 def journal_folder(tmp_path: Path, journal_text: str) -> Path:
     folder = tmp_path / "journal"
     folder.mkdir()
@@ -58,6 +64,7 @@ def isolated_env(
     tmp_path: Path,
     journal_folder: Path,
     extra_preferences: dict[str, str],
+    first_start: bool,
     monkeypatch: pytest.MonkeyPatch,
 ) -> Path:
     """Point every place the app and the Flutter client write to into tmp_path."""
@@ -80,7 +87,7 @@ def isolated_env(
     preferences.write_text(
         json.dumps(
             {
-                FOLDER_KEY: str(journal_folder),
+                **({} if first_start else {FOLDER_KEY: str(journal_folder)}),
                 LANGUAGE_KEY: "en",
                 THEME_KEY: "light",
                 # Fewer animations settle sooner.
@@ -101,6 +108,7 @@ async def app(
     isolated_env: Path,
     journal_folder: Path,
     journal_opens: bool,
+    first_start: bool,
 ) -> AsyncIterator[Driver]:
     host = os.environ.get("FLET_TEST_FLUTTER_APP_DIR")
     if not host:
@@ -128,7 +136,10 @@ async def app(
         window.update()
         driver = Driver(test_app, journal_folder, layout)
         await driver.pump(500)
-        if journal_opens:
+        if first_start:
+            await driver.wait_for_text(label("setup_existing_records"), timeout=30)
+            await driver.pump(300)
+        elif journal_opens:
             await driver.wait_until_loaded()
         else:
             await driver.wait_until_refused()

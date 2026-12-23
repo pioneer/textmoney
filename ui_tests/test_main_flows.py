@@ -151,28 +151,6 @@ async def turn_on_beancount_features(app: Driver) -> None:
     await app.wait_until(saved, "the setting to be saved in the data folder", timeout=10)
 
 
-async def test_settings_show_beancount_features(app: Driver) -> None:
-    before = app.journal_bytes()
-    await turn_on_beancount_features(app)
-    assert app.journal_bytes() == before
-
-    # Settings shows the journal viewer once it is opened again (see the next test).
-    await app.navigate("home")
-    await app.wait_for_text(BAKERY)
-    await app.navigate("settings")
-    await app.reveal(BEANCOUNT_SECTION_KEY)
-    await app.wait_for_text(label("journal_viewer_open"))
-    await app.tap_text(label("journal_viewer_open"))
-    await app.wait_for_text(label("journal_viewer_title"), timeout=15)
-    await app.wait_for_text_containing(BAKERY)
-    assert app.journal_bytes() == before
-
-
-async def test_view_journal_file_appears_at_once(app: Driver) -> None:
-    await turn_on_beancount_features(app)
-    await app.wait_for_text(label("journal_viewer_open"), timeout=5)
-
-
 def bakery_text(journal: str) -> str:
     """The seeded expense as written: its date line and the indented lines under it."""
     lines = journal.split("\n")

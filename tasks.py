@@ -1309,7 +1309,7 @@ def check_compat(
         "count": "Generated journals to compare (about 25,000 a minute on 6 processes).",
         "seed": "Seed of the generated journals; use a new one for each run.",
         "workers": "Processes to use; 1 runs in the current one.",
-        "replay": "SEED:INDEX of one generated journal to print instead of running.",
+        "replay": "SEED:INDEX[:hand] of one generated journal to print instead of running.",
     }
 )
 def engine_check(

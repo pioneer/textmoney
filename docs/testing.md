@@ -115,7 +115,11 @@ the app's own reader on top of it, on synthetic journals:
   right;
 - a small random edit (a deleted, doubled, swapped or reworded line) of half of them, which often
   leaves a journal Beancount still reads, with other balances;
-- the hand-written journals in `tests/fixtures/engine_check`, and the compatibility fixture.
+- the hand-written journals in `tests/fixtures/engine_check`, and the compatibility fixture;
+- each random journal once more, rewritten as people write one by hand (a first-line heading, short
+  or slashed dates, `\q` in quoted text, a lowercase `operating_currency`, Windows line endings) with
+  a few dated directives added: Beancount must read it as it reads the original, and it is reported
+  apart as `hand-written` (`--replay SEED:INDEX:hand` prints one).
 
 **Run it** when `engine/` changes, when the `textmoney-engine` or Ledgermill version changes
 (`engine/README.md`, step 4), when `engine_text.py` or `ledgermill_journal.py` change how a journal

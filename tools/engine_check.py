@@ -11,6 +11,10 @@ Seeded random journals, small random edits of them and the hand-written journals
 
 A journal Beancount itself cannot read (it raises) is ``skipped``: there is nothing to compare.
 
+A second pass rewrites each generated journal the way people write one by hand (``FORMS``), with
+the same meaning, and checks it again. It is reported apart, under ``hand-written``. A rewrite that
+Beancount reads differently from the original is a ``failure`` of the rewrite itself.
+
 Journals are synthetic. Usage and the checklist are in docs/testing.md; run it with
 ``uv run inv engine-check``. It exits with 1 on any ``new`` or ``failure``.
 """
@@ -24,7 +28,7 @@ import shutil
 import sys
 import time
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field
@@ -565,6 +569,155 @@ def journal_at(seed: int, index: int) -> str:
     return text
 
 
+# --- hand-written forms -------------------------------------------------------------------
+
+HAND = "hand-written "
+# Directives the random journals do not hold, so that the forms reach them too.
+HAND_EXTRAS = (
+    '2026-01-02 custom "budget" Expenses:Food "monthly" 100.00 EUR\n  since: 2026-01-02\n'
+    "2026-01-03 price USD 0.90 EUR\n  seen: 2026-01-03\n"
+    '2026-01-04 note Expenses:Food "Statement"\n  filed: 2026-01-04\n'
+    '2026-01-05 custom "reviewed" 2026-01-05 "by hand"\n'
+)
+HEADINGS = ("* Accounts", "# Accounts", "#+STARTUP: showall")
+# Quoted text and dates. Comments and heading lines are taken whole, so that neither a quote nor a
+# date inside one counts.
+_TOKEN = re.compile(
+    r"""(?P<quoted>"(?:[^"\\]|\\[\s\S])*")|;[^\n]*|^[*:#!&%?][^\n]*"""
+    r"|(?P<date>(?<![^ \t\n])[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}(?![^ \t\r\n]))",
+    re.MULTILINE,
+)
+_CHARACTER = re.compile(r"\\[\s\S]|[\s\S]")
+_OPERATING_CURRENCY = re.compile(
+    r'^(option[ \t]+"operating_currency"[ \t]+)("[^"\n]*")', re.MULTILINE
+)
+
+
+def rewrite_tokens(text: str, kind: str, change: Callable[[str], str]) -> str:
+    """``text`` with ``change`` applied to every token of ``kind``: ``quoted`` or ``date``."""
+    return _TOKEN.sub(lambda m: change(m[0]) if m.lastgroup == kind else m[0], text)
+
+
+def with_heading(text: str, rng: random.Random) -> str:
+    # Beancount refuses a heading followed by an indented line.
+    return text if text.startswith((" ", "\t")) else f"{rng.choice(HEADINGS)}\n{text}"
+
+
+def short_dates(text: str, rng: random.Random) -> str:
+    return rewrite_tokens(text, "date", lambda date_: re.sub(r"([-/])0", r"\1", date_))
+
+
+def slash_dates(text: str, rng: random.Random) -> str:
+    return rewrite_tokens(text, "date", lambda date_: date_.replace("-", "/"))
+
+
+def backslashes(text: str, rng: random.Random) -> str:
+    """One backslash before an ordinary character of each quoted text that has one.
+
+    ``\\q`` is read as ``q``. Left out: the codes Beancount reads as other characters
+    (``b f n r t``) and those the app refuses on purpose (``0``-``7``, ``u v x``).
+    """
+
+    def escape(quoted: str) -> str:
+        places = [
+            m.start()
+            for m in _CHARACTER.finditer(quoted, 1, len(quoted) - 1)
+            if m[0] in ("8", "9", " ") or (m[0].isalpha() and m[0] not in "bfnrtuvx")
+        ]
+        if not places:
+            return quoted
+        at = rng.choice(places)
+        return quoted[:at] + "\\" + quoted[at:]
+
+    return rewrite_tokens(text, "quoted", escape)
+
+
+def lowercase_currency(text: str, rng: random.Random) -> str:
+    return _OPERATING_CURRENCY.sub(lambda m: m[1] + m[2].lower(), text)
+
+
+def crlf(text: str, rng: random.Random) -> str:
+    return text.replace("\r\n", "\n").replace("\n", "\r\n")
+
+
+# In the order they are applied: the currency is found before a backslash enters its option line.
+FORMS: dict[str, Callable[[str, random.Random], str]] = {
+    "short-dates": short_dates,
+    "slash-dates": slash_dates,
+    "lowercase-currency": lowercase_currency,
+    "backslashes": backslashes,
+    "heading": with_heading,
+    "crlf": crlf,
+}
+
+
+def rewrite(text: str, rng: random.Random, forms: Iterable[str] = ()) -> str:
+    """``text`` in the named ``forms``, or in a random choice of them; the meaning is kept."""
+    chosen = set(forms) or {name for name in FORMS if rng.random() < 0.5}
+    chosen = chosen or {rng.choice(list(FORMS))}
+    for name, apply in FORMS.items():
+        if name in chosen:
+            text = apply(text, rng)
+    return text
+
+
+def hand_journal_at(seed: int, index: int) -> tuple[str, str]:
+    """Journal ``index`` of ``seed`` with ``HAND_EXTRAS``, and the same written by hand."""
+    base = journal_at(seed, index) + "\n" + HAND_EXTRAS
+    return base, rewrite(base, random.Random(f"{seed}:{index}:hand"))
+
+
+def classify_rewrite(before: Result, after: Result, added: int) -> Outcome:
+    """Whether Beancount reads the rewritten journal as it reads the original.
+
+    ``added`` is the number of lines the rewrite put above the original's first line.
+    """
+    changed = [
+        name
+        for name, differs in (
+            ("verdict", before.kinds != after.kinds or bool(before.errors) != bool(after.errors)),
+            ("postings", before.rows != after.rows),
+            ("balance checks", {line + added for line in before.failed} != after.failed),
+        )
+        if differs
+    ]
+    if changed:
+        return Outcome("failure", "meaning-changed", ", ".join(changed))
+    return Outcome("same")
+
+
+def check_rewrite(base: str, rewritten: str) -> list[tuple[str, Outcome]]:
+    try:
+        before = official(base)
+    except Exception as exc:
+        skipped = Outcome("skipped", "beancount-" + type(exc).__name__)
+        return [(HAND + where, skipped) for where in ("rewrite", "engine", "app")]
+    try:
+        after = official(rewritten)
+    except Exception as exc:
+        # It reads the original, so the rewrite changed what it says.
+        detail = f"Beancount raises {type(exc).__name__}"
+        return [(HAND + "rewrite", Outcome("failure", "meaning-changed", detail))]
+    return [
+        (
+            HAND + "rewrite",
+            classify_rewrite(before, after, rewritten.count("\n") - base.count("\n")),
+        ),
+        (HAND + "engine", classify_engine(after, engine(rewritten))),
+        (HAND + "app", classify_app(after, app(rewritten), hand_written=False)),
+    ]
+
+
+def journal_named(source: str) -> str:
+    """The generated journal ``SEED:INDEX``, or its hand-written form ``SEED:INDEX:hand``."""
+    seed, index, *form = source.split(":")
+    if not form:
+        return journal_at(int(seed), int(index))
+    if form != ["hand"]:
+        raise ValueError("A journal is named SEED:INDEX or SEED:INDEX:hand.")
+    return hand_journal_at(int(seed), int(index))[1]
+
+
 def curated() -> Iterator[tuple[str, str]]:
     for path in sorted(CURATED.glob("*.beancount")):
         # Read as bytes: a journal with Windows line endings must reach the readers as written.
@@ -575,14 +728,19 @@ def curated() -> Iterator[tuple[str, str]]:
 # --- running ------------------------------------------------------------------------------
 
 
-def run_chunk(seed: int, indexes: list[int]) -> list[tuple[int, list[tuple[str, Outcome]]]]:
+Checked = list[tuple[str, list[tuple[str, Outcome]]]]  # each journal's name and outcomes
+
+
+def run_chunk(seed: int, indexes: list[int]) -> Checked:
     logging.disable(logging.CRITICAL)
-    return [(index, check(journal_at(seed, index))) for index in indexes]
+    checked: Checked = []
+    for index in indexes:
+        checked.append((f"{seed}:{index}", check(journal_at(seed, index))))
+        checked.append((f"{seed}:{index}:hand", check_rewrite(*hand_journal_at(seed, index))))
+    return checked
 
 
-def run_chunks(
-    seed: int, chunks: list[list[int]], workers: int
-) -> Iterator[list[tuple[int, list[tuple[str, Outcome]]]]]:
+def run_chunks(seed: int, chunks: list[list[int]], workers: int) -> Iterator[Checked]:
     """The results of each chunk, in order; one process, or ``workers`` of them."""
     if workers <= 1:
         yield from (run_chunk(seed, chunk) for chunk in chunks)
@@ -593,7 +751,9 @@ def run_chunks(
 
 def reduce(text: str, still: Callable[[str], bool], limit: int = 400) -> str:
     """Remove lines while ``still`` holds, to leave a short journal that shows the difference."""
-    lines = text.split("\n")
+    # Cut on the journal's own line break: half of one is another difference.
+    newline = "\r\n" if "\r\n" in text else "\n"
+    lines = text.split(newline)
     size = max(len(lines) // 2, 1)
     steps = 0
     while size >= 1 and steps < limit:
@@ -602,18 +762,18 @@ def reduce(text: str, still: Callable[[str], bool], limit: int = 400) -> str:
         while at < len(lines) and steps < limit:
             steps += 1
             candidate = lines[:at] + lines[at + size :]
-            if candidate and still("\n".join(candidate)):
+            if candidate and still(newline.join(candidate)):
                 lines, changed = candidate, True
             else:
                 at += size
         if not changed:
             size //= 2
-    return "\n".join(lines)
+    return newline.join(lines)
 
 
 def matching(where: str, outcome: Outcome) -> Callable[[str], bool]:
     def still(text: str) -> bool:
-        found = dict(check(text))[where]
+        found = dict(check(text))[where.removeprefix(HAND)]
         return found.kind == outcome.kind and found.signature == outcome.signature
 
     return still
@@ -648,7 +808,7 @@ def versions() -> str:
 
 def print_report(report: Report, seed: int, seconds: float, out: Path) -> None:
     print(f"\nChecked with {versions()} in {seconds:.0f} s.\n")
-    for where in ("engine", "app"):
+    for where in ("engine", "app", HAND + "rewrite", HAND + "engine", HAND + "app"):
         print(f"{where}:")
         for (name, label), count in sorted(report.counts.items(), key=lambda i: (-i[1], i[0])):
             if name == where:
@@ -665,10 +825,14 @@ def print_report(report: Report, seed: int, seconds: float, out: Path) -> None:
     print("\nFAIL. Each difference below is new or a failure, with its smallest example journal:")
     for (where, kind, signature), (source, detail, text) in sorted(report.examples.items()):
         outcome = Outcome(kind, signature, detail)
-        short = reduce(text, matching(where, outcome))
+        # A rewrite is compared with its original, which shortening would lose.
+        rewriting = where == HAND + "rewrite"
+        short = text if rewriting else reduce(text, matching(where, outcome))
         name = re.sub(r"[^a-z0-9]+", "-", f"{kind}-{where}-{signature}".lower()).strip("-")
         path = out / f"{name}.beancount"
-        path.write_text(short.rstrip("\n") + "\n", encoding="utf-8")
+        # As bytes: Windows line endings must stay as they are.
+        newline = "\r\n" if "\r\n" in short else "\n"
+        path.write_bytes((short.rstrip("\r\n") + newline).encode("utf-8"))
         print(f"  [{kind}] {where}: {signature} (first seen in {source})")
         if detail:
             print(f"      {detail}")
@@ -681,12 +845,16 @@ def main() -> int:
     parser.add_argument("--count", type=int, default=3000, help="generated journals")
     parser.add_argument("--seed", type=int, default=134)
     parser.add_argument("--workers", type=int, default=4, help="processes; 1 runs in this one")
-    parser.add_argument("--replay", metavar="SEED:INDEX", help="print one generated journal")
+    parser.add_argument(
+        "--replay",
+        metavar="SEED:INDEX[:hand]",
+        help="print one generated journal, or its hand-written form",
+    )
     args = parser.parse_args()
     sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
     if args.replay:
-        seed, index = args.replay.split(":")
-        print(journal_at(int(seed), int(index)), end="")
+        sys.stdout.flush()
+        sys.stdout.buffer.write(journal_named(args.replay).encode("utf-8"))
         return 0
     logging.disable(logging.CRITICAL)
     shutil.rmtree(OUTPUT, ignore_errors=True)
@@ -697,9 +865,9 @@ def main() -> int:
     chunks = [list(range(i, min(i + 50, args.count))) for i in range(0, args.count, 50)]
     try:
         for done in run_chunks(args.seed, chunks, args.workers):
-            for index, outcomes in done:
-                text = journal_at(args.seed, index) if worst(outcomes).kind != "same" else ""
-                report.add(f"{args.seed}:{index}", text, outcomes)
+            for source, outcomes in done:
+                text = journal_named(source) if worst(outcomes).kind != "same" else ""
+                report.add(source, text, outcomes)
     except BrokenProcessPool:
         print("FAIL: the process died while checking journals; replay with --replay SEED:INDEX.")
         return 1

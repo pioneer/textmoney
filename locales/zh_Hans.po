@@ -1781,14 +1781,6 @@ msgstr "将你的账户和支出保存在本地的纯文本 Beancount 文件中�
 msgid "ui.welcome_step"
 msgstr "请选择一个文件夹开始。接下来你可以创建第一个账户。"
 
-#. Stable TextMoney key: ui.select_folder; do not translate this identifier.
-msgid "ui.select_folder"
-msgstr "选择数据文件夹"
-
-#. Stable TextMoney key: ui.change_folder; do not translate this identifier.
-msgid "ui.change_folder"
-msgstr "更改文件夹"
-
 #. Stable TextMoney key: ui.reload; do not translate this identifier.
 msgid "ui.reload"
 msgstr "重新加载数据"
@@ -2225,7 +2217,7 @@ msgstr ""
 
 #. Stable TextMoney key: ui.storage_filename; do not translate this identifier.
 msgid "ui.storage_filename"
-msgstr "账本文件：textmoney.beancount"
+msgstr "账本文件：{name}"
 
 #. Stable TextMoney key: ui.storage_folder_name; do not translate this
 #. identifier.
@@ -4091,7 +4083,7 @@ msgstr "Android 中的通知保持原样。"
 #. Stable TextMoney key: ui.notification_journal_label; do not translate this
 #. identifier.
 msgid "ui.notification_journal_label"
-msgstr "文件夹"
+msgstr "账本"
 
 #. Stable TextMoney key: ui.notification_journal_unknown; do not translate this
 #. identifier.
@@ -4101,7 +4093,7 @@ msgstr "之前选择的"
 #. Stable TextMoney key: ui.notification_journal_not_open; do not translate
 #. this identifier.
 msgid "ui.notification_journal_not_open"
-msgstr "{name} · 不是当前打开的文件夹"
+msgstr "{name} · 不是当前打开的账本"
 
 #. Stable TextMoney key: ui.notification_journal_mismatch_title; do not
 #. translate this identifier.
@@ -4111,7 +4103,7 @@ msgstr "针对另一个账本的建议"
 #. Stable TextMoney key: ui.notification_journal_folder_named; do not translate
 #. this identifier.
 msgid "ui.notification_journal_folder_named"
-msgstr "数据文件夹“{name}”"
+msgstr "“{name}”"
 
 #. Stable TextMoney key: ui.notification_journal_folder_unknown; do not
 #. translate this identifier.
@@ -4131,12 +4123,12 @@ msgstr "此建议是为 {target} 中的账本准备的。当前打开的账本�
 #. Stable TextMoney key: ui.notification_journal_same_name; do not translate
 #. this identifier.
 msgid "ui.notification_journal_same_name"
-msgstr "这些是同名的不同文件夹。"
+msgstr "这些是同名文件夹中的不同账本。"
 
 #. Stable TextMoney key: ui.notification_journal_mismatch_help; do not
 #. translate this identifier.
 msgid "ui.notification_journal_mismatch_help"
-msgstr "要保存到那里，请选择该文件夹。或者改用当前打开的账本。它没有的账户和分类会留空，由你选择。"
+msgstr "要保存到那里，请打开该账本。或者改用当前打开的账本。它没有的账户和分类会留空，由你选择。"
 
 #. Stable TextMoney key: ui.notification_journal_use_open; do not translate
 #. this identifier.
@@ -4151,7 +4143,7 @@ msgstr "另一个账本中未解决的保存"
 #. Stable TextMoney key: ui.notification_journal_saving_body; do not translate
 #. this identifier.
 msgid "ui.notification_journal_saving_body"
-msgstr "此次保存是在 {target} 中的账本里开始的。请选择该文件夹，检查交易是否已写入。"
+msgstr "此次保存是在 {target} 中的账本里开始的。请打开该账本，检查交易是否已写入。"
 
 #. Stable TextMoney key: ui.notification_journal_mismatch; do not translate
 #. this identifier.
@@ -4547,7 +4539,7 @@ msgid "ui.setup_existing_records"
 msgstr "我已有记录"
 
 msgid "ui.setup_existing_records_help"
-msgstr "打开包含 textmoney.beancount 的文件夹。"
+msgstr "打开你的 Beancount 账本，文件名不限。"
 
 msgid "ui.setup_folder_rule_android"
 msgstr "请使用存储在此手机上的文件夹。仅云端的文件夹和“下载”文件夹本身都不可用。同步是可选的。"
@@ -4817,7 +4809,7 @@ msgid "ui.setup_ai_body"
 msgstr "使用你自己的提供商密钥。可随时在设置中配置。"
 
 msgid "ui.setup_done_created"
-msgstr "{accounts}和{categories}已保存到 textmoney.beancount。"
+msgstr "{accounts}和{categories}已保存到 {name}。"
 
 msgid "ui.setup_done_records"
 msgstr "你的记录已打开。"
@@ -5339,3 +5331,119 @@ msgstr "请只输入一笔交易：日期行及其下方缩进的行，前后不
 #. identifier.
 msgid "ui.source_form_adds"
 msgstr "保存此表单还会向账本添加一个分类，而 Beancount 文本无法显示它。请先保存表单。"
+
+#. Stable TextMoney key: ui.journal_open; do not translate this identifier.
+msgid "ui.journal_open"
+msgstr "打开账本"
+
+#. Stable TextMoney key: ui.journal_open_another; do not translate this identifier.
+msgid "ui.journal_open_another"
+msgstr "打开其他账本"
+
+#. Stable TextMoney key: ui.journal_open_file; do not translate this identifier.
+msgid "ui.journal_open_file"
+msgstr "打开账本文件"
+
+#. Stable TextMoney key: ui.journal_open_from_folder; do not translate this identifier.
+msgid "ui.journal_open_from_folder"
+msgstr "从文件夹打开"
+
+#. Stable TextMoney key: ui.journal_new_in_folder; do not translate this identifier.
+msgid "ui.journal_new_in_folder"
+msgstr "在文件夹中新建账本"
+
+#. Stable TextMoney key: ui.journal_new_in_folder_help; do not translate this identifier.
+msgid "ui.journal_new_in_folder_help"
+msgstr "如果文件夹中已有 textmoney.beancount，将打开该账本。"
+
+#. Stable TextMoney key: ui.journal_forget; do not translate this identifier.
+msgid "ui.journal_forget"
+msgstr "从此列表中移除"
+
+#. Stable TextMoney key: ui.journal_choose_title; do not translate this identifier.
+msgid "ui.journal_choose_title"
+msgstr "哪个账本？"
+
+#. Stable TextMoney key: ui.journal_choose_body; do not translate this identifier.
+msgid "ui.journal_choose_body"
+msgstr "“{folder}”中有多个账本。"
+
+#. Stable TextMoney key: ui.journal_choose_copy; do not translate this identifier.
+msgid "ui.journal_choose_copy"
+msgstr "可能是冲突副本"
+
+#. Stable TextMoney key: ui.journal_open_action; do not translate this identifier.
+msgid "ui.journal_open_action"
+msgstr "打开"
+
+#. Stable TextMoney key: ui.journal_none_title; do not translate this identifier.
+msgid "ui.journal_none_title"
+msgstr "“{folder}”中没有账本"
+
+#. Stable TextMoney key: ui.journal_none_body; do not translate this identifier.
+msgid "ui.journal_none_body"
+msgstr "此文件夹中没有 .beancount 或 .bean 文件。"
+
+#. Stable TextMoney key: ui.journal_new_here; do not translate this identifier.
+msgid "ui.journal_new_here"
+msgstr "在这里新建账本"
+
+#. Stable TextMoney key: ui.journal_first_title; do not translate this identifier.
+msgid "ui.journal_first_title"
+msgstr "打开 {name}？"
+
+#. Stable TextMoney key: ui.journal_first_body; do not translate this identifier.
+msgid "ui.journal_first_body"
+msgstr "TextMoney 尚未在此处保存过这个文件。找到的交易数：{count}。"
+
+#. Stable TextMoney key: ui.journal_first_help; do not translate this identifier.
+msgid "ui.journal_first_help"
+msgstr "会先创建一份备份。账本本身不会改动。"
+
+#. Stable TextMoney key: ui.journal_lost_title; do not translate this identifier.
+msgid "ui.journal_lost_title"
+msgstr "{name} 不在原来的位置"
+
+#. Stable TextMoney key: ui.journal_lost_body; do not translate this identifier.
+msgid "ui.journal_lost_body"
+msgstr "文件或其文件夹已被移动、重命名或删除，或者存储设备未连接。未做任何更改。"
+
+#. Stable TextMoney key: ui.journal_find; do not translate this identifier.
+msgid "ui.journal_find"
+msgstr "查找"
+
+#. Stable TextMoney key: ui.journal_try_again; do not translate this identifier.
+msgid "ui.journal_try_again"
+msgstr "重试"
+
+#. Stable TextMoney key: ui.journal_same_title; do not translate this identifier.
+msgid "ui.journal_same_title"
+msgstr "这是同一个账本吗？"
+
+#. Stable TextMoney key: ui.journal_same_before; do not translate this identifier.
+msgid "ui.journal_same_before"
+msgstr "之前：{place}"
+
+#. Stable TextMoney key: ui.journal_same_now; do not translate this identifier.
+msgid "ui.journal_same_now"
+msgstr "现在：{place}"
+
+#. Stable TextMoney key: ui.journal_same_help; do not translate this identifier.
+msgid "ui.journal_same_help"
+msgstr "等待此账本的通知会一起转移。"
+
+#. Stable TextMoney key: ui.journal_same_yes; do not translate this identifier.
+msgid "ui.journal_same_yes"
+msgstr "同一个账本"
+
+#. Stable TextMoney key: ui.journal_same_no; do not translate this identifier.
+msgid "ui.journal_same_no"
+msgstr "其他账本"
+
+#. Stable TextMoney key: ui.error_journal_name; do not translate this identifier.
+msgid "ui.error_journal_name"
+msgstr "此文件无法作为账本打开。请选择名称普通且较短的 .beancount 或 .bean 文件。"
+
+#. Stable TextMoney key: ui.error_journal_backup; do not translate this identifier.
+msgid "ui.error_journal_backup"
+msgstr "这是一份备份。请先将其复制到其他文件夹并重命名，然后再打开。"

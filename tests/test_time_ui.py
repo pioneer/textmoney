@@ -13,6 +13,7 @@ from flet.controls.device_info import DeviceInfo
 from form_controls import transaction_form
 from journal_fixtures import flat_balances, review_external_fixture
 
+from app.domain.journals import JournalRef
 from app.domain.ledger import BANK_FEES, EPOCH, Account, Category, LedgerError, Posting, Transaction
 from app.infrastructure.beancount_journal import transaction_time
 from app.infrastructure.desktop_storage import DesktopFolder
@@ -1176,7 +1177,7 @@ def test_startup_offers_legacy_fee_preference_only_as_folder_draft(
         assert view.journal.ledger.default_fee_category == BANK_FEES
         assert view.default_fee.value == "Expenses:Fees"
         assert not settings.exists()
-        await view._attach(str(folder))
+        await view._attach(JournalRef(str(folder), FILENAME))
         assert view.journal.ledger.default_fee_category == BANK_FEES
         assert view.default_fee.value == "Expenses:Fees"
         assert not settings.exists()
@@ -1186,10 +1187,10 @@ def test_startup_offers_legacy_fee_preference_only_as_folder_draft(
         assert len(list(settings.iterdir())) == 1
         another = tmp_path / "another"
         another.mkdir()
-        await view._attach(str(another))
+        await view._attach(JournalRef(str(another), FILENAME))
         assert view.journal.ledger.default_fee_category == BANK_FEES
         assert not (another / "textmoney-settings").exists()
-        await view._attach(str(folder))
+        await view._attach(JournalRef(str(folder), FILENAME))
         assert view.journal.ledger.default_fee_category == "Expenses:Fees"
         assert await prefs.get(DEFAULT_FEE_KEY) == "Expenses:Fees"
 

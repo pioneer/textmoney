@@ -7,6 +7,13 @@ grant, backup cleanup, AI model selections and other preferences remain local.
 AI provider keys are held separately in device secure storage; they are not
 shared with the journal.
 
+## Two journals in one folder
+
+Icons, the default account, fee settings, **Show Beancount features** and budget
+order belong to the folder, so journals side by side in it share them. What
+[notification imports](architecture.md#sharing-notification-state-between-installs)
+share is kept per journal.
+
 ## First use and synchronization
 
 In Settings, choose the account (or **No default account**) and Save. Choose

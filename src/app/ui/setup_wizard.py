@@ -14,6 +14,7 @@ import flet as ft
 from babel.core import UnknownLocaleError
 from babel.numbers import get_currency_name
 
+from app.domain.journals import JournalRef
 from app.domain.ledger import LedgerError, currency_code, display_name, money
 from app.domain.setup import (
     COUNTED_STEPS,
@@ -70,8 +71,9 @@ class SetupHost(Protocol):
     def setup_timestamp(self) -> str: ...
     def setup_zones(self) -> tuple[str, str | None]: ...
     def setup_folder_name(self) -> str: ...
-    async def setup_pick_folder(self) -> str | None: ...
-    async def setup_open_folder(self, location: str) -> str | None: ...
+    def setup_journal_name(self) -> str: ...
+    async def setup_pick(self, intent: str) -> JournalRef | None: ...
+    async def setup_open(self, ref: JournalRef) -> str | None: ...
     async def setup_folder_state(self) -> tuple[FolderFinding, str]: ...
     async def setup_reload(self) -> None: ...
     async def setup_create(self, candidate: str, expected_source: str) -> None: ...
@@ -850,6 +852,7 @@ class SetupWizard(ft.Container):
         elif accounts or categories:
             summary = self.tr(
                 "setup_done_created",
+                name=self.host.setup_journal_name(),
                 accounts=translate_plural(
                     self.host.language,
                     "setup_count_accounts",
@@ -951,10 +954,10 @@ class SetupWizard(ft.Container):
         self.render()
         self.host.setup_redraw()
         try:
-            location = await self.host.setup_pick_folder()
-            if location is not None:
+            ref = await self.host.setup_pick(self.intent)
+            if ref is not None:
                 self.notice = ""
-                problem = await self.host.setup_open_folder(location)
+                problem = await self.host.setup_open(ref)
                 await self._classify()
                 if problem:
                     self.finding, self.problem = FolderFinding.PROBLEM, problem

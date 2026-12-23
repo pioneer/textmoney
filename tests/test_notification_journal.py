@@ -18,6 +18,7 @@ from finance_saf import FinanceSaf
 
 import app.infrastructure.notification_import as notification_import
 import app.ui.finance as finance_ui
+from app.domain.journals import JournalRef
 from app.domain.ledger import EPOCH, Account, Ledger, LedgerError, Posting, Transaction
 from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Value
 from app.infrastructure.android_storage import AndroidFolder
@@ -390,11 +391,11 @@ def test_review_of_another_journals_suggestion_explains_without_writing(
 
         assert opened.dialog.title == "Suggestion for another journal"
         assert opened.texts[0] == (
-            "This suggestion was prepared for the journal in the data folder “Savings”. "
-            "The open journal is in the data folder “Household”."
+            "This suggestion was prepared for the journal in “Savings”. "
+            "The open journal is in “Household”."
         )
         assert len(opened.texts) == 2
-        assert opened.actions == ["Cancel", "Choose data folder", "Use open journal"]
+        assert opened.actions == ["Cancel", "Open another journal", "Use open journal"]
         assert opened.view.message_key != "notification_state_error"
         assert not opened.view.notification_reviews
 
@@ -407,7 +408,7 @@ def test_review_of_another_journals_suggestion_explains_without_writing(
 @pytest.mark.parametrize(
     ("target", "current", "expected"),
     [
-        ("Household", "Household", "These are different folders with the same name."),
+        ("Household", "Household", "These are different journals in folders with the same name."),
         (None, None, "a folder used earlier. The open journal is in the folder chosen in"),
     ],
 )
@@ -487,12 +488,12 @@ def test_choosing_a_data_folder_uses_the_settings_selection(
 ) -> None:
     async def scenario(opened: Harness) -> None:
         choose = AsyncMock()
-        opened.view._choose_folder = choose
+        opened.view._choose_journal = choose
         opened.view._notification_review(_item(opened.store))
 
-        await opened.press("select_folder")
+        await opened.press("journal_open_another")
         # A second tap on the leaving dialog does nothing more.
-        await opened.press("select_folder")
+        await opened.press("journal_open_another")
 
         choose.assert_awaited_once_with()
         assert _item(opened.store).journal_id == THERE
@@ -509,7 +510,7 @@ def test_an_unresolved_save_elsewhere_is_never_retargeted(
         opened.view._notification_recovery(_item(opened.store))
 
         assert opened.dialog.title == "Unresolved save in another journal"
-        assert opened.actions == ["Cancel", "Choose data folder"]
+        assert opened.actions == ["Cancel", "Open another journal"]
         assert opened.view.message_key != "notification_state_error"
         assert _item(opened.store).status == "saving"
 
@@ -669,6 +670,8 @@ def test_attaching_remembers_the_folder_name_and_survives_its_absence(
             if named:
                 return {"ok": True, "value": "PrivateFolder"}
             return {"ok": False, "error": f"No access to {uri}"}
+        if method == "locate":
+            return {"ok": True, "value": "found"}
         return {"ok": True, "value": True}
 
     async def run() -> None:
@@ -687,7 +690,7 @@ def test_attaching_remembers_the_folder_name_and_survives_its_absence(
         view.journal_label = "Previous"
         with _store(tmp_path) as store:
             view.notification_store = store
-            await view._attach(uri)
+            await view._attach(JournalRef(uri, "textmoney.beancount"))
             assert view.journal is not None
             assert view.journal_label == ("PrivateFolder" if named else None)
             _record(store, "key", journal_identity(view.journal))

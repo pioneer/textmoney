@@ -92,6 +92,17 @@ class RecoveryState:
         return self.record.phase == "prepared" or bool(set(self.pending) - set(self.record.pending))
 
     @property
+    def first_open(self) -> bool:
+        """A file this app has no record of saving, and no unfinished save behind it."""
+        return (
+            not self.damaged
+            and self.record is None
+            and self.marker is None
+            and not self.pending
+            and self.current is not None
+        )
+
+    @property
     def classification(self) -> str:
         if self.record is None:
             return "metadata"

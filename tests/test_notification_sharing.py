@@ -1010,7 +1010,8 @@ def test_android_bridge_implements_the_shared_directory_contract() -> None:
     ).read_text()
     for method in ("list", "read", "create", "delete"):
         assert f"'notifications_{method}'" in bridge
-    assert f"const directoryName = '{DIRECTORY}';" in bridge
+    assert f"? '{DIRECTORY}'" in bridge
+    assert f": '{DIRECTORY}-${{_backupPrefix(target)}}';" in bridge
     assert f"const maxFile = {MAX_DOCUMENT};" in bridge
     assert f"const maxFiles = {MAX_FILES};" in bridge
     assert "r'^[a-f0-9]{16}-[a-f0-9]{16}-[0-9]{8}\\.json$'" in bridge
@@ -1398,3 +1399,34 @@ def test_the_app_list_follows_the_folder_without_erasing_text(
     a.attach(home)
     a.sync()
     assert a.store.selected_apps() == (APP,) and a.items() == captured
+
+
+def test_two_journals_of_one_folder_share_nothing_with_each_other(
+    installs: tuple[Install, Install],
+) -> None:
+    a, b = installs
+
+    def open_journal(filename: str) -> None:
+        folder = DesktopFolder(str(a.folder), filename)
+        b.sharing.attach(SCOPE, DesktopSharingFiles(folder))
+
+    def published(directory: str) -> list[str]:
+        return sorted(path.name for path in (a.folder / directory).glob("*.json"))
+
+    open_journal("books.beancount")
+    _share(a, b)
+    a.check(_reading())
+    b.check(_reading())
+    a.skip()
+    _share(a, b)
+
+    assert b.items() and not b.processed()
+    own = f"-{b.store.replica.install_id}-"
+    # The usual name keeps the directory it always had.
+    assert published(DIRECTORY) and not any(own in name for name in published(DIRECTORY))
+    assert any(own in name for name in published(f"{DIRECTORY}-books"))
+
+    # After a rename the journal publishes again, under its new name.
+    open_journal("renamed.beancount")
+    b.sync()
+    assert any(own in name for name in published(f"{DIRECTORY}-renamed"))

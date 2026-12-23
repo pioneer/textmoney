@@ -1806,14 +1806,6 @@ msgstr ""
 msgid "ui.welcome_step"
 msgstr "フォルダを選んで始めましょう。次に最初の口座を作成できます。"
 
-#. Stable TextMoney key: ui.select_folder; do not translate this identifier.
-msgid "ui.select_folder"
-msgstr "データフォルダを選択"
-
-#. Stable TextMoney key: ui.change_folder; do not translate this identifier.
-msgid "ui.change_folder"
-msgstr "フォルダを変更"
-
 #. Stable TextMoney key: ui.reload; do not translate this identifier.
 msgid "ui.reload"
 msgstr "データを再読み込み"
@@ -2255,7 +2247,7 @@ msgstr ""
 
 #. Stable TextMoney key: ui.storage_filename; do not translate this identifier.
 msgid "ui.storage_filename"
-msgstr "帳簿ファイル：textmoney.beancount"
+msgstr "帳簿ファイル：{name}"
 
 #. Stable TextMoney key: ui.storage_folder_name; do not translate this
 #. identifier.
@@ -4137,7 +4129,7 @@ msgstr "Android の通知はそのまま残ります。"
 #. Stable TextMoney key: ui.notification_journal_label; do not translate this
 #. identifier.
 msgid "ui.notification_journal_label"
-msgstr "フォルダ"
+msgstr "帳簿"
 
 #. Stable TextMoney key: ui.notification_journal_unknown; do not translate this
 #. identifier.
@@ -4147,7 +4139,7 @@ msgstr "以前に選択"
 #. Stable TextMoney key: ui.notification_journal_not_open; do not translate
 #. this identifier.
 msgid "ui.notification_journal_not_open"
-msgstr "{name} · 開いているフォルダではありません"
+msgstr "{name} · 開いている帳簿ではありません"
 
 #. Stable TextMoney key: ui.notification_journal_mismatch_title; do not
 #. translate this identifier.
@@ -4157,7 +4149,7 @@ msgstr "別の帳簿向けの提案"
 #. Stable TextMoney key: ui.notification_journal_folder_named; do not translate
 #. this identifier.
 msgid "ui.notification_journal_folder_named"
-msgstr "データフォルダ「{name}」"
+msgstr "「{name}」"
 
 #. Stable TextMoney key: ui.notification_journal_folder_unknown; do not
 #. translate this identifier.
@@ -4177,12 +4169,12 @@ msgstr "この提案は {target} の帳簿向けに作成されました。開�
 #. Stable TextMoney key: ui.notification_journal_same_name; do not translate
 #. this identifier.
 msgid "ui.notification_journal_same_name"
-msgstr "名前は同じですが、別のフォルダです。"
+msgstr "同じ名前のフォルダにある、別の帳簿です。"
 
 #. Stable TextMoney key: ui.notification_journal_mismatch_help; do not
 #. translate this identifier.
 msgid "ui.notification_journal_mismatch_help"
-msgstr "そこに保存するには、そのフォルダを選んでください。または、開いている帳簿を使ってください。そこにない口座やカテゴリは空欄になり、ご自身で選べます。"
+msgstr "そこに保存するには、その帳簿を開いてください。または、開いている帳簿を使ってください。そこにない口座やカテゴリは空欄になり、ご自身で選べます。"
 
 #. Stable TextMoney key: ui.notification_journal_use_open; do not translate
 #. this identifier.
@@ -4197,7 +4189,7 @@ msgstr "別の帳簿での未解決の保存"
 #. Stable TextMoney key: ui.notification_journal_saving_body; do not translate
 #. this identifier.
 msgid "ui.notification_journal_saving_body"
-msgstr "この保存は {target} の帳簿で開始されました。取引が書き込まれたか確認するには、そのフォルダを選んでください。"
+msgstr "この保存は {target} の帳簿で開始されました。取引が書き込まれたか確認するには、その帳簿を開いてください。"
 
 #. Stable TextMoney key: ui.notification_journal_mismatch; do not translate
 #. this identifier.
@@ -4595,7 +4587,7 @@ msgid "ui.setup_existing_records"
 msgstr "すでに記録がある"
 
 msgid "ui.setup_existing_records_help"
-msgstr "textmoney.beancount があるフォルダを開いてください。"
+msgstr "Beancount の帳簿を開きます。ファイル名は何でもかまいません。"
 
 msgid "ui.setup_folder_rule_android"
 msgstr "このスマートフォンに保存されているフォルダを使ってください。クラウド上にしかないフォルダや、ダウンロードフォルダそのものは使えません。同期は任意です。"
@@ -4867,7 +4859,7 @@ msgid "ui.setup_ai_body"
 msgstr "ご自身のプロバイダーキーを使います。設定からいつでも設定できます。"
 
 msgid "ui.setup_done_created"
-msgstr "{accounts}と{categories}を textmoney.beancount に保存しました。"
+msgstr "{accounts}と{categories}を {name} に保存しました。"
 
 msgid "ui.setup_done_records"
 msgstr "記録が開かれました。"
@@ -5389,3 +5381,119 @@ msgstr "取引を 1 件だけ入力してください。日付の行とその下
 #. identifier.
 msgid "ui.source_form_adds"
 msgstr "このフォームを保存すると帳簿にカテゴリも追加されますが、Beancount テキストでは表示できません。先にフォームを保存してください。"
+
+#. Stable TextMoney key: ui.journal_open; do not translate this identifier.
+msgid "ui.journal_open"
+msgstr "帳簿を開く"
+
+#. Stable TextMoney key: ui.journal_open_another; do not translate this identifier.
+msgid "ui.journal_open_another"
+msgstr "別の帳簿を開く"
+
+#. Stable TextMoney key: ui.journal_open_file; do not translate this identifier.
+msgid "ui.journal_open_file"
+msgstr "帳簿ファイルを開く"
+
+#. Stable TextMoney key: ui.journal_open_from_folder; do not translate this identifier.
+msgid "ui.journal_open_from_folder"
+msgstr "フォルダから開く"
+
+#. Stable TextMoney key: ui.journal_new_in_folder; do not translate this identifier.
+msgid "ui.journal_new_in_folder"
+msgstr "フォルダに新しい帳簿を作る"
+
+#. Stable TextMoney key: ui.journal_new_in_folder_help; do not translate this identifier.
+msgid "ui.journal_new_in_folder_help"
+msgstr "フォルダに textmoney.beancount がすでにある場合は、その帳簿を開きます。"
+
+#. Stable TextMoney key: ui.journal_forget; do not translate this identifier.
+msgid "ui.journal_forget"
+msgstr "この一覧から外す"
+
+#. Stable TextMoney key: ui.journal_choose_title; do not translate this identifier.
+msgid "ui.journal_choose_title"
+msgstr "どの帳簿ですか？"
+
+#. Stable TextMoney key: ui.journal_choose_body; do not translate this identifier.
+msgid "ui.journal_choose_body"
+msgstr "「{folder}」には帳簿が複数あります。"
+
+#. Stable TextMoney key: ui.journal_choose_copy; do not translate this identifier.
+msgid "ui.journal_choose_copy"
+msgstr "競合コピーの可能性"
+
+#. Stable TextMoney key: ui.journal_open_action; do not translate this identifier.
+msgid "ui.journal_open_action"
+msgstr "開く"
+
+#. Stable TextMoney key: ui.journal_none_title; do not translate this identifier.
+msgid "ui.journal_none_title"
+msgstr "「{folder}」に帳簿はありません"
+
+#. Stable TextMoney key: ui.journal_none_body; do not translate this identifier.
+msgid "ui.journal_none_body"
+msgstr "このフォルダには .beancount または .bean ファイルがありません。"
+
+#. Stable TextMoney key: ui.journal_new_here; do not translate this identifier.
+msgid "ui.journal_new_here"
+msgstr "ここで新しい帳簿を始める"
+
+#. Stable TextMoney key: ui.journal_first_title; do not translate this identifier.
+msgid "ui.journal_first_title"
+msgstr "{name} を開きますか？"
+
+#. Stable TextMoney key: ui.journal_first_body; do not translate this identifier.
+msgid "ui.journal_first_body"
+msgstr "TextMoney はこのファイルをここで保存したことがありません。見つかった取引：{count}。"
+
+#. Stable TextMoney key: ui.journal_first_help; do not translate this identifier.
+msgid "ui.journal_first_help"
+msgstr "先にバックアップを作成します。帳簿自体は変更しません。"
+
+#. Stable TextMoney key: ui.journal_lost_title; do not translate this identifier.
+msgid "ui.journal_lost_title"
+msgstr "{name} が元の場所にありません"
+
+#. Stable TextMoney key: ui.journal_lost_body; do not translate this identifier.
+msgid "ui.journal_lost_body"
+msgstr "ファイルまたはフォルダが移動、名前変更、削除されたか、ストレージが接続されていません。何も変更していません。"
+
+#. Stable TextMoney key: ui.journal_find; do not translate this identifier.
+msgid "ui.journal_find"
+msgstr "探す"
+
+#. Stable TextMoney key: ui.journal_try_again; do not translate this identifier.
+msgid "ui.journal_try_again"
+msgstr "もう一度試す"
+
+#. Stable TextMoney key: ui.journal_same_title; do not translate this identifier.
+msgid "ui.journal_same_title"
+msgstr "同じ帳簿ですか？"
+
+#. Stable TextMoney key: ui.journal_same_before; do not translate this identifier.
+msgid "ui.journal_same_before"
+msgstr "以前：{place}"
+
+#. Stable TextMoney key: ui.journal_same_now; do not translate this identifier.
+msgid "ui.journal_same_now"
+msgstr "現在：{place}"
+
+#. Stable TextMoney key: ui.journal_same_help; do not translate this identifier.
+msgid "ui.journal_same_help"
+msgstr "この帳簿を待っている通知も一緒に移ります。"
+
+#. Stable TextMoney key: ui.journal_same_yes; do not translate this identifier.
+msgid "ui.journal_same_yes"
+msgstr "同じ帳簿"
+
+#. Stable TextMoney key: ui.journal_same_no; do not translate this identifier.
+msgid "ui.journal_same_no"
+msgstr "別の帳簿"
+
+#. Stable TextMoney key: ui.error_journal_name; do not translate this identifier.
+msgid "ui.error_journal_name"
+msgstr "このファイルは帳簿として開けません。一般的で短い名前の .beancount または .bean ファイルを選んでください。"
+
+#. Stable TextMoney key: ui.error_journal_backup; do not translate this identifier.
+msgid "ui.error_journal_backup"
+msgstr "これはバックアップです。開く前に、別のフォルダにコピーして名前を変更してください。"

@@ -79,12 +79,12 @@ class NotificationJournalDialog:
         item: QueueItem,
         *,
         current_label: str | None,
-        on_choose_folder: Callable[[], Awaitable[None]],
+        on_open_another: Callable[[], Awaitable[None]],
         on_use_open: Callable[[], None],
     ) -> None:
         self.page = page
         self.tr = translate
-        self.on_choose_folder = on_choose_folder
+        self.on_open_another = on_open_another
         self.on_use_open = on_use_open
         self._resolved = False
         # An unresolved save can only be checked where it was started.
@@ -97,7 +97,7 @@ class NotificationJournalDialog:
         primary = ft.ButtonStyle(bgcolor=ft.Colors.PRIMARY, color=ft.Colors.ON_PRIMARY)
         self.cancel = ft.TextButton(self.tr("crud_cancel"), on_click=self._cancel)
         self.choose = ft.TextButton(
-            self.tr("select_folder"),
+            self.tr("journal_open_another"),
             style=primary if saving else None,
             on_click=self._choose,
         )
@@ -157,7 +157,7 @@ class NotificationJournalDialog:
 
     async def _choose(self, event: ft.Event) -> None:
         if self._close():
-            await self.on_choose_folder()
+            await self.on_open_another()
 
     def _use_open(self, event: ft.Event) -> None:
         if self._close():

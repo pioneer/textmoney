@@ -26,7 +26,7 @@ from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.engines import reader_factory
 from app.infrastructure.ledgermill_journal import LedgermillReader
 from app.journal import FILENAME, Journal
-from app.storage import StorageError, WriteError
+from app.storage import JournalMissing, StorageError, WriteError
 from app.ui.finance import FinanceView
 
 
@@ -284,7 +284,7 @@ def test_android_adapter_allowlisted_filename_and_backup_namespace() -> None:
         with pytest.raises(StorageError):
             AndroidFolder(bridge, "content://synthetic/tree/test", "../other")
         with pytest.raises(StorageError):
-            DesktopFolder("/synthetic", "private.beancount")
+            DesktopFolder("/synthetic", "private.txt")
 
     asyncio.run(scenario())
 
@@ -765,5 +765,19 @@ def test_recovery_copies_are_judged_by_the_chosen_engine(tmp_path: Path) -> None
         await journal._validate_recovery()
 
         assert journal.recovery_valid and not journal.recovery_backup_valid
+
+    asyncio.run(scenario())
+
+
+def test_a_journal_that_must_exist_is_never_created_in_its_place(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        folder = DesktopFolder(str(tmp_path), "books.beancount")
+        with pytest.raises(JournalMissing):
+            await Journal(folder, must_exist=True).load()
+        assert not list(tmp_path.glob("*.beancount"))
+        # A folder chosen for a new journal still opens as an empty one.
+        journal = Journal(folder)
+        await journal.load()
+        assert journal.ready and not journal.existed
 
     asyncio.run(scenario())

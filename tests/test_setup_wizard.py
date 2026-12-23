@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 import flet as ft
 import pytest
 
+from app.domain.journals import JournalRef
 from app.domain.setup import (
     FolderFinding,
     SetupState,
@@ -76,11 +77,14 @@ class Host:
     def setup_folder_name(self) -> str:
         return "Records"
 
-    async def setup_pick_folder(self) -> str | None:
-        return str(self.folder)
+    def setup_journal_name(self) -> str:
+        return FILENAME
 
-    async def setup_open_folder(self, location: str) -> str | None:
-        self.journal = Journal(DesktopFolder(location, FILENAME), today=lambda: TODAY)
+    async def setup_pick(self, intent: str) -> JournalRef | None:
+        return JournalRef(str(self.folder), FILENAME)
+
+    async def setup_open(self, ref: JournalRef) -> str | None:
+        self.journal = Journal(DesktopFolder(ref.location, ref.filename), today=lambda: TODAY)
         await self.journal.load()
         return None
 
@@ -281,7 +285,7 @@ def test_resume_after_an_interrupted_save_recognises_the_written_journal(
     # Bytes, not text mode: Windows would translate the newline to CRLF.
     (tmp_path / FILENAME).write_bytes(written.encode("utf-8"))
     host = Host(tmp_path)
-    asyncio.run(host.setup_open_folder(str(tmp_path)))
+    asyncio.run(host.setup_open(JournalRef(str(tmp_path), FILENAME)))
     state = SetupState(SetupStatus.IN_PROGRESS, SetupStep.REVIEW, None, candidate_digest(written))
     wizard = start(host, state)
     assert wizard.step == SetupStep.DONE
@@ -294,7 +298,7 @@ def test_resume_does_not_recognise_a_journal_whose_line_endings_differ(tmp_path:
     crlf = written.replace("\n", "\r\n").encode("utf-8")
     (tmp_path / FILENAME).write_bytes(crlf)
     host = Host(tmp_path)
-    asyncio.run(host.setup_open_folder(str(tmp_path)))
+    asyncio.run(host.setup_open(JournalRef(str(tmp_path), FILENAME)))
     state = SetupState(SetupStatus.IN_PROGRESS, SetupStep.REVIEW, None, candidate_digest(written))
     wizard = start(host, state)
     assert wizard.step == SetupStep.FOLDER
@@ -304,7 +308,7 @@ def test_resume_does_not_recognise_a_journal_whose_line_endings_differ(tmp_path:
 
 def test_resume_with_an_empty_journal_keeps_the_saved_step_and_draft(tmp_path: Path) -> None:
     host = Host(tmp_path)
-    asyncio.run(host.setup_open_folder(str(tmp_path)))
+    asyncio.run(host.setup_open(JournalRef(str(tmp_path), FILENAME)))
     first = start(host)
     accounts = tuple(item for item in first.draft.accounts)
     state = SetupState(SetupStatus.IN_PROGRESS, SetupStep.CATEGORIES, first.draft)
@@ -743,11 +747,11 @@ def test_resume_publishes_the_saved_fee_choice_only_with_a_saved_draft(tmp_path:
     plan = build_setup(chosen, lambda key: translate("en", preset_label_key(key)), today=TODAY)
     host = Host(tmp_path / "b")
     host.folder.mkdir()
-    asyncio.run(host.setup_open_folder(str(host.folder)))
+    asyncio.run(host.setup_open(JournalRef(str(host.folder), FILENAME)))
     assert host.journal is not None
     text = host.journal.setup_text(plan, host.setup_timestamp())
     (host.folder / FILENAME).write_bytes(text.encode("utf-8"))
-    asyncio.run(host.setup_open_folder(str(host.folder)))
+    asyncio.run(host.setup_open(JournalRef(str(host.folder), FILENAME)))
     state = SetupState(SetupStatus.IN_PROGRESS, SetupStep.REVIEW, chosen, candidate_digest(text))
     wizard = start(host, state)
     assert wizard.step == SetupStep.DONE
@@ -757,6 +761,6 @@ def test_resume_publishes_the_saved_fee_choice_only_with_a_saved_draft(tmp_path:
     bare = Host(tmp_path / "c")
     bare.folder.mkdir()
     (bare.folder / FILENAME).write_bytes(text.encode("utf-8"))
-    asyncio.run(bare.setup_open_folder(str(bare.folder)))
+    asyncio.run(bare.setup_open(JournalRef(str(bare.folder), FILENAME)))
     start(bare, SetupState(SetupStatus.IN_PROGRESS, SetupStep.REVIEW, None, candidate_digest(text)))
     assert bare.fees == []

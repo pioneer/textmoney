@@ -8,10 +8,11 @@ import tempfile
 from pathlib import Path
 
 from app.domain.backups import BackupEntry, backup_name, backup_time
+from app.domain.journals import STORAGE_TEST, backup_prefix, has_journal_extension
 from app.domain.storage import ConflictError, digest
-from app.storage import StorageError, WriteError
+from app.storage import Place, StorageError, WriteError, check_journal_name
 
-TARGET = "storage-test.beancount"
+TARGET = STORAGE_TEST
 logger = logging.getLogger(__name__)
 
 
@@ -78,18 +79,14 @@ class DesktopFolder:
         if path.startswith("content:"):
             raise StorageError("A content URI requires Android SAF, not filesystem access.")
         self.root = Path(path)
-        if filename not in {TARGET, "textmoney.beancount"}:
-            raise StorageError("Unsupported journal filename.")
+        check_journal_name(filename)
         self.filename = filename
-        self.backup_prefix = "storage-test" if filename == TARGET else "textmoney"
+        self.backup_prefix = backup_prefix(filename)
 
     def _target(self) -> Path:
         if not self.root.is_dir():
             raise StorageError("Selected folder is unavailable. Select Folder again.")
-        if (
-            self.filename == "textmoney.beancount"
-            and (self.root / ".textmoney-migration-incomplete").exists()
-        ):
+        if self.filename != TARGET and (self.root / ".textmoney-migration-incomplete").exists():
             raise StorageError("Incomplete migration. Review the migration output before opening.")
         target = self.root / self.filename
         if target.is_symlink():
@@ -99,6 +96,21 @@ class DesktopFolder:
     async def status(self) -> str:
         self._target()
         return "Desktop folder available; access is checked on each operation."
+
+    def _locate(self) -> Place:
+        try:
+            if not self.root.is_dir():
+                return Place.NO_FOLDER
+            target = self.root / self.filename
+            # A symlink counts as there, even a broken one: opening it is what refuses it.
+            return Place.FOUND if target.is_symlink() or target.exists() else Place.NO_FILE
+        except OSError as exc:
+            raise StorageError(
+                f"Read failed ({type(exc).__name__}). Check folder permissions."
+            ) from exc
+
+    async def locate(self) -> Place:
+        return await asyncio.to_thread(self._locate)
 
     def _read(self) -> bytes | None:
         try:
@@ -123,7 +135,7 @@ class DesktopFolder:
                 path.name
                 for path in self.root.iterdir()
                 if path.name != self.filename
-                and path.name.lower().endswith(".beancount")
+                and has_journal_extension(path.name)
                 and path.is_file()
             )
         except OSError as exc:

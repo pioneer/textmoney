@@ -5,10 +5,16 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import uuid4
 
+# The prefix is the journal's own, so it may hold anything; the generated tail is anchored.
 _NAME = re.compile(
-    r"(?P<prefix>textmoney|storage-test)-(?P<stamp>\d{8}T\d{12}Z)-"
+    r"(?P<prefix>.+)-(?P<stamp>\d{8}T\d{12}Z)-"
     r"[a-f0-9]{32}-(?P<state>pending|committed)\.beancount"
 )
+
+
+def is_backup_name(name: str) -> bool:
+    """Whether a file name is one that `backup_name` generates, for any journal."""
+    return _NAME.fullmatch(name) is not None
 
 
 def backup_name(prefix: str) -> str:

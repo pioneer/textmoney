@@ -14,6 +14,7 @@ from test_dialog_keyboard import keyboard_session, press
 
 from app.budget_order import POLICY as ORDER_POLICY
 from app.budget_order import BudgetOrderStore
+from app.domain.journals import JournalRef
 from app.domain.storage import ConflictError
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
@@ -295,7 +296,7 @@ async def view_at(path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[FinanceV
     page.width, page.platform = 390, ft.PagePlatform.LINUX
     monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
     view = FinanceView()
-    await view._attach(str(path))
+    await view._attach(JournalRef(str(path), FILENAME))
     view._refresh()
     return view, page
 
@@ -390,18 +391,18 @@ def test_folder_defaults_do_not_leak_and_legacy_choices_require_explicit_publica
             (tmp_path / folder / FILENAME).write_text(SOURCE)
         view, _ = await view_at(tmp_path / "a", monkeypatch)
         view.legacy_default_account, view.legacy_fee_preferences = "Assets:Cash", FEES
-        await view._attach(str(tmp_path / "a"))
+        await view._attach(JournalRef(str(tmp_path / "a"), FILENAME))
         view._refresh()
         assert view.default_account.value == "Assets:Cash" and view.default_account_id is None
         assert view.default_fee.value == FEES.default and view.fee_preferences == FeePreferences()
         assert not (tmp_path / "a" / "textmoney-settings").exists()
         await view._save_default_account(MagicMock())
         await view._save_default_fee(MagicMock())
-        await view._attach(str(tmp_path / "b"))
+        await view._attach(JournalRef(str(tmp_path / "b"), FILENAME))
         view._refresh()
         assert view.default_account_id is None and view.fee_preferences == FeePreferences()
         assert not (tmp_path / "b" / "textmoney-settings").exists()
-        await view._attach(str(tmp_path / "a"))
+        await view._attach(JournalRef(str(tmp_path / "a"), FILENAME))
         view._refresh()
         assert view.default_account_id == "Assets:Cash" and view.fee_preferences == FEES
 
@@ -419,7 +420,7 @@ def test_review_keyboard_acknowledges_versions_without_publishing_or_changing_dr
         session.page.width = 390
         monkeypatch.setattr(FinanceView, "page", property(lambda _: session.page))
         view = FinanceView()
-        await view._attach(str(tmp_path))
+        await view._attach(JournalRef(str(tmp_path), FILENAME))
         view.default_account.value = "Assets:Bank"
         external = store_at(tmp_path)
         await external.save("account", "Assets:Cash", ())

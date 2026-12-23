@@ -1,7 +1,7 @@
 # TextMoney user guide
 
-TextMoney records everyday finances in a single local `textmoney.beancount`
-journal. Core tracking works offline, without sign-up, a backend service or
+TextMoney records everyday finances in a single local Beancount journal: a new
+`textmoney.beancount`, or [a file you already have](#open-a-journal). Core tracking works offline, without sign-up, a backend service or
 app-managed cloud storage. Icon search uses the bundled catalogue and does not
 make network requests. The app makes no network requests unless you turn on
 **Check for new versions** or use the optional AI features, which require
@@ -82,12 +82,14 @@ previous step; **Skip** leaves out accounts or categories; **Skip setup** closes
 the assistant. Run it again at any time from **Settings → Storage → Run setup
 assistant**, or from **Set up with assistant** on Home while there are no accounts.
 
-- **Folder:** the folder's contents decide what happens. A folder without
-  `textmoney.beancount` (or with an empty one) gets new records. A folder with
-  records opens them as they are and skips the account and category steps; the
-  assistant never adds to or changes existing records. If a folder has backups
-  or settings but no journal, another device may still be syncing it: wait for
-  syncing to finish and choose **Check again**.
+- **Folder:** **Start new records** uses `textmoney.beancount` in the folder you
+  pick. **I already have records** chooses your journal the way
+  [Open another journal](#open-a-journal) does. The file's contents then decide
+  what happens: a missing or empty journal gets new records; one with records
+  opens as it is and skips the account and category steps, and the assistant
+  never adds to or changes existing records. If a folder has backups or settings
+  but no journal, another device may still be syncing it: wait for syncing to
+  finish and choose **Check again**.
 - **Accounts:** the suggested accounts are Cash, Bank card and Credit card. The
   main currency comes from the device region and can be changed; each account
   can also have its own currency. Tap an account's pencil to rename it, mark it
@@ -110,6 +112,38 @@ Codes for new accounts and categories are chosen automatically and follow the
 on this device, so closing the app mid-way resumes where you left off. If the
 folder gains records in the meantime, for example from a sync, nothing is written
 and the assistant shows the records it found.
+
+## Open a journal
+
+**Settings → Your data → Open another journal** (**Open a journal** while none is
+open) shows the journals opened before, up to ten, with the open one ticked. Tap
+one to switch to it. The **×** only takes a journal off this list; its files stay
+where they are. Below the list:
+
+- **Open a journal file** (Windows and Linux): pick any `.beancount` or `.bean` file.
+- **Open from a folder** (Android): pick the folder that holds the journal. A
+  folder with one journal opens it at once; with several, choose from the list,
+  where likely sync conflict copies are marked. Android gives no access to the
+  `Download` folder itself, so move a journal that lies directly in it.
+- **New journal in a folder:** starts `textmoney.beancount` there, or opens it if
+  the folder already has one.
+
+The first time Android opens a file that TextMoney has never saved, it says how
+many transactions it found and asks before opening. A backup copy is made first;
+the journal is not changed.
+
+Your file keeps its name, and other Beancount tools can go on using it, one
+writer at a time. Files added with `include` are not supported yet.
+
+### A journal that was moved or renamed
+
+If the journal is not where it was, TextMoney says so and changes nothing. It
+never starts an empty journal in its place. Choose **Find it** and pick the file
+(on Android, its folder) where it is now, then confirm that it is the same
+journal: waiting notifications and import history stay with it. **Try again**
+is for storage that was only disconnected for a while. Android cannot follow a
+folder on the phone's own storage by itself, so this step is needed after every
+move or rename.
 
 ## Add accounts, categories and opening balances
 
@@ -533,7 +567,7 @@ engine, adding transactions as Beancount text. The choice belongs to the journal
 devices; a folder where codes were shown before keeps showing them.
 
 For a read-only source view, turn the switch on, then choose **View journal
-file**. **Journal file** shows `textmoney.beancount` with line
+file**. **Journal file** shows the open journal with line
 numbers and syntax highlighting; select source text with the platform's normal
 controls to copy an excerpt without the line numbers. Refresh reads a new
 snapshot. The screen never edits the journal, and normal background loading does
@@ -733,13 +767,14 @@ suggestion that belongs to another journal.
 
 ### Which journal
 
-Each suggestion names the **Folder** whose journal it is for, and its review
-says where **Save** writes. A suggestion made before any folder was open is for
-whichever journal you save it to. A red **not the open folder** line means
-another folder is open now. **Review** then offers
-**Choose data folder**, to switch back, or **Use open journal**, to save it here
-instead; accounts and categories this journal lacks are left for you to choose.
-An interrupted save can only be checked in the folder where it started.
+Each suggestion names the **Journal** it is for, by its folder and, unless it is
+`textmoney.beancount`, its file name; its review says where **Save** writes. A
+suggestion made before any journal was open is for whichever journal you save it
+to. A red **not the open journal** line means another journal is open now.
+**Review** then offers **Open another journal**, to switch back, or **Use open
+journal**, to save it here instead; accounts and categories this journal lacks
+are left for you to choose. An interrupted save can only be checked in the
+journal where it started.
 
 ### Rules
 
@@ -907,7 +942,8 @@ undone.
 TextMoney apps on one phone, such as TextMoney and TextMoney Dev, that open the
 same data folder share the apps to monitor, rules and their order, and which
 notifications were processed, through the `textmoney-phone-notifications` folder
-next to the journal. Other phones and computers using the folder neither get nor
+next to the journal. A journal with another name has its own such folder, named
+after it. Other phones and computers using the folder neither get nor
 change any of it, so a new phone starts without rules. The phone is recognised by
 its make, model and device name: after renaming it, an app kept installed carries
 its data over, but a newly installed one does not find the earlier data.
@@ -986,7 +1022,7 @@ through the rest. Sometimes TextMoney cannot tell which line is wrong; it then
 says so and shows the file from the start.
 
 Correct the file in a text editor, then tap **Reload data**. You can also choose
-**Change folder**. Settings keeps working, and restarting the app shows the same
+**Open another journal**. Settings keeps working, and restarting the app shows the same
 view until the file is corrected.
 
 With **Open journals with the new engine** on (Settings → Beancount), a journal can

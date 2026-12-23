@@ -2,10 +2,10 @@
 # Stable msgids are translation keys; translate msgstr values only.
 msgid ""
 msgstr ""
-"Project-Id-Version: TextMoney 0.4.34-alpha14\n"
+"Project-Id-Version: TextMoney 0.4.34-alpha15\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-21 23:04+0200\n"
-"PO-Revision-Date: 2026-12-21 23:04+0200\n"
+"POT-Creation-Date: 2026-12-23 05:55+0200\n"
+"PO-Revision-Date: 2026-12-23 05:55+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -1751,14 +1751,6 @@ msgstr ""
 
 #. Stable TextMoney key: ui.welcome_step; do not translate this identifier.
 msgid "ui.welcome_step"
-msgstr ""
-
-#. Stable TextMoney key: ui.select_folder; do not translate this identifier.
-msgid "ui.select_folder"
-msgstr ""
-
-#. Stable TextMoney key: ui.change_folder; do not translate this identifier.
-msgid "ui.change_folder"
 msgstr ""
 
 #. Stable TextMoney key: ui.reload; do not translate this identifier.
@@ -5325,5 +5317,143 @@ msgstr ""
 #. Stable TextMoney key: ui.source_form_adds; do not translate this
 #. identifier.
 msgid "ui.source_form_adds"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_open; do not translate this identifier.
+msgid "ui.journal_open"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_open_another; do not translate this
+#. identifier.
+msgid "ui.journal_open_another"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_open_file; do not translate this
+#. identifier.
+msgid "ui.journal_open_file"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_open_from_folder; do not translate this
+#. identifier.
+msgid "ui.journal_open_from_folder"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_new_in_folder; do not translate this
+#. identifier.
+msgid "ui.journal_new_in_folder"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_new_in_folder_help; do not translate this
+#. identifier.
+msgid "ui.journal_new_in_folder_help"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_forget; do not translate this identifier.
+msgid "ui.journal_forget"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_choose_title; do not translate this
+#. identifier.
+msgid "ui.journal_choose_title"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_choose_body; do not translate this
+#. identifier.
+msgid "ui.journal_choose_body"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_choose_copy; do not translate this
+#. identifier.
+msgid "ui.journal_choose_copy"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_open_action; do not translate this
+#. identifier.
+msgid "ui.journal_open_action"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_none_title; do not translate this
+#. identifier.
+msgid "ui.journal_none_title"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_none_body; do not translate this
+#. identifier.
+msgid "ui.journal_none_body"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_new_here; do not translate this identifier.
+msgid "ui.journal_new_here"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_first_title; do not translate this
+#. identifier.
+msgid "ui.journal_first_title"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_first_body; do not translate this
+#. identifier.
+msgid "ui.journal_first_body"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_first_help; do not translate this
+#. identifier.
+msgid "ui.journal_first_help"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_lost_title; do not translate this
+#. identifier.
+msgid "ui.journal_lost_title"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_lost_body; do not translate this
+#. identifier.
+msgid "ui.journal_lost_body"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_find; do not translate this identifier.
+msgid "ui.journal_find"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_try_again; do not translate this
+#. identifier.
+msgid "ui.journal_try_again"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_same_title; do not translate this
+#. identifier.
+msgid "ui.journal_same_title"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_same_before; do not translate this
+#. identifier.
+msgid "ui.journal_same_before"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_same_now; do not translate this identifier.
+msgid "ui.journal_same_now"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_same_help; do not translate this
+#. identifier.
+msgid "ui.journal_same_help"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_same_yes; do not translate this identifier.
+msgid "ui.journal_same_yes"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_same_no; do not translate this identifier.
+msgid "ui.journal_same_no"
+msgstr ""
+
+#. Stable TextMoney key: ui.error_journal_name; do not translate this
+#. identifier.
+msgid "ui.error_journal_name"
+msgstr ""
+
+#. Stable TextMoney key: ui.error_journal_backup; do not translate this
+#. identifier.
+msgid "ui.error_journal_backup"
 msgstr ""
 

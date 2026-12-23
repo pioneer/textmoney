@@ -34,7 +34,7 @@ The setup assistant takes you from an empty folder to your first transaction.
 Every step can be skipped, and everything can be changed later.
 
 1. **Records folder:** choose **Start new records** for an empty folder, or
-   **I already have records** to open a folder with `textmoney.beancount`.
+   **I already have records** to open your Beancount journal, whatever its name.
    Existing records open as they are; the assistant never changes them.
 2. **Accounts:** tick the accounts you use, such as **Cash** and **Bank card**.
    The main currency comes from your device's region; change it if needed.

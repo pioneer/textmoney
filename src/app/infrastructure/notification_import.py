@@ -1,7 +1,6 @@
 """Manual notification checking and explicit, journal-safe review saves."""
 
 import hashlib
-import json
 import logging
 import time
 from collections.abc import Awaitable, Callable, Iterator
@@ -465,8 +464,7 @@ def journal_identity(journal: Journal) -> str:
     folder = journal.storage.folder
     if not isinstance(folder, AndroidFolder):
         raise ValueError("Notification imports require an Android journal.")
-    identity = json.dumps([folder.uri, folder.filename], ensure_ascii=False).encode("utf-8")
-    return hashlib.sha256(identity).hexdigest()
+    return folder.identity
 
 
 async def save_reviewed_notification(

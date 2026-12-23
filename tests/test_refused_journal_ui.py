@@ -12,10 +12,11 @@ import pytest
 from flet.controls.device_info import DeviceInfo
 from form_controls import click_async
 
+from app.domain.journals import decode_journals
 from app.infrastructure.preferences import DesktopPreferences
 from app.journal import FILENAME
 from app.localization import translate
-from app.ui.finance import DATA_SCREENS, FOLDER_KEY, FinanceView
+from app.ui.finance import DATA_SCREENS, JOURNALS_KEY, FinanceView
 
 GOOD = (
     "1970-01-01 open Assets:Zebrawood EUR\n"
@@ -63,7 +64,7 @@ class App:
 
     async def open(self, folder: Path) -> None:
         self.view._pick_folder = AsyncMock(return_value=str(folder))
-        await self.view._choose_folder()
+        await self.view._open_action(self.view._new_journal)
 
     async def reload(self) -> None:
         await click_async(self.view.reload_button)
@@ -133,7 +134,8 @@ def test_choosing_a_refused_folder_shows_the_view_on_every_data_screen(app: App)
             assert not [name for name in NAMES if name in tree], screen
             assert translate("en", "refused_title") in tree
             assert f"Line 3: {REASON}" in tree
-        assert await DesktopPreferences().get(FOLDER_KEY) == str(app.broken)
+        saved = decode_journals(await DesktopPreferences().get(JOURNALS_KEY))
+        assert saved.journals[0].location == str(app.broken)
         assert (app.broken / FILENAME).read_text(encoding="utf-8") == BROKEN
 
     asyncio.run(scenario())

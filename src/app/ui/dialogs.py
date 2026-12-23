@@ -136,7 +136,13 @@ def show_dialog(
     dialog: ft.AlertDialog,
     *,
     register_dynamic_inputs: Callable[[Callable[[ft.Control], None]], None] | None = None,
+    second_choice: bool = False,
 ) -> None:
+    """Show a popup with the desktop Escape and Enter convention of `docs/flet.md`.
+
+    With `second_choice` it has a third action between Cancel and Submit: another answer, which
+    only its own button gives. Escape stays Cancel and Enter stays Submit.
+    """
     if (
         page.platform == ft.PagePlatform.ANDROID
         and not page.web
@@ -154,7 +160,8 @@ def show_dialog(
         cancel = dialog.actions[0]
         if cancel.on_click is None:
             raise ValueError("Modal dialog cancellation requires a click handler.")
-        if len(dialog.actions) > 2 or not isinstance(dialog.actions[-1], ft.TextButton):
+        limit = 3 if second_choice else 2
+        if len(dialog.actions) > limit or not isinstance(dialog.actions[-1], ft.TextButton):
             raise ValueError("Modal dialogs require one Close action or Cancel and Submit.")
         submit = dialog.actions[-1]
         if submit.on_click is None:

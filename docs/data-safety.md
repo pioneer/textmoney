@@ -31,8 +31,9 @@ See [Sequential editing](synchronization.md).
    Resume synchronization only after deciding which version is authoritative,
    then wait for the whole folder to arrive before using another device.
 
-Existing Android journals can require a one-time review when first opened under
-the save protection. Damaged/unfinished recovery records or unaccounted pending
+The first time Android opens a file that has no save record and no unfinished
+backup, it asks a [plain question](#first-opening-of-a-journal-on-android)
+instead of this review. Damaged/unfinished recovery records or unaccounted pending
 backups block normal use even if the current journal parses.
 On desktop there is no Android recovery acceptance step: inspect the journal,
 backup and any retained staging file, restore externally if necessary, and reload.
@@ -108,7 +109,15 @@ confirmation. Confirmation recomputes retention and cannot expand the approved
 deletion set. Cleanup verifies the current baseline and never rewrites the journal.
 It is not an atomic snapshot of the directory.
 
-New names start as `textmoney-<timestamp>-<uuid>-pending.beancount` and become
+Backup names start with the journal's own name, so two journals of one folder never
+share, list or clean up each other's copies: `textmoney.beancount` gives `textmoney`,
+`books.beancount` gives `books`, and a name that does not end in lower-case
+`.beancount`, or still ends like a journal without it, is used whole (`books.bean`).
+
+After you rename a journal file, its earlier backups stay under the old name.
+TextMoney does not list or delete them.
+
+New names start as `<journal>-<timestamp>-<uuid>-pending.beancount` and become
 `-committed.beancount` only after successful journal verification. Failed,
 conflicting, cancelled or uncertain writes leave protected pending recovery
 copies, including across restart. Explicit diagnostic/manual backups are also
@@ -205,9 +214,19 @@ and backup maintenance. Records contain hashes and backup identifiers, not a
 second journal or a persisted unsaved draft.
 
 Unfinished/damaged records, missing records for existing journals and unaccounted
-pending backups block normal loading/saving and require review. Existing journals
-can require a one-time review when first opened with this protection. Valid
+pending backups block normal loading/saving and require review. Valid
 syntax alone does not establish that a partial write preserved every transaction.
+
+### First opening of a journal on Android
+
+A file chosen for the first time, with no save record, no unfinished backup and
+text TextMoney can read, needs only a confirmation that says how many transactions
+it found. **Open** makes the same verified snapshot and save record as the review;
+the journal itself is not written. **Cancel** writes nothing and leaves the open
+journal as it was. A file that cannot be read is shown as **This journal can't be
+opened** instead. A journal that was open before and has lost its record gets the
+full review. A save interrupted before the file was renamed is recognised only when
+the renamed file is found with **Find it**.
 
 Use the [recovery steps](#recover-from-an-interrupted-or-uncertain-save) above to
 keep a validated present version or restore externally and review again.

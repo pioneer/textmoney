@@ -11,12 +11,13 @@ import flet as ft
 import pytest
 from form_controls import click_async
 
-from app.domain.ledger import EPOCH
+from app.domain.journals import backup_prefix
+from app.domain.ledger import EPOCH, JournalRefused
 from app.domain.recovery import SaveRecord
 from app.domain.storage import ConflictError, digest
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
-from app.journal import FILENAME, Journal
+from app.journal import FILENAME, Journal, JournalSnapshotSession, JournalSnapshotState
 from app.storage import RecoveryRequired, StorageError, StorageSession, WriteError
 from app.ui.finance import FinanceView
 
@@ -33,7 +34,9 @@ def decoded(value: object) -> bytes | None:
 class SafProvider:
     """Model persistent documents across fresh adapter/journal instances."""
 
-    def __init__(self, data: bytes | None) -> None:
+    def __init__(self, data: bytes | None, filename: str = FILENAME) -> None:
+        self.filename = filename
+        self.prefix = backup_prefix(filename)
         self.data = data
         self.marker = (
             None
@@ -53,13 +56,13 @@ class SafProvider:
         self.bridge.call = AsyncMock(side_effect=self.call)
 
     def folder(self) -> AndroidFolder:
-        return AndroidFolder(self.bridge, "content://synthetic/tree/test", FILENAME)
+        return AndroidFolder(self.bridge, "content://synthetic/tree/test", self.filename)
 
     def snapshot(self) -> dict[str, object]:
         backup = None
         if self.marker is not None:
             try:
-                record = SaveRecord.decode(self.marker, "textmoney")
+                record = SaveRecord.decode(self.marker, self.prefix)
             except ValueError:
                 record = None
             if record and record.backup:
@@ -82,6 +85,8 @@ class SafProvider:
     async def execute(self, method: str, args: dict[str, object]) -> object:
         if method == "status":
             return True
+        if method == "locate":
+            return "found" if self.data is not None else "no_file"
         if method == "list_siblings":
             return self.siblings.copy()
         if method == "read":
@@ -103,7 +108,7 @@ class SafProvider:
                 raise StorageError("Synthetic marker persistence failure")
             assert encoded(self.marker) == args["marker"]
             assert encoded(self.data) == args["previous"]
-            intent = SaveRecord.decode(record, "textmoney")
+            intent = SaveRecord.decode(record, self.prefix)
             if self.data is not None:
                 name = (intent.backup or "").removeprefix("backups/")
                 if self.backups.get(name) != self.data:
@@ -141,7 +146,7 @@ class SafProvider:
         if method == "accept_recovery":
             if self.race:
                 self.data = b"; external edit during recovery\n"
-            record = SaveRecord.decode(decoded(args["record"]) or b"", "textmoney")
+            record = SaveRecord.decode(decoded(args["record"]) or b"", self.prefix)
             pending = sorted(
                 name
                 for name in self.backups
@@ -622,5 +627,92 @@ def test_recovery_dialog_preserves_data_until_explicit_confirmation(
         await click_async(confirm)
         assert journal.ready and provider.data == previous and provider.writes == 0
         assert marker in provider.archives
+
+    asyncio.run(scenario())
+
+
+def outside_provider(data: bytes, filename: str) -> SafProvider:
+    """A file another tool made: no save record beside it yet."""
+    provider = SafProvider(data, filename)
+    provider.marker = None
+    return provider
+
+
+def test_a_file_never_saved_here_is_read_confirmed_and_left_as_it_is(
+    books: tuple[bytes, bytes, bytes],
+) -> None:
+    async def scenario() -> None:
+        _, candidate, _ = books
+        provider = outside_provider(candidate, "books.beancount")
+        journal = Journal(provider.folder(), must_exist=True)
+        with pytest.raises(RecoveryRequired):
+            await journal.load()
+        state = journal.storage.recovery
+        assert state is not None and state.first_open
+        assert journal.recovery_valid and journal.recovery_transactions == 3
+        # Reading it changed nothing, so turning away leaves no trace.
+        assert provider.marker is None and not provider.backups
+
+        await journal.accept_recovery()
+
+        assert journal.ready and provider.data == candidate and provider.writes == 0
+        (backup,) = provider.backups
+        assert backup.startswith("books-") and provider.backups[backup] == candidate
+        assert provider.marker is not None
+        assert SaveRecord.decode(provider.marker, "books").phase == "resolved"
+
+    asyncio.run(scenario())
+
+
+def test_an_unreadable_file_never_saved_here_is_refused_instead_of_reviewed() -> None:
+    async def scenario() -> None:
+        data = b"1970-01-01 open Assets:Cash EUR\n2026-02-01 close Assets:Cash\n"
+        provider = outside_provider(data, "books.beancount")
+        journal = Journal(provider.folder(), must_exist=True)
+        with pytest.raises(JournalRefused):
+            await journal.load()
+        assert journal.refusal is not None and journal.refusal.source == data.decode()
+        assert not journal.ready and not journal.storage.loaded
+        assert provider.marker is None and not provider.backups
+
+        provider = outside_provider(b"\xff\xfe", "books.beancount")
+        with pytest.raises(StorageError, match="not UTF-8"):
+            await Journal(provider.folder()).load()
+
+    asyncio.run(scenario())
+
+
+def test_an_interrupted_save_under_another_name_still_gets_the_full_review(
+    books: tuple[bytes, bytes, bytes],
+) -> None:
+    async def scenario() -> None:
+        previous, candidate, _ = books
+        provider = SafProvider(previous, "books.beancount")
+        session = await prepare(provider, previous, candidate)
+        provider.fault = "partial"
+        with pytest.raises(WriteError):
+            await session.write()
+        provider.fault = ""
+        state = await provider.folder().inspect_recovery()
+        assert state.required and not state.first_open
+        assert state.record is not None and state.record.phase == "prepared"
+        assert state.record.backup is not None
+        assert state.record.backup.startswith("backups/books-")
+        assert state.backup_verified
+
+    asyncio.run(scenario())
+
+
+def test_viewing_the_text_of_a_file_never_saved_here_needs_no_review(
+    books: tuple[bytes, bytes, bytes],
+) -> None:
+    async def scenario() -> None:
+        _, candidate, _ = books
+        provider = outside_provider(candidate, "books.beancount")
+        session = JournalSnapshotSession()
+        session.select(provider.folder())
+        snapshot = await session.read()
+        assert snapshot is not None and snapshot.state == JournalSnapshotState.READABLE
+        assert provider.writes == 0
 
     asyncio.run(scenario())

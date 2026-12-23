@@ -14,7 +14,7 @@ class RefusedJournalView(ft.Column):
         *,
         translate: Callable[..., str],
         reload: Callable[[ft.Event[ft.Button]], Awaitable[None]],
-        change_folder: Callable[[], Awaitable[None]],
+        open_another: Callable[[], Awaitable[None]],
         repair: Callable[[], Awaitable[None]],
         plural: Callable[[str, str, int], str],
         update: Callable[[], None],
@@ -22,12 +22,13 @@ class RefusedJournalView(ft.Column):
         self.tr = translate
         self.plural = plural
         self.repair = repair
-        self.change_folder = change_folder
+        self.open_another = open_another
+        self.filename = ft.Text(FILENAME, weight=ft.FontWeight.W_600, selectable=True)
         self.refusal: JournalRefusal | None = None
         self.heading = ft.Text(size=20, weight=ft.FontWeight.W_600, expand=True)
         self.explanation = ft.Text()
         self.reload_button = ft.Button(icon=ft.Icons.REFRESH, on_click=reload)
-        self.change_button = ft.TextButton(icon=ft.Icons.FOLDER_OPEN, on_click=self._change_folder)
+        self.change_button = ft.TextButton(icon=ft.Icons.FOLDER_OPEN, on_click=self._open_another)
         self.read_only_text = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.unknown_line = ft.Text()
         self.unknown_reason = ft.Text(color=ft.Colors.ERROR, selectable=True)
@@ -65,7 +66,7 @@ class RefusedJournalView(ft.Column):
                 ft.Row(
                     [
                         ft.Icon(ft.Icons.DESCRIPTION_OUTLINED),
-                        ft.Text(FILENAME, weight=ft.FontWeight.W_600, selectable=True),
+                        self.filename,
                         ft.Container(
                             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                             border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
@@ -86,8 +87,8 @@ class RefusedJournalView(ft.Column):
         )
         self.render_labels()
 
-    async def _change_folder(self, event: ft.Event[ft.TextButton]) -> None:
-        await self.change_folder()
+    async def _open_another(self, event: ft.Event[ft.TextButton]) -> None:
+        await self.open_another()
 
     async def _repair(self, event: ft.Event[ft.Button]) -> None:
         await self.repair()
@@ -116,7 +117,7 @@ class RefusedJournalView(ft.Column):
         self.heading.value = self.tr("refused_title")
         self.explanation.value = self.tr("refused_body")
         self.reload_button.content = self.tr("reload")
-        self.change_button.content = self.tr("change_folder")
+        self.change_button.content = self.tr("journal_open_another")
         self.read_only_text.value = self.tr("journal_viewer_read_only")
         self.repair_title.value = self.tr("refused_repair_title")
         self.repair_button.content = self.tr("refused_repair_button")

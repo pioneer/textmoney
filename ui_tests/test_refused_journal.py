@@ -4,7 +4,7 @@ The journal is the synthetic one followed by a thousand comment lines, a date th
 exist and another thousand comment lines, so the fault is far beyond the first 400 lines and
 there is text to reach on both sides of it.
 
-The native folder picker cannot be driven, so its answer is replaced. Notification import is
+The native file dialog cannot be driven, so its answer is replaced. Notification import is
 Android only, and the offer to repair leftover comments (#131) is not covered here.
 """
 
@@ -15,10 +15,11 @@ from pathlib import Path
 import flet as ft
 import pytest
 
+from app.domain.journals import JournalRef, decode_journals
 from app.journal import FILENAME
 from app.ui.finance import (
     DATA_SCREENS,
-    FOLDER_KEY,
+    JOURNALS_KEY,
     NEW_ENGINE_KEY,
     TRANSACTION_AMOUNT_KEY,
     TRANSACTION_DESCRIPTION_KEY,
@@ -292,31 +293,32 @@ async def test_an_open_form_keeps_its_input_and_cannot_save(app: Driver) -> None
     assert app.journal_bytes() == broken
 
 
-async def test_change_folder_can_be_cancelled_or_leads_to_another_journal(
+async def test_another_journal_can_be_cancelled_or_opened_instead(
     app: Driver, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     before = app.journal_bytes()
     other = tmp_path / "other-journal"
     other.mkdir()
     (other / FILENAME).write_text(synthetic_journal(), encoding="utf-8", newline="")
-    answers = [None, str(other)]
 
-    async def pick_folder() -> str | None:
-        return answers.pop(0)
+    async def pick_file() -> JournalRef:
+        return JournalRef(str(other), FILENAME)
 
-    monkeypatch.setattr(app.view, "_pick_folder", pick_folder)
+    monkeypatch.setattr(app.view, "_pick_file", pick_file)
 
-    await app.tap_text(label("change_folder"))
-    await app.wait_for_text(label("cancelled"))
+    await app.tap_text_until(label("journal_open_another"), label("journal_open_file"))
+    await app.tap_text(label("crud_cancel"))
+    await app.wait_for_gone(label("journal_open_file"))
     await app.wait_for_text(marked_reason())
-    assert await app.view.preferences.get(FOLDER_KEY) == str(app.folder)
     assert app.journal_bytes() == before
 
-    await app.tap_text(label("change_folder"))
+    await app.tap_text_until(label("journal_open_another"), label("journal_open_file"))
+    await app.tap_text(label("journal_open_file"))
     await app.wait_for_gone(label("refused_title"))
     await app.wait_for_text(WALLET)
     await app.wait_for_text(label("add_transaction"))
-    assert await app.view.preferences.get(FOLDER_KEY) == str(other)
+    remembered = decode_journals(await app.view.preferences.get(JOURNALS_KEY))
+    assert remembered.journals[0].location == str(other)
     assert app.journal_bytes() == before
 
 

@@ -7,8 +7,12 @@ Fava and official Beancount are development-time references, not runtime engines
 
 ## One journal
 
-The selected folder contains one UTF-8 financial journal, `textmoney.beancount`.
-Declarations, transactions, journal options and budgets live in that file.
+TextMoney opens one UTF-8 financial journal at a time. New journals are called
+`textmoney.beancount`; an existing file opens under its own name if it ends in
+`.beancount` or `.bean` (any letter case). Names with path parts or control
+characters, very long names, TextMoney's own backup copies, `storage-test.beancount`
+and symbolic links are refused.
+Declarations, transactions, journal options and budgets live in that one file.
 There is no private working ledger, database, include traversal or separate budget
 store. Backups and Android recovery records are described in [Data safety](data-safety.md).
 Storage diagnostics use a separate `storage-test.beancount` file and backup

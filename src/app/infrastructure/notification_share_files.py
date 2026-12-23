@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Protocol
 from uuid import uuid4
 
+from app.domain.journals import DEFAULT_FILENAME, STORAGE_TEST, backup_prefix
 from app.domain.notification_sharing import MAX_DOCUMENT
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
@@ -26,6 +27,13 @@ class SharingFiles(Protocol):
     async def delete(self, name: str) -> None: ...
 
 
+def sharing_directory(filename: str) -> str:
+    """Two journals of one folder keep what they share apart; the usual one stays where it was."""
+    if filename in (DEFAULT_FILENAME, STORAGE_TEST):
+        return DIRECTORY
+    return f"{DIRECTORY}-{backup_prefix(filename)}"
+
+
 def _ignored(name: str) -> bool:
     """Temporary and hidden files that writers and sync clients leave behind."""
     return name.startswith(".") or name.endswith(".tmp")
@@ -42,7 +50,7 @@ class DesktopSharingFiles:
 
     def _directory(self, *, create: bool = False) -> Path:
         root = self.folder.root
-        directory = root / DIRECTORY
+        directory = root / sharing_directory(self.folder.filename)
         if not root.is_dir() or directory.is_symlink():
             raise StorageError("Shared notification storage is unavailable.")
         if create:

@@ -1,7 +1,7 @@
 # Sequential editing and external synchronization
 
 TextMoney is a local-first UI frontend to an ordinary local Beancount file and
-works fully offline. `textmoney.beancount` is the sole active financial journal.
+works fully offline. The open journal file is the sole active financial journal.
 TextMoney does not perform journal synchronization, access cloud-storage APIs,
 merge financial changes, resolve journal conflicts or certify synchronization completion.
 
@@ -12,7 +12,7 @@ merge financial changes, resolve journal conflicts or certify synchronization co
    and recovery operations.
 2. Configure an external client to synchronize the **whole folder**, not just
    the journal. Include `backups/`, `textmoney-icons/`, `textmoney-settings/`,
-   `textmoney-budget-order/` and `textmoney-phone-notifications/` when present, and
+   `textmoney-budget-order/` and `textmoney-phone-notifications*/` when present, and
    Android's hidden recovery files. The latter folder carries
    [shared notification rules and decisions](architecture.md#sharing-notification-state-between-installs),
    which are not encrypted.
@@ -25,7 +25,7 @@ merge financial changes, resolve journal conflicts or certify synchronization co
    follow [backup and recovery steps](data-safety.md#recover-from-an-interrupted-or-uncertain-save).
 
 For manual source edits, use one writer: back up and verify the journal, close
-TextMoney, edit `textmoney.beancount` with an external UTF-8 editor, let any
+TextMoney, edit the journal file with an external UTF-8 editor, let any
 synchronization client finish, and only then reopen TextMoney. The optional
 read-only journal viewer is an inspection aid, not an editor or a synchronization
 check.
@@ -52,7 +52,10 @@ capability, not a filesystem path or proof that the files are local. A cloud
 provider appearing in the picker does not establish offline folder access.
 TextMoney does not download a private working copy.
 
-The journal is `textmoney.beancount`. `backups/` holds journal snapshots;
+The journal is `textmoney.beancount`, or the existing file you opened. A sync
+client that replaces the file by deleting and recreating it can briefly make
+TextMoney report that the journal is not where it was; nothing is written, and
+**Try again** recovers. `backups/` holds journal snapshots;
 icon assignments, published defaults and budget ordering use the optional
 sidecar directories listed above.
 The [optional icon sidecars](entity-icons.md#storage-and-synchronization) retain

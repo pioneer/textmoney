@@ -18,6 +18,49 @@ class FinanceSafService extends FletService {
   final _stream = SafStream();
   static Future<void> _tail = Future<void>.value();
 
+  // The journal name rules of app/domain/journals.py and app/domain/backups.py. The bridge
+  // checks names itself rather than trusting what Python sends.
+  static const _extensions = ['.beancount', '.bean'];
+  static const _maxPrefixBytes = 170;
+  static const _defaultJournal = 'textmoney.beancount';
+  static const _storageTest = 'storage-test.beancount';
+  static final _unprintable = RegExp(r'[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]', unicode: true);
+  static final _backupName = RegExp(
+    r'^.+-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-(pending|committed)\.beancount$',
+  );
+
+  static bool _hasJournalExtension(String name) {
+    final lowered = name.toLowerCase();
+    return _extensions.any(lowered.endsWith);
+  }
+
+  static String _backupPrefix(String name) {
+    final stem = name.endsWith('.beancount')
+        ? name.substring(0, name.length - '.beancount'.length)
+        : name;
+    return _hasJournalExtension(stem) ? name : stem;
+  }
+
+  static bool _validJournalName(String name) {
+    if (name.contains('/') || name.contains('\\') || _unprintable.hasMatch(name)) {
+      return false;
+    }
+    final lowered = name.toLowerCase();
+    if (!_extensions.any((end) => lowered.endsWith(end) && name.length > end.length)) {
+      return false;
+    }
+    return utf8.encode(_backupPrefix(name)).length <= _maxPrefixBytes;
+  }
+
+  static String _journalName(dynamic args) {
+    final name = (args['filename'] as String?) ?? _storageTest;
+    if (_backupName.hasMatch(name) ||
+        (name != _storageTest && !_validJournalName(name))) {
+      throw StateError('Unsupported journal filename.');
+    }
+    return name;
+  }
+
   @override
   void init() {
     super.init();
@@ -128,7 +171,7 @@ class FinanceSafService extends FletService {
         }
         final path = record is Map ? record['backup'] : null;
         final valid = RegExp(
-          '^backups/$prefix-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-(pending|committed)\\.beancount\$',
+          '^backups/${RegExp.escape(prefix)}-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-(pending|committed)\\.beancount\$',
         );
         if (path is String && valid.hasMatch(path)) {
           final name = path.substring('backups/'.length);
@@ -153,8 +196,16 @@ class FinanceSafService extends FletService {
   /// Shared notification state: immutable files in one directory, each written
   /// by a single install, which also removes the ones it has superseded. The
   /// name starts with the phone, whose installs are the only ones to read it.
-  Future<dynamic> _notifications(String uri, String method, dynamic args) async {
-    const directoryName = 'textmoney-phone-notifications';
+  Future<dynamic> _notifications(
+    String uri,
+    String target,
+    String method,
+    dynamic args,
+  ) async {
+    // Two journals of one folder keep what they share apart; the usual one stays where it was.
+    final directoryName = target == _defaultJournal || target == _storageTest
+        ? 'textmoney-phone-notifications'
+        : 'textmoney-phone-notifications-${_backupPrefix(target)}';
     const maxFile = 8388608;
     const maxFiles = 256;
     final validName = RegExp(r'^[a-f0-9]{16}-[a-f0-9]{16}-[0-9]{8}\.json$');
@@ -254,6 +305,12 @@ class FinanceSafService extends FletService {
       checkWrite: true,
     );
     if (method == 'status') return permitted;
+    if (method == 'locate') {
+      // Answered before the grant check: a moved folder loses its grant.
+      if (!permitted || await _util.stat(uri, true) == null) return 'no_folder';
+      final file = await _util.child(uri, [_journalName(args)]);
+      return file == null ? 'no_file' : 'found';
+    }
     if (!permitted) {
       throw StateError(
         'Persistent read/write grant missing. Select Folder again.',
@@ -262,14 +319,16 @@ class FinanceSafService extends FletService {
     if (method == 'name') {
       return (await _util.stat(uri, true))?.name;
     }
-    final target = (args['filename'] as String?) ?? 'storage-test.beancount';
-    if (target != 'storage-test.beancount' && target != 'textmoney.beancount') {
-      throw StateError('Unsupported journal filename.');
+    if (method == 'list_journals') {
+      return (await _util.list(uri))
+          .where((file) => !file.isDir && _hasJournalExtension(file.name))
+          .map((file) => file.name)
+          .toList()
+        ..sort();
     }
-    final prefix = target == 'storage-test.beancount'
-        ? 'storage-test'
-        : 'textmoney';
-    if (target == 'textmoney.beancount') {
+    final target = _journalName(args);
+    final prefix = _backupPrefix(target);
+    if (target != _storageTest) {
       if (await _util.child(uri, ['.textmoney-migration-incomplete']) != null) {
         throw StateError('Incomplete migration. Review the migration output before opening.');
       }
@@ -341,13 +400,13 @@ class FinanceSafService extends FletService {
       return records;
     }
     if (method.startsWith('notifications_')) {
-      return _notifications(uri, method, args);
+      return _notifications(uri, target, method, args);
     }
     final pendingName = RegExp(
-      '^$prefix-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-pending\\.beancount\$',
+      '^${RegExp.escape(prefix)}-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-pending\\.beancount\$',
     );
     final committedName = RegExp(
-      '^$prefix-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-committed\\.beancount\$',
+      '^${RegExp.escape(prefix)}-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-committed\\.beancount\$',
     );
     if (method == 'list_siblings') {
       final names =
@@ -356,7 +415,7 @@ class FinanceSafService extends FletService {
                 (file) =>
                     !file.isDir &&
                     file.name != target &&
-                    file.name.toLowerCase().endsWith('.beancount'),
+                    _hasJournalExtension(file.name),
               )
               .map((file) => file.name)
               .toList()
@@ -421,7 +480,7 @@ class FinanceSafService extends FletService {
         if (snapshot['marker'] != null) {
           final archive = args['archive'] as String;
           if (!RegExp(
-                '^$prefix-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-pending-recovery\\.json\$',
+                '^${RegExp.escape(prefix)}-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-pending-recovery\\.json\$',
               ).hasMatch(archive) ||
               await _util.child(directory.uri, [archive]) != null) {
             throw StateError('Invalid recovery archive name.');

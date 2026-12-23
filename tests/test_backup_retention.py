@@ -435,3 +435,40 @@ def test_cleanup_confirmation_refuses_switched_folder(
         assert len(await journal.storage.folder.list_backups()) == 40
 
     asyncio.run(scenario())
+
+
+def test_two_journals_of_one_folder_never_list_or_clean_up_each_others_backups(
+    tmp_path: Path,
+) -> None:
+    async def scenario() -> None:
+        folders = {
+            name: DesktopFolder(str(tmp_path), name)
+            for name in ("textmoney.beancount", "books.beancount", "books.bean")
+        }
+        old = datetime(2020, 1, 1, tzinfo=UTC)
+        names: dict[str, list[str]] = {}
+        (tmp_path / "backups").mkdir()
+        for filename, folder in folders.items():
+            names[filename] = [
+                f"{folder.backup_prefix}-{old:%Y%m%dT%H%M%S}{index:06}Z-{index:032x}"
+                "-committed.beancount"
+                for index in range(25)
+            ]
+            for backup in names[filename]:
+                (tmp_path / "backups" / backup).write_bytes(b"; synthetic\n")
+        # A backup under the name a file had before a rename stays where it is.
+        former = tmp_path / "backups" / names["books.beancount"][0].replace("books", "former")
+        former.write_bytes(b"; synthetic\n")
+
+        for filename, folder in folders.items():
+            assert sorted(entry.name for entry in await folder.list_backups()) == names[filename]
+        (tmp_path / "books.beancount").write_bytes(b"; synthetic\n")
+        session = StorageSession(folders["books.beancount"])
+        await session.read()
+        assert await session.cleanup_backups() == 5
+
+        left = {path.name for path in (tmp_path / "backups").iterdir()}
+        assert former.name in left
+        assert set(names["textmoney.beancount"] + names["books.bean"]) <= left
+
+    asyncio.run(scenario())

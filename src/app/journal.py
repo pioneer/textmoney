@@ -25,6 +25,7 @@ from app.domain.balance_checks import (
 )
 from app.domain.budgets import Budget, budget_amount, budget_currency, interval_name
 from app.domain.category_migration import CategoryMigration, migrated_category
+from app.domain.journals import DEFAULT_FILENAME
 from app.domain.ledger import (
     ADJUSTMENTS,
     BANK_FEES,
@@ -60,7 +61,7 @@ from app.domain.ledger import (
     reconcile_lines,
 )
 from app.domain.setup import SetupPlan
-from app.domain.storage import ConflictError
+from app.domain.storage import ConflictError, digest
 from app.infrastructure.beancount_journal import (
     JournalCodec,
     append,
@@ -85,13 +86,15 @@ from app.infrastructure.source_edits import SourceEdits, category_migration
 from app.storage import (
     AtomicFolder,
     Folder,
+    JournalMissing,
     RecoveryFolder,
     RecoveryRequired,
     StorageError,
     StorageSession,
 )
 
-FILENAME = "textmoney.beancount"
+# What a new journal is called; an existing one opens under its own name.
+FILENAME = DEFAULT_FILENAME
 
 logger = logging.getLogger(__name__)
 
@@ -344,7 +347,8 @@ class JournalSnapshotSession:
         try:
             if isinstance(folder, RecoveryFolder):
                 recovery = await folder.inspect_recovery()
-                if recovery.required:
+                # Reading a file that was never saved here is harmless.
+                if recovery.required and not recovery.first_open:
                     return self._publish(
                         selection,
                         request,
@@ -416,8 +420,11 @@ class Journal:
         *,
         today: Callable[[], date] = date.today,
         reader: ReaderFactory = codec_reader,
+        must_exist: bool = False,
     ) -> None:
         self.storage = StorageSession(folder, missing_text="")
+        # A journal that was opened before, or has its own name, is never started anew.
+        self.must_exist = must_exist
         self.ledger = Ledger()
         self.source = ""
         # Where the entries of `source` start, from the read that produced `ledger`.
@@ -536,28 +543,19 @@ class Journal:
             exists = await self.storage.read()
         except RecoveryRequired:
             await self._validate_recovery()
+            await self._refuse_first_open()
             raise
-        if self.existed and not exists:
-            self._compare_external("")
+        if not exists and (self.existed or self.must_exist):
+            if self.existed:
+                self._compare_external("")
             self.storage.loaded = False
-            raise StorageError(
+            raise JournalMissing(
                 "The journal disappeared. Restore it before reloading; forms retained."
             )
         try:
             ledger, index = await asyncio.to_thread(self._read, self.storage.draft)
         except LedgerError as exc:
-            # A journal that never loaded has nothing to have changed from.
-            if self.loaded_at is not None:
-                self._compare_external(self.storage.draft)
-            self.storage.loaded = False
-            error = (
-                exc
-                if isinstance(exc, JournalRefused)
-                else JournalRefused(str(exc), reason=str(exc))
-            )
-            repair = await asyncio.to_thread(comment_repair, self.storage.draft, error.line)
-            self.refusal = JournalRefusal(self.storage.draft, error, repair)
-            raise error from None
+            raise await self._refused(exc) from None
         if self.loaded_at is not None and self.source != self.storage.draft:
             self._compare_external(self.storage.draft, ledger)
         self.source = self.storage.draft
@@ -566,6 +564,37 @@ class Journal:
         self.existed = exists
         self.loaded_at = datetime.now().astimezone()
         self.ready = True
+
+    async def _refused(self, exc: LedgerError) -> JournalRefused:
+        """Keep what the view of a journal that cannot be opened shows; returns the error."""
+        # A journal that never loaded has nothing to have changed from.
+        if self.loaded_at is not None:
+            self._compare_external(self.storage.draft)
+        self.storage.loaded = False
+        error = (
+            exc if isinstance(exc, JournalRefused) else JournalRefused(str(exc), reason=str(exc))
+        )
+        repair = await asyncio.to_thread(comment_repair, self.storage.draft, error.line)
+        self.refusal = JournalRefusal(self.storage.draft, error, repair)
+        return error
+
+    async def _refuse_first_open(self) -> None:
+        """Refuse an unreadable file never saved here: its recovery review could not be accepted."""
+        state = self.storage.recovery
+        if state is None or not state.first_open or self.recovery_valid:
+            return
+        assert state.current is not None
+        try:
+            text = state.current.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise StorageError("File is not UTF-8. Draft retained; file not modified.") from exc
+        try:
+            await asyncio.to_thread(self._read, text)
+        except LedgerError as exc:
+            # The comment repair writes against this text.
+            self.storage.draft = text
+            self.storage.last_hash = digest(state.current)
+            raise await self._refused(exc) from None
 
     def _compare_external(self, current: str, ledger: Ledger | None = None) -> None:
         self.external_before = self.source

@@ -5,9 +5,16 @@ from urllib.parse import unquote, urlsplit
 from finance_saf import FinanceSaf
 
 from app.domain.backups import BackupEntry, backup_name, backup_time
+from app.domain.journals import STORAGE_TEST, backup_prefix, document_hash, has_journal_extension
 from app.domain.recovery import RecoveryState, SaveRecord
 from app.domain.storage import ConflictError, digest, folder_label
-from app.storage import RecoveryRequired, StorageError, WriteError
+from app.storage import (
+    Place,
+    RecoveryRequired,
+    StorageError,
+    WriteError,
+    check_journal_name,
+)
 
 _SHARED_STORAGE = "/storage/emulated/0"
 
@@ -36,18 +43,32 @@ def folder_path(uri: str) -> str | None:
     return f"{root}/{relative}" if relative else root
 
 
+async def list_journals(bridge: FinanceSaf, uri: str) -> list[str]:
+    """The names in a picked folder that end like a journal."""
+    result = unwrap(await bridge.call("list_journals", uri=uri))
+    if not isinstance(result, list) or not all(isinstance(name, str) for name in result):
+        raise StorageError("Invalid SAF journal listing.")
+    return sorted(name for name in result if isinstance(name, str) and has_journal_extension(name))
+
+
 class AndroidFolder:
     def __init__(
-        self, bridge: FinanceSaf, uri: str, filename: str = "storage-test.beancount"
+        self,
+        bridge: FinanceSaf,
+        uri: str,
+        filename: str = STORAGE_TEST,
+        *,
+        identity: str | None = None,
     ) -> None:
         if not uri.startswith("content://"):
             raise StorageError("Android requires a content URI returned by the SAF picker.")
         self.bridge = bridge
         self.uri = uri
-        if filename not in {"storage-test.beancount", "textmoney.beancount"}:
-            raise StorageError("Unsupported journal filename.")
+        check_journal_name(filename)
         self.filename = filename
-        self.backup_prefix = "storage-test" if filename == "storage-test.beancount" else "textmoney"
+        self.backup_prefix = backup_prefix(filename)
+        # What notifications and import history know this journal by; it survives a reconnect.
+        self.identity = identity or document_hash(uri, filename)
         self._record: bytes | None = None
         self._candidate: bytes | None = None
 
@@ -59,6 +80,12 @@ class AndroidFolder:
         if await self._call("status") is not True:
             raise StorageError("Persistent read/write grant missing. Select Folder again.")
         return "Android SAF: persisted read + write grant present (operations checked separately)."
+
+    async def locate(self) -> Place:
+        result = await self._call("locate")
+        if not isinstance(result, str) or result not in Place:
+            raise StorageError("Invalid SAF bridge response.")
+        return Place(result)
 
     async def display_name(self) -> str | None:
         """The folder's name as Android's picker shows it, if the provider has a usable one."""
@@ -80,7 +107,7 @@ class AndroidFolder:
         if not isinstance(result, list) or not all(isinstance(name, str) for name in result):
             raise StorageError("Invalid SAF sibling listing.")
         return sorted(
-            name for name in result if name != self.filename and name.lower().endswith(".beancount")
+            name for name in result if name != self.filename and has_journal_extension(name)
         )
 
     async def backup(self, data: bytes) -> str:

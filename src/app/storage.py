@@ -3,9 +3,11 @@
 import asyncio
 import logging
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Protocol, runtime_checkable
 
-from app.domain.backups import BackupEntry, BackupPlan, retention_plan
+from app.domain.backups import BackupEntry, BackupPlan, is_backup_name, retention_plan
+from app.domain.journals import STORAGE_TEST, valid_journal_name
 from app.domain.recovery import RecoveryState
 from app.domain.storage import ConflictError, digest
 
@@ -33,6 +35,26 @@ class WriteError(StorageError):
 
 class RecoveryRequired(StorageError):
     """A persistent save record needs explicit review before further writes."""
+
+
+class JournalMissing(StorageError):
+    """A journal that was there is not where it was; nothing is created in its place."""
+
+
+class Place(StrEnum):
+    """What there is where a journal was last seen."""
+
+    FOUND = "found"
+    NO_FILE = "no_file"
+    NO_FOLDER = "no_folder"
+
+
+def check_journal_name(filename: str) -> None:
+    """Refuse a file the adapters must never open as a journal."""
+    if is_backup_name(filename):
+        raise StorageError("error_journal_backup")
+    if filename != STORAGE_TEST and not valid_journal_name(filename):
+        raise StorageError("error_journal_name")
 
 
 @runtime_checkable

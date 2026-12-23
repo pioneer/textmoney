@@ -7,6 +7,7 @@ import pytest
 from flet.controls.device_info import DeviceInfo
 from form_controls import change, click_async, transaction_form
 
+from app.domain.journals import JournalRef
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.preferences import (
     DesktopPreferences,
@@ -317,8 +318,8 @@ def test_startup_restores_optional_setting_on_desktop_and_shared_preferences(
         view = FinanceView()
         view._sync_system_zone = AsyncMock()
 
-        async def attach(location: str) -> None:
-            assert location == "synthetic"
+        async def attach(ref: JournalRef) -> None:
+            assert ref.location == "synthetic"
             view.journal = journal
             await view._load_shared_defaults(reset=("account", "commission"), seed=True)
 

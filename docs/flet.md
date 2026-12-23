@@ -327,8 +327,10 @@ the current transaction forms:
 - Put the **Save**, **Create**, **Delete**, or other primary `TextButton` second.
   Enter (including keypad Enter) must invoke its existing click handler, never a
   separate validation or persistence path. A single-action popup uses its
-  Close/Keep editing action for Enter too. Dialogs with more actions need an
-  explicit keyboard policy before extending the helper.
+  Close/Keep editing action for Enter too. A popup that asks for one of two answers
+  besides Cancel passes `second_choice=True`: the other answer goes in the middle and only
+  its own button gives it; Escape stays Cancel and Enter stays the last action. Dialogs
+  with more actions need an explicit keyboard policy before extending the helper.
 - The helper focuses the first input unless an input already requests autofocus.
   In multiline inputs, Enter submits and **Shift+Enter inserts a newline**.
   Reserve their `on_submit` handler for the shared helper.

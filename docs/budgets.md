@@ -7,8 +7,8 @@ medium/wide sidebar. Reports has no Budgets shortcut;
 there is no back-to-Reports action.
 The selected month, filters and open budget drafts survive navigation, saving
 and layout changes.
-Accounts and Categories have separate screens. Budgets live exclusively in the selected
-`textmoney.beancount` journal:
+Accounts and Categories have separate screens. Budgets live exclusively in the open
+journal file:
 
 ```beancount
 2026-01-01 custom "budget" Expenses:Food "monthly" 10000 UAH

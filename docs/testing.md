@@ -352,9 +352,9 @@ copy notification content into logs or notes:
 20. With data folder A selected, **Check now**: the suggestion card names A as its
     journal and its review says **Save** writes to A.
 21. Select folder B, with the same rules as A, and return to the inbox: the card names A, in red,
-    as not the open folder, with no duplicate row. **Review** names both folders;
+    as not the open journal, with no duplicate row. **Review** names both folders;
     **Cancel** changes nothing.
-22. **Choose data folder** and pick A: the card is normal again and **Review** opens.
+22. **Open another journal** and pick A: the card is normal again and **Review** opens.
 23. With B selected, **Use open journal**: the review names B, accounts B lacks are
     empty and marked, and saving writes to B only.
 24. With no data folder selected, check notifications: the card says the journal is
@@ -1064,6 +1064,30 @@ a `1.500 EUR` income and two transactions dated next week and next month:
 7. Add `option "name_assets" "Actifs"` on a desktop copy: the refused screen names the line and the
    option. Remove it and reload.
 8. Turn the switch off: the journal is refused with the established reader's message.
+
+## Opening existing journals checklist
+
+The real window covers the desktop flows apart from the system's file and folder
+dialogs; the Android picker, grants and the native bridge have no automated run.
+Use synthetic journals on an Android phone, in release and Dev builds:
+
+1. Update over an installed version: the same journal opens, waiting notifications
+   are not marked as belonging to another journal, and shared rules are unchanged.
+2. Open a folder with a `books.beancount` made on a computer: the question, open,
+   add a transaction, check the file and `backups/books-…`. Restart.
+3. A folder with two journals, one with a Cyrillic name and one `.bean`: choose each
+   in turn, save in each, and check that import history is separate.
+4. Rename the folder in Android's Files app, then in another file manager; start the
+   app and **Find it**. Waiting notifications still open for review.
+5. Rename the file and **Find it**. Take out an SD card holding a journal; **Try
+   again** after putting it back.
+6. Kill the app during a save of `books.beancount`: the full review appears.
+7. Tap feedback stays inside every row and button of the journal popups, and Back
+   closes each popup without opening anything.
+
+On Windows check the file dialog's filter, a path with spaces and Cyrillic letters
+and a journal open in an editor; on Linux the file dialog (needs Zenity) and the
+AppImage.
 
 ## Sequential-file workflow regression checklist
 

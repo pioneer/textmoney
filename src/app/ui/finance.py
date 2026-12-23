@@ -1,7 +1,6 @@
 import asyncio
 import inspect
 import logging
-import re
 import sqlite3
 import time
 from collections import Counter, defaultdict
@@ -14,6 +13,7 @@ from decimal import Decimal, localcontext
 from enum import StrEnum
 from heapq import nlargest
 from itertools import groupby
+from pathlib import Path
 from typing import Literal, cast
 from uuid import uuid4
 from zoneinfo import available_timezones
@@ -37,6 +37,18 @@ from app.domain.code_suggestions import (
     suggest_category_code,
     validate_account_code,
     validate_category_code,
+)
+from app.domain.journals import (
+    EXTENSIONS,
+    STORAGE_TEST,
+    JournalList,
+    JournalRef,
+    conflict_copies,
+    decode_journals,
+    encode_journals,
+    journal_candidates,
+    notification_label,
+    only_journal,
 )
 from app.domain.ledger import (
     ADJUSTMENTS,
@@ -91,7 +103,12 @@ from app.domain.storage import ConflictError
 from app.domain.updates import Platform
 from app.icons import DISPLAY_SIZE, IconAsset, IconError, IconStore
 from app.infrastructure.ai import AIError, AIService, AISettings, Capability
-from app.infrastructure.android_storage import AndroidFolder, folder_path, unwrap
+from app.infrastructure.android_storage import (
+    AndroidFolder,
+    folder_path,
+    list_journals,
+    unwrap,
+)
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.engines import (
     NewEngineStatus,
@@ -155,7 +172,7 @@ from app.localization import (
 from app.notification_sharing import NotificationSharing
 from app.shared_defaults import POLICY as DEFAULTS_POLICY
 from app.shared_defaults import DefaultValue, SharedDefaults, SharedDefaultsError
-from app.storage import Folder, RecoveryRequired, StorageError
+from app.storage import Folder, JournalMissing, Place, RecoveryRequired, StorageError
 from app.timekeeping import local_datetime, named_zone
 from app.ui.ai_settings import AISettingsPanel
 from app.ui.balance_checks import BalanceCheckDialog
@@ -181,6 +198,14 @@ from app.ui.icons import (
     IconTarget,
     icon_image,
 )
+from app.ui.journal_picker import (
+    JournalChoice,
+    JournalPicker,
+    confirm_first_open,
+    confirm_same_journal,
+    journal_not_found,
+    no_journal_here,
+)
 from app.ui.journal_viewer import JournalViewer
 from app.ui.layout import (
     HoverRow,
@@ -192,6 +217,7 @@ from app.ui.layout import (
     settings_section,
 )
 from app.ui.locales import flet_locale
+from app.ui.lost_journal import LostJournalView
 from app.ui.notification_ai import NotificationAIConsent
 from app.ui.notification_apply import NotificationRuleApplication
 from app.ui.notification_inbox import NotificationInbox
@@ -243,7 +269,10 @@ from app.version import packaged_release, release_identity
 logger = logging.getLogger(__name__)
 # The release package; the Dev build is a different app and must not be updated from a release.
 RELEASE_PACKAGE = "com.pioneer.textmoney"
+# Where versions before the list of journals kept their one folder; only read now.
 FOLDER_KEY = "textmoney.folder.v1"
+JOURNALS_KEY = "textmoney.journals.v1"
+JOURNAL_MISSING = "The journal disappeared. Restore it before reloading; forms retained."
 # The most changed lines the repair of leftover comments lists before "…and N more lines".
 REPAIR_PREVIEW_LINES = 50
 LANGUAGE_KEY = "textmoney.language.v1"
@@ -407,6 +436,11 @@ class FinanceView(ft.Row):
         self.journal_snapshots = JournalSnapshotSession(today=self._today)
         # The attached Android data folder's name, for notification suggestions.
         self.journal_label: str | None = None
+        # Journals opened before, the one that opens at the next start first.
+        self.journals = JournalList()
+        # The journal behind `self.journal`, and the one that is not where it was.
+        self.journal_ref: JournalRef | None = None
+        self.lost: JournalRef | None = None
         self.icons: IconStore | None = None
         self.icon_revision = 0
         # Native clients read icons from these files; web keeps sending image data.
@@ -566,15 +600,22 @@ class FinanceView(ft.Row):
         self.refused_view = RefusedJournalView(
             translate=self.tr,
             reload=self._reload,
-            change_folder=self._choose_folder,
+            open_another=self._choose_journal,
             repair=self._offer_comment_repair,
             plural=lambda singular, plural, count: translate_plural(
                 self.language, singular, plural, count
             ),
             update=self._journal_viewer_update,
         )
-        # The refusal on screen, to notice when the view takes over or gives way.
-        self._shown_refusal: JournalRefusal | None = None
+        self.lost_view = LostJournalView(
+            translate=self.tr,
+            place=self._place,
+            find=self._find_journal,
+            open_another=self._choose_journal,
+            retry=self._retry_journal,
+        )
+        # What stands in for the data screens, to notice when a view takes over or gives way.
+        self._shown_block: JournalRefusal | JournalRef | None = None
         # Opening a folder stops at a journal that does not load; the rest is then still due.
         self._finish_due = False
         self.screen_class = ScreenClass.COMPACT
@@ -1249,10 +1290,9 @@ class FinanceView(ft.Row):
         # The inbox has its own brief results; only what needs attention stays above it.
         refusal = self._refusal()
         # The view that replaces the screen already says this.
-        repeated = (
-            refusal is not None
-            and self.current_screen in DATA_SCREENS
-            and self.error_message == str(refusal.error)
+        repeated = self.current_screen in DATA_SCREENS and (
+            (refusal is not None and self.error_message == str(refusal.error))
+            or (self.lost is not None and self.error_message is not None)
         )
         self.message_status.visible = (
             bool(self.message.value) and not repeated and (problem or not self._inbox_shown())
@@ -1367,12 +1407,11 @@ class FinanceView(ft.Row):
         self.new_engine_toggle.disabled = self.new_engine_toggle_tile.disabled = unavailable
         self.journal_viewer.render_labels()
         self.refused_view.render_labels()
+        self.lost_view.render_labels()
         self.account_save.content = self.tr("create_account")
         self.category_save.content = self.tr("create_category")
-        self.select_button.content = self.tr(
-            "change_folder" if self.journal is not None else "select_folder"
-        )
-        self.welcome_select_button.content = self.tr("select_folder")
+        choose = self.tr("journal_open_another" if self.journal is not None else "journal_open")
+        self.select_button.content = self.welcome_select_button.content = choose
         self.welcome_setup_button.content = self.tr("setup_home_link")
         self.setup_button.content = self.tr("setup_run")
         self.reload_button.content = self.tr("reload")
@@ -1421,7 +1460,7 @@ class FinanceView(ft.Row):
     def _sync_operations_header(self, pending: int) -> None:
         operations = self.current_screen == "transactions"
         available = self.notification_available and self.notification_inbox is not None
-        self.header_actions.visible = operations and self._refusal() is None
+        self.header_actions.visible = operations and self._blocked() is None
         self.notification_import_button.visible = available
         self.notification_import_button.tooltip = self.tr("notification_inbox_title")
         inbox = self.notification_inbox
@@ -1839,6 +1878,14 @@ class FinanceView(ft.Row):
         folder_ready = self.journal is not None and self.journal.ready
         self.access.value = self.tr("access_ok") if folder_ready else self.tr("access_unchecked")
         self.folder_label.value = self._folder_text()
+        filename = self._filename()
+        # A file never saved here that cannot be read gets no recovery review: none could pass.
+        state = self.journal.storage.recovery if self.journal is not None else None
+        review = (
+            state is not None
+            and state.required
+            and not (state.first_open and self._refusal() is not None)
+        )
         if self.current_screen != "settings":
             self.ai_panel.clear_draft()
         self.ai_panel.render()
@@ -1855,7 +1902,10 @@ class FinanceView(ft.Row):
                     [
                         ft.Text(self.tr("storage_section"), size=18),
                         ft.Text(self.tr("storage_explanation")),
-                        ft.Text(self.tr("storage_filename")),
+                        ft.Text(
+                            self.tr("storage_filename", name=filename or ""),
+                            visible=filename is not None,
+                        ),
                         self.folder_label,
                         self.access,
                         action_toolbar(self.select_button, self.reload_button),
@@ -1864,9 +1914,7 @@ class FinanceView(ft.Row):
                         ft.TextButton(
                             self.tr("recovery_review"),
                             on_click=self._review_recovery,
-                            visible=self.journal is not None
-                            and self.journal.storage.recovery is not None
-                            and self.journal.storage.recovery.required,
+                            visible=review,
                         ),
                         ft.Divider(),
                         ft.Text(self.tr("backups_title"), size=18),
@@ -1977,28 +2025,38 @@ class FinanceView(ft.Row):
         }
         content = screens[self.current_screen]
         refusal = self._refusal()
-        if refusal is None:
+        if self.lost is None:
+            self.lost_view.clear()
+        if refusal is None or self.lost is not None:
             self.refused_view.clear()
-        elif self.current_screen in DATA_SCREENS:
-            self.refused_view.show(refusal)
-            content = self.refused_view
+        if self.current_screen in DATA_SCREENS:
+            if self.lost is not None:
+                self.lost_view.show(self.lost)
+                content = self.lost_view
+            elif refusal is not None:
+                self.refused_view.show(refusal)
+                content = self.refused_view
         self.screen_host.content = content
 
     def _open_inbox(self) -> NotificationInbox | None:
         """The notification inbox, while it stands in for the Transactions screen."""
-        # A refused journal takes the list's place; the list returns after a successful reload.
-        if self.notification_available and self.notification_inbox_open and self._refusal() is None:
+        # A refused or lost journal takes the list's place; it returns after a successful reload.
+        if self.notification_available and self.notification_inbox_open and self._blocked() is None:
             return self.notification_inbox
         return None
 
     def _refusal(self) -> JournalRefusal | None:
         return self.journal.refusal if self.journal is not None else None
 
-    def _note_shown_refusal(self) -> bool:
-        """Whether the refused view took over, gave way or changed since the last call."""
-        shown = self._refusal() if self.current_screen in DATA_SCREENS else None
-        changed = shown is not self._shown_refusal
-        self._shown_refusal = shown
+    def _blocked(self) -> JournalRefusal | JournalRef | None:
+        """Why the data screens cannot show the journal, if they cannot."""
+        return self.lost or self._refusal()
+
+    def _note_shown_block(self) -> bool:
+        """Whether a view in place of the screens came, went or changed since the last call."""
+        shown = self._blocked() if self.current_screen in DATA_SCREENS else None
+        changed = shown is not self._shown_block
+        self._shown_block = shown
         if changed and shown is not None and self.page:
             self.page.run_task(self.body.scroll_to, offset=0, duration=0)
         return changed
@@ -2110,7 +2168,7 @@ class FinanceView(ft.Row):
             self.page.floating_action_button = (
                 None
                 if inbox_shown
-                or (self._refusal() is not None and self.current_screen in DATA_SCREENS)
+                or (self._blocked() is not None and self.current_screen in DATA_SCREENS)
                 or (self.screen_class == ScreenClass.COMPACT and secondary)
                 else self.fab
             )
@@ -2195,6 +2253,7 @@ class FinanceView(ft.Row):
             self.default_account_id,
             self.fee_preferences,
             self.show_codes,
+            self.lost,
         )
 
     def _leave_hidden_journal_viewer(self) -> None:
@@ -2208,7 +2267,7 @@ class FinanceView(ft.Row):
         ready = self.journal is not None and self.journal.ready
         for control in (self.account_save, self.category_save):
             control.disabled = not ready
-        self.reload_button.disabled = self.journal is None
+        self.reload_button.disabled = self.journal is None and self.lost is None
         self.operating_currencies.disabled = not ready
         self.default_fee.disabled = self.default_fee_save.disabled = not ready
         self.fee_category_settings.disabled = not ready
@@ -2229,7 +2288,7 @@ class FinanceView(ft.Row):
             self._refresh_labels()
             self._render_reports()
             self._rendered_key = self._refresh_key()
-            self._sync_refused_frame()
+            self._sync_blocked_frame()
             return
 
         ledger = self.journal.ledger
@@ -2425,11 +2484,11 @@ class FinanceView(ft.Row):
         if self.current_screen == "reports":
             self._render_reports()
         self._rendered_key = self._refresh_key()
-        self._sync_refused_frame()
+        self._sync_blocked_frame()
 
-    def _sync_refused_frame(self) -> None:
-        """A fresh frame when the refused view comes or goes while the screen stays."""
-        if not self._note_shown_refusal():
+    def _sync_blocked_frame(self) -> None:
+        """A fresh frame when a view in place of the screen comes or goes while it stays."""
+        if not self._note_shown_block():
             return
         self._apply_layout((self.page.width or self.page.window.width) if self.page else 390)
         # As in `_show_screen`: Flet may otherwise apply stale child updates.
@@ -4454,11 +4513,11 @@ class FinanceView(ft.Row):
                 self.legacy_default_account = None
                 self.legacy_fee_preferences = FeePreferences()
             await self._sync_system_zone()
-            saved_folder = await self.preferences.get(FOLDER_KEY)
-            has_folder = isinstance(saved_folder, str)
-            if isinstance(saved_folder, str):
+            self.journals = await self._load_journals()
+            has_folder = bool(self.journals.journals)
+            if has_folder:
                 async with self.lock:
-                    await self._attach(saved_folder)
+                    await self._attach_remembered()
         except Exception as exc:
             self._set_error(exc)
         if self.notification_supported and self.preferences is not None:
@@ -4501,8 +4560,23 @@ class FinanceView(ft.Row):
                     self.journal.ready = False
                     self.journal.storage.loaded = False
                     self._set_error(exc)
+                    if isinstance(exc, (StorageError, TimeoutError)):
+                        await self._note_lost()
                     self._refresh()
                 self.page.update()
+
+    async def _attach_remembered(self) -> None:
+        """Open the journal of the last start. Never asks: a lost record gets the full review."""
+        ref = self.journals.journals[0]
+        try:
+            await self._attach(ref)
+        finally:
+            if self.journal_ref is not None and self.journals.find(ref) != self.journal_ref:
+                try:
+                    if not await self._remember_opened():
+                        logger.warning("The opened journal was not remembered")
+                except PreferencesError:
+                    logger.exception("The opened journal was not remembered")
 
     async def _init_updates(self) -> None:
         """Offer version checks only in a release build of a platform that ships downloads."""
@@ -4580,7 +4654,15 @@ class FinanceView(ft.Row):
             await panel.announce()
 
     async def _poll_journal(self) -> None:
+        # A lost journal waits for the person: nothing is read or written until then.
+        if self.lost is not None:
+            return
         journal = self._require_journal()
+        # A failed save or load leaves the journal unready and no longer watched.
+        if not journal.ready and await self._note_lost():
+            self._refresh()
+            return
+        await self._note_known()
         notices = (tuple(self.possible_conflict_copies), self.sibling_scan_failed)
         await self._scan_conflict_copies()
         try:
@@ -5193,6 +5275,10 @@ class FinanceView(ft.Row):
 
     def _folder_text(self) -> str:
         """The open data folder for Settings: its path, or on Android else its name."""
+        if self.lost is not None:
+            if self.bridge is None:
+                return self._place(self.lost)
+            return self.tr("storage_folder_name", name=self._place(self.lost))
         if self.journal is None:
             return self.tr("no_folder")
         folder = self.journal.storage.folder
@@ -5206,20 +5292,29 @@ class FinanceView(ft.Row):
             return self.tr("folder_selected")
         return self.tr("storage_folder_name", name=shown)
 
+    def _filename(self) -> str | None:
+        """The name of the open journal, or of the one that is not where it was."""
+        if self.lost is not None:
+            return self.lost.filename
+        if self.journal is None:
+            return None
+        return getattr(self.journal.storage.folder, "filename", None)
+
+    def _notification_label(self) -> str | None:
+        return notification_label(self.journal_label, self._filename() or FILENAME)
+
     def _remember_journal(self) -> None:
         """Keep the open journal's name for notifications that target it."""
         store, journal = self.notification_store, self.journal
         if (
             store is None
             or journal is None
-            or self.journal_label is None
             or not isinstance(journal.storage.folder, AndroidFolder)
+            or (label := self._notification_label()) is None
         ):
             return
         try:
-            store.remember_journal(
-                journal_identity(journal), self.journal_label, now=int(time.time())
-            )
+            store.remember_journal(journal_identity(journal), label, now=int(time.time()))
         except (sqlite3.Error, NotificationStoreError) as exc:
             logger.warning("Journal folder name not stored (%s)", type(exc).__name__)
 
@@ -5228,8 +5323,8 @@ class FinanceView(ft.Row):
             self.page,
             self.tr,
             item,
-            current_label=self.journal_label,
-            on_choose_folder=self._choose_folder,
+            current_label=self._notification_label(),
+            on_open_another=self._choose_journal,
             on_use_open=lambda: self._notification_use_open_journal(item),
         ).open()
 
@@ -5586,18 +5681,42 @@ class FinanceView(ft.Row):
             self._clipboard = ft.Clipboard()
         return await self._clipboard.get()
 
-    async def _attach(self, location: str) -> None:
-        self.journal_viewer.clear()
-        folder = (
-            AndroidFolder(self.bridge, location, FILENAME)
-            if self.bridge is not None
-            else DesktopFolder(location, FILENAME)
+    def _folder_for(self, ref: JournalRef) -> AndroidFolder | DesktopFolder:
+        if self.bridge is None:
+            return DesktopFolder(ref.location, ref.filename)
+        return AndroidFolder(
+            self.bridge, ref.location, ref.filename, identity=self.journals.identity(ref)
         )
+
+    @staticmethod
+    def _is_missing(place: Place, ref: JournalRef) -> bool:
+        """Whether opening `ref` now would start an empty journal in place of a real one."""
+        return place == Place.NO_FOLDER or (
+            place == Place.NO_FILE and (ref.known or ref.filename != FILENAME)
+        )
+
+    async def _attach(self, ref: JournalRef) -> None:
+        self.journal_viewer.clear()
+        folder = self._folder_for(ref)
         self.journal_snapshots.select(folder)
+        place = await folder.locate()
+        if self._is_missing(place, ref):
+            self.lost = ref
+            self.journal_label = None
+            raise JournalMissing(JOURNAL_MISSING)
         await folder.status()
         label = await self._folder_label(folder)
-        self.journal = Journal(folder, today=self._today, reader=self._journal_reader())
+        ref = replace(ref, known=ref.known or place == Place.FOUND, folder=label or ref.folder)
+        self.journal = Journal(
+            folder,
+            today=self._today,
+            reader=self._journal_reader(),
+            must_exist=ref.known or ref.filename != FILENAME,
+        )
+        self.journal_ref = ref
+        self.lost = None
         self.journal_label = label
+        self.journal_viewer.filename.value = self.refused_view.filename.value = ref.filename
         self._remember_journal()
         self.icons = IconStore(
             AndroidIconFiles(folder)
@@ -5654,14 +5773,21 @@ class FinanceView(ft.Row):
                 self.refused_view.reload_button,
                 self.refused_view.change_button,
                 self.refused_view.repair_button,
+                self.lost_view.find_button,
+                self.lost_view.open_button,
+                self.lost_view.retry_button,
             ]:
                 control.disabled = True
             self.page.update()
             try:
                 await action()
+                await self._note_known()
             except Exception as exc:
                 refusal = self._refusal()
-                if not refusal_dialog and refusal is not None and refusal.error is exc:
+                if not refusal_dialog and (
+                    (refusal is not None and refusal.error is exc)
+                    or (self.lost is not None and isinstance(exc, JournalMissing))
+                ):
                     # The view in place of the screens already says everything.
                     self._set_error(exc)
                 else:
@@ -5679,13 +5805,16 @@ class FinanceView(ft.Row):
                     self.refused_view.reload_button,
                     self.refused_view.change_button,
                     self.refused_view.repair_button,
+                    self.lost_view.find_button,
+                    self.lost_view.open_button,
+                    self.lost_view.retry_button,
                 ]:
                     control.disabled = False
                 self._refresh()
                 self.page.update()
 
     async def _select(self, event: ft.Event[ft.Button]) -> None:
-        await self._choose_folder()
+        await self._choose_journal()
 
     async def _pick_folder(self) -> str | None:
         if self.preferences is None:
@@ -5699,55 +5828,389 @@ class FinanceView(ft.Row):
             raise StorageError("Invalid folder picker response.")
         return selected
 
-    async def _open_folder(self, selected: str) -> None:
+    async def _pick_file(self) -> JournalRef | None:
+        """The journal file chosen in the system's dialog; desktop only."""
         if self.preferences is None:
             raise StorageError("Folder service is starting. Try again shortly.")
+        files = await ft.FilePicker().pick_files(
+            file_type=ft.FilePickerFileType.CUSTOM,
+            allowed_extensions=[extension.removeprefix(".") for extension in EXTENSIONS],
+        )
+        if not files:
+            return None
+        if not files[0].path:
+            raise StorageError("The chosen file has no local path.")
+        path = Path(files[0].path)
+        return JournalRef(str(path.parent), path.name)
+
+    async def _picked_label(self, location: str) -> str | None:
+        if self.bridge is None:
+            return None
+        return await self._folder_label(AndroidFolder(self.bridge, location, FILENAME))
+
+    def _listed(self, ref: JournalRef) -> JournalRef:
+        """The remembered entry for a picked file, which knows the file was there before."""
+        entry = self.journals.find(ref)
+        return ref if entry is None else replace(entry, folder=ref.folder or entry.folder)
+
+    async def _load_journals(self) -> JournalList:
+        assert self.preferences is not None
+        saved = await self.preferences.get(JOURNALS_KEY)
+        if saved is not None:
+            try:
+                return decode_journals(saved)
+            except ValueError:
+                logger.warning("The saved list of journals is unreadable; treating it as absent")
+        folder = await self.preferences.get(FOLDER_KEY)
+        if isinstance(folder, str) and folder:
+            return JournalList((JournalRef(folder, FILENAME),))
+        return JournalList()
+
+    async def _store_journals(self, journals: JournalList) -> bool:
+        assert self.preferences is not None
+        self.journals = journals
+        return await self.preferences.set(JOURNALS_KEY, encode_journals(journals))
+
+    async def _remember_opened(self) -> bool:
+        if self.journal_ref is None:
+            return True
+        return await self._store_journals(self.journals.opened(self.journal_ref))
+
+    async def _note_known(self) -> None:
+        """A journal started here has been saved: from now on it is never started anew."""
+        journal, ref = self.journal, self.journal_ref
+        if journal is None or ref is None or ref.known or not journal.existed:
+            return
+        self.journal_ref = replace(ref, known=True)
+        journal.must_exist = True
+        try:
+            if not await self._remember_opened():
+                logger.warning("The saved journal was not remembered")
+        except PreferencesError:
+            logger.exception("The saved journal was not remembered")
+
+    async def _open_journal(self, ref: JournalRef, *, replacing: JournalRef | None = None) -> None:
+        """Give up the open journal for `ref`; `replacing` is the same journal's old place."""
+        if self.preferences is None:
+            raise StorageError("Folder service is starting. Try again shortly.")
+        if replacing is not None:
+            self.journals = self.journals.reconnected(replacing, ref)
         self.journal_viewer.clear()
         self.journal_snapshots.select(None)
         self.journal = None
+        self.journal_ref = None
+        self.lost = None
         try:
-            await self._attach(selected)
+            await self._attach(ref)
         except RecoveryRequired:
-            if not await self.preferences.set(FOLDER_KEY, selected):
+            if not await self._remember_opened():
                 raise StorageError(
                     "Recovery is required, but the selected folder could not be remembered."
                 ) from None
             raise
         except LedgerError:
-            # A refused journal's folder is remembered too: restarting shows the view again.
-            if self._refusal() is not None and not await self.preferences.set(FOLDER_KEY, selected):
+            # A refused journal is remembered too: restarting shows the view again.
+            if self._refusal() is not None and not await self._remember_opened():
                 raise StorageError(
                     "The journal cannot be opened, and its folder could not be remembered."
                 ) from None
             raise
-        if not await self.preferences.set(FOLDER_KEY, selected):
+        if not await self._remember_opened():
             raise StorageError("Folder loaded, but could not remember it for restart.")
 
-    async def _choose_folder(self) -> None:
-        async def select() -> None:
+    def _check_started(self, started: Journal | None) -> None:
+        """A later step of choosing a journal acts only while the same one is open."""
+        if self.journal is not started:
+            raise ConflictError("crud_stale")
+
+    def _place(self, ref: JournalRef) -> str:
+        """Where a journal is: its folder's path, or on Android else the folder's name."""
+        if self.bridge is None:
+            return Path(ref.location).as_posix()
+        return folder_path(ref.location) or ref.folder or self.tr("folder_selected")
+
+    async def _first_open(self, folder: Folder, ref: JournalRef) -> Journal | None:
+        """A reading of a file Android never saved, when opening it needs a plain question."""
+        await folder.status()
+        if self.bridge is None or ref.known:
+            return None
+        probe = Journal(
+            folder,
+            today=self._today,
+            reader=self._journal_reader(),
+            must_exist=ref.filename != FILENAME,
+        )
+        try:
+            await probe.load()
+        except RecoveryRequired:
+            state = probe.storage.recovery
+            if state is not None and state.first_open and probe.recovery_valid:
+                return probe
+        except LedgerError:
+            # Refused: opening it shows why.
+            pass
+        return None
+
+    async def _prepare(self, ref: JournalRef, *, replacing: JournalRef | None = None) -> None:
+        """Open the chosen journal, asking first where due; the open one stays until then."""
+        if ref.filename.lower() == STORAGE_TEST:
+            raise StorageError("error_journal_name")
+        started = self.journal
+        folder = self._folder_for(ref)
+        if self._is_missing(await folder.locate(), ref):
+            journal_not_found(
+                self.page,
+                self.tr,
+                filename=ref.filename,
+                place=self._place(ref),
+                on_find=lambda: self._find_journal(ref),
+            )
+            return
+        probe = await self._first_open(folder, ref)
+        if probe is None:
+            await self._open_journal(ref, replacing=replacing)
+            return
+
+        async def accept() -> None:
+            self._check_started(started)
+            # A verified snapshot and a save record; the journal itself is not written.
+            await probe.accept_recovery()
+            await self._open_journal(ref, replacing=replacing)
+
+        confirm_first_open(
+            self.page,
+            self.tr,
+            filename=ref.filename,
+            count=probe.recovery_transactions,
+            on_open=lambda: self._open_action(accept),
+        )
+
+    async def _choose_journal(self) -> None:
+        """Offer the journals opened before and the ways to another one."""
+        if self.preferences is None:
+            self._error(StorageError("Folder service is starting. Try again shortly."), notify=True)
+            self.page.update()
+            return
+        started = self.journal
+
+        def step(action: Callable[[], Awaitable[None]]) -> Awaitable[None]:
+            async def checked() -> None:
+                self._check_started(started)
+                await action()
+
+            return self._open_action(checked)
+
+        JournalPicker(
+            self.page,
+            self.tr,
+            journals=self.journals.journals,
+            current=self.journal_ref if started is not None and self.lost is None else None,
+            place=self._place,
+            android=self.bridge is not None,
+            on_open=lambda ref: step(lambda: self._prepare(ref)),
+            on_browse=lambda: step(self._browse_journal),
+            on_new=lambda: step(self._new_journal),
+            on_forget=self._forget_journal,
+        ).open()
+        self.page.update()
+
+    async def _forget_journal(self, ref: JournalRef) -> None:
+        async def forget() -> None:
+            if not await self._store_journals(self.journals.forgotten(ref)):
+                raise StorageError("The list of journals could not be saved.")
+
+        await self._action(forget)
+
+    async def _browse_journal(self) -> None:
+        """Pick an existing journal: a file, or on Android a folder and a file in it."""
+        if self.bridge is None:
+            ref = await self._pick_file()
+            if ref is not None:
+                await self._prepare(self._listed(ref))
+            return
+        selected = await self._pick_folder()
+        if selected is None:
+            self._set_message("cancelled")
+            return
+        label = await self._picked_label(selected)
+        names = journal_candidates(await list_journals(self.bridge, selected))
+
+        async def chosen(name: str) -> None:
+            await self._prepare(self._listed(JournalRef(selected, name, label)))
+
+        if (name := only_journal(names)) is not None:
+            await chosen(name)
+        elif names:
+            self._ask_which_journal(label, names, chosen)
+        else:
+            no_journal_here(
+                self.page,
+                self.tr,
+                folder=label or self.tr("setup_folder_unnamed"),
+                on_new=self._later(lambda: self._prepare(JournalRef(selected, FILENAME, label))),
+            )
+
+    def _later(self, action: Callable[[], Awaitable[None]]) -> Callable[[], Awaitable[None]]:
+        """A dialog's answer as its own step, dropped if the open journal changed meanwhile."""
+        started = self.journal
+
+        async def checked() -> None:
+            self._check_started(started)
+            await action()
+
+        return lambda: self._open_action(checked)
+
+    def _ask_which_journal(
+        self,
+        label: str | None,
+        names: list[str],
+        chosen: Callable[[str], Awaitable[None]],
+    ) -> None:
+        started = self.journal
+
+        async def choose(name: str) -> None:
+            async def checked() -> None:
+                self._check_started(started)
+                await chosen(name)
+
+            await self._open_action(checked)
+
+        JournalChoice(
+            self.page,
+            self.tr,
+            folder=label or self.tr("setup_folder_unnamed"),
+            names=names,
+            copies={copy for name in names for copy in conflict_copies(name, names)},
+            on_choose=choose,
+        ).open()
+
+    async def _new_journal(self) -> None:
+        selected = await self._pick_folder()
+        if selected is None:
+            self._set_message("cancelled")
+            return
+        # Not the remembered entry: a journal deleted on purpose can be started again.
+        await self._prepare(JournalRef(selected, FILENAME, await self._picked_label(selected)))
+
+    async def _find_journal(self, old: JournalRef) -> None:
+        """Ask where the journal that is not at `old` any more has gone."""
+        started = self.journal
+
+        async def find() -> None:
+            self._check_started(started)
+            if self.bridge is None:
+                new = await self._pick_file()
+                if new is not None:
+                    await self._found(old, new)
+                return
             selected = await self._pick_folder()
             if selected is None:
                 self._set_message("cancelled")
                 return
-            await self._open_folder(selected)
+            label = await self._picked_label(selected)
+            names = journal_candidates(await list_journals(self.bridge, selected))
 
-        await self._open_action(select)
+            async def chosen(name: str) -> None:
+                await self._found(old, JournalRef(selected, name, label))
+
+            if old.filename in names:
+                await chosen(old.filename)
+            elif names:
+                self._ask_which_journal(label, names, chosen)
+            else:
+                no_journal_here(
+                    self.page,
+                    self.tr,
+                    folder=label or self.tr("setup_folder_unnamed"),
+                    on_new=None,
+                )
+
+        await self._open_action(find)
+
+    async def _found(self, old: JournalRef, new: JournalRef) -> None:
+        if new.place == old.place:
+            await self._prepare(old)
+            return
+        # A journal already in the list has an identity of its own, which must not be cut off.
+        if (entry := self.journals.find(new)) is not None:
+            await self._prepare(entry)
+            return
+        interrupted = False
+        if self.bridge is not None and new.filename != old.filename:
+            # A save interrupted before a rename left its record under the old name.
+            former = AndroidFolder(self.bridge, new.location, old.filename)
+            interrupted = (await former.inspect_recovery()).required
+
+        async def same() -> None:
+            if interrupted:
+                # No plain question: this needs the full recovery review.
+                await self._open_journal(new, replacing=old)
+            else:
+                await self._prepare(new, replacing=old)
+
+        confirm_same_journal(
+            self.page,
+            self.tr,
+            before=f"{old.filename}, {self._place(old)}",
+            now=f"{new.filename}, {self._place(new)}",
+            android=self.bridge is not None,
+            on_same=self._later(same),
+            on_other=self._later(lambda: self._prepare(new)),
+        )
+
+    async def _note_lost(self) -> bool:
+        """Whether the open journal is no longer where it was; if so, show that."""
+        journal, ref = self.journal, self.journal_ref
+        if journal is None or ref is None:
+            return False
+        folder = journal.storage.folder
+        if not isinstance(folder, (DesktopFolder, AndroidFolder)):
+            return False
+        try:
+            place = await folder.locate()
+        except (StorageError, TimeoutError) as exc:
+            logger.warning("The journal could not be looked for (%s)", type(exc).__name__)
+            return False
+        if place == Place.FOUND or (
+            place == Place.NO_FILE and not (journal.must_exist or journal.existed)
+        ):
+            return False
+        self.lost = replace(ref, known=True)
+        journal.ready = journal.storage.loaded = False
+        return True
 
     async def _open_action(self, action: Callable[[], Awaitable[None]]) -> None:
-        """Open or reload a journal; a refused one is shown on Main rather than in a dialog."""
-        before = self._refusal()
+        """Open or reload a journal; a refused or lost one is shown on Main, not in a dialog."""
+        before = self._blocked()
         await self._action(action, refusal_dialog=False)
-        after = self._refusal()
+        after = self._blocked()
         if after is not None and after is not before and self.current_screen not in DATA_SCREENS:
             self._navigate("home")
 
     async def _reload(self, event: ft.Event[ft.Button]) -> None:
         await self._open_action(self._reload_journal)
 
+    async def _retry_journal(self) -> None:
+        await self._open_action(self._reload_journal)
+
     async def _reload_journal(self) -> None:
+        if self.lost is not None:
+            if self.journal is None:
+                await self._open_journal(self.lost)
+                return
+            folder = self.journal.storage.folder
+            assert isinstance(folder, (DesktopFolder, AndroidFolder))
+            if self._is_missing(await folder.locate(), self.lost):
+                raise JournalMissing(JOURNAL_MISSING)
+            self.lost = None
         if self.journal is None:
             raise LedgerError("Select a folder first.")
-        await self.journal.load()
+        try:
+            await self.journal.load()
+        except (StorageError, TimeoutError) as exc:
+            if await self._note_lost():
+                raise JournalMissing(JOURNAL_MISSING) from exc
+            raise
         await self._after_load()
         self._set_message("reloaded")
 
@@ -5907,16 +6370,10 @@ class FinanceView(ft.Row):
             self.sibling_scan_failed = False
             return
         filename = getattr(folder, "filename", FILENAME)
-        stem, suffix = filename.rsplit(".", 1)
-        pattern = re.compile(
-            rf"{re.escape(stem)}(?: \([^/\\]*conflicted copy[^/\\]*\)|"
-            rf" \([1-9]\d*\)|[ -][1-9]\d*)\.{re.escape(suffix)}",
-            re.IGNORECASE,
-        )
         try:
             names = await listing()
-            self.possible_conflict_copies = sorted(
-                {name for name in names if isinstance(name, str) and pattern.fullmatch(name)}
+            self.possible_conflict_copies = conflict_copies(
+                filename, [name for name in names if isinstance(name, str)]
             )
             self.sibling_scan_failed = False
         except (StorageError, OSError, TimeoutError) as exc:
@@ -11133,7 +11590,7 @@ class FinanceView(ft.Row):
                 self.page.run_task(self.notification_settings.load)
             if screen == "journal":
                 self.page.run_task(self.journal_viewer.refresh)
-        self._note_shown_refusal()
+        self._note_shown_block()
         if self.page:
             self.page.update()
         if self.notification_inbox is not None and not self._inbox_shown():
@@ -11415,18 +11872,84 @@ class FinanceView(ft.Row):
             return root.name or root.as_posix()
         return self.journal_label or self.tr("setup_folder_unnamed")
 
-    async def setup_pick_folder(self) -> str | None:
+    def setup_journal_name(self) -> str:
+        return self._filename() or FILENAME
+
+    async def setup_pick(self, intent: str) -> JournalRef | None:
+        """Choose as "Open another journal" does, up to the point of opening."""
         try:
-            return await self._pick_folder()
+            ref = await self._setup_browse(intent)
+            if ref is None or not await self._setup_confirm(ref):
+                return None
+            return ref
         except Exception as exc:
             self._error(exc, notify=True)
             return None
 
-    async def setup_open_folder(self, location: str) -> str | None:
-        """Open the chosen folder as Change folder does; return a problem to show, if any."""
+    async def _setup_browse(self, intent: str) -> JournalRef | None:
+        existing = intent == "existing"
+        if existing and self.bridge is None:
+            ref = await self._pick_file()
+            return None if ref is None else self._listed(ref)
+        selected = await self._pick_folder()
+        if selected is None:
+            return None
+        label = await self._picked_label(selected)
+        name: str | None = FILENAME
+        if existing and self.bridge is not None:
+            names = journal_candidates(await list_journals(self.bridge, selected))
+            if names:
+                name = only_journal(names) or await self._setup_which(label, names)
+        if name is None:
+            return None
+        ref = JournalRef(selected, name, label)
+        return self._listed(ref) if existing else ref
+
+    async def _setup_which(self, label: str | None, names: list[str]) -> str | None:
+        chosen: asyncio.Future[str | None] = asyncio.get_running_loop().create_future()
+        JournalChoice(
+            self.page,
+            self.tr,
+            folder=label or self.tr("setup_folder_unnamed"),
+            names=names,
+            copies={copy for name in names for copy in conflict_copies(name, names)},
+            on_choose=chosen.set_result,
+            on_cancel=lambda: chosen.set_result(None),
+        ).open()
+        self.page.update()
+        return await chosen
+
+    async def _setup_confirm(self, ref: JournalRef) -> bool:
+        """Ask before the first opening of a file on Android, and make its snapshot."""
+        if ref.filename.lower() == STORAGE_TEST:
+            raise StorageError("error_journal_name")
+        folder = self._folder_for(ref)
+        if self._is_missing(await folder.locate(), ref):
+            raise JournalMissing(JOURNAL_MISSING)
+        probe = await self._first_open(folder, ref)
+        if probe is None:
+            return True
+        answer: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
+        confirm_first_open(
+            self.page,
+            self.tr,
+            filename=ref.filename,
+            count=probe.recovery_transactions,
+            on_open=lambda: answer.set_result(True),
+            on_cancel=lambda: answer.set_result(False),
+        )
+        self.page.update()
+        if not await answer:
+            return False
+        async with self.lock:
+            await probe.accept_recovery()
+        return True
+
+    async def setup_open(self, ref: JournalRef) -> str | None:
+        """Open the chosen journal; return a problem to show, if any."""
         async with self.lock:
             try:
-                await self._open_folder(location)
+                await self._open_journal(ref)
             except Exception as exc:
                 self._set_error(exc)
                 return self.message.value or self.tr("setup_folder_problem")

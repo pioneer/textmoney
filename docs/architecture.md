@@ -233,7 +233,7 @@ nested category/icon/date pickers and deletion confirmations are unchanged.
 The first-run setup assistant opens instead of the navigation shell when no folder
 preference exists and no local setup state is stored (a fresh install), when a
 stored run is unfinished, or on request from Settings or the Home welcome card.
-It uses the same folder selection as **Change folder**. Its draft, step and the
+It chooses a journal the same way **Open another journal** does. Its draft, step and the
 SHA-256 of the journal text about to be written live only in the device-local
 `textmoney.setup.v1` preference. `Journal.create_setup` performs one guarded
 commit of standard `option`, `open` and opening-balance directives, rendered by
@@ -604,13 +604,33 @@ the chosen adapter, never mirrored into app-private storage. Unsaved drafts and
 desktop hash baselines are in memory only; Android additionally stores save hashes
 and backup identifiers for crash review, never a second ledger. See the [report](android-storage-validation.md) for
 backup safety, provider limitations, and device verification status. The same
-adapters allow only `storage-test.beancount` and `textmoney.beancount`, with separate
-backup namespaces. TextMoney is local-first and works fully offline with ordinary
+adapters open any [journal name](journal-format.md#one-journal) under one rule,
+which the Dart bridge checks again for itself; each journal has its own backup
+namespace, and `storage-test.beancount` stays apart for diagnostics. TextMoney is local-first and works fully offline with ordinary
 local Beancount files. An optional external synchronization client must provide a
 [fully accessible local copy](synchronization.md#local-folders-and-sync-clients);
 SAF access does not imply support for cloud-only providers. TextMoney does not
 synchronize, access cloud APIs, merge changes or resolve conflicts.
 No analytics or authentication is included.
+
+Which journals were opened is one device preference, `textmoney.journals.v1`:
+up to ten entries of folder, file name, Android folder name and whether a file
+was ever seen there, the open one first, plus the identities of reconnected
+journals. The earlier `textmoney.folder.v1` is only read, when the new one is
+absent. `domain/journals.py` holds the name rule, backup prefixes, conflict-copy
+pattern and this list; `ui/journal_picker.py` only asks, and
+`ui/lost_journal.py` stands in for the data screens like the refused view does.
+A journal that is `known`, or not named `textmoney.beancount`, is never created:
+opening, reloading and polling ask the adapter to `locate` it, and report it as
+not where it was. **Find it** reconnects it after a confirmation. Choosing a
+journal never gives up the open one before the chosen file has been located, and
+on Android a file never saved there is first read and confirmed; the
+confirmation makes the same snapshot and save record as the recovery review.
+
+Android picks a folder and then a file in it: the system's file picker would give
+one document without its folder, leaving no place for backups and recovery
+records. A permission is tied to the folder's path on the device's own storage,
+so a moved or renamed folder cannot be followed.
 
 Notification imports are in beta on native Android. A device-local switch
 in Settings is off by default and reveals the import settings and Transactions
@@ -913,6 +933,7 @@ so the feature is in beta.
 
 A pending suggestion or unresolved save targets one journal, identified by a
 SHA-256 of its Android document URI and filename; the URI itself is not stored.
+A journal reconnected after a move or rename keeps the identity it had.
 To name it, the notification store also keeps each opened journal's data folder
 display name, read from Android through the storage bridge. Names stay on the
 device, are never logged or sent to AI, and an unreadable one only changes the
@@ -927,7 +948,7 @@ when they target a journal other than the open one, and
 the review names the journal **Save** writes to. A card for another journal is
 marked, shows its draft without the open journal's names or icons, and offers no
 duplicate check against it. Its **Review** explains the mismatch and offers
-**Choose data folder**, **Use open journal** and **Cancel**. **Use open journal**
+**Open another journal**, **Use open journal** and **Cancel**. **Use open journal**
 re-targets the unchanged suggestion, keeping its stored draft; accounts and
 categories the journal lacks are left for the user to choose. This also recovers
 suggestions after a folder is moved or renamed, which can change its URI. An
@@ -939,7 +960,8 @@ when it is reopened against another journal.
 
 Installs on one phone that open the same data folder share which apps are
 monitored, the rules, their order and what was decided about each notification,
-through `textmoney-phone-notifications/` beside the journal. Nothing of it
+through `textmoney-phone-notifications/` beside the journal (a journal not called
+`textmoney.beancount` uses `textmoney-phone-notifications-<name>/`). Nothing of it
 reaches another phone: rules name its apps, and it posts its own notifications.
 A phone is recognised by a hash of its make, model and device name, which every
 install reads alike whatever key signed it. Two phones of one model with the same

@@ -14,10 +14,17 @@ from unittest.mock import AsyncMock, MagicMock
 import flet as ft
 import pytest
 
+from app.domain.journals import (
+    DEFAULT_FILENAME,
+    EXTENSIONS,
+    MAX_PREFIX_BYTES,
+    STORAGE_TEST,
+    backup_prefix,
+)
 from app.domain.storage import ConflictError, digest
 from app.infrastructure.android_storage import AndroidFolder, folder_path, unwrap
 from app.infrastructure.desktop_storage import TARGET, DesktopFolder
-from app.storage import SAMPLE, StorageError, StorageSession, WriteError
+from app.storage import SAMPLE, Place, StorageError, StorageSession, WriteError
 from app.ui.home import StorageView
 
 
@@ -43,11 +50,77 @@ def test_storage_targets_only_the_selected_filename(tmp_path: Path, filename: st
     asyncio.run(scenario())
 
 
-@pytest.mark.parametrize("filename", ["other.beancount", "../textmoney.beancount"])
-def test_storage_rejects_unsupported_filenames(tmp_path: Path, filename: str) -> None:
-    with pytest.raises(StorageError, match="Unsupported journal filename"):
-        DesktopFolder(str(tmp_path), filename)
+@pytest.mark.parametrize(
+    ("filename", "reason"),
+    [
+        ("notes.txt", "error_journal_name"),
+        ("../textmoney.beancount", "error_journal_name"),
+        (".beancount", "error_journal_name"),
+        (f"books-20260101T000000000000Z-{'a' * 32}-committed.beancount", "error_journal_backup"),
+        (f"books-20260101T000000000000Z-{'a' * 32}-pending.beancount", "error_journal_backup"),
+    ],
+)
+def test_storage_rejects_unsupported_filenames(tmp_path: Path, filename: str, reason: str) -> None:
+    for open_folder in (
+        lambda: DesktopFolder(str(tmp_path), filename),
+        lambda: AndroidFolder(MagicMock(), "content://synthetic/tree/test", filename),
+    ):
+        with pytest.raises(StorageError, match=reason):
+            open_folder()
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("filename", ["books.beancount", "Книги 2026.bean"])
+def test_a_journal_with_its_own_name_is_saved_backed_up_and_watched(
+    tmp_path: Path, filename: str
+) -> None:
+    async def scenario() -> None:
+        neighbour = tmp_path / "textmoney.beancount"
+        neighbour.write_bytes(b"; another journal\n")
+        target = tmp_path / filename
+        target.write_bytes(b"; synthetic\n")
+        folder = DesktopFolder(str(tmp_path), filename)
+        session = StorageSession(folder)
+        await session.read()
+        session.draft = "; synthetic, edited\n"
+        backup = await session.write()
+        prefix = backup_prefix(filename)
+        assert backup is not None and backup.startswith(f"backups/{prefix}-")
+        assert (tmp_path / backup).read_bytes() == b"; synthetic\n"
+        assert target.read_bytes() == b"; synthetic, edited\n"
+        assert [entry.name for entry in await folder.list_backups()] == [Path(backup).name]
+        assert neighbour.read_bytes() == b"; another journal\n"
+
+        target.write_bytes(b"; changed elsewhere\n")
+        assert await session.poll()
+        with pytest.raises(ConflictError):
+            await session.write()
+        assert target.read_bytes() == b"; changed elsewhere\n"
+
+    asyncio.run(scenario())
+
+
+def test_the_adapter_says_what_is_where_the_journal_was(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        books = tmp_path / "books"
+        books.mkdir()
+        folder = DesktopFolder(str(books), "books.beancount")
+        assert await folder.locate() == Place.NO_FILE
+        (books / "books.beancount").write_bytes(b"")
+        assert await folder.locate() == Place.FOUND
+        books.rename(tmp_path / "moved")
+        assert await folder.locate() == Place.NO_FOLDER
+        assert not books.exists()
+
+    asyncio.run(scenario())
+
+
+def test_an_incomplete_migration_blocks_any_journal_of_the_folder(tmp_path: Path) -> None:
+    (tmp_path / ".textmoney-migration-incomplete").write_bytes(b"")
+    (tmp_path / "books.beancount").write_bytes(b"; synthetic\n")
+    with pytest.raises(StorageError, match="Incomplete migration"):
+        asyncio.run(DesktopFolder(str(tmp_path), "books.beancount").read())
+    asyncio.run(DesktopFolder(str(tmp_path), TARGET).status())
 
 
 @pytest.mark.parametrize("operation", ["read", "status", "write"])
@@ -87,7 +160,12 @@ def test_android_bridge_uses_the_same_storage_identity_and_incomplete_guard() ->
     bridge = (
         root / "extensions/finance-saf/src/flutter/finance_saf/lib/src/extension.dart"
     ).read_text()
-    assert "target != 'storage-test.beancount' && target != 'textmoney.beancount'" in bridge
+    assert f"static const _extensions = {list(EXTENSIONS)};" in bridge
+    assert f"static const _maxPrefixBytes = {MAX_PREFIX_BYTES};" in bridge
+    assert f"static const _defaultJournal = '{DEFAULT_FILENAME}';" in bridge
+    assert f"static const _storageTest = '{STORAGE_TEST}';" in bridge
+    assert "if (target != _storageTest) {" in bridge
+    assert bridge.count("RegExp.escape(prefix)") == 4
     assert ".textmoney-migration-incomplete" in bridge
     assert "Incomplete migration. Review the migration output before opening." in bridge
 

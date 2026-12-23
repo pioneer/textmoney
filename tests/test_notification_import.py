@@ -19,6 +19,7 @@ from popup_keyboard import PopupMenuBackScope
 
 import app.infrastructure.notification_import as notification_import
 import app.ui.finance as finance_ui
+from app.domain.journals import JournalList, JournalRef
 from app.domain.ledger import EPOCH, Account, Category, Ledger, LedgerError
 from app.domain.notification_rules import Pattern, Rule, TransactionMapping, Value
 from app.domain.notification_sharing import phone_key
@@ -2669,3 +2670,19 @@ def test_transactions_header_shows_only_the_filter_icon_when_import_is_unavailab
     assert not view.notification_import_button.visible
     assert not view.notification_banner.visible
     assert view.operations_filter_toggle in view.header_actions.controls
+
+
+def test_android_journal_identity_is_the_one_from_before_and_survives_a_reconnect() -> None:
+    bridge = MagicMock(spec=FinanceSaf)
+    uri = "content://provider/tree/one"
+    # What earlier versions stored with waiting notifications; it must not change on update.
+    identity = "9a44761665d9f6a936d039a834975bfe277e410cdbdc540ed56705703c664e32"
+    assert journal_identity(Journal(AndroidFolder(bridge, uri, FILENAME))) == identity
+
+    old = JournalRef(uri, FILENAME)
+    new = JournalRef("content://provider/tree/renamed", "books.beancount")
+    moved = JournalList((old,)).reconnected(old, new)
+    folder = AndroidFolder(bridge, new.location, new.filename, identity=moved.identity(new))
+    assert journal_identity(Journal(folder)) == identity
+    # A journal put at the old place later is a different one.
+    assert moved.identity(old) != identity

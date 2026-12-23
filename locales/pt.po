@@ -2106,14 +2106,6 @@ msgstr ""
 "Escolha uma pasta para começar. Em seguida, você poderá criar sua "
 "primeira conta."
 
-#. Stable TextMoney key: ui.select_folder; do not translate this identifier.
-msgid "ui.select_folder"
-msgstr "Escolher pasta de dados"
-
-#. Stable TextMoney key: ui.change_folder; do not translate this identifier.
-msgid "ui.change_folder"
-msgstr "Alterar pasta"
-
 #. Stable TextMoney key: ui.reload; do not translate this identifier.
 msgid "ui.reload"
 msgstr "Recarregar dados"
@@ -2591,7 +2583,7 @@ msgstr ""
 
 #. Stable TextMoney key: ui.storage_filename; do not translate this identifier.
 msgid "ui.storage_filename"
-msgstr "Arquivo do diário: textmoney.beancount"
+msgstr "Arquivo do diário: {name}"
 
 #. Stable TextMoney key: ui.storage_folder_name; do not translate this
 #. identifier.
@@ -4709,7 +4701,7 @@ msgstr "A notificação do Android permanece como está."
 #. Stable TextMoney key: ui.notification_journal_label; do not translate this
 #. identifier.
 msgid "ui.notification_journal_label"
-msgstr "Pasta"
+msgstr "Diário"
 
 #. Stable TextMoney key: ui.notification_journal_unknown; do not translate this
 #. identifier.
@@ -4719,7 +4711,7 @@ msgstr "escolhida antes"
 #. Stable TextMoney key: ui.notification_journal_not_open; do not translate
 #. this identifier.
 msgid "ui.notification_journal_not_open"
-msgstr "{name} · não é a pasta aberta"
+msgstr "{name} · não é o diário aberto"
 
 #. Stable TextMoney key: ui.notification_journal_mismatch_title; do not
 #. translate this identifier.
@@ -4729,7 +4721,7 @@ msgstr "Sugestão para outro diário"
 #. Stable TextMoney key: ui.notification_journal_folder_named; do not translate
 #. this identifier.
 msgid "ui.notification_journal_folder_named"
-msgstr "a pasta de dados “{name}”"
+msgstr "“{name}”"
 
 #. Stable TextMoney key: ui.notification_journal_folder_unknown; do not
 #. translate this identifier.
@@ -4751,14 +4743,14 @@ msgstr ""
 #. Stable TextMoney key: ui.notification_journal_same_name; do not translate
 #. this identifier.
 msgid "ui.notification_journal_same_name"
-msgstr "São pastas diferentes com o mesmo nome."
+msgstr "São diários diferentes em pastas com o mesmo nome."
 
 #. Stable TextMoney key: ui.notification_journal_mismatch_help; do not
 #. translate this identifier.
 msgid "ui.notification_journal_mismatch_help"
 msgstr ""
-"Para salvá-la lá, escolha essa pasta. Ou use o diário aberto. As contas e"
-" categorias que ele não tem ficam vazias para você escolher."
+"Para salvá-la lá, abra esse diário. Ou use o diário aberto. As contas e "
+"categorias que ele não tem ficam vazias para você escolher."
 
 #. Stable TextMoney key: ui.notification_journal_use_open; do not translate
 #. this identifier.
@@ -4774,8 +4766,8 @@ msgstr "Salvamento não resolvido em outro diário"
 #. this identifier.
 msgid "ui.notification_journal_saving_body"
 msgstr ""
-"Este salvamento foi iniciado no diário em {target}. Escolha essa pasta "
-"para verificar se a transação foi gravada."
+"Este salvamento foi iniciado no diário em {target}. Abra esse diário para"
+" verificar se a transação foi gravada."
 
 #. Stable TextMoney key: ui.notification_journal_mismatch; do not translate
 #. this identifier.
@@ -5232,7 +5224,7 @@ msgid "ui.setup_existing_records"
 msgstr "Já tenho registros"
 
 msgid "ui.setup_existing_records_help"
-msgstr "Abra a pasta que contém textmoney.beancount."
+msgstr "Abra seu diário do Beancount, qualquer que seja o nome."
 
 msgid "ui.setup_folder_rule_android"
 msgstr ""
@@ -5534,7 +5526,7 @@ msgstr ""
 "Configurações."
 
 msgid "ui.setup_done_created"
-msgstr "{accounts} e {categories} são salvas em textmoney.beancount."
+msgstr "{accounts} e {categories} são salvas em {name}."
 
 msgid "ui.setup_done_records"
 msgstr "Seus registros estão abertos."
@@ -6069,3 +6061,127 @@ msgstr "Digite exatamente uma transação: a linha da data e as linhas recuadas 
 #. identifier.
 msgid "ui.source_form_adds"
 msgstr "Salvar este formulário também adiciona uma categoria ao diário, que o texto Beancount não consegue mostrar. Salve o formulário primeiro."
+
+#. Stable TextMoney key: ui.journal_open; do not translate this identifier.
+msgid "ui.journal_open"
+msgstr "Abrir um diário"
+
+#. Stable TextMoney key: ui.journal_open_another; do not translate this identifier.
+msgid "ui.journal_open_another"
+msgstr "Abrir outro diário"
+
+#. Stable TextMoney key: ui.journal_open_file; do not translate this identifier.
+msgid "ui.journal_open_file"
+msgstr "Abrir um arquivo de diário"
+
+#. Stable TextMoney key: ui.journal_open_from_folder; do not translate this identifier.
+msgid "ui.journal_open_from_folder"
+msgstr "Abrir de uma pasta"
+
+#. Stable TextMoney key: ui.journal_new_in_folder; do not translate this identifier.
+msgid "ui.journal_new_in_folder"
+msgstr "Novo diário em uma pasta"
+
+#. Stable TextMoney key: ui.journal_new_in_folder_help; do not translate this identifier.
+msgid "ui.journal_new_in_folder_help"
+msgstr "Se a pasta já tiver textmoney.beancount, esse diário será aberto."
+
+#. Stable TextMoney key: ui.journal_forget; do not translate this identifier.
+msgid "ui.journal_forget"
+msgstr "Remover desta lista"
+
+#. Stable TextMoney key: ui.journal_choose_title; do not translate this identifier.
+msgid "ui.journal_choose_title"
+msgstr "Qual diário?"
+
+#. Stable TextMoney key: ui.journal_choose_body; do not translate this identifier.
+msgid "ui.journal_choose_body"
+msgstr "“{folder}” tem vários diários."
+
+#. Stable TextMoney key: ui.journal_choose_copy; do not translate this identifier.
+msgid "ui.journal_choose_copy"
+msgstr "Possível cópia em conflito"
+
+#. Stable TextMoney key: ui.journal_open_action; do not translate this identifier.
+msgid "ui.journal_open_action"
+msgstr "Abrir"
+
+#. Stable TextMoney key: ui.journal_none_title; do not translate this identifier.
+msgid "ui.journal_none_title"
+msgstr "Nenhum diário em “{folder}”"
+
+#. Stable TextMoney key: ui.journal_none_body; do not translate this identifier.
+msgid "ui.journal_none_body"
+msgstr "Não há nenhum arquivo .beancount ou .bean nesta pasta."
+
+#. Stable TextMoney key: ui.journal_new_here; do not translate this identifier.
+msgid "ui.journal_new_here"
+msgstr "Começar um novo diário aqui"
+
+#. Stable TextMoney key: ui.journal_first_title; do not translate this identifier.
+msgid "ui.journal_first_title"
+msgstr "Abrir {name}?"
+
+#. Stable TextMoney key: ui.journal_first_body; do not translate this identifier.
+msgid "ui.journal_first_body"
+msgstr ""
+"O TextMoney ainda não salvou este arquivo aqui. Transações encontradas: "
+"{count}."
+
+#. Stable TextMoney key: ui.journal_first_help; do not translate this identifier.
+msgid "ui.journal_first_help"
+msgstr "Primeiro é feita uma cópia de backup. O diário em si não é alterado."
+
+#. Stable TextMoney key: ui.journal_lost_title; do not translate this identifier.
+msgid "ui.journal_lost_title"
+msgstr "{name} não está mais onde estava"
+
+#. Stable TextMoney key: ui.journal_lost_body; do not translate this identifier.
+msgid "ui.journal_lost_body"
+msgstr ""
+"O arquivo ou a pasta foi movido, renomeado ou excluído, ou o "
+"armazenamento não está conectado. Nada foi alterado."
+
+#. Stable TextMoney key: ui.journal_find; do not translate this identifier.
+msgid "ui.journal_find"
+msgstr "Localizar"
+
+#. Stable TextMoney key: ui.journal_try_again; do not translate this identifier.
+msgid "ui.journal_try_again"
+msgstr "Tentar de novo"
+
+#. Stable TextMoney key: ui.journal_same_title; do not translate this identifier.
+msgid "ui.journal_same_title"
+msgstr "É o mesmo diário?"
+
+#. Stable TextMoney key: ui.journal_same_before; do not translate this identifier.
+msgid "ui.journal_same_before"
+msgstr "Antes: {place}"
+
+#. Stable TextMoney key: ui.journal_same_now; do not translate this identifier.
+msgid "ui.journal_same_now"
+msgstr "Agora: {place}"
+
+#. Stable TextMoney key: ui.journal_same_help; do not translate this identifier.
+msgid "ui.journal_same_help"
+msgstr "As notificações que aguardam este diário irão com ele."
+
+#. Stable TextMoney key: ui.journal_same_yes; do not translate this identifier.
+msgid "ui.journal_same_yes"
+msgstr "O mesmo diário"
+
+#. Stable TextMoney key: ui.journal_same_no; do not translate this identifier.
+msgid "ui.journal_same_no"
+msgstr "Outro diário"
+
+#. Stable TextMoney key: ui.error_journal_name; do not translate this identifier.
+msgid "ui.error_journal_name"
+msgstr ""
+"Este arquivo não pode ser aberto como diário. Escolha um arquivo "
+".beancount ou .bean com um nome comum e mais curto."
+
+#. Stable TextMoney key: ui.error_journal_backup; do not translate this identifier.
+msgid "ui.error_journal_backup"
+msgstr ""
+"Esta é uma cópia de backup. Copie-a para outra pasta e renomeie-a antes "
+"de abri-la."

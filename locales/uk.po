@@ -1799,14 +1799,6 @@ msgstr ""
 msgid "ui.welcome_step"
 msgstr "Оберіть папку, щоб почати. Далі можна буде створити перший рахунок."
 
-#. Stable TextMoney key: ui.select_folder; do not translate this identifier.
-msgid "ui.select_folder"
-msgstr "Обрати папку даних"
-
-#. Stable TextMoney key: ui.change_folder; do not translate this identifier.
-msgid "ui.change_folder"
-msgstr "Змінити папку"
-
 #. Stable TextMoney key: ui.reload; do not translate this identifier.
 msgid "ui.reload"
 msgstr "Оновити дані"
@@ -2243,7 +2235,7 @@ msgstr ""
 
 #. Stable TextMoney key: ui.storage_filename; do not translate this identifier.
 msgid "ui.storage_filename"
-msgstr "Файл журналу: textmoney.beancount"
+msgstr "Файл журналу: {name}"
 
 #. Stable TextMoney key: ui.storage_folder_name; do not translate this identifier.
 msgid "ui.storage_folder_name"
@@ -4166,7 +4158,7 @@ msgstr "Сповіщення в Android залишиться без змін."
 
 #. Stable TextMoney key: ui.notification_journal_label; do not translate this identifier.
 msgid "ui.notification_journal_label"
-msgstr "Папка"
+msgstr "Журнал"
 
 #. Stable TextMoney key: ui.notification_journal_unknown; do not translate this identifier.
 msgid "ui.notification_journal_unknown"
@@ -4174,7 +4166,7 @@ msgstr "раніше обрана"
 
 #. Stable TextMoney key: ui.notification_journal_not_open; do not translate this identifier.
 msgid "ui.notification_journal_not_open"
-msgstr "{name} · зараз не відкрита"
+msgstr "{name} · зараз не відкритий"
 
 #. Stable TextMoney key: ui.notification_journal_mismatch_title; do not translate this identifier.
 msgid "ui.notification_journal_mismatch_title"
@@ -4182,7 +4174,7 @@ msgstr "Пропозиція для іншого журналу"
 
 #. Stable TextMoney key: ui.notification_journal_folder_named; do not translate this identifier.
 msgid "ui.notification_journal_folder_named"
-msgstr "папці даних «{name}»"
+msgstr "«{name}»"
 
 #. Stable TextMoney key: ui.notification_journal_folder_unknown; do not translate this identifier.
 msgid "ui.notification_journal_folder_unknown"
@@ -4198,11 +4190,14 @@ msgstr "Цю пропозицію підготовлено для журналу
 
 #. Stable TextMoney key: ui.notification_journal_same_name; do not translate this identifier.
 msgid "ui.notification_journal_same_name"
-msgstr "Це різні папки з однаковою назвою."
+msgstr "Це різні журнали в папках з однаковою назвою."
 
 #. Stable TextMoney key: ui.notification_journal_mismatch_help; do not translate this identifier.
 msgid "ui.notification_journal_mismatch_help"
-msgstr "Щоб зберегти туди, оберіть ту папку. Або скористайтеся відкритим журналом. Рахунки й категорії, яких у ньому немає, залишаться порожніми, щоб ви їх обрали."
+msgstr ""
+"Щоб зберегти туди, відкрийте той журнал. Або скористайтеся відкритим "
+"журналом. Рахунки й категорії, яких у ньому немає, залишаться порожніми, "
+"щоб ви їх обрали."
 
 #. Stable TextMoney key: ui.notification_journal_use_open; do not translate this identifier.
 msgid "ui.notification_journal_use_open"
@@ -4214,7 +4209,9 @@ msgstr "Незавершене збереження в іншому журнал
 
 #. Stable TextMoney key: ui.notification_journal_saving_body; do not translate this identifier.
 msgid "ui.notification_journal_saving_body"
-msgstr "Це збереження розпочато в журналі в {target}. Оберіть ту папку, щоб перевірити, чи записано операцію."
+msgstr ""
+"Це збереження розпочато в журналі в {target}. Відкрийте той журнал, щоб "
+"перевірити, чи записано операцію."
 
 #. Stable TextMoney key: ui.notification_journal_mismatch; do not translate this identifier.
 msgid "ui.notification_journal_mismatch"
@@ -4547,7 +4544,7 @@ msgid "ui.setup_existing_records"
 msgstr "У мене вже є записи"
 
 msgid "ui.setup_existing_records_help"
-msgstr "Відкрийте папку, де лежить textmoney.beancount."
+msgstr "Відкрийте свій журнал Beancount, хоч би як він називався."
 
 msgid "ui.setup_folder_rule_android"
 msgstr "Оберіть папку, що зберігається на цьому телефоні. Хмарні папки без локальної копії та сама папка Download не підійдуть. Синхронізація — за бажанням."
@@ -4817,7 +4814,7 @@ msgid "ui.setup_ai_body"
 msgstr "Працює з вашим власним ключем постачальника. Налаштувати можна будь-коли в Налаштуваннях."
 
 msgid "ui.setup_done_created"
-msgstr "Збережено в textmoney.beancount: {accounts}, {categories}."
+msgstr "Збережено в {name}: {accounts}, {categories}."
 
 msgid "ui.setup_done_records"
 msgstr "Ваші записи відкрито."
@@ -5347,3 +5344,125 @@ msgstr "Введіть рівно одну операцію: рядок із д�
 #. identifier.
 msgid "ui.source_form_adds"
 msgstr "Під час збереження цієї форми до журналу також додасться категорія, яку текст Beancount показати не може. Спершу збережіть форму."
+
+#. Stable TextMoney key: ui.journal_open; do not translate this identifier.
+msgid "ui.journal_open"
+msgstr "Відкрити журнал"
+
+#. Stable TextMoney key: ui.journal_open_another; do not translate this identifier.
+msgid "ui.journal_open_another"
+msgstr "Відкрити інший журнал"
+
+#. Stable TextMoney key: ui.journal_open_file; do not translate this identifier.
+msgid "ui.journal_open_file"
+msgstr "Відкрити файл журналу"
+
+#. Stable TextMoney key: ui.journal_open_from_folder; do not translate this identifier.
+msgid "ui.journal_open_from_folder"
+msgstr "Відкрити з папки"
+
+#. Stable TextMoney key: ui.journal_new_in_folder; do not translate this identifier.
+msgid "ui.journal_new_in_folder"
+msgstr "Новий журнал у папці"
+
+#. Stable TextMoney key: ui.journal_new_in_folder_help; do not translate this identifier.
+msgid "ui.journal_new_in_folder_help"
+msgstr "Якщо в папці вже є textmoney.beancount, відкриється він."
+
+#. Stable TextMoney key: ui.journal_forget; do not translate this identifier.
+msgid "ui.journal_forget"
+msgstr "Прибрати зі списку"
+
+#. Stable TextMoney key: ui.journal_choose_title; do not translate this identifier.
+msgid "ui.journal_choose_title"
+msgstr "Який журнал?"
+
+#. Stable TextMoney key: ui.journal_choose_body; do not translate this identifier.
+msgid "ui.journal_choose_body"
+msgstr "У папці «{folder}» кілька журналів."
+
+#. Stable TextMoney key: ui.journal_choose_copy; do not translate this identifier.
+msgid "ui.journal_choose_copy"
+msgstr "Можлива конфліктна копія"
+
+#. Stable TextMoney key: ui.journal_open_action; do not translate this identifier.
+msgid "ui.journal_open_action"
+msgstr "Відкрити"
+
+#. Stable TextMoney key: ui.journal_none_title; do not translate this identifier.
+msgid "ui.journal_none_title"
+msgstr "У папці «{folder}» немає журналу"
+
+#. Stable TextMoney key: ui.journal_none_body; do not translate this identifier.
+msgid "ui.journal_none_body"
+msgstr "У цій папці немає файлу .beancount або .bean."
+
+#. Stable TextMoney key: ui.journal_new_here; do not translate this identifier.
+msgid "ui.journal_new_here"
+msgstr "Почати новий журнал тут"
+
+#. Stable TextMoney key: ui.journal_first_title; do not translate this identifier.
+msgid "ui.journal_first_title"
+msgstr "Відкрити {name}?"
+
+#. Stable TextMoney key: ui.journal_first_body; do not translate this identifier.
+msgid "ui.journal_first_body"
+msgstr "TextMoney ще не зберігав цей файл тут. Знайдено операцій: {count}."
+
+#. Stable TextMoney key: ui.journal_first_help; do not translate this identifier.
+msgid "ui.journal_first_help"
+msgstr "Спочатку буде створено резервну копію. Сам журнал не зміниться."
+
+#. Stable TextMoney key: ui.journal_lost_title; do not translate this identifier.
+msgid "ui.journal_lost_title"
+msgstr "{name} немає на попередньому місці"
+
+#. Stable TextMoney key: ui.journal_lost_body; do not translate this identifier.
+msgid "ui.journal_lost_body"
+msgstr ""
+"Файл або його папку переміщено, перейменовано чи видалено, або сховище не"
+" підключено. Нічого не змінено."
+
+#. Stable TextMoney key: ui.journal_find; do not translate this identifier.
+msgid "ui.journal_find"
+msgstr "Знайти"
+
+#. Stable TextMoney key: ui.journal_try_again; do not translate this identifier.
+msgid "ui.journal_try_again"
+msgstr "Спробувати ще раз"
+
+#. Stable TextMoney key: ui.journal_same_title; do not translate this identifier.
+msgid "ui.journal_same_title"
+msgstr "Це той самий журнал?"
+
+#. Stable TextMoney key: ui.journal_same_before; do not translate this identifier.
+msgid "ui.journal_same_before"
+msgstr "Було: {place}"
+
+#. Stable TextMoney key: ui.journal_same_now; do not translate this identifier.
+msgid "ui.journal_same_now"
+msgstr "Стало: {place}"
+
+#. Stable TextMoney key: ui.journal_same_help; do not translate this identifier.
+msgid "ui.journal_same_help"
+msgstr "Сповіщення, що чекають на цей журнал, перейдуть разом із ним."
+
+#. Stable TextMoney key: ui.journal_same_yes; do not translate this identifier.
+msgid "ui.journal_same_yes"
+msgstr "Той самий журнал"
+
+#. Stable TextMoney key: ui.journal_same_no; do not translate this identifier.
+msgid "ui.journal_same_no"
+msgstr "Інший журнал"
+
+#. Stable TextMoney key: ui.error_journal_name; do not translate this identifier.
+msgid "ui.error_journal_name"
+msgstr ""
+"Цей файл не можна відкрити як журнал. Оберіть файл .beancount або .bean "
+"зі звичайною, коротшою назвою."
+
+#. Stable TextMoney key: ui.error_journal_backup; do not translate this identifier.
+msgid "ui.error_journal_backup"
+msgstr ""
+"Це резервна копія. Скопіюйте її до іншої папки й перейменуйте, перш ніж "
+"відкривати."

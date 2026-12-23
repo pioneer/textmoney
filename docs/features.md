@@ -111,7 +111,9 @@ See [AI setup](user-guide.md#configure-optional-ai-features) and
   groups Accounts, Categories and Settings under a labeled More menu.
   See [navigation](user-guide.md#find-your-way-around).
 - **Offline, local records:** Core tracking needs no sign-up or backend. The journal is a
-  plain-text Beancount file in a folder you choose. TextMoney validates edits,
+  plain-text Beancount file: a new one in a folder you choose, or one you already
+  have, under any name ending in `.beancount` or `.bean`. Journals opened before
+  stay in a list to switch between. TextMoney validates edits,
   preserves unrelated journal content and uses backups and recovery safeguards.
   See [data safety](data-safety.md) and
   [supported journal format](journal-format.md).

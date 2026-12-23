@@ -54,6 +54,29 @@ async def test_the_editor_has_no_source_view_while_the_setting_is_off(app: Drive
     assert await app.count(label("source_view_form")) == 0
 
 
+async def clipboard_text(app: Driver) -> str | None:
+    # The clipboard service binds to the page inside Flet's own task context.
+    return await app.view.page.run_task(app.view._paste_from_clipboard)
+
+
+async def test_copy_takes_the_text_as_shown_and_writes_nothing(app: Driver) -> None:
+    before, original = await open_text_editor(app)
+    # The clipboard outlives an app, so start from something that is not the entry.
+    await app.view.page.run_task(app.view._copy_to_clipboard, "Synthetic earlier text")
+    await app.tap_text(label("source_copy"))
+    await app.wait_for_text(label("source_copied"))
+    assert await clipboard_text(app) == original
+
+    # An edit that is not saved yet is copied too, and "Copied" no longer stands for it.
+    edited = original.replace(BAKERY_AMOUNT, "1.00")
+    await app.enter_text(TRANSACTION_SOURCE_KEY, edited)
+    await app.wait_for_gone(label("source_copied"))
+    await app.tap_text(label("source_copy"))
+    await app.wait_for_text(label("source_copied"))
+    assert await clipboard_text(app) == edited
+    assert app.journal_bytes() == before.encode()
+
+
 async def test_cancelling_after_editing_the_text_writes_nothing(app: Driver) -> None:
     before, original = await open_text_editor(app)
     await app.enter_text(TRANSACTION_SOURCE_KEY, original.replace(BAKERY_AMOUNT, "1.00"))

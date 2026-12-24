@@ -285,6 +285,7 @@ TRANSACTION_BODY_HEIGHT = 760
 # Keys the real-window UI tests find the transaction form's text fields by (`ui_tests/`).
 TRANSACTION_DESCRIPTION_KEY = "transaction-description"
 TRANSACTION_AMOUNT_KEY = "transaction-amount"
+TRANSACTION_FEE_KEY = "transaction-fee"
 TRANSACTION_CURRENCY_KEY = "transaction-currency"
 TRANSACTION_RECEIVED_KEY = "transaction-received"
 TRANSACTION_RECEIVED_CURRENCY_KEY = "transaction-received-currency"
@@ -8139,6 +8140,7 @@ class FinanceView(ft.Row):
         )
         fee = ft.TextField(
             data="fee",
+            key=TRANSACTION_FEE_KEY,
             label=self.tr("transfer_fee"),
             value=str(saved_fee.fee) if saved_fee else "0",
         )

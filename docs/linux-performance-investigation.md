@@ -265,7 +265,7 @@ measurement. Carry the remaining work in new tickets P1–P5.
 ## Licences
 
 Vommet is AGPL-3.0 (its `LICENSE`; Flatpak metadata says AGPL-3.0-only), as is its
-upstream Commet. TextMoney declares no licence in this repository. Only ideas were
+upstream Commet. TextMoney itself is Apache-2.0 (its `LICENSE`). Only ideas were
 reimplemented; no Vommet code, comments or structure were copied into TextMoney, and
 none should be. Copying AGPL code would require TextMoney to adopt an AGPL-compatible
 licence. The GTK patch Vommet carries is upstream GTK (LGPL) work and is not used here.

@@ -9,7 +9,7 @@ name = "textmoney-engine"
 version = "0.3.0+textmoney.5"
 description = "TextMoney's accounting engine: a Python binding over pinned upstream Ledgermill"
 requires-python = ">=3.13"
-license = "MIT"
+license = "Apache-2.0"
 
 [tool.maturin]
 python-source = "python"

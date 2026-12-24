@@ -3,6 +3,7 @@ name = "textmoney"
 version = "0.4.34-alpha15"
 description = "TextMoney: offline-first personal expense tracking"
 requires-python = ">=3.13"
+license = "Apache-2.0"
 dependencies = [
     "flet==1.1.4",
     "flet-secure-storage==1.1.4",

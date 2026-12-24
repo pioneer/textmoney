@@ -3,10 +3,11 @@ name = "browser-history-bridge"
 version = "0.1.0"
 description = "Flet browser history back service"
 requires-python = ">=3.13"
+license = "Apache-2.0"
 dependencies = ["flet==1.1.4"]
 
 [build-system]
-requires = ["setuptools>=75"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]

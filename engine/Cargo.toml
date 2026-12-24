@@ -4,7 +4,7 @@ description = "TextMoney's accounting engine: a Python binding over pinned upstr
 version = "0.3.0"
 edition = "2024"
 rust-version = "1.88"
-license = "MIT"
+license = "Apache-2.0"
 publish = false
 
 [lib]

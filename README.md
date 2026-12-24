@@ -103,3 +103,15 @@ the file; some supported transactions are view-only.
 | Choose a release file or troubleshoot platform requirements | [Platform notes](docs/platform-notes.md) |
 | Run from source or build the app | [Development and builds](docs/development.md) |
 | See what changed between releases | [Release notes](https://github.com/pioneer/textmoney/releases) |
+
+## License
+
+Copyright 2026 Serge Tarkovski. TextMoney, including its accounting engine, is
+available under the [Apache License 2.0](LICENSE). You may use, change and sell it,
+also as part of a closed-source product, as long as you follow the license terms.
+Contributions, including translations, are accepted under the same license.
+
+Bundled third-party code and icons keep their own licenses; see the
+[accounting engine](src/app/notices/engine.txt) and [Fava](src/app/notices/fava.txt)
+notices and [icon licensing](docs/entity-icons.md#licensing). The license does not
+cover the TextMoney name or logo beyond describing where the code comes from.

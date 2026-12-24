@@ -20,6 +20,7 @@ and failure behavior when the feature introduces those states.
 Use uv for justified dependencies and retain uv.lock. Add tests at the behavior
 boundary, including failures and safe logs. Whenever the feature can be driven through
 the real window, also add real-window tests in `ui_tests/` (main flow, a cancel or
-refusal that writes nothing, both layouts) and run them with `uv run inv test-ui`. Update canonical docs when contracts
-change. Run focused tests, an appropriate UI/platform smoke check, then
+refusal that writes nothing, both layouts) and run them with `uv run inv test-ui`. When the
+feature is available on Android, add Android UI tests too, as AGENTS.md describes.
+Update canonical docs when contracts change. Run focused tests, an appropriate UI/platform smoke check, then
 `uv run inv check`. Report unsupported or untested target constraints explicitly.

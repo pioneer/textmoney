@@ -62,8 +62,18 @@
   layout (phone and desktop). Run the new and affected ones with
   `uv run inv test-ui --keyword ...`, and the whole suite once at the end when a
   shared screen changed; it is not part of `check`. If a behavior cannot be driven
-  there (for example Android-only or needing a key the tester cannot press), say so
-  and cover it with unit tests and a manual checklist item.
+  there (for example needing a key the tester cannot press), say so and cover it
+  with unit tests and a manual checklist item.
+- A ticket that changes something people can see or do in the Android app also gets
+  Android UI tests in `ui_tests/android_app/`, run on an emulator with
+  `uv run inv test-ui-android --keyword ...`: at least the main flow, checked in the
+  saved journal when it saves, plus a cancel or refusal when the flow uses Android's
+  own screens (folder picker, permissions, system Back). They come on top of the
+  Linux tests. Leave them out only when Android is not affected, and say why. They
+  run against a Dev APK of the change, so ask the maintainer before building one.
+  Until the emulator task exists (#159), report the Android tests as missing.
+- Label a ticket `Android UI tests passed` only after its Android UI tests have
+  passed on the emulator. `UI tests passed` covers the Linux real-window tests only.
 - For a new app, replace names/identifiers and assets/icon.png. It is the only
   maintained 1024-square icon source; Flet generates platform icons. Do not add
   duplicate icon sets or mandatory splash artwork. Never ship the template icon.

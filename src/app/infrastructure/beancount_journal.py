@@ -203,7 +203,7 @@ class JournalCodec:
 
     def appended_transaction(self, before: str, after: str) -> tuple[str, date] | None:
         """Identify the one transaction a save appended, or nothing when unsure."""
-        if not before or after == before or not after.startswith(before):
+        if after == before or not after.startswith(before):
             return None
         addition = self.parser.parse(after[len(before) :], models.File)
         entries = [

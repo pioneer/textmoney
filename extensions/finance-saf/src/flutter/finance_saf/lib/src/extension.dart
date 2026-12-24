@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
+import 'package:saf_util/saf_util_platform_interface.dart';
 
 class Extension extends FletExtension {
   @override
@@ -24,6 +25,7 @@ class FinanceSafService extends FletService {
   static const _maxPrefixBytes = 170;
   static const _defaultJournal = 'textmoney.beancount';
   static const _storageTest = 'storage-test.beancount';
+  static const _maxFilesAtOnce = 20;
   static final _unprintable = RegExp(r'[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]', unicode: true);
   static final _backupName = RegExp(
     r'^.+-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-(pending|committed)\.beancount$',
@@ -34,17 +36,30 @@ class FinanceSafService extends FletService {
     return _extensions.any(lowered.endsWith);
   }
 
+  // A file an include names may have any extension or none; without a journal one the
+  // prefix gets it, so that `2026` and `2026.beancount` keep their backups apart.
   static String _backupPrefix(String name) {
+    if (!_hasJournalExtension(name)) return '$name.beancount';
     final stem = name.endsWith('.beancount')
         ? name.substring(0, name.length - '.beancount'.length)
         : name;
     return _hasJournalExtension(stem) ? name : stem;
   }
 
-  static bool _validJournalName(String name) {
-    if (name.contains('/') || name.contains('\\') || _unprintable.hasMatch(name)) {
+  /// A name of one file: no folders in it and no control characters.
+  static bool _plainName(String name) =>
+      !(name.contains('/') || name.contains('\\') || _unprintable.hasMatch(name));
+
+  /// Whether a file an include names can be written.
+  static bool _validIncludedName(String name) {
+    if (name.isEmpty || name == '.' || name == '..' || !_plainName(name)) {
       return false;
     }
+    return utf8.encode(_backupPrefix(name)).length <= _maxPrefixBytes;
+  }
+
+  static bool _validJournalName(String name) {
+    if (!_plainName(name)) return false;
     final lowered = name.toLowerCase();
     if (!_extensions.any((end) => lowered.endsWith(end) && name.length > end.length)) {
       return false;
@@ -54,11 +69,103 @@ class FinanceSafService extends FletService {
 
   static String _journalName(dynamic args) {
     final name = (args['filename'] as String?) ?? _storageTest;
-    if (_backupName.hasMatch(name) ||
-        (name != _storageTest && !_validJournalName(name))) {
+    final valid = args['included'] == true
+        ? _validIncludedName(name)
+        : name == _storageTest || _validJournalName(name);
+    if (_backupName.hasMatch(name) || !valid) {
       throw StateError('Unsupported journal filename.');
     }
     return name;
+  }
+
+  /// The folders below the granted one that lead to a file; empty for the granted one.
+  static List<String> _folders(dynamic args) {
+    final raw = args['directory'];
+    if (raw == null) return const [];
+    final folders = List<String>.from(raw as List);
+    if (folders.any(
+      (part) => part.isEmpty || part == '.' || part == '..' || !_plainName(part),
+    )) {
+      throw StateError('Unsupported journal folder.');
+    }
+    return folders;
+  }
+
+  /// The folder of those names below the granted one, or null if there is none.
+  Future<String?> _folder(String uri, List<String> folders) async {
+    if (folders.isEmpty) return uri;
+    final child = await _util.child(uri, folders);
+    return child != null && child.isDir ? child.uri : null;
+  }
+
+  static RegExp _pendingName(String prefix) => RegExp(
+    '^${RegExp.escape(prefix)}-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-pending\\.beancount\$',
+  );
+
+  /// Several included files at once. Each folder is listed only once.
+  Future<List<Map<String, dynamic>>> _readFiles(String uri, List<dynamic> files) async {
+    if (files.length > _maxFilesAtOnce) {
+      throw StateError('Too many journal files at once.');
+    }
+    final listings = <String, List<SafDocumentFile>?>{};
+    Future<List<SafDocumentFile>?> listing(List<String> folders) async {
+      final key = folders.join('/');
+      if (!listings.containsKey(key)) {
+        final folder = await _folder(uri, folders);
+        listings[key] = folder == null ? null : await _util.list(folder);
+      }
+      return listings[key];
+    }
+
+    final answers = <Map<String, dynamic>>[];
+    for (final file in files) {
+      final folders = _folders(file);
+      final name = file['name'] as String;
+      if (_backupName.hasMatch(name) || !_validIncludedName(name)) {
+        throw StateError('Unsupported journal filename.');
+      }
+      try {
+        final found = await listing(folders);
+        final matches = found?.where((item) => item.name == name).toList() ?? [];
+        if (matches.isEmpty) {
+          answers.add({'state': 'missing'});
+          continue;
+        }
+        if (matches.length != 1 || matches.single.isDir) {
+          answers.add({'state': matches.length == 1 ? 'directory' : 'failed'});
+          continue;
+        }
+        String? marker;
+        final record = found!.where((item) => item.name == '.$name.recovery.json').toList();
+        if (record.length > 1 || (record.length == 1 && record.single.isDir)) {
+          answers.add({'state': 'failed'});
+          continue;
+        }
+        if (record.length == 1) {
+          marker = base64Encode(await _stream.readFileBytes(record.single.uri));
+        }
+        final pending = <String>[];
+        if (found.any((item) => item.name == 'backups' && item.isDir)) {
+          final pendingName = _pendingName(_backupPrefix(name));
+          pending.addAll(
+            (await listing([...folders, 'backups']) ?? [])
+                .where((item) => !item.isDir && pendingName.hasMatch(item.name))
+                .map((item) => item.name),
+          );
+          pending.sort();
+        }
+        answers.add({
+          'state': 'ok',
+          'data': base64Encode(await _stream.readFileBytes(matches.single.uri)),
+          'marker': marker,
+          'pending': pending,
+        });
+      } on PlatformException {
+        // The caller names the file; provider messages can contain document URIs.
+        answers.add({'state': 'failed'});
+      }
+    }
+    return answers;
   }
 
   @override
@@ -402,15 +509,33 @@ class FinanceSafService extends FletService {
     if (method.startsWith('notifications_')) {
       return _notifications(uri, target, method, args);
     }
-    final pendingName = RegExp(
-      '^${RegExp.escape(prefix)}-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-pending\\.beancount\$',
-    );
+    if (method == 'read_files') {
+      return _readFiles(uri, args['files'] as List);
+    }
+    final folder = await _folder(uri, _folders(args));
+    if (method == 'list_directory') {
+      if (folder == null) return null;
+      return (await _util.list(folder))
+          .map(
+            (file) => {
+              'name': file.name,
+              'isDir': file.isDir,
+              'length': file.length,
+              'lastModified': file.lastModified,
+            },
+          )
+          .toList();
+    }
+    if (folder == null) {
+      throw StateError('A folder of the journal is missing. Reload and review.');
+    }
+    final pendingName = _pendingName(prefix);
     final committedName = RegExp(
       '^${RegExp.escape(prefix)}-[0-9]{8}T[0-9]{12}Z-[a-f0-9]{32}-committed\\.beancount\$',
     );
     if (method == 'list_siblings') {
       final names =
-          (await _util.list(uri))
+          (await _util.list(folder))
               .where(
                 (file) =>
                     !file.isDir &&
@@ -423,10 +548,10 @@ class FinanceSafService extends FletService {
       return names;
     }
     if (method == 'recovery') {
-      return _snapshot(uri, target, prefix, pendingName);
+      return _snapshot(folder, target, prefix, pendingName);
     }
     if (method == 'finish_write' || method == 'accept_recovery') {
-      final snapshot = await _snapshot(uri, target, prefix, pendingName);
+      final snapshot = await _snapshot(folder, target, prefix, pendingName);
       final encoded = args['record'] as String;
       final record =
           jsonDecode(utf8.decode(base64Decode(encoded)))
@@ -460,7 +585,7 @@ class FinanceSafService extends FletService {
         if (!pendingName.hasMatch(name) || record['phase'] != 'resolved') {
           throw StateError('Invalid recovery confirmation.');
         }
-        final directory = await _util.child(uri, ['backups']);
+        final directory = await _util.child(folder, ['backups']);
         if (directory == null ||
             await _readDocument(directory.uri, name) != args['current']) {
           throw StateError('Recovery snapshot backup could not be verified.');
@@ -487,8 +612,8 @@ class FinanceSafService extends FletService {
           }
           await _record(directory.uri, archive, snapshot['marker'] as String);
         }
-        if (await _readDocument(uri, target) != args['current'] ||
-            await _readDocument(uri, '.$target.recovery.json') !=
+        if (await _readDocument(folder, target) != args['current'] ||
+            await _readDocument(folder, '.$target.recovery.json') !=
                 args['marker']) {
           throw StateError(
             'Journal changed during recovery. No journal was overwritten.',
@@ -496,14 +621,14 @@ class FinanceSafService extends FletService {
         }
       }
       await _record(
-        uri,
+        folder,
         '.$target.recovery.json',
         method == 'finish_write' ? args['completed'] as String : encoded,
       );
       return null;
     }
     if (method == 'read') {
-      final file = await _util.child(uri, [target]);
+      final file = await _util.child(folder, [target]);
       if (file == null) return null;
       if (file.isDir) throw StateError('Selected journal is a directory.');
       return base64Encode(await _stream.readFileBytes(file.uri));
@@ -513,7 +638,7 @@ class FinanceSafService extends FletService {
       if (!pendingName.hasMatch(name)) {
         throw StateError('Invalid backup name.');
       }
-      final directory = await _util.mkdirp(uri, ['backups']);
+      final directory = await _util.mkdirp(folder, ['backups']);
       if (await _util.child(directory.uri, [name]) != null) {
         throw StateError('Backup name already exists; retry.');
       }
@@ -538,7 +663,7 @@ class FinanceSafService extends FletService {
     if (method == 'commit_backup' ||
         method == 'list_backups' ||
         method == 'delete_backup') {
-      final directory = await _util.child(uri, ['backups']);
+      final directory = await _util.child(folder, ['backups']);
       if (directory == null) {
         if (method == 'list_backups') return <Map<String, dynamic>>[];
         throw StateError('Backups folder disappeared. Review recovery copies.');
@@ -589,7 +714,7 @@ class FinanceSafService extends FletService {
       return true;
     }
     if (method == 'write') {
-      final snapshot = await _snapshot(uri, target, prefix, pendingName);
+      final snapshot = await _snapshot(folder, target, prefix, pendingName);
       if (snapshot['marker'] != args['marker'] ||
           snapshot['current'] != args['previous']) {
         throw StateError('Journal changed before saving. Reload and review.');
@@ -606,27 +731,27 @@ class FinanceSafService extends FletService {
         final name = backup is String && backup.startsWith('backups/')
             ? backup.substring(8)
             : '';
-        final directory = await _util.child(uri, ['backups']);
+        final directory = await _util.child(folder, ['backups']);
         if (!pendingName.hasMatch(name) ||
             directory == null ||
             await _readDocument(directory.uri, name) != args['previous']) {
           throw StateError('Pre-write recovery backup is missing or corrupt.');
         }
       }
-      await _record(uri, '.$target.recovery.json', encoded);
-      if (await _readDocument(uri, target) != args['previous']) {
+      await _record(folder, '.$target.recovery.json', encoded);
+      if (await _readDocument(folder, target) != args['previous']) {
         throw StateError(
           'Journal changed after recovery preparation. Saving is blocked.',
         );
       }
       final bytes = base64Decode(args['data'] as String);
-      final file = await _util.child(uri, [target]);
+      final file = await _util.child(folder, [target]);
       if (file != null) {
         if (file.isDir) throw StateError('Selected journal is a directory.');
         await _stream.writeFileUriBytes(file.uri, bytes, append: false);
       } else {
         final saved = await _stream.writeFileBytes(
-          uri,
+          folder,
           target,
           'application/octet-stream',
           bytes,
@@ -639,7 +764,7 @@ class FinanceSafService extends FletService {
           );
         }
       }
-      if (await _readDocument(uri, target) != args['data']) {
+      if (await _readDocument(folder, target) != args['data']) {
         throw StateError(
           'Journal read-back differs. Save outcome is uncertain.',
         );

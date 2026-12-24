@@ -6185,3 +6185,79 @@ msgid "ui.error_journal_backup"
 msgstr ""
 "Esta é uma cópia de backup. Copie-a para outra pasta e renomeie-a antes "
 "de abri-la."
+
+#. Stable TextMoney key: ui.save_to_file; do not translate this identifier.
+msgid "ui.save_to_file"
+msgstr "Salvar em"
+
+#. Stable TextMoney key: ui.entry_file; do not translate this identifier.
+msgid "ui.entry_file"
+msgstr "Arquivo: {file}"
+
+#. Stable TextMoney key: ui.journal_viewer_file; do not translate this identifier.
+msgid "ui.journal_viewer_file"
+msgstr "Arquivo"
+
+#. Stable TextMoney key: ui.saved_in_file; do not translate this identifier.
+msgid "ui.saved_in_file"
+msgstr "Salvo em {file} e verificado. Um backup foi criado."
+
+#. Stable TextMoney key: ui.refused_in_file; do not translate this identifier.
+msgid "ui.refused_in_file"
+msgstr "{file}, linha {line}: {reason}"
+
+#. Stable TextMoney key: ui.refused_body_files; do not translate this identifier.
+msgid "ui.refused_body_files"
+msgstr "O TextMoney encontrou um problema em um dos arquivos do diário e não alterou nada. Os saldos só são mostrados quando todos os arquivos puderem ser lidos. Corrija o arquivo em um editor de texto e recarregue."
+
+#. Stable TextMoney key: ui.include_missing; do not translate this identifier.
+msgid "ui.include_missing"
+msgstr "Não existe o arquivo \"{name}\"."
+
+#. Stable TextMoney key: ui.include_twice; do not translate this identifier.
+msgid "ui.include_twice"
+msgstr "\"{name}\" está incluído mais de uma vez. Cada arquivo só pode ser incluído uma vez."
+
+#. Stable TextMoney key: ui.include_unreadable; do not translate this identifier.
+msgid "ui.include_unreadable"
+msgstr "Não é possível ler \"{name}\". Verifique se é um arquivo comum e se o TextMoney pode abri-lo."
+
+#. Stable TextMoney key: ui.include_not_utf8; do not translate this identifier.
+msgid "ui.include_not_utf8"
+msgstr "\"{name}\" não é um arquivo de texto UTF-8."
+
+#. Stable TextMoney key: ui.include_encrypted; do not translate this identifier.
+msgid "ui.include_encrypted"
+msgstr "\"{name}\" está criptografado. O TextMoney não abre arquivos criptografados."
+
+#. Stable TextMoney key: ui.include_outside; do not translate this identifier.
+msgid "ui.include_outside"
+msgstr "\"{name}\" está fora da pasta escolhida. No Android, o TextMoney só pode ler essa pasta e as subpastas dela."
+
+#. Stable TextMoney key: ui.include_backup; do not translate this identifier.
+msgid "ui.include_backup"
+msgstr "Esta linha também inclui \"{name}\", um backup do TextMoney. Altere a linha para que corresponda apenas aos seus arquivos."
+
+#. Stable TextMoney key: ui.include_open_quote; do not translate this identifier.
+msgid "ui.include_open_quote"
+msgstr "O texto entre aspas que começa aqui não é fechado antes do fim do arquivo."
+
+#. Stable TextMoney key: ui.include_limit; do not translate this identifier.
+msgid "ui.include_limit"
+msgstr "O diário inclui mais de {count} arquivos."
+
+#. Stable TextMoney key: ui.include_backups_matched; do not translate this identifier.
+msgid "ui.include_backups_matched"
+msgstr "Nada foi salvo. Uma linha include deste diário também corresponderia a arquivos que o TextMoney mantém junto dele, como backups ou ícones. Altere essa linha para que corresponda apenas aos seus arquivos."
+
+#. Stable TextMoney key: ui.multi_file_unsafe; do not translate this identifier.
+msgid "ui.multi_file_unsafe"
+msgstr "Nada foi salvo. Esta alteração afeta vários arquivos e não pode ser gravada com segurança um arquivo de cada vez. Faça-a em um editor de texto."
+
+#. Stable TextMoney key: ui.multi_file_partial; do not translate this identifier.
+msgid "ui.multi_file_partial"
+msgstr "Salvo: {saved}. Não confirmado: {unsaved}. Recarregue e confira antes de tentar de novo."
+
+#. Stable TextMoney key: ui.category_move_files; do not translate this identifier.
+msgid "ui.category_move_files"
+msgstr "Esta categoria é usada em vários arquivos, por isso não pode ser movida aqui. Mova-a em um editor de texto."

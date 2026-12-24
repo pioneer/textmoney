@@ -12,11 +12,57 @@ TextMoney opens one UTF-8 financial journal at a time. New journals are called
 `.beancount` or `.bean` (any letter case). Names with path parts or control
 characters, very long names, TextMoney's own backup copies, `storage-test.beancount`
 and symbolic links are refused.
-Declarations, transactions, journal options and budgets live in that one file.
-There is no private working ledger, database, include traversal or separate budget
-store. Backups and Android recovery records are described in [Data safety](data-safety.md).
+A journal is that main file and everything it
+[includes](#journals-of-several-files). Declarations, transactions, journal
+options and budgets live in those files. There is no private working ledger,
+database or separate budget store. Backups and Android recovery records are
+described in [Data safety](data-safety.md).
 Storage diagnostics use a separate `storage-test.beancount` file and backup
 namespace; legacy `poc-test.beancount` files are not migrated or rewritten.
+
+### Journals of several files
+
+`include` lines work as they do in Beancount:
+
+- The main file is read first, then what it includes in order, then what those
+  files include.
+- The name is relative to the folder of the file the line stands in. It may be a
+  pattern (`*`, `?`, `[…]`, `**`). Names that start with a dot match only a
+  pattern part that starts with a dot.
+- A name or pattern that matches nothing is an error, and so is a file reached
+  twice, also through a cycle.
+- Each file is parsed on its own: a quoted text or an entry cannot continue in the
+  next file.
+- In included files, `plugin` lines are ignored, and so are the options Beancount
+  ignores there; `operating_currency` adds to the main file's. TextMoney still
+  refuses an unknown option, a value Beancount refuses and the five account root
+  options, in any file.
+- TextMoney does not open `.gpg` or `.asc` files, and no include may match one of
+  its own backups. At most 1000 files can be included.
+- On Windows and Linux an include may name a file outside the journal's folder.
+  On Android it cannot, because the app can only see the chosen folder.
+
+Every listed file must be readable. Otherwise the journal is not opened, no
+balances are shown, and the message names the file and the `include` line.
+Dates decide what counts first, as usual; entries of one day are listed in
+reading order of their files.
+
+Where TextMoney writes:
+
+| Change | File |
+|---|---|
+| New transaction, transfer or imported notification | The one chosen under **Save to**, which starts on the file chosen last on this device. A new fee category goes with it. |
+| Edit or delete | The entry's own file, also when its date changes. |
+| New account, category, budget, balance check or `operating_currency` | The file that holds the last entry of that kind, else the main file. |
+
+One save can change up to three files, such as a refund and the expense it links
+to. Files are written one after another, and only in an order where stopping
+halfway is harmless: after each file but the last, the journal still opens with
+the same balances. When there is no such order, nothing is written. Moving a
+category that is used in several files is refused for this reason.
+
+TextMoney does not create, rename or split journal files and does not add
+`include` lines. Nothing about files is written into the journal.
 
 Example using the current output conventions:
 
@@ -431,7 +477,7 @@ Preservation of other custom data does not implement its external semantics.
 
 ## Unsupported accounting and failure behavior
 
-Includes, plugins, inherited tag/metadata context, `pad` directives, `balance` assertions
+Plugins in the main file, inherited tag/metadata context, `pad` directives, `balance` assertions
 (with the established reader only: the new engine reads them, and a `pad` as the transaction
 it works out),
 `close` directives (with the established reader only: the new engine reads them), booking methods, inferred postings (with the established reader only: the new

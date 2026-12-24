@@ -626,10 +626,10 @@ def test_a_save_of_several_entries_is_one_write_with_one_backup(
         writes = 0
         write = journal.storage.write
 
-        async def counted(**options: bool) -> str | None:
+        async def counted(*files: Any, **options: bool) -> str | None:
             nonlocal writes
             writes += 1
-            return await write(**options)
+            return await write(*files, **options)
 
         monkeypatch.setattr(journal.storage, "write", counted)
         before = backups(tmp_path)

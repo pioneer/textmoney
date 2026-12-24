@@ -1,11 +1,17 @@
-"""Single-file journal operations through the tested backup/conflict policy."""
+"""Journal operations through the tested backup/conflict policy.
+
+A journal is a main file and everything it includes, read as one text (`journal_files`). Lines and
+identifiers count in that text; a refusal shown to the user names the file and its own line.
+"""
 
 import asyncio
 import logging
+import re
 import threading
 import time
-from collections.abc import Callable, MutableSequence, Sequence
-from dataclasses import dataclass, replace
+from collections import Counter
+from collections.abc import Callable, Mapping, MutableSequence, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from difflib import SequenceMatcher, unified_diff
@@ -43,6 +49,7 @@ from app.domain.ledger import (
     ExpenseLine,
     FeeRule,
     JournalRefused,
+    KeyedError,
     Ledger,
     LedgerError,
     OrdinaryBatchRowError,
@@ -64,7 +71,6 @@ from app.domain.setup import SetupPlan
 from app.domain.storage import ConflictError, digest
 from app.infrastructure.beancount_journal import (
     JournalCodec,
-    append,
     appended_line,
     balance_text,
     budget_text,
@@ -80,9 +86,11 @@ from app.infrastructure.beancount_journal import (
     transaction_time,
 )
 from app.infrastructure.engines import JournalReader, ReaderFactory, codec_reader
+from app.infrastructure.journal_files import JournalPart, JournalText, with_hidden
 from app.infrastructure.journal_rules import SourceIndex, entry_error
 from app.infrastructure.leftover_comments import CommentRepair, comment_repair, leftover_lines
 from app.infrastructure.source_edits import SourceEdits, category_migration
+from app.journal_storage import JournalStorage, resolve_includes
 from app.storage import (
     AtomicFolder,
     Folder,
@@ -90,7 +98,6 @@ from app.storage import (
     RecoveryFolder,
     RecoveryRequired,
     StorageError,
-    StorageSession,
 )
 
 # What a new journal is called; an existing one opens under its own name.
@@ -116,6 +123,41 @@ def _unused_pad_in_source(refused: JournalRefused, source: str, candidate: str) 
     if before >= len(same):
         return refused
     return entry_error("Pad", same[before], UNUSED_PAD_REASON)
+
+
+def _named(refused: JournalRefused, files: JournalText) -> JournalRefused:
+    """A reader's refusal of the joined text, naming the file and that file's own line.
+
+    In a journal of one file it is unchanged. The message never holds the file's name.
+    """
+    if not files.multiple or refused.line is None or refused.file is not None:
+        return refused
+    at = files.locate(refused.line)
+    return JournalRefused(
+        re.sub(r"^Line \d+", f"Line {at.line}", str(refused)),
+        reason=refused.reason,
+        line=at.line,
+        column=refused.column,
+        file=at.file,
+        values=refused.values,
+    )
+
+
+def _refusal_of_change(
+    refused: JournalRefused, before: JournalText, after: JournalText
+) -> JournalRefused:
+    """The refusal of `after`, the changed journal, as shown to the user."""
+    moved = _unused_pad_in_source(refused, before.source, after.source)
+    return _named(moved, after if moved is refused else before)
+
+
+def _same_books(ledger: Ledger, before: Ledger) -> bool:
+    """Whether every balance is as it was, and no balance check newly fails."""
+
+    def movements(of: Ledger) -> Counter:
+        return Counter((item.date, item.postings) for item in of.transactions)
+
+    return movements(ledger) == movements(before) and failing_keys(ledger) <= failing_keys(before)
 
 
 def _assign(node: models.Posting, posting: Posting) -> None:
@@ -204,6 +246,10 @@ class JournalSnapshot:
     diagnostic: str = ""
     line: int | None = None
     reason: str = ""
+    # Every file of the journal that could be read, and the one at fault of a journal of several.
+    files: tuple[JournalPart, ...] = ()
+    file: str | None = None
+    values: Mapping[str, object] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -214,6 +260,8 @@ class JournalRefusal:
     error: JournalRefused
     # Set when the refused line is an indented comment an old deletion left behind (#131).
     repair: CommentRepair | None = None
+    # The file at fault of a journal of several files; `source` is that file's text.
+    file: str | None = None
 
 
 @dataclass(frozen=True)
@@ -224,6 +272,7 @@ class TransactionSource:
     text: str  # "\n" line endings
     line: int  # of its date line, counted from 1 in the journal; comments above it come first
     form: bool  # whether the form can open it
+    file: str | None = None  # of a journal of several files; `line` counts in it
 
 
 class TransactionTextRefused(LedgerError):
@@ -264,6 +313,7 @@ class TransactionDraft:
     transaction: Transaction  # as the text makes it
     # Why the form cannot show it: None, "source_form_kind_changed" or "source_form_unavailable".
     form_error: str | None
+    candidate_files: JournalText  # `candidate` as files
 
 
 def normalized_text(text: str) -> str:
@@ -386,18 +436,44 @@ class JournalSnapshotSession:
                 ),
             )
         try:
-            await asyncio.to_thread(self._reader_factory(self.today).parse, source)
+            resolved = await resolve_includes(folder, getattr(folder, "filename", ""), source)
+        except (StorageError, TimeoutError) as exc:
+            diagnostic = str(exc) or "Journal access failed. Check the selected folder."
+            return self._publish(
+                selection,
+                request,
+                folder,
+                JournalSnapshot(JournalSnapshotState.ACCESS_LOST, diagnostic=diagnostic),
+            )
+        if resolved.review is not None:
+            return self._publish(
+                selection,
+                request,
+                folder,
+                JournalSnapshot(JournalSnapshotState.RECOVERY_REQUIRED),
+            )
+        files = resolved.files
+        try:
+            if resolved.refusal is not None:
+                raise resolved.refusal
+            await asyncio.to_thread(self._reader_factory(self.today).parse, files.readable)
         except LedgerError as exc:
-            refused = exc if isinstance(exc, JournalRefused) else None
+            refused = _named(exc, files) if isinstance(exc, JournalRefused) else None
+            file = refused.file if refused else None
             result = JournalSnapshot(
                 JournalSnapshotState.UNLOADABLE,
-                source=source,
-                diagnostic=str(exc),
+                source=source if file is None else files.text_of(file),
+                diagnostic=str(refused or exc),
                 line=refused.line if refused else None,
                 reason=refused.reason if refused else str(exc),
+                files=files.parts,
+                file=file,
+                values=refused.values if refused else {},
             )
         else:
-            result = JournalSnapshot(JournalSnapshotState.READABLE, source=source)
+            result = JournalSnapshot(
+                JournalSnapshotState.READABLE, source=source, files=files.parts
+            )
         return self._publish(selection, request, folder, result)
 
     def _publish(
@@ -422,11 +498,19 @@ class Journal:
         reader: ReaderFactory = codec_reader,
         must_exist: bool = False,
     ) -> None:
-        self.storage = StorageSession(folder, missing_text="")
+        self.storage = JournalStorage(folder)
         # A journal that was opened before, or has its own name, is never started anew.
         self.must_exist = must_exist
         self.ledger = Ledger()
-        self.source = ""
+        # The files as loaded or last saved; `source` is all of them as one text.
+        self.files = JournalText.single("", getattr(folder, "filename", ""))
+        # What `files` was before the last save.
+        self._previous: JournalText | None = None
+        # The file the last save wrote last; None when it wrote nothing.
+        self.last_saved_file: str | None = None
+        # Of a journal of several files, the one a new account or the like just went to.
+        self.placed_file: str | None = None
+        self._home: str | None = None
         # Where the entries of `source` start, from the read that produced `ledger`.
         self._index: SourceIndex | None = None
         self.ready = False
@@ -461,6 +545,11 @@ class Journal:
         self._preview_reader: JournalReader | None = None
 
     @property
+    def source(self) -> str:
+        """All the journal's files as one text: what identifiers, hashes and checks refer to."""
+        return self.files.source
+
+    @property
     def codec(self) -> JournalCodec:
         """Changes the journal's text, whichever engine reads it."""
         if self._codec is None:
@@ -483,13 +572,13 @@ class Journal:
     async def fingerprints(self) -> dict[str, tuple[str, ...]]:
         """Transaction identifiers in the loaded source, by content fingerprint."""
         self._require_ready()
-        source = self.source
+        source, readable = self.source, self.files.readable
         if self._fingerprints is None or self._fingerprints[0] != source:
 
             def build() -> dict[str, tuple[str, ...]]:
                 if self._fingerprint_codec is None:
                     self._fingerprint_codec = JournalCodec(today=self.today)
-                return self._fingerprint_codec.fingerprints(source)
+                return self._fingerprint_codec.fingerprints(readable)
 
             self._fingerprints = (source, await asyncio.to_thread(build))
         return self._fingerprints[1]
@@ -498,7 +587,17 @@ class Journal:
         """The one transaction appended since `before`, once it has been saved."""
         if not self.ready:
             return None
-        return self.codec.appended_transaction(before, self.source)
+        if not self.files.multiple:
+            return self.codec.appended_transaction(before, self.source)
+        previous = self._previous
+        if previous is None or previous.source != before:
+            return None
+        changed = self.files.changed_from(previous)
+        if len(changed) != 1:
+            return None
+        return self.codec.appended_transaction(
+            previous.text_of(changed[0]), self.files.text_of(changed[0])
+        )
 
     async def delete_fingerprinted(self, fingerprint: str, expected_source: str) -> str | None:
         """Remove the only transaction with this content, or change nothing."""
@@ -521,7 +620,7 @@ class Journal:
 
         return await self._change(change, expected_source)
 
-    def _read(self, source: str) -> tuple[Ledger, SourceIndex]:
+    def _read(self, files: JournalText) -> tuple[Ledger, SourceIndex]:
         if self._reader is None:
             # The established reader is the codec itself: no second parser.
             self._reader = (
@@ -529,11 +628,14 @@ class Journal:
                 if self._reader_factory is codec_reader
                 else self._reader_factory(self.today)
             )
-        ledger, index = self._reader.read(source)
-        return replace(ledger, default_fee_category=self.default_fee_category), index
+        ledger, index = self._reader.read(files.readable)
+        return (
+            replace(ledger, default_fee_category=self.default_fee_category),
+            with_hidden(index, files),
+        )
 
-    def _parse(self, source: str) -> Ledger:
-        return self._read(source)[0]
+    def _parse(self, files: JournalText) -> Ledger:
+        return self._read(files)[0]
 
     async def load(self) -> None:
         self.ready = False
@@ -545,20 +647,25 @@ class Journal:
             await self._validate_recovery()
             await self._refuse_first_open()
             raise
+        except JournalRefused as exc:
+            raise await self._refused(exc) from None
         if not exists and (self.existed or self.must_exist):
             if self.existed:
-                self._compare_external("")
+                self._compare_external(JournalText.single("", self.files.parts[0].name))
             self.storage.loaded = False
             raise JournalMissing(
                 "The journal disappeared. Restore it before reloading; forms retained."
             )
+        files = self.storage.files
+        assert files is not None, "a read journal has its files"
         try:
-            ledger, index = await asyncio.to_thread(self._read, self.storage.draft)
+            ledger, index = await asyncio.to_thread(self._read, files)
         except LedgerError as exc:
             raise await self._refused(exc) from None
-        if self.loaded_at is not None and self.source != self.storage.draft:
-            self._compare_external(self.storage.draft, ledger)
-        self.source = self.storage.draft
+        if self.loaded_at is not None and self.files != files:
+            self._compare_external(files, ledger)
+        self.files = files
+        self._previous = None
         self.ledger = ledger
         self._index = index
         self.existed = exists
@@ -567,48 +674,78 @@ class Journal:
 
     async def _refused(self, exc: LedgerError) -> JournalRefused:
         """Keep what the view of a journal that cannot be opened shows; returns the error."""
+        files = self.storage.files
+        assert files is not None, "a refused journal has the files that were read"
         # A journal that never loaded has nothing to have changed from.
         if self.loaded_at is not None:
-            self._compare_external(self.storage.draft)
+            self._compare_external(files, partial=self.storage.incomplete)
         self.storage.loaded = False
         error = (
             exc if isinstance(exc, JournalRefused) else JournalRefused(str(exc), reason=str(exc))
         )
-        repair = await asyncio.to_thread(comment_repair, self.storage.draft, error.line)
-        self.refusal = JournalRefusal(self.storage.draft, error, repair)
+        error = _named(error, files)
+        text = files.parts[0].text if error.file is None else files.text_of(error.file)
+        repair = await asyncio.to_thread(comment_repair, text, error.line)
+        self.refusal = JournalRefusal(text, error, repair, error.file)
         return error
 
     async def _refuse_first_open(self) -> None:
         """Refuse an unreadable file never saved here: its recovery review could not be accepted."""
         state = self.storage.recovery
-        if state is None or not state.first_open or self.recovery_valid:
+        if (
+            state is None
+            or not state.first_open
+            or self.recovery_valid
+            or self.storage.recovery_file is not None
+        ):
             return
         assert state.current is not None
         try:
-            text = state.current.decode("utf-8")
+            resolved = await self.storage.resolved_with(state.current)
         except UnicodeDecodeError as exc:
             raise StorageError("File is not UTF-8. Draft retained; file not modified.") from exc
         try:
-            await asyncio.to_thread(self._read, text)
+            if resolved.refusal is not None:
+                raise resolved.refusal
+            await asyncio.to_thread(self._read, resolved.files)
         except LedgerError as exc:
             # The comment repair writes against this text.
-            self.storage.draft = text
+            self.storage.adopt(resolved)
             self.storage.last_hash = digest(state.current)
             raise await self._refused(exc) from None
 
-    def _compare_external(self, current: str, ledger: Ledger | None = None) -> None:
+    def _compare_external(
+        self, current: JournalText, ledger: Ledger | None = None, *, partial: bool = False
+    ) -> None:
+        """Keep what changed outside. `partial` compares only the files that could be read."""
         self.external_before = self.source
-        self.external_current = current
+        self.external_current = current.source
         self.external_previous_observed_at = self.loaded_at
         self.external_observed_at = datetime.now().astimezone()
-        self.external_changes = "".join(
-            unified_diff(
-                self.source.splitlines(keepends=True),
-                current.splitlines(keepends=True),
-                fromfile="Previously loaded journal",
-                tofile="Current journal",
+        before = {part.name: part.text for part in self.files.parts}
+        after = {part.name: part.text for part in current.parts}
+        several = self.files.multiple or current.multiple
+        names = list(after) if partial else list(dict.fromkeys([*before, *after]))
+        changes = []
+        for name in names if several else [self.files.parts[0].name]:
+            old, new = (
+                (before.get(name, ""), after.get(name, ""))
+                if several
+                else (self.source, current.source)
             )
-        )
+            suffix = f": {name}" if several else ""
+            difference = "".join(
+                unified_diff(
+                    old.splitlines(keepends=True),
+                    new.splitlines(keepends=True),
+                    fromfile=f"Previously loaded journal{suffix}",
+                    tofile=f"Current journal{suffix}",
+                )
+            )
+            if several and difference and not difference.endswith("\n"):
+                difference += "\n"
+            changes.append(difference)
+        self.external_changes = "".join(changes)
         self.external_summary = {}
         if ledger is None:
             return
@@ -665,8 +802,11 @@ class Journal:
             if data is None:
                 continue
             try:
-                ledger = await asyncio.to_thread(self._parse, data.decode("utf-8"))
-            except (UnicodeDecodeError, LedgerError):
+                resolved = await self.storage.resolved_with(data)
+                if resolved.refusal is not None:
+                    continue
+                ledger = await asyncio.to_thread(self._parse, resolved.files)
+            except (UnicodeDecodeError, LedgerError, StorageError):
                 continue
             if current:
                 self.recovery_valid = True
@@ -675,7 +815,7 @@ class Journal:
                 self.recovery_backup_valid = state.backup_verified
 
     async def accept_recovery(self) -> None:
-        folder = self.storage.folder
+        folder = self.storage.recovery_folder
         state = self.storage.recovery
         if not isinstance(folder, RecoveryFolder) or state is None or not state.required:
             raise RecoveryRequired("recovery_required")
@@ -705,31 +845,33 @@ class Journal:
         checks, backup, guarded write and verification. It is not `_commit`, which needs a ready
         journal and a candidate that opens."""
         repair = refusal.repair
-        if (
-            self.ready
-            or refusal is not self.refusal
-            or repair is None
-            or self.storage.draft != refusal.source
-        ):
+        files = self.storage.files
+        if self.ready or refusal is not self.refusal or repair is None or files is None:
             raise ConflictError("comment_repair_stale")
-        candidate = repair.text
+        target = files.parts[0].name if refusal.file is None else refusal.file
+        current = files.text_of(target) if files.multiple else self.storage.draft
+        if current != refusal.source:
+            raise ConflictError("comment_repair_stale")
+        candidate = files.with_texts({target: repair.text})
         repaired_lines = {number for number, _ in repair.changes}
         try:
             await asyncio.to_thread(self._read, candidate)
         except LedgerError as exc:
-            line = exc.line if isinstance(exc, JournalRefused) else None
-            if line is not None and (line in repaired_lines or line in leftover_lines(candidate)):
+            refused = _named(exc, candidate) if isinstance(exc, JournalRefused) else None
+            line = refused.line if refused and refused.file in (None, refusal.file) else None
+            if line is not None and (line in repaired_lines or line in leftover_lines(repair.text)):
                 logger.warning("The comment repair would still be refused at line %d", line)
                 raise LedgerError("comment_repair_failed") from None
             # Another problem: the repair is still written, and the reload shows that problem.
-        self.storage.draft = candidate
+        self.storage.check_backups((target,))
+        self.storage.draft = candidate.source
         self.storage.loaded = True
         try:
-            backup = await self.storage.write()
+            backup = await self.storage.write(candidate, (target,))
         except BaseException:
             self.ready = False
             self.storage.loaded = False
-            self.storage.draft = refusal.source
+            self.storage.draft = files.source
             raise
         logger.info("Leftover comments repaired (%d lines)", len(repair.changes))
         await self.load()
@@ -739,14 +881,90 @@ class Journal:
         if not self.ready or not self.storage.loaded:
             raise LedgerError("Reload a valid journal first. Unsaved form input is retained.")
 
-    async def _save(self, addition: str) -> str | None:
+    def _target(self, into: str | None) -> str:
+        """The file new entries go to; None is the main file."""
+        if into is None:
+            return self.files.parts[0].name
+        if into not in self.files.names:
+            raise ConflictError("crud_stale")
+        return into
+
+    async def _save(self, addition: str, into: str | None = None) -> str | None:
         self._require_ready()
-        candidate = append(self.source, addition)
+        candidate = self.files.appended(self._target(into), addition)
         return await self._commit(candidate)
+
+    def home_of(self, kind: str) -> str:
+        """The file a new `account`, `category`, `budget`, `balance` or `operating_currency`
+        goes to: the one holding the last such entry in reading order, else the main file."""
+        index = self._index
+        if not self.files.multiple or index is None:
+            return self.files.parts[0].name
+        lines: Sequence[int] | set[int] | frozenset[int]
+        if kind in ("account", "category"):
+            items = self.ledger.accounts if kind == "account" else self.ledger.categories
+            lines = [index.declarations[i.id] for i in items if i.id in index.declarations]
+        elif kind == "budget":
+            lines = index.budgets
+        elif kind == "balance":
+            lines = index.balances
+        else:
+            lines = [line for key, line in index.options if key == "operating_currency"]
+        self._home = self.files.locate(max(lines)).file if lines else self.files.parts[0].name
+        return self._home
+
+    def file_of(self, identifier: str) -> str | None:
+        """The file a written transaction is in, of a journal of several files."""
+        if not self.files.multiple:
+            return None
+        self._written(identifier)
+        return self.files.locate(self._date_line(identifier)).file
+
+    def newest_file(self) -> str:
+        """The file of the newest written transaction, else the main file."""
+        written = [
+            (item.date, self._date_line(item.id))
+            for item in self.ledger.transactions
+            if item.kind != "padding" and item.id.startswith("source-")
+        ]
+        return self.files.locate(max(written)[1]).file if written else self.files.parts[0].name
+
+    def _save_order(self, candidate: JournalText, changed: Sequence[str]) -> tuple[str, ...]:
+        """The order to write several files in so that stopping halfway is harmless.
+
+        After each file but the last the journal must open and have the same balances as now.
+        Refuses with `multi_file_unsafe` when no order does that.
+        """
+        refusal = KeyedError("multi_file_unsafe")
+        # Each file may need several full reads of the journal; no ordinary action needs more.
+        if len(changed) > 3:
+            raise refusal
+
+        def adds(name: str) -> bool:
+            return candidate.text_of(name).startswith(self.files.text_of(name))
+
+        remaining = sorted(changed, key=adds)
+        chosen: list[str] = []
+        while len(remaining) > 1:
+            for name in remaining:
+                step = self.files.with_texts(
+                    {item: candidate.text_of(item) for item in (*chosen, name)}
+                )
+                try:
+                    ledger = self._parse(step)
+                except LedgerError:
+                    continue
+                if _same_books(ledger, self.ledger):
+                    chosen.append(name)
+                    remaining.remove(name)
+                    break
+            else:
+                raise refusal
+        return (*chosen, *remaining)
 
     async def _commit(
         self,
-        candidate: str,
+        candidate: JournalText,
         *,
         require_atomic: bool = False,
         prepared: float = 0.0,
@@ -761,15 +979,24 @@ class Journal:
         try:
             ledger, index = await asyncio.to_thread(self._read, candidate)
         except JournalRefused as refused:
-            raise _unused_pad_in_source(refused, self.source, candidate) from None
+            raise _refusal_of_change(refused, self.files, candidate) from None
         if verify is not None:
             verify(ledger)
         failing = failing_keys(self.ledger)
         newly = tuple(check for check in failing_checks(ledger) if check.key not in failing)
+        # Both refusals leave the journal as it is and usable, so they come before the draft.
+        changed = candidate.changed_from(self.files)
+        self.storage.check_backups(changed)
+        if not candidate.multiple:
+            order = candidate.names
+        elif len(changed) <= 1:
+            order = changed
+        else:
+            order = await asyncio.to_thread(self._save_order, candidate, changed)
         checked = time.perf_counter()
-        self.storage.draft = candidate
+        self.storage.draft = candidate.source
         try:
-            backup = await self.storage.write(require_atomic=require_atomic)
+            backup = await self.storage.write(candidate, order, require_atomic=require_atomic)
         except (StorageError, ConflictError, TimeoutError, asyncio.CancelledError):
             self.ready = False
             self.storage.loaded = False
@@ -782,7 +1009,12 @@ class Journal:
             checked - started,
             written - checked,
         )
-        self.source = candidate
+        if candidate.multiple:
+            logger.info("Files written: %d", len(order))
+        self._previous, self.files = self.files, candidate
+        self.last_saved_file = order[-1] if order else None
+        home, self._home = self._home, None
+        self.placed_file = home if home in order else None
         self.ledger = ledger
         self._index = index
         self.new_check_failures = newly
@@ -797,11 +1029,11 @@ class Journal:
     ) -> str | None:
         """Save what `operation` changes in the entries of the loaded source."""
         self._require_ready()
-        source, index = self.source, self._index
+        files, index = self.files, self._index
         assert index is not None, "a ready journal has an index"
 
-        def prepare() -> str:
-            edits = SourceEdits(source, index, self.codec.parser)
+        def prepare() -> JournalText:
+            edits = SourceEdits(files, index, self.codec.parser)
             operation(edits)
             return edits.result()
 
@@ -854,7 +1086,7 @@ class Journal:
 
         def change(edits: SourceEdits) -> None:
             if identifier is None:
-                edits.append(budget_text(budget))
+                edits.append(budget_text(budget), self.home_of("budget"))
                 return
             entry = edits.budget(identifier)
 
@@ -930,7 +1162,9 @@ class Journal:
 
         def change(edits: SourceEdits) -> None:
             if target is None:
-                edits.append(balance_text(written_day, account, amount, checked))
+                edits.append(
+                    balance_text(written_day, account, amount, checked), self.home_of("balance")
+                )
                 return
             entry = edits.balance(target)
 
@@ -1103,9 +1337,12 @@ class Journal:
             )
         return self._preview_codec, self._preview_reader
 
-    def _preview_read(self, source: str) -> tuple[Ledger, SourceIndex]:
-        ledger, index = self._preview_tools()[1].read(source)
-        return replace(ledger, default_fee_category=self.default_fee_category), index
+    def _preview_read(self, files: JournalText) -> tuple[Ledger, SourceIndex]:
+        ledger, index = self._preview_tools()[1].read(files.readable)
+        return (
+            replace(ledger, default_fee_category=self.default_fee_category),
+            with_hidden(index, files),
+        )
 
     def can_open_in_form(self, transaction: Transaction, ledger: Ledger | None = None) -> bool:
         """Whether the transaction form can show it."""
@@ -1124,20 +1361,22 @@ class Journal:
     async def transaction_source(self, identifier: str) -> TransactionSource:
         """The text of one written transaction as the journal has it."""
         original = self._written(identifier)
-        source, index = self.source, self._index
+        files, index = self.files, self._index
         assert index is not None, "a ready journal has an index"
 
         def find() -> str:
             with self._preview_lock:
-                edits = SourceEdits(source, index, self._preview_tools()[0].parser)
+                edits = SourceEdits(files, index, self._preview_tools()[0].parser)
                 return entry_text(edits.transaction(identifier, original))
 
         text = await asyncio.to_thread(find)
+        at = files.locate(self._date_line(identifier))
         return TransactionSource(
             identifier,
             text,
-            self._date_line(identifier),
+            at.line,
             self.can_open_in_form(original),
+            at.file if files.multiple else None,
         )
 
     async def check_transaction_text(self, text: str) -> None:
@@ -1169,7 +1408,12 @@ class Journal:
             raise _pasted_refusal(exc, leading) from None
 
     async def add_transactions_text(
-        self, text: str, expected_source: str, *, allow_duplicates: bool = False
+        self,
+        text: str,
+        expected_source: str,
+        *,
+        allow_duplicates: bool = False,
+        into: str | None = None,
     ) -> tuple[str | None, int]:
         """Append the transactions `text` holds, as written, in one save. Returns backup, count.
 
@@ -1199,22 +1443,36 @@ class Journal:
             known = await self.fingerprints()
             if count := sum(fingerprint in known for fingerprint in pasted):
                 raise PastedDuplicates(count, len(pasted))
-        first = appended_line(self.source)
+        target = self._target(into)
+        first = appended_line(self.files.text_of(target))
+        file = target if self.files.multiple else None
         try:
-            backup = await self._commit(append(self.source, text))
+            backup = await self._commit(self.files.appended(target, text))
         except JournalRefused as refused:
-            raise self._refused_in_journal(refused, first, text, offset=leading) from None
+            raise self._refused_in_journal(
+                refused, first, text, file=file, offset=leading
+            ) from None
         logger.info("Added %d pasted transactions", len(pasted))
         return backup, len(pasted)
 
     def _refused_in_journal(
-        self, refused: JournalRefused, line: int, text: str, *, offset: int = 0
+        self,
+        refused: JournalRefused,
+        line: int,
+        text: str,
+        *,
+        file: str | None = None,
+        offset: int = 0,
     ) -> TransactionTextRefused:
         """A refusal of the whole journal with `text` in place, at a line inside the text or not.
 
         `offset` is how many lines the shown text has above `text`.
         """
-        inside = refused.line is not None and line <= refused.line < line + text.count("\n") + 1
+        inside = (
+            refused.file in (None, file)
+            and refused.line is not None
+            and line <= refused.line < line + text.count("\n") + 1
+        )
         return TransactionTextRefused(
             str(refused),
             reason=refused.reason,
@@ -1231,25 +1489,26 @@ class Journal:
         if expected_source != self.source:
             raise ConflictError("crud_stale")
         text = normalized_text(text)
-        source, index = self.source, self._index
+        files, index = self.files, self._index
         assert index is not None, "a ready journal has an index"
-        line = self._date_line(identifier)
+        at = files.locate(self._date_line(identifier))
+        file = at.file if files.multiple else None
         await self.check_transaction_text(text)
 
-        def build() -> tuple[str, Ledger, SourceIndex]:
+        def build() -> tuple[JournalText, Ledger, SourceIndex]:
             with self._preview_lock:
-                edits = SourceEdits(source, index, self._preview_tools()[0].parser)
+                edits = SourceEdits(files, index, self._preview_tools()[0].parser)
                 edits.replace(edits.transaction(identifier, original), text)
                 candidate = edits.result()
                 try:
                     return (candidate, *self._preview_read(candidate))
                 except JournalRefused as refused:
-                    raise _unused_pad_in_source(refused, source, candidate) from None
+                    raise _refusal_of_change(refused, files, candidate) from None
 
         try:
             candidate, ledger, new_index = await asyncio.to_thread(build)
         except JournalRefused as refused:
-            raise self._refused_in_journal(refused, line, text) from None
+            raise self._refused_in_journal(refused, at.line, text, file=file) from None
         except LedgerError as exc:
             raise _text_refusal(exc) from None
         draft = ledger.transactions_by_id.get(identifier)
@@ -1261,7 +1520,15 @@ class Journal:
         elif not self.can_open_in_form(draft, ledger):
             form_error = "source_form_unavailable"
         return TransactionDraft(
-            identifier, text, source, candidate, ledger, new_index, draft, form_error
+            identifier,
+            text,
+            files.source,
+            candidate.source,
+            ledger,
+            new_index,
+            draft,
+            form_error,
+            candidate,
         )
 
     async def save_transaction_text(
@@ -1272,7 +1539,8 @@ class Journal:
         if expected_source != self.source:
             raise ConflictError("crud_stale")
         text = normalized_text(text)
-        line = self._date_line(identifier)
+        at = self.files.locate(self._date_line(identifier))
+        file = at.file if self.files.multiple else None
         await self.check_transaction_text(text)
 
         def change(edits: SourceEdits) -> None:
@@ -1281,7 +1549,7 @@ class Journal:
         try:
             return await self._change(change, expected_source)
         except JournalRefused as refused:
-            raise self._refused_in_journal(refused, line, text) from None
+            raise self._refused_in_journal(refused, at.line, text, file=file) from None
 
     def preview(self, draft: TransactionDraft | None = None) -> "JournalPreview":
         """This journal, or its read with a draft's text in place, that never writes."""
@@ -1545,7 +1813,7 @@ class Journal:
 
             edits.change(entry, update)
             if addition:
-                edits.append(addition)
+                edits.append(addition, edits.file_of(entry))
 
         return await self._change(edit, expected_source)
 
@@ -1610,7 +1878,10 @@ class Journal:
                 else:
                     edits.change(entry, None)
             for value in values[len(entries) :]:
-                edits.append(render(models.Option.from_value("operating_currency", value)))
+                edits.append(
+                    render(models.Option.from_value("operating_currency", value)),
+                    self.home_of("operating_currency"),
+                )
 
         return await self._change(edit, expected_source)
 
@@ -1721,7 +1992,7 @@ class Journal:
             if account.closed_by(effective_date):
                 raise LedgerError(CLOSED_REASON)
             if self.ledger.equity_opened is None:
-                edits.append(equity_declaration(effective_date))
+                edits.append(equity_declaration(effective_date), edits.file_of(entry))
             else:
                 self._move_open_date(edits, EQUITY, effective_date)
             if account.single_currency is None:
@@ -1743,6 +2014,7 @@ class Journal:
                         "opening",
                     )
                 ),
+                edits.file_of(entry),
             )
 
         return await self._change(edit, expected_source)
@@ -1809,15 +2081,17 @@ class Journal:
         if self.source != expected_source:
             raise ConflictError("crud_stale")
 
-        index = self._index
+        files, index = self.files, self._index
         assert index is not None, "a ready journal has an index"
         budgets = self.ledger.budgets
 
         def prepare() -> CategoryMigration:
             started = time.perf_counter()
-            plan = self._category_plan(expected_source, index, budgets, identifier, target)
+            plan, candidate = self._category_plan(files, index, budgets, identifier, target)
+            if len(plan.files) > 1:
+                raise KeyedError("category_move_files")
             checked = time.perf_counter()
-            self._parse(plan.candidate)
+            self._parse(candidate)
             logger.info(
                 "Category move reviewed in %.2f s (changes %.2f s, check %.2f s)",
                 time.perf_counter() - started,
@@ -1830,14 +2104,14 @@ class Journal:
 
     def _category_plan(
         self,
-        source: str,
+        files: JournalText,
         index: SourceIndex,
         budgets: Sequence[Budget],
         identifier: str,
         target: str,
-    ) -> CategoryMigration:
+    ) -> tuple[CategoryMigration, JournalText]:
         """The move of one category branch; only the entries that name it are parsed."""
-        edits = SourceEdits(source, index, self.codec.parser)
+        edits = SourceEdits(files, index, self.codec.parser)
         return category_migration(edits, budgets, identifier, target)
 
     async def migrate_category(self, plan: CategoryMigration) -> str | None:
@@ -1851,13 +2125,13 @@ class Journal:
         budgets = self.ledger.budgets
         started = time.perf_counter()
         # The reader checks the candidate once, in `_commit`, before anything is written.
-        reviewed = await asyncio.to_thread(
-            self._category_plan, plan.source, index, budgets, plan.original, plan.target
+        reviewed, candidate = await asyncio.to_thread(
+            self._category_plan, self.files, index, budgets, plan.original, plan.target
         )
         if reviewed != plan:
             raise ConflictError("crud_stale")
         backup = await self._commit(
-            plan.candidate, require_atomic=True, prepared=time.perf_counter() - started
+            candidate, require_atomic=True, prepared=time.perf_counter() - started
         )
         self.default_fee_category = migrated_category(
             self.default_fee_category, plan.original, plan.target
@@ -1975,7 +2249,7 @@ class Journal:
         def edit(edits: SourceEdits) -> None:
             if move_equity:
                 self._move_open_date(edits, EQUITY, opening_date)
-            edits.append("\n".join(additions))
+            edits.append("\n".join(additions), self.home_of("account"))
 
         return await self._edit(edit)
 
@@ -2010,7 +2284,7 @@ class Journal:
                         Category(current, label if current == path else parts[length - 1], opened)
                     )
                 )
-        return await self._save("\n".join(additions))
+        return await self._save("\n".join(additions), self.home_of("category"))
 
     def setup_text(self, plan: SetupPlan, timestamp: str) -> str:
         """The complete first journal for an assistant plan, built by the ordinary renderers."""
@@ -2055,7 +2329,7 @@ class Journal:
             raise ConflictError("crud_stale")
         if self.source:
             raise LedgerError("setup_journal_not_empty")
-        return await self._commit(candidate)
+        return await self._commit(JournalText.single(candidate, self.files.parts[0].name))
 
     async def add_incoming(
         self,
@@ -2077,6 +2351,7 @@ class Journal:
         lines: Sequence[tuple[str, str]] | None = None,
         fees: FeeRule = DEFAULT_FEE_RULE,
         currency: str | None = None,
+        into: str | None = None,
     ) -> str | None:
         """Add an income or special receipt; ``lines`` splits an income or a refund.
 
@@ -2186,6 +2461,7 @@ class Journal:
         transaction = replace(
             transaction, narration=description_text(description), related_expense=related_expense
         )
+        target = self._target(into)
 
         def edit(edits: SourceEdits) -> None:
             added = transaction
@@ -2216,7 +2492,8 @@ class Journal:
             edits.append(
                 addition
                 + (fee_declaration + "\n" if fee_declaration else "")
-                + transaction_text(added)
+                + transaction_text(added),
+                target,
             )
 
         return await self._edit(edit)
@@ -2241,7 +2518,9 @@ class Journal:
         fee_currency: str | None = None,
         currency: str | None = None,
         destination_currency: str | None = None,
+        into: str | None = None,
     ) -> str | None:
+        """Add a transfer, `into` a file of the journal, or change the one `identifier` names."""
         self._require_ready()
         if expected_source != self.source:
             raise ConflictError("crud_stale")
@@ -2294,7 +2573,7 @@ class Journal:
             payee=display_name(payee) if payee.strip() else "",
         )
         if original is None:
-            return await self._save(addition + "\n" + transaction_text(updated))
+            return await self._save(addition + "\n" + transaction_text(updated), into)
 
         def edit(edits: SourceEdits) -> None:
             entry = edits.transaction(original.id, original)
@@ -2370,7 +2649,7 @@ class Journal:
 
             edits.change(entry, update)
             if addition:
-                edits.append(addition)
+                edits.append(addition, edits.file_of(entry))
 
         return await self._change(edit, expected_source)
 
@@ -2390,6 +2669,7 @@ class Journal:
         default_fee_name: str = "Bank fees",
         lines: Sequence[tuple[str, str]] | None = None,
         currency: str | None = None,
+        into: str | None = None,
     ) -> str | None:
         """Add an expense; ``lines`` splits it by category, ``amount`` being the total."""
         self._require_ready()
@@ -2440,13 +2720,16 @@ class Journal:
         description = description_text(description)
         return await self._save(
             (addition + "\n" if addition else "")
-            + transaction_text(replace(transaction, narration=description))
+            + transaction_text(replace(transaction, narration=description)),
+            into,
         )
 
     async def save_ordinary_batch(
         self,
         rows: Sequence[OrdinaryTransactionDraft],
         expected_source: str,
+        *,
+        into: str | None = None,
     ) -> str | None:
         """Validate and save ordinary expense/income rows with one journal write.
 
@@ -2459,7 +2742,7 @@ class Journal:
             raise ConflictError("crud_stale")
         transactions = self._prepare_ordinary_batch(rows)
         addition = "\n".join(transaction_text(transaction) for transaction in transactions)
-        return await self._commit(append(self.source, addition))
+        return await self._commit(self.files.appended(self._target(into), addition))
 
     def validate_ordinary_batch(self, rows: Sequence[OrdinaryTransactionDraft]) -> None:
         """Validate rows against the loaded ledger without writing or mutating journal state.
@@ -2574,9 +2857,9 @@ class JournalPreview(Journal):
         self._parent = parent
         self.default_fee_category = parent.default_fee_category
         if draft is None:
-            self.source, self.ledger, self._index = parent.source, parent.ledger, parent._index
+            self.files, self.ledger, self._index = parent.files, parent.ledger, parent._index
         else:
-            self.source, self.ledger, self._index = draft.candidate, draft.ledger, draft.index
+            self.files, self.ledger, self._index = draft.candidate_files, draft.ledger, draft.index
         self.ready = True
         self.existed = True
         # The text the last edit put in place of the transaction, with `"\n"` line endings.
@@ -2586,7 +2869,7 @@ class JournalPreview(Journal):
         if not self.ready:
             raise LedgerError("Reload a valid journal first. Unsaved form input is retained.")
 
-    async def _save(self, addition: str) -> str | None:
+    async def _save(self, addition: str, into: str | None = None) -> str | None:
         raise RuntimeError("a preview only edits a transaction")
 
     async def _edit(
@@ -2595,13 +2878,13 @@ class JournalPreview(Journal):
         verify: Callable[[Ledger], None] | None = None,
     ) -> str | None:
         self._require_ready()
-        source, index = self.source, self._index
+        files, index = self.files, self._index
         assert index is not None, "a preview has an index"
         parent = self._parent
 
         def prepare() -> str:
             with parent._preview_lock:
-                edits = SourceEdits(source, index, parent._preview_tools()[0].parser)
+                edits = SourceEdits(files, index, parent._preview_tools()[0].parser)
                 operation(edits)
                 if edits.appended:
                     raise LedgerError("source_form_adds")

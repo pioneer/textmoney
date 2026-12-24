@@ -1,22 +1,30 @@
 import base64
+import posixpath
+from collections.abc import Sequence
 from dataclasses import replace
 from urllib.parse import unquote, urlsplit
 
 from finance_saf import FinanceSaf
 
 from app.domain.backups import BackupEntry, backup_name, backup_time
+from app.domain.includes import Entry, IncludeProblem, expand, has_magic, matches
 from app.domain.journals import STORAGE_TEST, backup_prefix, document_hash, has_journal_extension
 from app.domain.recovery import RecoveryState, SaveRecord
 from app.domain.storage import ConflictError, digest, folder_label
 from app.storage import (
+    IncludedRead,
+    IncludeRefused,
     Place,
     RecoveryRequired,
     StorageError,
     WriteError,
+    check_included_name,
     check_journal_name,
 )
 
 _SHARED_STORAGE = "/storage/emulated/0"
+# How many included files one bridge call reads.
+_READ_AT_ONCE = 20
 
 
 def folder_path(uri: str) -> str | None:
@@ -59,12 +67,23 @@ class AndroidFolder:
         filename: str = STORAGE_TEST,
         *,
         identity: str | None = None,
+        directory: tuple[str, ...] = (),
+        included: bool = False,
     ) -> None:
+        """A journal's folder; with `included`, a file the journal includes, `directory`
+        folders below it."""
         if not uri.startswith("content://"):
             raise StorageError("Android requires a content URI returned by the SAF picker.")
         self.bridge = bridge
         self.uri = uri
-        check_journal_name(filename)
+        if included:
+            check_included_name(filename)
+        else:
+            check_journal_name(filename)
+        self.directory = directory
+        self.is_included = included
+        # The folders that includes made this one list, to notice later changes in them.
+        self._listed: set[str] = set()
         self.filename = filename
         self.backup_prefix = backup_prefix(filename)
         # What notifications and import history know this journal by; it survives a reconnect.
@@ -73,8 +92,134 @@ class AndroidFolder:
         self._candidate: bytes | None = None
 
     async def _call(self, method: str, **arguments: object) -> object:
+        if self.directory:
+            arguments.setdefault("directory", list(self.directory))
+        if self.is_included:
+            arguments["included"] = True
         result = await self.bridge.call(method, uri=self.uri, filename=self.filename, **arguments)
         return unwrap(result)
+
+    async def _raw_listing(self, folder: str) -> list[tuple[str, bool, int, int]] | None:
+        """Name, kind, size and time of everything in a folder below the granted one."""
+        result = await self._call("list_directory", directory=_folders(folder))
+        if result is None:
+            return None
+        if not isinstance(result, list):
+            raise StorageError("Invalid SAF folder listing.")
+        entries = []
+        for item in result:
+            if not isinstance(item, dict):
+                raise StorageError("Invalid SAF folder entry.")
+            name, is_dir = item.get("name"), item.get("isDir")
+            length, modified = item.get("length"), item.get("lastModified")
+            if (
+                not isinstance(name, str)
+                or not isinstance(is_dir, bool)
+                or type(length) is not int
+                or type(modified) is not int
+            ):
+                raise StorageError("Invalid SAF folder entry.")
+            entries.append((name, is_dir, length, modified))
+        return entries
+
+    async def _listing(self, folder: str) -> list[Entry]:
+        self._listed.add(folder)
+        entries = await self._raw_listing(folder)
+        return [Entry(name, is_dir) for name, is_dir, _, _ in entries or ()]
+
+    async def matching(self, directory: str, pattern: str) -> list[str]:
+        if _leaves_folder(directory, pattern):
+            raise IncludeRefused(IncludeProblem.OUTSIDE, pattern)
+        return await expand(directory, pattern, self._listing)
+
+    def included(self, name: str) -> "AndroidFolder":
+        """The folder of one included file; its backups and record go beside that file."""
+        directory, filename = posixpath.split(name)
+        return AndroidFolder(
+            self.bridge,
+            self.uri,
+            filename,
+            directory=tuple(_folders(directory)),
+            included=True,
+        )
+
+    async def read_included(self, names: Sequence[str]) -> list[IncludedRead]:
+        found: dict[str, IncludedRead] = {}
+        wanted = []
+        for name in names:
+            try:
+                check_included_name(posixpath.basename(name))
+            except StorageError:
+                found[name] = IncludedRead(name, problem=IncludeProblem.UNREADABLE)
+            else:
+                wanted.append(name)
+        for start in range(0, len(wanted), _READ_AT_ONCE):
+            chunk = wanted[start : start + _READ_AT_ONCE]
+            files = [
+                {
+                    "directory": _folders(posixpath.dirname(name)),
+                    "name": posixpath.basename(name),
+                }
+                for name in chunk
+            ]
+            result = await self._call("read_files", files=files)
+            if not isinstance(result, list) or len(result) != len(chunk):
+                raise StorageError("Invalid SAF read response.")
+            for name, answer in zip(chunk, result, strict=True):
+                found[name] = await self._included_read(name, answer)
+        return [found[name] for name in names]
+
+    async def _included_read(self, name: str, answer: object) -> IncludedRead:
+        state = answer.get("state") if isinstance(answer, dict) else None
+        if state == "missing":
+            return IncludedRead(name, problem=IncludeProblem.MISSING)
+        if state in ("directory", "failed"):
+            return IncludedRead(name, problem=IncludeProblem.UNREADABLE)
+        if not isinstance(answer, dict) or state != "ok":
+            raise StorageError("Invalid SAF read response.")
+        data = _decode(answer.get("data"))
+        if data is None:
+            raise StorageError("Invalid SAF read response.")
+        folder = self.included(name)
+        recovery = folder._recovery_state(
+            data, _decode(answer.get("marker")), answer.get("pending"), None
+        )
+        if recovery.required and not recovery.first_open:
+            # The review also compares the backup the record names.
+            recovery = await folder.inspect_recovery()
+        return IncludedRead(name, data=data, recovery=recovery)
+
+    def matches_own(self, directory: str, pattern: str, folder: str, name: str) -> bool:
+        return matches(directory, pattern, folder, name)
+
+    async def watch(self, names: Sequence[str]) -> object | None:
+        """What the folders of the journal's files and includes list now; None if unknown."""
+        folders = {posixpath.dirname(name) or "." for name in names} | self._listed
+        listings = []
+        for folder in sorted(folders):
+            entries = await self._raw_listing(folder)
+            if entries is None:
+                listings.append((folder, None))
+                continue
+            # Without a size and a time a change in place would go unnoticed.
+            if any(
+                not is_dir and (length < 0 or modified <= 0)
+                for _, is_dir, length, modified in entries
+            ):
+                return None
+            # A subfolder's time moves with what is in it, which is listed where it matters.
+            listings.append(
+                (
+                    folder,
+                    tuple(
+                        sorted(
+                            (name, True, 0, 0) if is_dir else (name, False, length, modified)
+                            for name, is_dir, length, modified in entries
+                        )
+                    ),
+                )
+            )
+        return tuple(listings)
 
     async def status(self) -> str:
         if await self._call("status") is not True:
@@ -168,16 +313,26 @@ class AndroidFolder:
             or not isinstance(result.get("pending"), list)
         ):
             raise StorageError("Invalid SAF recovery snapshot. Saving is blocked.")
-        pending = result["pending"]
-        if not all(
+        return self._recovery_state(
+            _decode(result.get("current")),
+            _decode(result.get("marker")),
+            result["pending"],
+            _decode(result.get("backup")),
+        )
+
+    def _recovery_state(
+        self,
+        current: bytes | None,
+        marker: bytes | None,
+        pending: object,
+        backup: bytes | None,
+    ) -> RecoveryState:
+        if not isinstance(pending, list) or not all(
             isinstance(name, str)
             and backup_time(name, self.backup_prefix, pending=True) is not None
             for name in pending
         ):
             raise StorageError("Invalid SAF recovery backup list. Saving is blocked.")
-        current = _decode(result.get("current"))
-        marker = _decode(result.get("marker"))
-        backup = _decode(result.get("backup"))
         record = None
         damaged = False
         if marker is not None:
@@ -270,6 +425,32 @@ class AndroidFolder:
             record=_encode(record.encode()),
             archive=backup_name(self.backup_prefix).replace(".beancount", "-recovery.json"),
         )
+
+
+def _folders(directory: str) -> list[str]:
+    """A folder below the granted one as the names that lead to it; "." and "" are that one."""
+    return [part for part in directory.split("/") if part not in ("", ".")]
+
+
+def _leaves_folder(directory: str, pattern: str) -> bool:
+    """Whether an include cannot be followed inside the granted folder.
+
+    That is an absolute path, a `..` leading above the folder, or a `..` after a wildcard, which
+    listings cannot follow.
+    """
+    if pattern.startswith("/"):
+        return True
+    depth = len(_folders(directory))
+    wildcard = False
+    for part in pattern.split("/"):
+        if part == "..":
+            if wildcard or depth == 0:
+                return True
+            depth -= 1
+        elif part not in ("", "."):
+            depth += 1
+            wildcard = wildcard or has_magic(part)
+    return False
 
 
 def _encode(data: bytes | None) -> str | None:

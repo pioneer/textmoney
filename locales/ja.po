@@ -5497,3 +5497,79 @@ msgstr "このファイルは帳簿として開けません。一般的で短い
 #. Stable TextMoney key: ui.error_journal_backup; do not translate this identifier.
 msgid "ui.error_journal_backup"
 msgstr "これはバックアップです。開く前に、別のフォルダにコピーして名前を変更してください。"
+
+#. Stable TextMoney key: ui.save_to_file; do not translate this identifier.
+msgid "ui.save_to_file"
+msgstr "保存先"
+
+#. Stable TextMoney key: ui.entry_file; do not translate this identifier.
+msgid "ui.entry_file"
+msgstr "ファイル: {file}"
+
+#. Stable TextMoney key: ui.journal_viewer_file; do not translate this identifier.
+msgid "ui.journal_viewer_file"
+msgstr "ファイル"
+
+#. Stable TextMoney key: ui.saved_in_file; do not translate this identifier.
+msgid "ui.saved_in_file"
+msgstr "{file} に保存し、検証しました。バックアップを作成しました。"
+
+#. Stable TextMoney key: ui.refused_in_file; do not translate this identifier.
+msgid "ui.refused_in_file"
+msgstr "{file}、{line} 行目: {reason}"
+
+#. Stable TextMoney key: ui.refused_body_files; do not translate this identifier.
+msgid "ui.refused_body_files"
+msgstr "帳簿のファイルの 1 つに問題が見つかりました。何も変更していません。すべてのファイルを読み込めるまで残高は表示されません。テキストエディタで修正してから再読み込みしてください。"
+
+#. Stable TextMoney key: ui.include_missing; do not translate this identifier.
+msgid "ui.include_missing"
+msgstr "ファイル \"{name}\" がありません。"
+
+#. Stable TextMoney key: ui.include_twice; do not translate this identifier.
+msgid "ui.include_twice"
+msgstr "\"{name}\" が複数回読み込まれています。各ファイルは 1 回だけ指定できます。"
+
+#. Stable TextMoney key: ui.include_unreadable; do not translate this identifier.
+msgid "ui.include_unreadable"
+msgstr "\"{name}\" を読み込めません。通常のファイルであり、TextMoney が開けることを確認してください。"
+
+#. Stable TextMoney key: ui.include_not_utf8; do not translate this identifier.
+msgid "ui.include_not_utf8"
+msgstr "\"{name}\" は UTF-8 のテキストファイルではありません。"
+
+#. Stable TextMoney key: ui.include_encrypted; do not translate this identifier.
+msgid "ui.include_encrypted"
+msgstr "\"{name}\" は暗号化されています。TextMoney は暗号化されたファイルを開けません。"
+
+#. Stable TextMoney key: ui.include_outside; do not translate this identifier.
+msgid "ui.include_outside"
+msgstr "\"{name}\" は選択したフォルダの外にあります。Android では、そのフォルダとサブフォルダだけを読み込めます。"
+
+#. Stable TextMoney key: ui.include_backup; do not translate this identifier.
+msgid "ui.include_backup"
+msgstr "この行は TextMoney のバックアップ \"{name}\" も含みます。自分のファイルだけに一致するように行を変更してください。"
+
+#. Stable TextMoney key: ui.include_open_quote; do not translate this identifier.
+msgid "ui.include_open_quote"
+msgstr "ここから始まる引用符付きの文字列が、ファイルの終わりまでに閉じられていません。"
+
+#. Stable TextMoney key: ui.include_limit; do not translate this identifier.
+msgid "ui.include_limit"
+msgstr "帳簿に含まれるファイルが {count} 個を超えています。"
+
+#. Stable TextMoney key: ui.include_backups_matched; do not translate this identifier.
+msgid "ui.include_backups_matched"
+msgstr "何も保存していません。この帳簿の include 行は、バックアップやアイコンなど TextMoney が帳簿の横に保存するファイルにも一致してしまいます。自分のファイルだけに一致するように行を変更してください。"
+
+#. Stable TextMoney key: ui.multi_file_unsafe; do not translate this identifier.
+msgid "ui.multi_file_unsafe"
+msgstr "何も保存していません。この変更は複数のファイルに及び、1 つずつ安全に書き込むことができません。テキストエディタで変更してください。"
+
+#. Stable TextMoney key: ui.multi_file_partial; do not translate this identifier.
+msgid "ui.multi_file_partial"
+msgstr "保存済み: {saved}。未確認: {unsaved}。再読み込みして確認してから、もう一度試してください。"
+
+#. Stable TextMoney key: ui.category_move_files; do not translate this identifier.
+msgid "ui.category_move_files"
+msgstr "このカテゴリは複数のファイルで使われているため、ここでは移動できません。テキストエディタで移動してください。"

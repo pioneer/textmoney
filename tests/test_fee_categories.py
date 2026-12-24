@@ -10,6 +10,7 @@ from form_controls import category_content, change, click, click_async, transact
 
 from app.domain.ledger import BANK_FEES
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.journal_files import JournalText
 from app.infrastructure.preferences import (
     DesktopPreferences,
     FeePreferences,
@@ -378,7 +379,7 @@ def test_failed_settings_keep_saved_policy_and_branch_draft(
                 side_effect=OSError("Synthetic failure") if failure == "exception" else None
             )
         if failure == "stale":
-            journal.source += "\n; external\n"
+            journal.files = JournalText.single(journal.source + "\n; external\n")
         source = journal.source
         await view._save_default_fee(MagicMock())
         assert view.error_message and journal.ready

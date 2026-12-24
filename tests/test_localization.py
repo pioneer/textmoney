@@ -89,6 +89,9 @@ def test_all_locales_have_a_nonempty_translation_for_each_ui_key() -> None:
                 names="TextMoney Dev",
                 category="Synthetic item",
                 errors="amount is invalid",
+                file="main.beancount",
+                saved="main.beancount",
+                unsaved="2026.beancount",
                 outcome="suggested",
                 model="Synthetic model",
                 page=1,
@@ -796,6 +799,7 @@ def test_page_owned_controls_receive_language_theme_and_transaction_updates(
         # The same page-owned button must be patched when journal readiness changes.
         view.journal = MagicMock()
         view.journal.ready = True
+        view.journal.files.multiple = False
         view._refresh()
         view._navigate("accounts")
         assert not view.fab.disabled

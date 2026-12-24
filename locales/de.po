@@ -6394,3 +6394,79 @@ msgid "ui.error_journal_backup"
 msgstr ""
 "Dies ist eine Sicherungskopie. Kopieren Sie sie in einen anderen Ordner "
 "und benennen Sie sie um, bevor Sie sie öffnen."
+
+#. Stable TextMoney key: ui.save_to_file; do not translate this identifier.
+msgid "ui.save_to_file"
+msgstr "Speichern in"
+
+#. Stable TextMoney key: ui.entry_file; do not translate this identifier.
+msgid "ui.entry_file"
+msgstr "Datei: {file}"
+
+#. Stable TextMoney key: ui.journal_viewer_file; do not translate this identifier.
+msgid "ui.journal_viewer_file"
+msgstr "Datei"
+
+#. Stable TextMoney key: ui.saved_in_file; do not translate this identifier.
+msgid "ui.saved_in_file"
+msgstr "In {file} gespeichert und geprüft. Eine Sicherung wurde erstellt."
+
+#. Stable TextMoney key: ui.refused_in_file; do not translate this identifier.
+msgid "ui.refused_in_file"
+msgstr "{file}, Zeile {line}: {reason}"
+
+#. Stable TextMoney key: ui.refused_body_files; do not translate this identifier.
+msgid "ui.refused_body_files"
+msgstr "TextMoney hat in einer Datei des Journals ein Problem gefunden und nichts geändert. Salden werden erst angezeigt, wenn alle Dateien lesbar sind. Korrigieren Sie die Datei in einem Texteditor und laden Sie dann neu."
+
+#. Stable TextMoney key: ui.include_missing; do not translate this identifier.
+msgid "ui.include_missing"
+msgstr "Es gibt keine Datei \"{name}\"."
+
+#. Stable TextMoney key: ui.include_twice; do not translate this identifier.
+msgid "ui.include_twice"
+msgstr "\"{name}\" ist mehrfach eingebunden. Jede Datei darf nur einmal eingebunden werden."
+
+#. Stable TextMoney key: ui.include_unreadable; do not translate this identifier.
+msgid "ui.include_unreadable"
+msgstr "\"{name}\" kann nicht gelesen werden. Prüfen Sie, ob es eine normale Datei ist und TextMoney sie öffnen darf."
+
+#. Stable TextMoney key: ui.include_not_utf8; do not translate this identifier.
+msgid "ui.include_not_utf8"
+msgstr "\"{name}\" ist keine UTF-8-Textdatei."
+
+#. Stable TextMoney key: ui.include_encrypted; do not translate this identifier.
+msgid "ui.include_encrypted"
+msgstr "\"{name}\" ist verschlüsselt. TextMoney kann verschlüsselte Dateien nicht öffnen."
+
+#. Stable TextMoney key: ui.include_outside; do not translate this identifier.
+msgid "ui.include_outside"
+msgstr "\"{name}\" liegt außerhalb des gewählten Ordners. Unter Android kann TextMoney nur diesen Ordner und seine Unterordner lesen."
+
+#. Stable TextMoney key: ui.include_backup; do not translate this identifier.
+msgid "ui.include_backup"
+msgstr "Diese Zeile bindet auch \"{name}\" ein, eine Sicherung von TextMoney. Ändern Sie die Zeile so, dass sie nur Ihre eigenen Dateien erfasst."
+
+#. Stable TextMoney key: ui.include_open_quote; do not translate this identifier.
+msgid "ui.include_open_quote"
+msgstr "Der hier beginnende Text in Anführungszeichen wird bis zum Dateiende nicht geschlossen."
+
+#. Stable TextMoney key: ui.include_limit; do not translate this identifier.
+msgid "ui.include_limit"
+msgstr "Das Journal bindet mehr als {count} Dateien ein."
+
+#. Stable TextMoney key: ui.include_backups_matched; do not translate this identifier.
+msgid "ui.include_backups_matched"
+msgstr "Nichts wurde gespeichert. Eine include-Zeile dieses Journals würde auch Dateien erfassen, die TextMoney daneben ablegt, etwa Sicherungen oder Symbole. Ändern Sie diese Zeile so, dass sie nur Ihre eigenen Dateien erfasst."
+
+#. Stable TextMoney key: ui.multi_file_unsafe; do not translate this identifier.
+msgid "ui.multi_file_unsafe"
+msgstr "Nichts wurde gespeichert. Diese Änderung betrifft mehrere Dateien und kann nicht sicher Datei für Datei geschrieben werden. Nehmen Sie sie in einem Texteditor vor."
+
+#. Stable TextMoney key: ui.multi_file_partial; do not translate this identifier.
+msgid "ui.multi_file_partial"
+msgstr "Gespeichert: {saved}. Nicht bestätigt: {unsaved}. Laden Sie neu und prüfen Sie, bevor Sie es erneut versuchen."
+
+#. Stable TextMoney key: ui.category_move_files; do not translate this identifier.
+msgid "ui.category_move_files"
+msgstr "Diese Kategorie wird in mehreren Dateien verwendet und kann hier nicht verschoben werden. Verschieben Sie sie in einem Texteditor."

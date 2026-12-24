@@ -196,3 +196,22 @@ def test_first_open_is_only_a_file_with_no_trace_of_saving() -> None:
     assert not state(marker=b"{}", damaged=True).first_open
     assert not state(marker=b"{}", record=record).first_open
     assert not state(pending=(backup_name("textmoney"),)).first_open
+
+
+def test_the_chosen_file_is_remembered_with_its_journal() -> None:
+    ref = JournalRef("/books", "main.beancount")
+    journals = JournalList().opened(ref).with_destination(ref, "2026/02.beancount")
+    # Opening it again, by a reference that knows of no choice, keeps the choice.
+    journals = journals.opened(ref)
+    assert journals.journals[0].destination == "2026/02.beancount"
+    assert decode_journals(encode_journals(journals)) == journals
+    without = JournalList().opened(ref)
+    assert "destination" not in encode_journals(without)
+    assert decode_journals(encode_journals(without)) == without
+
+
+def test_included_files_of_any_name_keep_their_own_backups() -> None:
+    names = ["2026", "2026.beancount", "2026.bean", "2026.BEANCOUNT", "2026.txt"]
+    assert len({backup_prefix(name) for name in names}) == len(names)
+    assert backup_prefix("2026") == "2026.beancount"
+    assert conflict_copies("2026", ["2026 1", "2026-1.beancount"]) == []

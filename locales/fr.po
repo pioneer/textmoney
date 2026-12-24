@@ -6269,3 +6269,79 @@ msgid "ui.error_journal_backup"
 msgstr ""
 "Ceci est une copie de sauvegarde. Copiez-la dans un autre dossier et "
 "renommez-la avant de l’ouvrir."
+
+#. Stable TextMoney key: ui.save_to_file; do not translate this identifier.
+msgid "ui.save_to_file"
+msgstr "Enregistrer dans"
+
+#. Stable TextMoney key: ui.entry_file; do not translate this identifier.
+msgid "ui.entry_file"
+msgstr "Fichier : {file}"
+
+#. Stable TextMoney key: ui.journal_viewer_file; do not translate this identifier.
+msgid "ui.journal_viewer_file"
+msgstr "Fichier"
+
+#. Stable TextMoney key: ui.saved_in_file; do not translate this identifier.
+msgid "ui.saved_in_file"
+msgstr "Enregistré dans {file} et vérifié. Une sauvegarde a été créée."
+
+#. Stable TextMoney key: ui.refused_in_file; do not translate this identifier.
+msgid "ui.refused_in_file"
+msgstr "{file}, ligne {line} : {reason}"
+
+#. Stable TextMoney key: ui.refused_body_files; do not translate this identifier.
+msgid "ui.refused_body_files"
+msgstr "TextMoney a détecté un problème dans un des fichiers du journal et n’a rien modifié. Aucun solde n’est affiché tant que tous les fichiers ne sont pas lisibles. Corrigez le fichier dans un éditeur de texte, puis rechargez."
+
+#. Stable TextMoney key: ui.include_missing; do not translate this identifier.
+msgid "ui.include_missing"
+msgstr "Il n’y a pas de fichier \"{name}\"."
+
+#. Stable TextMoney key: ui.include_twice; do not translate this identifier.
+msgid "ui.include_twice"
+msgstr "\"{name}\" est inclus plusieurs fois. Chaque fichier ne peut être inclus qu’une fois."
+
+#. Stable TextMoney key: ui.include_unreadable; do not translate this identifier.
+msgid "ui.include_unreadable"
+msgstr "Impossible de lire \"{name}\". Vérifiez qu’il s’agit d’un fichier ordinaire et que TextMoney peut l’ouvrir."
+
+#. Stable TextMoney key: ui.include_not_utf8; do not translate this identifier.
+msgid "ui.include_not_utf8"
+msgstr "\"{name}\" n’est pas un fichier texte UTF-8."
+
+#. Stable TextMoney key: ui.include_encrypted; do not translate this identifier.
+msgid "ui.include_encrypted"
+msgstr "\"{name}\" est chiffré. TextMoney ne peut pas ouvrir les fichiers chiffrés."
+
+#. Stable TextMoney key: ui.include_outside; do not translate this identifier.
+msgid "ui.include_outside"
+msgstr "\"{name}\" est en dehors du dossier choisi. Sur Android, TextMoney ne peut lire que ce dossier et ses sous-dossiers."
+
+#. Stable TextMoney key: ui.include_backup; do not translate this identifier.
+msgid "ui.include_backup"
+msgstr "Cette ligne inclut aussi \"{name}\", une sauvegarde de TextMoney. Modifiez-la pour qu’elle ne corresponde qu’à vos propres fichiers."
+
+#. Stable TextMoney key: ui.include_open_quote; do not translate this identifier.
+msgid "ui.include_open_quote"
+msgstr "Le texte entre guillemets qui commence ici n’est pas fermé avant la fin du fichier."
+
+#. Stable TextMoney key: ui.include_limit; do not translate this identifier.
+msgid "ui.include_limit"
+msgstr "Le journal inclut plus de {count} fichiers."
+
+#. Stable TextMoney key: ui.include_backups_matched; do not translate this identifier.
+msgid "ui.include_backups_matched"
+msgstr "Rien n’a été enregistré. Une ligne include de ce journal correspondrait aussi à des fichiers que TextMoney garde à côté, comme les sauvegardes ou les icônes. Modifiez-la pour qu’elle ne corresponde qu’à vos propres fichiers."
+
+#. Stable TextMoney key: ui.multi_file_unsafe; do not translate this identifier.
+msgid "ui.multi_file_unsafe"
+msgstr "Rien n’a été enregistré. Cette modification touche plusieurs fichiers et ne peut pas être écrite sans risque un fichier à la fois. Faites-la dans un éditeur de texte."
+
+#. Stable TextMoney key: ui.multi_file_partial; do not translate this identifier.
+msgid "ui.multi_file_partial"
+msgstr "Enregistré : {saved}. Non confirmé : {unsaved}. Rechargez et vérifiez avant de réessayer."
+
+#. Stable TextMoney key: ui.category_move_files; do not translate this identifier.
+msgid "ui.category_move_files"
+msgstr "Cette catégorie est utilisée dans plusieurs fichiers et ne peut pas être déplacée ici. Déplacez-la dans un éditeur de texte."

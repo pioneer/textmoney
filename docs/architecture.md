@@ -584,13 +584,13 @@ the build has it (Android, Linux, Windows). The official Beancount
 engine is development-only:
 tests compare shared explicit-unit totals and lossless edits against its loader
 and inventory calculations. Stage 3 reuses that parser for a deliberately bounded
-single-file expense ledger. Parsing and validation run off the UI loop; existing
+expense ledger. Parsing and validation run off the UI loop; existing
 source text is retained verbatim outside targeted changes. New declarations and
 transactions are appended; CRUD finds selected directives by the reader's line
 positions and splices only their text, preserving other bytes. The changed
 entry's own text must round-trip through the parser exactly before an edit is
 allowed. Unsupported engine semantics block saving. There is no full booking
-engine, include resolver or generic persistence framework. See the
+engine or generic persistence framework. See the
 [Beancount reference scope](beancount-compatibility.md) and
 [current supported format](journal-format.md).
 
@@ -1079,9 +1079,20 @@ Neither adapter provides locking or compare-and-swap. See
 [write guarantees](data-safety.md#desktop-atomic-replacement) and
 [Android recovery](android-storage-validation.md#current-android-save-recovery).
 
-The financial journal intentionally remains single-file at the user's direction;
-there is no migration or multi-file accounting transaction mechanism.
-Fava and the official engine serve only as development-time test oracles. See
+A journal is its main file and everything that file includes.
+`infrastructure/journal_files.py` joins them, in Beancount's reading order, into
+one text (`Journal.source`), so identifiers, hashes and every "has anything
+changed" check cover all files. Readers get a copy of the same lines in which the
+statements Beancount accepts and ignores are blank
+(`infrastructure/pragmas.py`). `journal_storage.py` follows the includes, using
+the rules in `domain/includes.py`, and keeps one `StorageSession` per file, so
+each file has its own baseline, backup and, on Android, recovery record. A save
+writes only the files that changed. There is no transaction across files: a save
+of several is written only in an order where stopping halfway leaves the same
+balances, and is refused otherwise. A journal in one file goes through its one
+session as before.
+
+There is no migration between layouts. Fava and the official engine serve only as development-time test oracles. See
 [supported editing](journal-format.md#transactions-and-editing) and
 [data safety](data-safety.md) for current rules; the
 [CRUD milestone archive](crud-fava.md) records superseded implementations.

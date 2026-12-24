@@ -12,6 +12,7 @@ from app.domain.journals import DEFAULT_FILENAME, STORAGE_TEST, backup_prefix
 from app.domain.notification_sharing import MAX_DOCUMENT
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.record_files import Guard
 from app.storage import StorageError
 
 DIRECTORY = "textmoney-phone-notifications"
@@ -44,9 +45,16 @@ def _check_name(name: str) -> None:
         raise StorageError("Invalid shared notification filename.")
 
 
+def _check_guard(guard: Guard | None, filename: str, name: str) -> None:
+    """Refuse to make a file that an include of the journal would match."""
+    if guard is not None and guard(sharing_directory(filename), name):
+        raise StorageError("include_backups_matched")
+
+
 class DesktopSharingFiles:
-    def __init__(self, folder: DesktopFolder) -> None:
+    def __init__(self, folder: DesktopFolder, guard: Guard | None = None) -> None:
         self.folder = folder
+        self.guard = guard
 
     def _directory(self, *, create: bool = False) -> Path:
         root = self.folder.root
@@ -89,6 +97,7 @@ class DesktopSharingFiles:
         return data
 
     async def create(self, name: str, data: bytes) -> None:
+        _check_guard(self.guard, self.folder.filename, name)
         await asyncio.to_thread(self._create, name, data)
 
     def _create(self, name: str, data: bytes) -> None:
@@ -113,8 +122,9 @@ class DesktopSharingFiles:
 
 
 class AndroidSharingFiles:
-    def __init__(self, folder: AndroidFolder) -> None:
+    def __init__(self, folder: AndroidFolder, guard: Guard | None = None) -> None:
         self.folder = folder
+        self.guard = guard
 
     async def list_names(self) -> list[str]:
         result = await self.folder._call("notifications_list")
@@ -143,6 +153,7 @@ class AndroidSharingFiles:
         _check_name(name)
         if len(data) > MAX_DOCUMENT:
             raise StorageError("A shared notification file is too large.")
+        _check_guard(self.guard, self.folder.filename, name)
         encoded = base64.b64encode(data).decode("ascii")
         if await self.folder._call("notifications_create", name=name, data=encoded) is not True:
             raise StorageError("Shared notification write was not verified.")

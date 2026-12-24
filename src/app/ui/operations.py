@@ -344,7 +344,7 @@ class OperationsView:
                 else None,
             )
         except LedgerError as exc:
-            event.control.error = localized_error(self.host.language, str(exc))
+            event.control.error = localized_error(self.host.language, exc)
             self._sync_reset()
             self.host.page.update()
             return

@@ -1,7 +1,7 @@
 """Read-only, line-numbered journal snapshots."""
 
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Final
 
 import flet as ft
@@ -14,6 +14,7 @@ NEXT_LINES = 400
 EARLIER_LINES = 100
 # Lines shown above the marked one, so that it is on screen without scrolling.
 CONTEXT_LINES = 5
+VIEWER_FILE_KEY = "journal-viewer-file"
 _TOKEN = re.compile(
     r"(?P<comment>[;#].*$)|"
     r'(?P<string>"(?:\\.|[^"\\])*")|'
@@ -82,9 +83,11 @@ def source_lines(source: str) -> list[str]:
     return [line.removesuffix("\r") for line in lines]
 
 
-def refusal_reason(translate: Callable[..., str], reason: str) -> str:
+def refusal_reason(
+    translate: Callable[..., str], reason: str, values: Mapping[str, object] | None = None
+) -> str:
     """The parser's English text, or its translation when it is a catalog key."""
-    return translate(reason) if reason in catalog_keys()["en"] else reason
+    return translate(reason, **(values or {})) if reason in catalog_keys()["en"] else reason
 
 
 class JournalSourceLines(ft.Column):
@@ -99,6 +102,7 @@ class JournalSourceLines(ft.Column):
         self._end = 0
         self._marked: int | None = None
         self._reason = ""
+        self._reason_values: Mapping[str, object] = {}
         self.marked_reason = ft.Text(color=ft.Colors.ON_ERROR_CONTAINER, size=13, selectable=True)
         self.line_controls = ft.Column(spacing=0, tight=True)
         self.earlier = ft.TextButton(on_click=self._show_earlier, visible=False)
@@ -124,7 +128,15 @@ class JournalSourceLines(ft.Column):
         )
         self.render_labels()
 
-    def show(self, source: str, *, line: int | None = None, reason: str = "") -> None:
+    def show(
+        self,
+        source: str,
+        *,
+        line: int | None = None,
+        reason: str = "",
+        values: Mapping[str, object] | None = None,
+    ) -> None:
+        self._reason_values = values or {}
         self._lines = source_lines(source)
         total = len(self._lines)
         self._marked = min(line, total) if line is not None and total else None
@@ -147,7 +159,7 @@ class JournalSourceLines(ft.Column):
             self.tr(
                 "refused_reason",
                 line=self._line_number,
-                reason=refusal_reason(self.tr, self._reason),
+                reason=refusal_reason(self.tr, self._reason, self._reason_values),
             )
             if self._marked
             else ""
@@ -281,6 +293,13 @@ class JournalViewer(ft.Column):
         self.lines = JournalSourceLines(translate=translate, update=update)
         self.recovery_button = ft.TextButton(icon=ft.Icons.HEALING, on_click=self._recovery)
         self.recovery_button.visible = False
+        # Which file of a journal of several is shown; the choice outlives a refresh.
+        self._chosen: str | None = None
+        self._shown = ""
+        self.file_menu = ft.Dropdown(
+            key=VIEWER_FILE_KEY, expand=True, on_select=self._file_selected
+        )
+        self.file_row = ft.Row([self.file_menu], visible=False)
         super().__init__(
             [
                 ft.Row([self.back_button], alignment=ft.MainAxisAlignment.START),
@@ -297,6 +316,7 @@ class JournalViewer(ft.Column):
                 self.status,
                 self.recovery_button,
                 self.selection_help,
+                self.file_row,
                 self.lines,
             ],
             spacing=12,
@@ -306,7 +326,7 @@ class JournalViewer(ft.Column):
 
     @property
     def displayed_source(self) -> str:
-        return self.snapshot.source if self.snapshot is not None else ""
+        return self._shown
 
     def render_labels(self) -> None:
         self.back_button.content = self.tr("journal_viewer_back")
@@ -314,6 +334,7 @@ class JournalViewer(ft.Column):
         self.refresh_button.content = self.tr("journal_viewer_refresh")
         self.selection_help.value = self.tr("journal_viewer_selection_help")
         self.recovery_button.content = self.tr("recovery_review")
+        self.file_menu.label = self.tr("journal_viewer_file")
         self.lines.render_labels()
         if self.snapshot is not None:
             self._render_status()
@@ -321,6 +342,11 @@ class JournalViewer(ft.Column):
     def clear(self) -> None:
         self._generation += 1
         self.snapshot = None
+        self._chosen = None
+        self._shown = ""
+        self.file_menu.options = []
+        self.file_menu.value = None
+        self.file_row.visible = False
         self.lines.clear()
         self.recovery_button.visible = False
         self.status.value = ""
@@ -354,13 +380,42 @@ class JournalViewer(ft.Column):
 
     def show(self, snapshot: JournalSnapshot) -> None:
         self.snapshot = snapshot
-        self.lines.show(snapshot.source, line=snapshot.line, reason=snapshot.reason)
+        self._show_file()
         self.selection_help.visible = snapshot.state in {
             JournalSnapshotState.READABLE,
             JournalSnapshotState.UNLOADABLE,
         }
         self.recovery_button.visible = snapshot.state == JournalSnapshotState.RECOVERY_REQUIRED
         self._render_status()
+
+    def _show_file(self) -> None:
+        """Show the chosen file, else the one at fault, else the main file."""
+        snapshot = self.snapshot
+        assert snapshot is not None
+        texts = {part.name: part.text for part in snapshot.files}
+        several = len(texts) > 1
+        self.file_row.visible = several
+        self.file_menu.options = (
+            [ft.DropdownOption(key=name, text=name) for name in texts] if several else []
+        )
+        name = None
+        if several:
+            name = self._chosen if self._chosen in texts else snapshot.file or next(iter(texts))
+        self.file_menu.value = name
+        self._shown = texts[name] if name is not None else snapshot.source
+        # The fault is marked in its own file only.
+        marked = name is None or name == snapshot.file
+        self.lines.show(
+            self._shown,
+            line=snapshot.line if marked else None,
+            reason=snapshot.reason,
+            values=snapshot.values,
+        )
+
+    def _file_selected(self, event: ft.Event[ft.Dropdown]) -> None:
+        self._chosen = self.file_menu.value
+        self._show_file()
+        self.request_update()
 
     def _render_status(self) -> None:
         if self.snapshot is None:

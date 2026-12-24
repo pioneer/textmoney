@@ -11,6 +11,7 @@ from autobean_refactor import models
 from app.domain.ledger import LedgerError
 from app.infrastructure.beancount_journal import JournalCodec, entry_text, replace_directive
 from app.infrastructure.engines import new_engine_status, reader_factory
+from app.infrastructure.journal_files import JournalText
 from app.infrastructure.journal_rules import SourceIndex
 from app.infrastructure.source_edits import SourceEdits
 from tools import perf_journal
@@ -74,7 +75,7 @@ def codec() -> JournalCodec:
 
 def edits_of(source: str, index: SourceIndex | None = None) -> SourceEdits:
     reader = codec()
-    return SourceEdits(source, index or reader.read(source)[1], reader.parser)
+    return SourceEdits(JournalText.single(source), index or reader.read(source)[1], reader.parser)
 
 
 def whole_document_entries(source: str) -> list[models.RawTreeModel]:
@@ -145,10 +146,10 @@ def test_deleting_any_entry_matches_a_whole_document_splice(source: str, newline
 
     for position, whole in enumerate(entries):
         reader = codec()
-        edits = SourceEdits(text, index, reader.parser)
+        edits = SourceEdits(JournalText.single(text), index, reader.parser)
         _found, entry = edits._entry(index.headers[position], "directive")
         edits.change(entry, None)
-        assert edits.result() == replace_directive(text, whole, None), position
+        assert edits.result().source == replace_directive(text, whole, None), position
 
 
 def test_changes_and_appends_are_applied_to_the_original_positions() -> None:
@@ -160,7 +161,7 @@ def test_changes_and_appends_are_applied_to_the_original_positions() -> None:
     edits.change(first, lambda: first.meta.__setitem__("name", "A much longer name"))
     edits.append("2026-01-05 open Assets:New EUR")
 
-    assert edits.result() == (
+    assert edits.result().source == (
         WRITTEN.replace('name: "Cash"', 'name: "A much longer name"').replace(
             "2026-01-01 open Expenses:Spare", ""
         )
@@ -172,7 +173,7 @@ def test_nothing_changed_returns_the_source() -> None:
     edits = edits_of(WRITTEN)
     edits.declaration("Assets:Cash")
 
-    assert edits.result() == WRITTEN
+    assert edits.result().source == WRITTEN
 
 
 @pytest.mark.parametrize(
@@ -212,7 +213,7 @@ def test_an_index_out_of_step_refuses_without_logging_the_journal(
     assert [record.levelname for record in caplog.records] == ["WARNING"]
     for private in ("Shop", "Assets", "Expenses", "lines", "note"):
         assert private not in caplog.text
-    assert edits.result() == WRITTEN
+    assert edits.result().source == WRITTEN
 
 
 def test_a_changed_posting_is_not_the_expected_transaction() -> None:
@@ -280,7 +281,7 @@ def test_declared_looks_in_the_index_and_parses_nothing() -> None:
             raise AssertionError("nothing needs parsing")
 
     reader = codec()
-    edits = SourceEdits(WRITTEN, reader.read(WRITTEN)[1], Unused())  # type: ignore[arg-type]
+    edits = SourceEdits(JournalText.single(WRITTEN), reader.read(WRITTEN)[1], Unused())  # type: ignore[arg-type]
 
     assert edits.declared("Expenses:Food")
     assert not edits.declared("Expenses:Missing")
@@ -310,7 +311,7 @@ def test_mentioning_gives_each_entry_once_in_file_order() -> None:
     assert edits.mentioning("Nothing:Here") == []
     # Entries given out by `mentioning` are accepted by `change`.
     edits.change(found[1], None)
-    assert "2026-01-02 note" not in edits.result()
+    assert "2026-01-02 note" not in edits.result().source
 
 
 def test_a_hit_in_comments_before_the_first_entry_gives_nothing() -> None:
@@ -351,7 +352,7 @@ def test_an_entry_from_another_edit_is_refused() -> None:
 
     with pytest.raises(LedgerError, match="crud_lossless"):
         edits.change(foreign, None)
-    assert edits.result() == WRITTEN
+    assert edits.result().source == WRITTEN
 
 
 def written_transaction(edits: SourceEdits, source: str, number: int) -> models.Transaction:
@@ -370,10 +371,12 @@ def test_replacing_an_entry_changes_only_its_own_text(newline: str) -> None:
     old = '2026-01-02 * "Shop" "two\nlines" ; header note\n  ; inside\n  Expenses:Food  1 EUR\n'
     old += "  Assets:Cash  -1 EUR\n  ; last line of the entry"
     new = '2026-01-02 * "Shop"\n  Expenses:Food  5 EUR\n  Assets:Cash  -5 EUR'
-    assert edits.result() == source.replace(old.replace("\n", newline), new.replace("\n", newline))
+    assert edits.result().source == source.replace(
+        old.replace("\n", newline), new.replace("\n", newline)
+    )
     # The comment above it, the next entries and the trailing comments are as they were.
-    assert "; above the transaction" + newline in edits.result()
-    assert edits.result().endswith(source[source.index("2026-01-03") :])
+    assert "; above the transaction" + newline in edits.result().source
+    assert edits.result().source.endswith(source[source.index("2026-01-03") :])
 
 
 def test_replacing_an_entry_keeps_the_comments_around_it() -> None:
@@ -382,7 +385,7 @@ def test_replacing_an_entry_keeps_the_comments_around_it() -> None:
 
     edits.replace(second, '2026-01-03 * "Changed"\n  Expenses:Food  2 EUR\n  Assets:Cash  -2 EUR')
 
-    assert edits.result() == WRITTEN.replace('"Directly after"', '"Changed"')
+    assert edits.result().source == WRITTEN.replace('"Directly after"', '"Changed"')
 
 
 def test_the_own_text_leaves_out_comments_at_column_zero() -> None:
@@ -403,7 +406,7 @@ def test_replacing_with_the_same_text_returns_the_source() -> None:
 
     edits.replace(entry, entry_text(entry))
 
-    assert edits.result() == WRITTEN
+    assert edits.result().source == WRITTEN
 
 
 def test_an_entry_is_replaced_once_and_only_by_its_own_edits() -> None:

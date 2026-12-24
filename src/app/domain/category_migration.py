@@ -1,6 +1,6 @@
 """A reviewed, source-bound category subtree migration."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 def migrated_category(identifier: str, original: str, target: str) -> str:
@@ -19,3 +19,5 @@ class CategoryMigration:
     transactions: int
     budgets: int
     references: int
+    # The files of the journal it would change; `candidate` already tells them apart.
+    files: tuple[str, ...] = field(default=(), compare=False)

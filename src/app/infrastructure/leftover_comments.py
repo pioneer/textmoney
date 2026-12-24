@@ -59,6 +59,30 @@ def _inside_string(line: str, inside: bool) -> bool:
         position = found.end()
 
 
+def open_quote_line(text: str) -> int | None:
+    """The line, from 1, where a quoted string is opened that the text never closes."""
+    inside = False
+    opened = 0
+    for number, raw in enumerate(text.split("\n"), 1):
+        line = raw.removesuffix("\r")
+        if not inside and line[:1] in _IGNORED_FIRST | {";"}:
+            continue
+        position = 0
+        while found := (_INSIDE_STRING if inside else _OUTSIDE_STRING).search(line, position):
+            mark = found.group()
+            position = found.end()
+            if inside:
+                if mark == "\\":
+                    position += 1
+                else:
+                    inside = False
+            elif mark == ";":
+                break
+            else:
+                inside, opened = True, number
+    return opened if inside else None
+
+
 def leftover_lines(source: str) -> tuple[int, ...]:
     """The numbers, from 1, of every leftover comment. Lines are counted by `"\\n"` only."""
     leftovers: list[int] = []

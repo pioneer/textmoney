@@ -1379,7 +1379,7 @@ class SetupWizard(ft.Container):
             self.host.setup_redraw()
             return
         except LedgerError as exc:
-            self.error = localized_error(self.host.language, str(exc))
+            self.error = localized_error(self.host.language, exc)
             self.render()
             self.host.setup_redraw()
             return
@@ -1414,7 +1414,7 @@ class SetupWizard(ft.Container):
             self.busy = False
             self.uncertain = True
             self.error = self.tr(
-                "setup_create_failed", reason=localized_error(self.host.language, str(exc))
+                "setup_create_failed", reason=localized_error(self.host.language, exc)
             )
             self.render()
             self.host.setup_redraw()

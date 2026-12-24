@@ -15,7 +15,7 @@ journal file:
 2026-02-01 custom "budget" Expenses:Food "monthly" 12000 UAH
 ```
 
-TextMoney retains its existing single-file explicit-posting accounting model.
+TextMoney retains its existing explicit-posting accounting model.
 Fava **1.30.16** is the pinned development-time numerical reference, not a runtime
 dependency. No alternate engine, separate budget store, proprietary budget
 metadata, artificial transactions or license change is involved. Adapted Fava
@@ -239,7 +239,11 @@ The fiscal-year-end and income-inversion settings affect those reference series,
 not the calendar-month overview. Default literal-prefix Fava filter semantics
 remain unchanged; the UI opts into component-aware account selection.
 
-Unsupported costs/lots, inferred postings, plugins, includes and other unsupported
+In a [journal of several files](journal-format.md#journals-of-several-files), a new
+budget goes to the file that holds the last budget, and a change or removal stays
+in the budget's own file.
+
+Unsupported costs/lots, inferred postings, plugins and other unsupported
 accounting semantics still block saving as before. Budgeting does not pretend to
 implement the whole Beancount engine.
 

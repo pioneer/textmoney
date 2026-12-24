@@ -24,15 +24,33 @@ def has_journal_extension(name: str) -> bool:
 
 
 def backup_prefix(filename: str) -> str:
-    """What the names of this journal's backups start with; unique among its folder's files."""
+    """What the names of this journal's backups start with; unique among its folder's files.
+
+    An included file may have any name. Without a journal extension the prefix gets one, so that
+    `2026` and `2026.beancount` in one folder keep their backups apart.
+    """
+    if not has_journal_extension(filename):
+        return f"{filename}.beancount"
     stem = filename.removesuffix(".beancount")
     return filename if has_journal_extension(stem) else stem
 
 
-def valid_journal_name(name: str) -> bool:
+def _plain_name(name: str) -> bool:
+    """A name of one file: no folders in it and no control characters."""
     if "/" in name or "\\" in name:
         return False
-    if any(unicodedata.category(char) in ("Cc", "Cs", "Zl", "Zp") for char in name):
+    return not any(unicodedata.category(char) in ("Cc", "Cs", "Zl", "Zp") for char in name)
+
+
+def valid_included_name(name: str) -> bool:
+    """Whether a file an `include` names can be written; Beancount takes any extension or none."""
+    if name in ("", ".", "..") or not _plain_name(name):
+        return False
+    return len(backup_prefix(name).encode("utf-8")) <= MAX_PREFIX_BYTES
+
+
+def valid_journal_name(name: str) -> bool:
+    if not _plain_name(name):
         return False
     lowered = name.lower()
     if not any(lowered.endswith(end) and len(name) > len(end) for end in EXTENSIONS):
@@ -62,7 +80,12 @@ def journal_candidates(names: Iterable[str]) -> list[str]:
 
 
 def conflict_copies(filename: str, names: Iterable[str]) -> list[str]:
-    """The names a synchronization tool would give a second copy of this file."""
+    """The names a synchronization tool would give a second copy of this file.
+
+    None are looked for beside an included file without a journal extension.
+    """
+    if not has_journal_extension(filename):
+        return []
     stem, suffix = filename.rsplit(".", 1)
     pattern = re.compile(
         rf"{re.escape(stem)}(?: \([^/\\]*conflicted copy[^/\\]*\)|"
@@ -95,6 +118,8 @@ class JournalRef:
     folder: str | None = None
     # A file was seen there once, so a missing one is never replaced by a new journal.
     known: bool = False
+    # Of a journal of several files, the one new transactions were last saved to.
+    destination: str | None = None
 
     @property
     def place(self) -> tuple[str, str]:
@@ -116,8 +141,20 @@ class JournalList:
         return self.moved.get(original, original)
 
     def opened(self, ref: JournalRef) -> "JournalList":
+        if ref.destination is None and (entry := self.find(ref)) is not None:
+            ref = replace(ref, destination=entry.destination)
         others = tuple(item for item in self.journals if item.place != ref.place)
         return replace(self, journals=(ref, *others)[:MAX_JOURNALS])
+
+    def with_destination(self, ref: JournalRef, name: str) -> "JournalList":
+        """New transactions of the journal at `ref` went to the file `name`."""
+        return replace(
+            self,
+            journals=tuple(
+                replace(item, destination=name) if item.place == ref.place else item
+                for item in self.journals
+            ),
+        )
 
     def forgotten(self, ref: JournalRef) -> "JournalList":
         return replace(
@@ -128,6 +165,8 @@ class JournalList:
         """The journal once at `old` is now at `new`, and keeps its identity."""
         if old.place == new.place:
             return self.opened(new)
+        if new.destination is None and (entry := self.find(old)) is not None:
+            new = replace(new, destination=entry.destination)
         moved = dict(self.moved)
         moved[document_hash(new.location, new.filename)] = self.identity(old)
         # Another journal put at the old place later must not be mistaken for this one.
@@ -145,6 +184,7 @@ def encode_journals(journals: JournalList) -> str:
                     "filename": item.filename,
                     "folder": item.folder,
                     "known": item.known,
+                    **({} if item.destination is None else {"destination": item.destination}),
                 }
                 for item in journals.journals
             ],
@@ -176,6 +216,7 @@ def decode_journals(value: object) -> JournalList:
             raise ValueError("Invalid journal entry")
         location, filename = entry.get("location"), entry.get("filename")
         folder, known = entry.get("folder"), entry.get("known")
+        destination = entry.get("destination")
         if (
             not isinstance(location, str)
             or not location
@@ -183,7 +224,8 @@ def decode_journals(value: object) -> JournalList:
             or not valid_journal_name(filename)
             or not (folder is None or isinstance(folder, str))
             or not isinstance(known, bool)
+            or not (destination is None or isinstance(destination, str))
         ):
             raise ValueError("Invalid journal entry")
-        journals.append(JournalRef(location, filename, folder, known))
+        journals.append(JournalRef(location, filename, folder, known, destination))
     return JournalList(tuple(journals[:MAX_JOURNALS]), moved)

@@ -5447,3 +5447,79 @@ msgstr "此文件无法作为账本打开。请选择名称普通且较短的 .b
 #. Stable TextMoney key: ui.error_journal_backup; do not translate this identifier.
 msgid "ui.error_journal_backup"
 msgstr "这是一份备份。请先将其复制到其他文件夹并重命名，然后再打开。"
+
+#. Stable TextMoney key: ui.save_to_file; do not translate this identifier.
+msgid "ui.save_to_file"
+msgstr "保存到"
+
+#. Stable TextMoney key: ui.entry_file; do not translate this identifier.
+msgid "ui.entry_file"
+msgstr "文件：{file}"
+
+#. Stable TextMoney key: ui.journal_viewer_file; do not translate this identifier.
+msgid "ui.journal_viewer_file"
+msgstr "文件"
+
+#. Stable TextMoney key: ui.saved_in_file; do not translate this identifier.
+msgid "ui.saved_in_file"
+msgstr "已保存到 {file} 并验证。已创建备份。"
+
+#. Stable TextMoney key: ui.refused_in_file; do not translate this identifier.
+msgid "ui.refused_in_file"
+msgstr "{file}，第 {line} 行：{reason}"
+
+#. Stable TextMoney key: ui.refused_body_files; do not translate this identifier.
+msgid "ui.refused_body_files"
+msgstr "TextMoney 在账本的某个文件中发现问题，未作任何更改。在所有文件都能读取之前，不会显示余额。请在文本编辑器中修正该文件，然后重新加载。"
+
+#. Stable TextMoney key: ui.include_missing; do not translate this identifier.
+msgid "ui.include_missing"
+msgstr "没有文件“{name}”。"
+
+#. Stable TextMoney key: ui.include_twice; do not translate this identifier.
+msgid "ui.include_twice"
+msgstr "“{name}”被多次包含。每个文件只能包含一次。"
+
+#. Stable TextMoney key: ui.include_unreadable; do not translate this identifier.
+msgid "ui.include_unreadable"
+msgstr "无法读取“{name}”。请确认它是普通文件，并且 TextMoney 有权打开。"
+
+#. Stable TextMoney key: ui.include_not_utf8; do not translate this identifier.
+msgid "ui.include_not_utf8"
+msgstr "“{name}”不是 UTF-8 文本文件。"
+
+#. Stable TextMoney key: ui.include_encrypted; do not translate this identifier.
+msgid "ui.include_encrypted"
+msgstr "“{name}”已加密。TextMoney 无法打开加密文件。"
+
+#. Stable TextMoney key: ui.include_outside; do not translate this identifier.
+msgid "ui.include_outside"
+msgstr "“{name}”位于所选文件夹之外。在 Android 上，TextMoney 只能读取该文件夹及其子文件夹。"
+
+#. Stable TextMoney key: ui.include_backup; do not translate this identifier.
+msgid "ui.include_backup"
+msgstr "此行还包含了 TextMoney 的备份“{name}”。请修改此行，使其只匹配您自己的文件。"
+
+#. Stable TextMoney key: ui.include_open_quote; do not translate this identifier.
+msgid "ui.include_open_quote"
+msgstr "从此处开始的引号文本在文件结束前没有闭合。"
+
+#. Stable TextMoney key: ui.include_limit; do not translate this identifier.
+msgid "ui.include_limit"
+msgstr "账本包含的文件超过 {count} 个。"
+
+#. Stable TextMoney key: ui.include_backups_matched; do not translate this identifier.
+msgid "ui.include_backups_matched"
+msgstr "未保存任何内容。此账本的某个 include 行也会匹配 TextMoney 保存在账本旁边的文件，例如备份或图标。请修改该行，使其只匹配您自己的文件。"
+
+#. Stable TextMoney key: ui.multi_file_unsafe; do not translate this identifier.
+msgid "ui.multi_file_unsafe"
+msgstr "未保存任何内容。此更改涉及多个文件，无法逐个文件安全写入。请在文本编辑器中进行。"
+
+#. Stable TextMoney key: ui.multi_file_partial; do not translate this identifier.
+msgid "ui.multi_file_partial"
+msgstr "已保存：{saved}。未确认：{unsaved}。请重新加载并检查后再重试。"
+
+#. Stable TextMoney key: ui.category_move_files; do not translate this identifier.
+msgid "ui.category_move_files"
+msgstr "此分类用于多个文件，因此无法在此移动。请在文本编辑器中移动。"

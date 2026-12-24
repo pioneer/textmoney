@@ -235,7 +235,7 @@ including the app's explicit fee representation, or a fee-free `@` annotation
 on the positive destination posting. `Posting.unit_price` keeps `@` distinct
 from `Posting.total_price` (`@@`); valuation uses posting units multiplied by
 the unit price with Decimal arithmetic and the posting sign. Ambiguous
-multi-price exchanges, costs/lots, inferred amounts, plugins, includes and
+multi-price exchanges, costs/lots, inferred amounts, plugins and
 other unsupported accounting directives remain blocked. Transactions carrying
 `@` are read-only in TextMoney's transaction editor/deleter so an unrelated edit
 cannot silently rewrite them; with **Show Beancount features** on they can be edited as Beancount
@@ -499,9 +499,11 @@ expenses. These are **unit balances/movements**, not a converted net-worth repor
   conflict checks/backups and validate the resulting book.
 - The calculator refuses plugins, pad/balance directives, inherited context,
   cost lots and missing/partial posting amounts, even outside the requested
-  period. Includes resolve only literal relative names in an explicit in-memory
-  bundle; missing files, cycles, absolute/traversal paths and globs fail explicitly.
-  Production SAF include traversal is **not** implemented.
+  period. In this compatibility check, includes resolve only literal relative
+  names in an explicit in-memory bundle; missing files, cycles, absolute/traversal
+  paths and globs fail explicitly. The app itself follows includes by
+  [Beancount's rules](journal-format.md#journals-of-several-files), also through
+  Android folder access.
 - Neither pure parser validates accounting. A regression deliberately supplies
   an unbalanced transaction: parsers and unit summation accept it; the official
   engine rejects it. This is an important boundary, not a complete engine PASS.

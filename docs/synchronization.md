@@ -1,7 +1,9 @@
 # Sequential editing and external synchronization
 
-TextMoney is a local-first UI frontend to an ordinary local Beancount file and
-works fully offline. The open journal file is the sole active financial journal.
+TextMoney is a local-first UI frontend to an ordinary local Beancount journal and
+works fully offline. The open journal, its main file and everything it
+[includes](journal-format.md#journals-of-several-files), is the sole active
+financial journal.
 TextMoney does not perform journal synchronization, access cloud-storage APIs,
 merge financial changes, resolve journal conflicts or certify synchronization completion.
 
@@ -15,7 +17,8 @@ merge financial changes, resolve journal conflicts or certify synchronization co
    `textmoney-budget-order/` and `textmoney-phone-notifications*/` when present, and
    Android's hidden recovery files. The latter folder carries
    [shared notification rules and decisions](architecture.md#sharing-notification-state-between-installs),
-   which are not encrypted.
+   which are not encrypted. A journal of several files needs all of them, with
+   the `backups/` folders next to them, also those outside the journal's folder.
 3. Finish saving and close the editing session on the first device. Wait for its
    client to finish uploading before switching.
 4. Wait for the next device's client to finish downloading the folder, then open
@@ -71,14 +74,17 @@ Do not prune individual ancestor records from any immutable sidecar directory.
 
 ## Reviewing external changes
 
-The app compares the main file with its SHA-256 baseline before saving and
+The app compares every journal file with its SHA-256 baseline before saving and
 again at the platform write boundary. Detected changes refuse the stale save.
 Input remains visible; review the changes, reload, and explicitly reopen/review
 the edit before submitting again. Reload does not silently rebase an old form.
 Drafts are in memory and do not survive app termination.
 
 Polling checks the journal approximately every five seconds and reloads valid
-external changes without merging. Invalid syntax or
+external changes without merging. With several files this includes files that
+appear, disappear or newly match an include pattern. On Android the folder
+listings are compared first, and every file is read again about once a minute, or
+on every check when the storage provider reports no sizes or times. Invalid syntax or
 unsupported accounting semantics disable saving with an actionable error; the
 original file is not rewritten. Read-only differences can contain private
 financial data and are shown only in the UI, never diagnostic logs.
@@ -91,6 +97,13 @@ that a file belongs to this journal, that its contents differ, or that no other
 conflict exists. Arbitrarily renamed copies are not reliably detectable.
 Compare versions externally before deciding which journal to use. The app
 never merges, deletes, or automatically activates a sibling.
+
+A journal of several files is checked in each folder that holds one of them. The
+main file and every file a plain `include` names are never reported: someone
+wrote those on purpose. A conflict copy can match a pattern such as
+`*.beancount`, and its entries then count a second time. Such a file is still
+reported, but files like `2026.beancount` and `2026-10.beancount` that only a
+pattern includes look the same as copies and give the notice too.
 
 No auxiliary synchronization-evidence directory is created, read, or required.
 Existing evidence is ignored and is not automatically deleted: it may contain

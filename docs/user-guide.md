@@ -133,7 +133,27 @@ many transactions it found and asks before opening. A backup copy is made first;
 the journal is not changed.
 
 Your file keeps its name, and other Beancount tools can go on using it, one
-writer at a time. Files added with `include` are not supported yet.
+writer at a time.
+
+### A journal of several files
+
+If your journal is split with `include` lines, open the main file. Balances,
+transactions and budgets come from all the files.
+
+- When you add a transaction, move money, paste Beancount text, add several
+  transactions or save an imported notification, **Save to** chooses the file. It
+  starts on the file you chose last.
+- Editing or deleting an entry changes the file it is in. The entry shows the
+  file's name.
+- A new account, category, budget or balance check goes to the file that holds
+  the others, and the message names it.
+- If a file is missing or cannot be read, TextMoney names it and shows no
+  balances until it is fixed.
+- A few actions that would change several files are refused, such as moving a
+  category used in several of them. Do those in a text editor.
+
+On Android all files must be inside the folder you choose, and its subfolders.
+TextMoney does not create new files or add `include` lines.
 
 ### A journal that was moved or renamed
 
@@ -1017,7 +1037,8 @@ Budgets, Accounts, Categories and Reports all show **This journal can't be opene
 instead of figures. Nothing is changed and nothing can be saved.
 
 The file's text is shown read-only, starting just above the faulty line, with the
-reason under that line. **Show earlier lines** and **Show more lines** move
+reason under that line. In a journal of several files it is the file with the
+fault, or the one whose `include` line cannot be followed. **Show earlier lines** and **Show more lines** move
 through the rest. Sometimes TextMoney cannot tell which line is wrong; it then
 says so and shows the file from the start.
 

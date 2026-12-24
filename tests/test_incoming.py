@@ -17,6 +17,7 @@ from app.domain.ledger import ADJUSTMENTS, EPOCH, LedgerError
 from app.domain.storage import ConflictError
 from app.infrastructure.beancount_journal import transaction_time
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.journal_files import JournalText
 from app.journal import FILENAME, Journal
 from app.localization import format_amount, format_date, translate
 from app.storage import StorageError
@@ -408,7 +409,7 @@ def test_income_ui_failed_save_retains_draft_and_stale_journal_is_rejected(
         category.value = "Income:Work:Salary"
         amount.value = "12.34"
         description.value = "Keep my draft"
-        journal.source += "; polled change\n"
+        journal.files = JournalText.single(journal.source + "; polled change\n")
         submit = dialog.actions[-1]
         await submit.on_click(MagicMock())
         assert view.error_message == "crud_stale"
@@ -470,7 +471,7 @@ def test_incoming_ui_and_reference_prefill(
         assert not reference.visible
         amount.value = "9"
         reference.value = expense.id
-        journal.source += "; external reload\n"
+        journal.files = JournalText.single(journal.source + "; external reload\n")
         report_error = MagicMock()
         view._error = report_error
         change(reference)

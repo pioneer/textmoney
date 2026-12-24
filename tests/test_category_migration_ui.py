@@ -9,6 +9,7 @@ from form_controls import change, click, click_async
 from app.domain.category_migration import CategoryMigration
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.journal_files import JournalText
 from app.infrastructure.preferences import DesktopPreferences, FeePreferences
 from app.journal import FILENAME, Journal
 from app.storage import StorageError
@@ -154,7 +155,7 @@ def test_migration_errors_keep_dialog_and_drafts(
         acknowledged.value = failure != "unacknowledged"
         change(acknowledged)
         if failure == "source":
-            journal.source += "\n; new source\n"
+            journal.files = JournalText.single(journal.source + "\n; new source\n")
         elif failure == "folder":
             view.journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
             await view.journal.load()

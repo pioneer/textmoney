@@ -3,7 +3,12 @@
 from app.icons import MAX_RECORD, MAX_RECORDS, IconError
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
-from app.infrastructure.record_files import AndroidRecordFiles, DesktopRecordFiles, RecordPolicy
+from app.infrastructure.record_files import (
+    AndroidRecordFiles,
+    DesktopRecordFiles,
+    Guard,
+    RecordPolicy,
+)
 
 POLICY = RecordPolicy(
     "textmoney-icons",
@@ -19,10 +24,10 @@ POLICY = RecordPolicy(
 
 
 class DesktopIconFiles(DesktopRecordFiles):
-    def __init__(self, folder: DesktopFolder) -> None:
-        super().__init__(folder, POLICY)
+    def __init__(self, folder: DesktopFolder, guard: Guard | None = None) -> None:
+        super().__init__(folder, POLICY, guard)
 
 
 class AndroidIconFiles(AndroidRecordFiles):
-    def __init__(self, folder: AndroidFolder) -> None:
-        super().__init__(folder, POLICY)
+    def __init__(self, folder: AndroidFolder, guard: Guard | None = None) -> None:
+        super().__init__(folder, POLICY, guard)

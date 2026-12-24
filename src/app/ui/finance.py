@@ -1,6 +1,7 @@
 import asyncio
 import inspect
 import logging
+import posixpath
 import sqlite3
 import time
 from collections import Counter, defaultdict
@@ -289,6 +290,7 @@ TRANSACTION_RECEIVED_KEY = "transaction-received"
 TRANSACTION_RECEIVED_CURRENCY_KEY = "transaction-received-currency"
 # The Form | Beancount switch of the transaction editor (`ui_tests/`).
 TRANSACTION_VIEW_SWITCH_KEY = "transaction-view-switch"
+TRANSACTION_FILE_KEY = "transaction-file"
 BEANCOUNT_SECTION_KEY = "beancount-settings-section"
 
 
@@ -636,6 +638,8 @@ class FinanceView(ft.Row):
         self.message_key = "no_folder"
         self.message_values: dict[str, object] = {}
         self.error_message: str | None = None
+        # The exception behind it: some messages take file names from it, in any language.
+        self.error_cause: Exception | None = None
         self.diagnostics_visible = False
         self.startup_complete = False
         self.setup: SetupWizard | None = None
@@ -1248,7 +1252,12 @@ class FinanceView(ft.Row):
 
     def _refresh_message(self) -> None:
         self.message.value = (
-            localized_error(self.language, self.error_message)
+            localized_error(
+                self.language,
+                self.error_cause
+                if self.error_cause is not None and str(self.error_cause) == self.error_message
+                else self.error_message,
+            )
             if self.error_message is not None
             else self.tr(self.message_key, **self._message_values())
         )
@@ -1275,6 +1284,7 @@ class FinanceView(ft.Row):
             "comment_repair_done",
             "saved",
             "saved_backup",
+            "saved_in_file",
             "saved_new",
             "timezone_saved",
             "backups_setting_saved",
@@ -1313,6 +1323,7 @@ class FinanceView(ft.Row):
         ):
             self.message_key = ""
             self.error_message = str(exc)
+            self.error_cause = exc
             logger.warning("Journal operation refused (%s)", type(exc).__name__)
         elif isinstance(exc, TimeoutError):
             self.message_key = "error_timeout"
@@ -2635,7 +2646,7 @@ class FinanceView(ft.Row):
                 self.report_previous.disabled = start == date.min
                 self.report_next.disabled = start == date(9999, 12, 1)
         except LedgerError as exc:
-            self.report_error.value = localized_error(self.language, str(exc))
+            self.report_error.value = localized_error(self.language, exc)
             self.report_error.visible = True
             self.report_summary.controls = []
             self.report_balances.controls = []
@@ -2961,7 +2972,7 @@ class FinanceView(ft.Row):
         try:
             self.report_month = shift_month(self._report_dates()[0], offset)
         except LedgerError as exc:
-            self.report_error.value = localized_error(self.language, str(exc))
+            self.report_error.value = localized_error(self.language, exc)
             self.report_error.visible = True
         else:
             self.report_period.value = "month"
@@ -3683,9 +3694,9 @@ class FinanceView(ft.Row):
             if not isinstance(folder, (DesktopFolder, AndroidFolder)):
                 raise SharedDefaultsError("shared_settings_storage")
             self.shared_defaults = SharedDefaults(
-                AndroidRecordFiles(folder, DEFAULTS_POLICY)
+                AndroidRecordFiles(folder, DEFAULTS_POLICY, journal.storage.includes_own)
                 if isinstance(folder, AndroidFolder)
-                else DesktopRecordFiles(folder, DEFAULTS_POLICY)
+                else DesktopRecordFiles(folder, DEFAULTS_POLICY, journal.storage.includes_own)
             )
             self.shared_defaults_journal = journal
             reset = ("account", "commission")
@@ -5058,7 +5069,10 @@ class FinanceView(ft.Row):
             if journal is None or not isinstance(folder, AndroidFolder):
                 sharing.detach()
             else:
-                sharing.attach(journal_identity(journal), AndroidSharingFiles(folder))
+                sharing.attach(
+                    journal_identity(journal),
+                    AndroidSharingFiles(folder, journal.storage.includes_own),
+                )
         except sqlite3.Error:
             logger.exception("Notification sharing could not use the data folder")
             sharing.detach()
@@ -5642,7 +5656,7 @@ class FinanceView(ft.Row):
         self, exc: Exception, notify: bool = False, *, dialog_validation: bool = False
     ) -> None:
         if dialog_validation and notify and isinstance(exc, LedgerError):
-            message = localized_error(self.language, str(exc))
+            message = localized_error(self.language, exc)
             logger.warning("Journal operation refused (%s)", type(exc).__name__)
         else:
             self._set_error(exc)
@@ -5716,17 +5730,18 @@ class FinanceView(ft.Row):
         self.journal_ref = ref
         self.lost = None
         self.journal_label = label
+        self.refused_view.main_filename = ref.filename
         self.journal_viewer.filename.value = self.refused_view.filename.value = ref.filename
         self._remember_journal()
         self.icons = IconStore(
-            AndroidIconFiles(folder)
+            AndroidIconFiles(folder, self.journal.storage.includes_own)
             if isinstance(folder, AndroidFolder)
-            else DesktopIconFiles(folder)
+            else DesktopIconFiles(folder, self.journal.storage.includes_own)
         )
         self.shared_defaults = SharedDefaults(
-            AndroidRecordFiles(folder, DEFAULTS_POLICY)
+            AndroidRecordFiles(folder, DEFAULTS_POLICY, self.journal.storage.includes_own)
             if isinstance(folder, AndroidFolder)
-            else DesktopRecordFiles(folder, DEFAULTS_POLICY)
+            else DesktopRecordFiles(folder, DEFAULTS_POLICY, self.journal.storage.includes_own)
         )
         self.shared_defaults_journal = self.journal
         self.shared_defaults_error = None
@@ -6252,6 +6267,8 @@ class FinanceView(ft.Row):
                     "recovery_verified" if journal.recovery_backup_valid else "recovery_unverified"
                 ),
             )
+            if journal.storage.recovery_file is not None:
+                summary = f"{self.tr('entry_file', file=journal.storage.recovery_file)}\n{summary}"
 
             async def accept(event: ft.Event[ft.TextButton]) -> None:
                 async def confirm() -> None:
@@ -6370,11 +6387,25 @@ class FinanceView(ft.Row):
             self.sibling_scan_failed = False
             return
         filename = getattr(folder, "filename", FILENAME)
+        files = journal.storage.files
         try:
-            names = await listing()
-            self.possible_conflict_copies = conflict_copies(
-                filename, [name for name in names if isinstance(name, str)]
-            )
+            if files is None or not files.multiple:
+                names = await listing()
+                self.possible_conflict_copies = conflict_copies(
+                    filename, [name for name in names if isinstance(name, str)]
+                )
+            else:
+                # Each file against the names of its own folder, which a copy is shown with.
+                siblings = await journal.storage.siblings()
+                self.possible_conflict_copies = sorted(
+                    {
+                        posixpath.join(posixpath.dirname(name), copy)
+                        for name in files.names
+                        for copy in conflict_copies(
+                            posixpath.basename(name), siblings.get(posixpath.dirname(name), [])
+                        )
+                    }
+                )
             self.sibling_scan_failed = False
         except (StorageError, OSError, TimeoutError) as exc:
             self.sibling_scan_failed = True
@@ -6388,6 +6419,12 @@ class FinanceView(ft.Row):
         if added is not None and key in ("saved_backup", "saved_new"):
             key = "paste_saved"
             values = {"count": added}
+        if self.journal is not None and self.journal.files.multiple and not warning:
+            if self.journal.last_saved_file is None:
+                key, values = "notification_undo_nothing_changed", {}
+            elif key == "saved_backup" and self.journal.placed_file is not None:
+                key = "saved_in_file"
+                values = {"file": self.journal.placed_file}
         failed = self.journal.new_check_failures if self.journal is not None and not warning else ()
         if failed and self.journal is not None:
             ledger = self.journal.ledger
@@ -6950,11 +6987,62 @@ class FinanceView(ft.Row):
         except Exception as exc:
             self._error(exc, notify=True)
 
+    def _destination_field(
+        self, journal: Journal, initial: str | None = None
+    ) -> ft.Dropdown | None:
+        """Where new transactions go, for a journal of several files; else None.
+
+        It starts on the file chosen last on this device, before any choice on the file with the
+        newest transaction.
+        """
+        if not journal.files.multiple:
+            return None
+        names = journal.files.names
+        ref = self.journal_ref
+        entry = self.journals.find(ref) if ref is not None else None
+        chosen = next(
+            name
+            for name in (initial, entry.destination if entry else None, journal.newest_file())
+            if name in names
+        )
+        return ft.Dropdown(
+            key=TRANSACTION_FILE_KEY,
+            data="target_file",
+            expand=True,
+            label=self.tr("save_to_file"),
+            value=chosen,
+            options=[ft.DropdownOption(key=name, text=name) for name in names],
+        )
+
+    async def _remember_destination(self, name: str | None) -> None:
+        """Keep the file new transactions went to; a failure never undoes the save."""
+        ref = self.journal_ref
+        if name is None or ref is None:
+            return
+        journals = self.journals.with_destination(ref, name)
+        if journals == self.journals:
+            return
+        if self.preferences is None:
+            self.journals = journals
+            return
+        try:
+            if not await self._store_journals(journals):
+                logger.warning("The chosen journal file was not remembered")
+        except PreferencesError as exc:
+            logger.warning("The chosen journal file was not remembered (%s)", type(exc).__name__)
+
+    def _entry_file(self, journal: Journal, identifier: str) -> ft.Text | None:
+        """Says which file of a journal of several an existing entry is in, and stays in."""
+        name = journal.file_of(identifier)
+        if name is None:
+            return None
+        return ft.Text(self.tr("entry_file", file=name), size=12, selectable=True)
+
     def _paste_view(self, journal: Journal) -> TransactionSourceView:
         """The field of the new-transaction editor that takes transactions written as Beancount."""
         return TransactionSourceView(
             translate=self.tr,
-            localize_error=lambda exc: localized_error(self.language, str(exc)),
+            localize_error=lambda exc: localized_error(self.language, exc),
             update=lambda: self.page.update(),
             check=journal.check_pasted_text,
             paste=self._paste_from_clipboard,
@@ -6965,7 +7053,7 @@ class FinanceView(ft.Row):
     def _source_view(self, journal: Journal) -> TransactionSourceView:
         return TransactionSourceView(
             translate=self.tr,
-            localize_error=lambda exc: localized_error(self.language, str(exc)),
+            localize_error=lambda exc: localized_error(self.language, exc),
             update=lambda: self.page.update(),
             check=journal.check_transaction_text,
             copy=self._copy_to_clipboard,
@@ -7005,12 +7093,14 @@ class FinanceView(ft.Row):
             self.page.update()
             return True
 
+        entry_file = self._entry_file(journal, transaction.id)
         self._edit_dialog(
             self.tr("crud_edit"),
             [
                 self._view_switch(form_available=False),
                 ft.Text(self.tr("source_form_unavailable"), size=12),
                 view,
+                *([entry_file] if entry_file is not None else []),
             ],
             journal,
             save,
@@ -7322,8 +7412,12 @@ class FinanceView(ft.Row):
         description_value: str,
         payee_value: str,
         original_when: DateTimeFields,
+        *,
+        target: str | None = None,
     ) -> None:
+        """Add several transactions at once; `target` is the file the form had chosen."""
         today = journal.today()
+        target_file = self._destination_field(journal, target)
         # Rows of one currency each: an account of several would need a choice per row.
         accounts = [
             item
@@ -7643,6 +7737,7 @@ class FinanceView(ft.Row):
                 ft.Row([shared_kind]),
                 ft.Row([shared_account]),
                 ft.Row([self._category_menu_anchor(shared_category)]),
+                *([ft.Row([target_file])] if target_file is not None else []),
                 ft.ExpansionTile(
                     data="batch_advanced",
                     title=self.tr("transaction_advanced"),
@@ -7665,6 +7760,7 @@ class FinanceView(ft.Row):
                 shared_account.value,
                 shared_category.value,
                 shared_payee.value,
+                target_file.value if target_file is not None else None,
                 *(
                     (
                         row.when.occurred.value,
@@ -7771,7 +7867,7 @@ class FinanceView(ft.Row):
                     try:
                         occurred, timestamp = row.when.values()
                     except LedgerError as exc:
-                        row.error.value = localized_error(self.language, str(exc))
+                        row.error.value = localized_error(self.language, exc)
                         row.error.visible = True
                         if str(exc).startswith("crud_time"):
                             row.details.visible = True
@@ -7812,7 +7908,8 @@ class FinanceView(ft.Row):
                     await invalid_fields[min(invalid_fields)].focus()
                     return
                 try:
-                    backup = await journal.save_ordinary_batch(entries, source)
+                    into = target_file.value if target_file is not None else None
+                    backup = await journal.save_ordinary_batch(entries, source, into=into)
                 except OrdinaryBatchValidationError as exc:
                     for error in exc.errors:
                         row = rows[error.row - 1]
@@ -7824,6 +7921,7 @@ class FinanceView(ft.Row):
                     return
                 self.page.pop_dialog()
                 self._saved(backup)
+                await self._remember_destination(into)
 
             try:
                 await self._action(save)
@@ -8927,7 +9025,7 @@ class FinanceView(ft.Row):
                             )
                         )
                 except LedgerError as exc:
-                    preview.value = movement + "\n" + localized_error(self.language, str(exc))
+                    preview.value = movement + "\n" + localized_error(self.language, exc)
             sync_split()
             mark_gaps()
 
@@ -9274,6 +9372,7 @@ class FinanceView(ft.Row):
                 description.value or "",
                 payee.value or "",
                 when,
+                target=target_file.value if target_file is not None else None,
             )
 
         batch_button.on_click = start_batch
@@ -9287,6 +9386,7 @@ class FinanceView(ft.Row):
 
         async def save_to(target: Journal, expected: str) -> str | None:
             """What the form saves, to the journal or to a preview of it."""
+            into = target_file.value if target_file is not None else None
             occurred, timestamp = when.values()
             kind = operation()
             if review is not None:
@@ -9322,6 +9422,7 @@ class FinanceView(ft.Row):
                     fee_currency=fee_currency.value if is_exchange() else None,
                     currency=source_currency() or None,
                     destination_currency=target_currency() or None,
+                    into=into,
                 )
             if transaction:
                 return await target.edit_transaction(
@@ -9361,6 +9462,7 @@ class FinanceView(ft.Row):
                     default_fee_name=self.tr("transfer_bank_fees"),
                     lines=split.values() if lines_active() else None,
                     currency=source_currency() or None,
+                    into=into,
                 )
             return await target.add_incoming(
                 account.value or "",
@@ -9382,6 +9484,7 @@ class FinanceView(ft.Row):
                 lines=split.values() if lines_active() else None,
                 fees=fee_rule,
                 currency=source_currency() or None,
+                into=into,
             )
 
         async def save() -> str | None:
@@ -9675,6 +9778,8 @@ class FinanceView(ft.Row):
             and not self.notification_sharing.status.complete,
         )
 
+        # Which file a new transaction goes to; an existing one stays in its own.
+        target_file = self._destination_field(journal) if transaction is None else None
         controls: list[ft.Control] = [
             *(
                 [
@@ -9747,6 +9852,7 @@ class FinanceView(ft.Row):
             when,
             *([when.time_controls] if surface_time else []),
             advanced,
+            *([ft.Row([target_file])] if target_file is not None else []),
             batch_button,
             batch_help,
         ]
@@ -9836,6 +9942,9 @@ class FinanceView(ft.Row):
         view_switch = self._view_switch(form_available=True)
         source_view = self._source_view(journal)
         paste_view = self._paste_view(journal) if paste_enabled else None
+        pasted_file = self._destination_field(journal) if paste_view is not None else None
+        if paste_view is not None and pasted_file is not None:
+            paste_view.controls.append(ft.Row([pasted_file]))
         view_busy = ft.ProgressRing(width=16, height=16, visible=False)
         shown_text: str | None = None
         duplicates_allowed_for: str | None = None
@@ -9952,6 +10061,12 @@ class FinanceView(ft.Row):
             nonlocal adding_text
             assert paste_view is not None and save_button is not None
             adding_text = view_switch.selected == ["source"]
+            # One choice, shown under whichever of the two is open.
+            if target_file is not None and pasted_file is not None:
+                if adding_text:
+                    pasted_file.value = target_file.value
+                else:
+                    target_file.value = pasted_file.value
             form_body.visible = not adding_text
             paste_view.visible = adding_text
             save_button.content = self.tr("paste_add" if adding_text else "crud_save")
@@ -9963,7 +10078,10 @@ class FinanceView(ft.Row):
             assert paste_view is not None
             text = paste_view.text
             backup, added_count = await journal.add_transactions_text(
-                text, source, allow_duplicates=duplicates_allowed_for == text
+                text,
+                source,
+                allow_duplicates=duplicates_allowed_for == text,
+                into=pasted_file.value if pasted_file is not None else None,
             )
             return backup
 
@@ -10036,6 +10154,12 @@ class FinanceView(ft.Row):
             view_switch.on_change = paste_switched
 
         async def submit() -> str | None:
+            backup = await submit_entry()
+            chosen = pasted_file if adding_text else target_file
+            await self._remember_destination(chosen.value if chosen is not None else None)
+            return backup
+
+        async def submit_entry() -> str | None:
             if adding_text:
                 return await add_pasted()
             if source_selected():
@@ -10086,6 +10210,9 @@ class FinanceView(ft.Row):
             body = [ft.Row([view_switch, view_busy], spacing=12), form_body, source_view]
         else:
             body = controls
+        entry_file = self._entry_file(journal, transaction.id) if transaction is not None else None
+        if entry_file is not None:
+            body = [*body, entry_file]
         save_button = self._edit_dialog(
             self.tr("crud_edit" if transaction else "add_transaction"),
             body,

@@ -4,6 +4,7 @@ import asyncio
 import base64
 import os
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4
@@ -12,6 +13,8 @@ from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
 
 RECORD_NAME = re.compile(r"^[a-f0-9]{64}\.json$")
+# Whether an include of the journal would match this folder, or this file in it, once made.
+Guard = Callable[[str, str], bool]
 
 
 @dataclass(frozen=True)
@@ -28,9 +31,12 @@ class RecordPolicy:
 
 
 class DesktopRecordFiles:
-    def __init__(self, folder: DesktopFolder, policy: RecordPolicy) -> None:
+    def __init__(
+        self, folder: DesktopFolder, policy: RecordPolicy, guard: Guard | None = None
+    ) -> None:
         self.folder = folder
         self.policy = policy
+        self.guard = guard
 
     def _directory(self, *, create: bool = False) -> Path:
         root = self.folder.root
@@ -72,6 +78,9 @@ class DesktopRecordFiles:
             raise self.policy.error(self.policy.storage) from exc
 
     async def create_record(self, name: str, data: bytes) -> None:
+        # Such a file would make the journal unopenable.
+        if self.guard is not None and self.guard(self.policy.directory, name):
+            raise self.policy.error("include_backups_matched")
         await asyncio.to_thread(self._create, name, data)
 
     def _create(self, name: str, data: bytes) -> None:
@@ -105,9 +114,12 @@ class DesktopRecordFiles:
 
 
 class AndroidRecordFiles:
-    def __init__(self, folder: AndroidFolder, policy: RecordPolicy) -> None:
+    def __init__(
+        self, folder: AndroidFolder, policy: RecordPolicy, guard: Guard | None = None
+    ) -> None:
         self.folder = folder
         self.policy = policy
+        self.guard = guard
 
     async def read_records(self) -> dict[str, bytes]:
         result = await self.folder._call(f"{self.policy.method}_read")
@@ -136,6 +148,8 @@ class AndroidRecordFiles:
     async def create_record(self, name: str, data: bytes) -> None:
         if not RECORD_NAME.fullmatch(name) or len(data) > self.policy.max_record:
             raise self.policy.error(self.policy.invalid)
+        if self.guard is not None and self.guard(self.policy.directory, name):
+            raise self.policy.error("include_backups_matched")
         if (
             await self.folder._call(
                 f"{self.policy.method}_create",

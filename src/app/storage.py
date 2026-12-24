@@ -2,12 +2,15 @@
 
 import asyncio
 import logging
+from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Protocol, runtime_checkable
 
 from app.domain.backups import BackupEntry, BackupPlan, is_backup_name, retention_plan
-from app.domain.journals import STORAGE_TEST, valid_journal_name
+from app.domain.includes import IncludeProblem
+from app.domain.journals import STORAGE_TEST, valid_included_name, valid_journal_name
 from app.domain.recovery import RecoveryState
 from app.domain.storage import ConflictError, digest
 
@@ -41,6 +44,30 @@ class JournalMissing(StorageError):
     """A journal that was there is not where it was; nothing is created in its place."""
 
 
+class IncludeRefused(StorageError):
+    """A place an include names that cannot be reached; `name` is never logged."""
+
+    def __init__(self, problem: IncludeProblem, name: str) -> None:
+        super().__init__(problem.value)
+        self.problem = problem
+        self.name = name
+
+
+class PartialSave(StorageError):
+    """A save of several files stopped after `saved` were written; the names are never logged."""
+
+    key = "multi_file_partial"
+
+    def __init__(self, saved: Sequence[str], unsaved: Sequence[str]) -> None:
+        super().__init__(self.key)
+        self.saved = tuple(saved)
+        self.unsaved = tuple(unsaved)
+
+    @property
+    def values(self) -> dict[str, object]:
+        return {"saved": ", ".join(self.saved), "unsaved": ", ".join(self.unsaved)}
+
+
 class Place(StrEnum):
     """What there is where a journal was last seen."""
 
@@ -54,6 +81,14 @@ def check_journal_name(filename: str) -> None:
     if is_backup_name(filename):
         raise StorageError("error_journal_backup")
     if filename != STORAGE_TEST and not valid_journal_name(filename):
+        raise StorageError("error_journal_name")
+
+
+def check_included_name(filename: str) -> None:
+    """Refuse a file that must never be written as part of a journal."""
+    if is_backup_name(filename):
+        raise StorageError("error_journal_backup")
+    if not valid_included_name(filename):
         raise StorageError("error_journal_name")
 
 
@@ -80,6 +115,51 @@ class Folder(Protocol):
     async def commit_backup(self, path: str) -> str: ...
     async def list_backups(self) -> list[BackupEntry]: ...
     async def delete_backup(self, entry: BackupEntry) -> None: ...
+
+
+@dataclass(frozen=True)
+class IncludedRead:
+    """One included file as read: its bytes, or why they cannot be had."""
+
+    name: str
+    data: bytes | None = None
+    problem: IncludeProblem | None = None
+    # Set where an interrupted save of the file can be found again (Android).
+    recovery: RecoveryState | None = None
+
+
+@runtime_checkable
+class IncludingFolder(Protocol):
+    """A main file's folder that can also reach the files the journal includes.
+
+    Names are relative to that folder, as `domain.includes` writes them.
+    """
+
+    async def matching(self, directory: str, pattern: str) -> list[str]:
+        """Everything `pattern`, written in a file of `directory`, matches."""
+        ...
+
+    def included(self, name: str) -> Folder:
+        """The adapter for one included file."""
+        ...
+
+    async def read_included(self, names: Sequence[str]) -> list[IncludedRead]: ...
+
+    def matches_own(self, directory: str, pattern: str, folder: str, name: str) -> bool:
+        """Whether the include would match `folder`, or the file `name` in it, once made."""
+        ...
+
+
+@runtime_checkable
+class WatchableFolder(Protocol):
+    """Folders where listing is much faster than reading every file (Android)."""
+
+    async def watch(self, names: Sequence[str]) -> object | None:
+        """What the folders of `names` and of the includes read so far list now.
+
+        Equal results mean nothing was changed; None means the listing cannot tell.
+        """
+        ...
 
 
 class StorageSession:
@@ -112,6 +192,17 @@ class StorageSession:
         self.external_changes = False
         logger.info("File read (exists=%s)", data is not None)
         return data is not None
+
+    def accept(self, data: bytes) -> None:
+        """Take bytes read elsewhere as this file's baseline, as `read` would."""
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise StorageError("File is not UTF-8. Draft retained; file not modified.") from exc
+        self.draft = text
+        self.last_hash = digest(data)
+        self.loaded = True
+        self.external_changes = False
 
     async def poll(self) -> bool:
         if self.loaded and digest(await self.folder.read()) != self.last_hash:

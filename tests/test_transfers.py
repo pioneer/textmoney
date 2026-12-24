@@ -22,6 +22,7 @@ from app.domain.ledger import BANK_FEES, EPOCH, LedgerError, exchange_values
 from app.domain.storage import ConflictError
 from app.infrastructure.beancount_journal import transaction_time
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.journal_files import JournalText
 from app.infrastructure.preferences import FeePreferences
 from app.journal import FILENAME, Journal
 from app.localization import format_amount, translate
@@ -439,7 +440,7 @@ def test_transfer_settings_draft_is_not_silently_rebased(
         assert journal.ledger.default_fee_category == "Expenses:Fees:Other"
         assert view.error_message is None
         view.default_fee.value = BANK_FEES
-        journal.source += "; external reload\n"
+        journal.files = JournalText.single(journal.source + "; external reload\n")
         view._refresh()
         assert view.default_fee.value == BANK_FEES
         await view._save_default_fee(MagicMock())

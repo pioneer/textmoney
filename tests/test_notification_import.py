@@ -26,6 +26,7 @@ from app.domain.notification_sharing import phone_key
 from app.infrastructure.ai import AIError, AISettings, Capability, Model, Provider
 from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.journal_files import JournalText
 from app.infrastructure.notification_import import (
     capture_background_notification,
     check_notifications,
@@ -918,7 +919,7 @@ def test_uncertain_save_requires_same_unchanged_reviewed_journal(
     for candidate in (journal, other):
         candidate.ready = True
         candidate.storage.loaded = True
-        candidate.source = "reviewed journal"
+        candidate.files = JournalText.single("reviewed journal")
         candidate.storage.draft = candidate.source
     poll = AsyncMock(return_value=True)
     monkeypatch.setattr(journal, "poll", poll)

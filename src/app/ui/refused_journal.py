@@ -23,6 +23,8 @@ class RefusedJournalView(ft.Column):
         self.plural = plural
         self.repair = repair
         self.open_another = open_another
+        # The open journal's main file; a refusal of an included file names that one instead.
+        self.main_filename = FILENAME
         self.filename = ft.Text(FILENAME, weight=ft.FontWeight.W_600, selectable=True)
         self.refusal: JournalRefusal | None = None
         self.heading = ft.Text(size=20, weight=ft.FontWeight.W_600, expand=True)
@@ -99,7 +101,8 @@ class RefusedJournalView(ft.Column):
             return
         self.refusal = refusal
         error = refusal.error
-        self.lines.show(refusal.source, line=error.line, reason=error.reason)
+        self.filename.value = refusal.file or self.main_filename
+        self.lines.show(refusal.source, line=error.line, reason=error.reason, values=error.values)
         self.unknown.visible = error.line is None
         self.repair_card.visible = refusal.repair is not None
         self.render_labels()
@@ -108,6 +111,7 @@ class RefusedJournalView(ft.Column):
         if self.refusal is None:
             return
         self.refusal = None
+        self.filename.value = self.main_filename
         self.lines.clear()
         self.unknown.visible = False
         self.unknown_reason.value = ""
@@ -115,7 +119,9 @@ class RefusedJournalView(ft.Column):
 
     def render_labels(self) -> None:
         self.heading.value = self.tr("refused_title")
-        self.explanation.value = self.tr("refused_body")
+        self.explanation.value = self.tr(
+            "refused_body_files" if self.refusal and self.refusal.file else "refused_body"
+        )
         self.reload_button.content = self.tr("reload")
         self.change_button.content = self.tr("journal_open_another")
         self.read_only_text.value = self.tr("journal_viewer_read_only")
@@ -130,6 +136,8 @@ class RefusedJournalView(ft.Column):
         self.unknown_line.value = self.tr("refused_no_line")
         error = self.refusal.error if self.refusal else None
         self.unknown_reason.value = (
-            refusal_reason(self.tr, error.reason) if error and error.line is None else ""
+            refusal_reason(self.tr, error.reason, error.values)
+            if error and error.line is None
+            else ""
         )
         self.lines.render_labels()

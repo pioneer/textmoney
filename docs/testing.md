@@ -1089,6 +1089,32 @@ On Windows check the file dialog's filter, a path with spaces and Cyrillic lette
 and a journal open in an editor; on Linux the file dialog (needs Zenity) and the
 AppImage.
 
+## Journals of several files
+
+Unit tests and `ui_tests/test_multi_file_journal.py` cover desktop. Android folder
+access, notifications and the native file picker are not reachable there, and
+Windows has no interactive run. Use synthetic journals only.
+
+Phone:
+
+1. Copy a journal with a subfolder and an include pattern into a folder. Open it:
+   only the main file asks for the first review.
+2. Add an expense to a file in the subfolder. Check that file and its `backups`
+   folder, and that the other files are unchanged.
+3. Add a refund for an expense in another file. Close and open the app: no
+   recovery review.
+4. Change an included file with another app: the notice appears within a few
+   seconds.
+5. Delete an included file: no balances, and the message names it.
+6. Use `../` in an include: refused, naming the file.
+7. Time opening and saving with about 30 files, and watch the battery use of
+   polling.
+8. Save an imported notification to a file other than the main one, then undo it.
+   Only that file changes.
+
+Windows: an include written with `\` and with `/`, a file on another drive, and
+a file held open by another program.
+
 ## Sequential-file workflow regression checklist
 
 Use only a disposable synthetic journal:

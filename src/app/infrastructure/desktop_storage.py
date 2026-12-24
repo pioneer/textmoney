@@ -1,16 +1,27 @@
 import asyncio
 import errno
+import glob
 import logging
 import os
 import stat
 import sys
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
 from app.domain.backups import BackupEntry, backup_name, backup_time
+from app.domain.includes import IncludeProblem, matches
 from app.domain.journals import STORAGE_TEST, backup_prefix, has_journal_extension
 from app.domain.storage import ConflictError, digest
-from app.storage import Place, StorageError, WriteError, check_journal_name
+from app.storage import (
+    IncludedRead,
+    IncludeRefused,
+    Place,
+    StorageError,
+    WriteError,
+    check_included_name,
+    check_journal_name,
+)
 
 TARGET = STORAGE_TEST
 logger = logging.getLogger(__name__)
@@ -75,11 +86,12 @@ def _preserve_permissions(source: Path, temporary: Path, metadata: os.stat_resul
 
 
 class DesktopFolder:
-    def __init__(self, path: str, filename: str = TARGET) -> None:
+    def __init__(self, path: str, filename: str = TARGET, *, included: bool = False) -> None:
         if path.startswith("content:"):
             raise StorageError("A content URI requires Android SAF, not filesystem access.")
         self.root = Path(path)
-        check_journal_name(filename)
+        # A file another one includes may have any name.
+        (check_included_name if included else check_journal_name)(filename)
         self.filename = filename
         self.backup_prefix = backup_prefix(filename)
 
@@ -143,6 +155,74 @@ class DesktopFolder:
 
     async def list_siblings(self) -> list[str]:
         return await asyncio.to_thread(self._list_siblings)
+
+    @property
+    def _absolute(self) -> str:
+        return os.path.abspath(self.root)
+
+    def _pattern(self, directory: str, pattern: str) -> str:
+        """An include's pattern as an absolute one, as Beancount builds it.
+
+        The folder is escaped, so that a `[` in its name stays a name.
+        """
+        if os.path.isabs(pattern):
+            return pattern
+        folder = os.path.normpath(os.path.join(self._absolute, directory))
+        return os.path.join(glob.escape(folder), pattern)
+
+    def _matching(self, directory: str, pattern: str) -> list[str]:
+        try:
+            found = glob.glob(self._pattern(directory, pattern), recursive=True)
+        except (OSError, ValueError) as exc:
+            raise IncludeRefused(IncludeProblem.UNREADABLE, pattern) from exc
+        names = []
+        for path in found:
+            full = os.path.normpath(path)
+            try:
+                name = os.path.relpath(full, self._absolute)
+            except ValueError:  # Another drive.
+                name = full
+            names.append(name.replace(os.sep, "/"))
+        return names
+
+    async def matching(self, directory: str, pattern: str) -> list[str]:
+        return await asyncio.to_thread(self._matching, directory, pattern)
+
+    def _included_path(self, name: str) -> str:
+        return os.path.normpath(os.path.join(self._absolute, name))
+
+    def included(self, name: str) -> "DesktopFolder":
+        """The folder of one included file; its backups go beside that file."""
+        path = self._included_path(name)
+        return DesktopFolder(os.path.dirname(path), os.path.basename(path), included=True)
+
+    def _read_one(self, name: str) -> IncludedRead:
+        path = self._included_path(name)
+        try:
+            check_included_name(os.path.basename(path))
+            # A symlink stays refused: replacing the file atomically would replace the link.
+            if os.path.islink(path) or not os.path.isfile(path):
+                problem = (
+                    IncludeProblem.UNREADABLE if os.path.lexists(path) else IncludeProblem.MISSING
+                )
+                return IncludedRead(name, problem=problem)
+            with open(path, "rb") as stream:
+                return IncludedRead(name, data=stream.read())
+        except (OSError, StorageError) as exc:
+            logger.warning("An included file cannot be read (%s)", type(exc).__name__)
+            return IncludedRead(name, problem=IncludeProblem.UNREADABLE)
+
+    async def read_included(self, names: Sequence[str]) -> list[IncludedRead]:
+        return await asyncio.to_thread(lambda: [self._read_one(name) for name in names])
+
+    def matches_own(self, directory: str, pattern: str, folder: str, name: str) -> bool:
+        return matches(
+            "",
+            self._pattern(directory, pattern).replace(os.sep, "/"),
+            self._included_path(folder).replace(os.sep, "/"),
+            name,
+            fold=sys.platform == "win32",
+        )
 
     def _backup(self, data: bytes) -> str:
         try:

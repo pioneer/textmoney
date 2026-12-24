@@ -17,6 +17,7 @@ from app.domain.journals import JournalRef
 from app.domain.ledger import BANK_FEES, EPOCH, Account, Category, LedgerError, Posting, Transaction
 from app.infrastructure.beancount_journal import transaction_time
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.journal_files import JournalText
 from app.infrastructure.preferences import DesktopPreferences, FeePreferences
 from app.journal import FILENAME, Journal
 from app.localization import (
@@ -805,7 +806,7 @@ def test_description_is_prominent_and_currency_settings_are_in_home_in_all_langu
     monkeypatch.setattr(FinanceView, "page", property(lambda self: page))
     view = FinanceView()
     journal = MagicMock()
-    journal.source = ""
+    journal.files = JournalText.single("")
     for language in ("en", "uk", "ru"):
         view.language = language
         view._refresh_labels()

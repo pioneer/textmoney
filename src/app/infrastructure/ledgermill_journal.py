@@ -41,7 +41,7 @@ import logging
 import re
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from datetime import date, datetime, time
 from decimal import Decimal
 from typing import Any
@@ -83,18 +83,12 @@ from app.infrastructure.journal_rules import (
     syntax_error,
     transaction_clock,
 )
+from app.infrastructure.pragmas import Pragma
+from app.infrastructure.pragmas import pragmas as read_pragmas
 
 logger = logging.getLogger(__name__)
 
 _BOM = "﻿"
-_PRAGMA_WORDS = rb"(?:option|include|plugin|pushtag|poptag|pushmeta|popmeta)(?![\w-])"
-_PRAGMA_LINE = re.compile(rb"^" + _PRAGMA_WORDS, re.MULTILINE)
-# Strings, comments and ignored heading lines are matched so that a word inside them is not.
-_PRAGMA = re.compile(
-    rb'"(?:[^"\\]|\\.)*"|;[^\n]*|^[*#:!&%?][^\n]*|^(?P<pragma>' + _PRAGMA_WORDS + rb")",
-    re.MULTILINE | re.DOTALL,
-)
-_OPTION = re.compile(rb'option\s*"((?:[^"\\]|\\.)*)"\s*"((?:[^"\\]|\\.)*)"')
 # What the engine takes without complaint although `JournalCodec` refuses it or reads it
 # differently:
 # - an indented line starting with `:`, `^` or `#`, which it may silently skip;
@@ -165,42 +159,7 @@ _NUMBER_TOKEN = re.compile(rb"[0-9,.]+")
 _TRAILING_NUMBER = re.compile(rb"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.")
 
 
-@dataclass(frozen=True)
-class _Pragma:
-    """An `option`, `include`, `plugin`, `pushtag`-like line, read from the text itself."""
-
-    kind: str
-    line: int
-    start: int
-    option: tuple[str, str] | None = None
-
-
-def _pragmas(data: bytes) -> list[_Pragma]:
-    last = -1
-    for candidate in _PRAGMA_LINE.finditer(data):
-        last = candidate.start()
-    found: list[_Pragma] = []
-    line, counted = 1, 0
-    for match in _PRAGMA.finditer(data):
-        start = match.start()
-        if start > last:
-            break
-        if match["pragma"] is None:
-            continue
-        line, counted = line + data.count(b"\n", counted, start), start
-        kind = match["pragma"].decode()
-        option = None
-        if kind == "option" and (values := _OPTION.match(data, start)):
-            option = (_unescaped(values[1]), _unescaped(values[2]))
-        found.append(_Pragma(kind, line, start, option))
-    return found
-
-
-def _unescaped(value: bytes) -> str:
-    return re.sub(r"\\(.)", r"\1", value.decode("utf-8"), flags=re.DOTALL)
-
-
-def _check_pragma(pragma: _Pragma) -> str | None:
+def _check_pragma(pragma: Pragma) -> str | None:
     """Refuse an unsupported line; the operating currency of an option that names one."""
     kind = pragma.kind.capitalize()
     if pragma.kind in {"include", "plugin"}:
@@ -387,7 +346,7 @@ def _syntax_refusal(
                 line, _original_column(prepared, original, line, column) if column else 1
             )
         return _engine_refusal("engine-panic", _STOPPED)
-    pragmas = _pragmas(data)
+    pragmas = read_pragmas(data)
     pragma_lines = {pragma.line for pragma in pragmas if pragma.kind != "plugin"}
     others = [error for error in errors if error[3] not in pragma_lines]
     if not others:
@@ -686,7 +645,7 @@ def _closing_days(directives: _Directives) -> dict[str, date]:
 def _source_index(
     spans: list[tuple[str, int, int]],
     others: list[Mapping[str, Any]],
-    pragmas: list[_Pragma],
+    pragmas: list[Pragma],
     filled: list[tuple[int, tuple[int, ...]]],
 ) -> SourceIndex:
     """First lines of an accepted journal's entries, as `beancount_journal.source_index` has."""
@@ -759,7 +718,7 @@ class LedgermillReader:
             raise syntax_error(*min(faults))
         rows = loaded.rows
         assert rows is not None, "a parsed journal has rows"
-        pragmas = _pragmas(data)
+        pragmas = read_pragmas(data)
         unused = {f["line"] for f in findings if f["code"] == "unused-pad"}
         directives, clocks = self._walk(data, rows, pragmas, unused)
         ledger = self._ledger(directives, clocks, rows)
@@ -788,7 +747,7 @@ class LedgermillReader:
 
     @staticmethod
     def _walk(
-        data: bytes, rows: Mapping[str, Any], pragmas: list[_Pragma], unused: set[int]
+        data: bytes, rows: Mapping[str, Any], pragmas: list[Pragma], unused: set[int]
     ) -> tuple[_Directives, dict[int, time]]:
         """Apply, in file order, everything that can refuse the journal before it is built.
 
@@ -800,7 +759,7 @@ class LedgermillReader:
         directives = _Directives(data)
         clocks: dict[int, time] = {}
 
-        def pragma(found: _Pragma) -> None:
+        def pragma(found: Pragma) -> None:
             if currency := _check_pragma(found):
                 directives.operating_currencies.append(currency)
 

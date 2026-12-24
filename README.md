@@ -85,8 +85,9 @@ Keep a separate backup of your financial records.*
 ## Guides and technical details
 
 Already using Beancount? Check the [supported journal format](docs/journal-format.md)
-before opening an existing file. TextMoney supports a subset of Beancount
-in a single journal file. TextMoney preserves unrelated journal content.
+before opening an existing file. TextMoney supports a subset of Beancount,
+in one journal file or several joined by `include`. TextMoney preserves unrelated
+journal content.
 Unsupported accounting semantics prevent loading or saving without modifying
 the file; some supported transactions are view-only.
 

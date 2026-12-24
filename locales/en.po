@@ -5436,3 +5436,79 @@ msgid "ui.error_journal_backup"
 msgstr ""
 "This is a backup copy. Copy it to another folder and rename it before "
 "opening it."
+
+#. Stable TextMoney key: ui.save_to_file; do not translate this identifier.
+msgid "ui.save_to_file"
+msgstr "Save to"
+
+#. Stable TextMoney key: ui.entry_file; do not translate this identifier.
+msgid "ui.entry_file"
+msgstr "File: {file}"
+
+#. Stable TextMoney key: ui.journal_viewer_file; do not translate this identifier.
+msgid "ui.journal_viewer_file"
+msgstr "File"
+
+#. Stable TextMoney key: ui.saved_in_file; do not translate this identifier.
+msgid "ui.saved_in_file"
+msgstr "Saved to {file} and verified. A backup was created."
+
+#. Stable TextMoney key: ui.refused_in_file; do not translate this identifier.
+msgid "ui.refused_in_file"
+msgstr "{file}, line {line}: {reason}"
+
+#. Stable TextMoney key: ui.refused_body_files; do not translate this identifier.
+msgid "ui.refused_body_files"
+msgstr "TextMoney found a problem in one of the journal's files and changed nothing. No balances are shown until every file can be read. Correct the file in a text editor, then reload."
+
+#. Stable TextMoney key: ui.include_missing; do not translate this identifier.
+msgid "ui.include_missing"
+msgstr "There is no file \"{name}\"."
+
+#. Stable TextMoney key: ui.include_twice; do not translate this identifier.
+msgid "ui.include_twice"
+msgstr "\"{name}\" is included more than once. Each file may be included only once."
+
+#. Stable TextMoney key: ui.include_unreadable; do not translate this identifier.
+msgid "ui.include_unreadable"
+msgstr "\"{name}\" can't be read. Check that it is an ordinary file and that TextMoney may open it."
+
+#. Stable TextMoney key: ui.include_not_utf8; do not translate this identifier.
+msgid "ui.include_not_utf8"
+msgstr "\"{name}\" is not a UTF-8 text file."
+
+#. Stable TextMoney key: ui.include_encrypted; do not translate this identifier.
+msgid "ui.include_encrypted"
+msgstr "\"{name}\" is encrypted. TextMoney can't open encrypted files."
+
+#. Stable TextMoney key: ui.include_outside; do not translate this identifier.
+msgid "ui.include_outside"
+msgstr "\"{name}\" is outside the chosen folder. On Android, TextMoney can read only that folder and the folders in it."
+
+#. Stable TextMoney key: ui.include_backup; do not translate this identifier.
+msgid "ui.include_backup"
+msgstr "This line also includes \"{name}\", a backup made by TextMoney. Change the line so that it matches only your own files."
+
+#. Stable TextMoney key: ui.include_open_quote; do not translate this identifier.
+msgid "ui.include_open_quote"
+msgstr "The quoted text that starts here is not closed before the end of the file."
+
+#. Stable TextMoney key: ui.include_limit; do not translate this identifier.
+msgid "ui.include_limit"
+msgstr "The journal includes more than {count} files."
+
+#. Stable TextMoney key: ui.include_backups_matched; do not translate this identifier.
+msgid "ui.include_backups_matched"
+msgstr "Nothing was saved. An include line of this journal would also match files that TextMoney keeps next to it, such as backups or icons. Change that line so that it matches only your own files."
+
+#. Stable TextMoney key: ui.multi_file_unsafe; do not translate this identifier.
+msgid "ui.multi_file_unsafe"
+msgstr "Nothing was saved. This change affects several files and can't be written safely one file at a time. Make it in a text editor."
+
+#. Stable TextMoney key: ui.multi_file_partial; do not translate this identifier.
+msgid "ui.multi_file_partial"
+msgstr "Saved: {saved}. Not confirmed: {unsaved}. Reload and check before trying again."
+
+#. Stable TextMoney key: ui.category_move_files; do not translate this identifier.
+msgid "ui.category_move_files"
+msgstr "This category is used in several files, so it can't be moved here. Move it in a text editor."

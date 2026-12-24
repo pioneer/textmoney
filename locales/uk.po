@@ -5466,3 +5466,79 @@ msgid "ui.error_journal_backup"
 msgstr ""
 "Це резервна копія. Скопіюйте її до іншої папки й перейменуйте, перш ніж "
 "відкривати."
+
+#. Stable TextMoney key: ui.save_to_file; do not translate this identifier.
+msgid "ui.save_to_file"
+msgstr "Зберегти у файл"
+
+#. Stable TextMoney key: ui.entry_file; do not translate this identifier.
+msgid "ui.entry_file"
+msgstr "Файл: {file}"
+
+#. Stable TextMoney key: ui.journal_viewer_file; do not translate this identifier.
+msgid "ui.journal_viewer_file"
+msgstr "Файл"
+
+#. Stable TextMoney key: ui.saved_in_file; do not translate this identifier.
+msgid "ui.saved_in_file"
+msgstr "Збережено у {file} та перевірено. Створено резервну копію."
+
+#. Stable TextMoney key: ui.refused_in_file; do not translate this identifier.
+msgid "ui.refused_in_file"
+msgstr "{file}, рядок {line}: {reason}"
+
+#. Stable TextMoney key: ui.refused_body_files; do not translate this identifier.
+msgid "ui.refused_body_files"
+msgstr "TextMoney виявив проблему в одному з файлів журналу й нічого не змінив. Баланси не показуються, доки не можна прочитати всі файли. Виправте файл у текстовому редакторі та перезавантажте."
+
+#. Stable TextMoney key: ui.include_missing; do not translate this identifier.
+msgid "ui.include_missing"
+msgstr "Немає файлу \"{name}\"."
+
+#. Stable TextMoney key: ui.include_twice; do not translate this identifier.
+msgid "ui.include_twice"
+msgstr "\"{name}\" включено більше одного разу. Кожен файл можна включити лише раз."
+
+#. Stable TextMoney key: ui.include_unreadable; do not translate this identifier.
+msgid "ui.include_unreadable"
+msgstr "\"{name}\" неможливо прочитати. Перевірте, чи це звичайний файл і чи TextMoney може його відкрити."
+
+#. Stable TextMoney key: ui.include_not_utf8; do not translate this identifier.
+msgid "ui.include_not_utf8"
+msgstr "\"{name}\" не є текстовим файлом UTF-8."
+
+#. Stable TextMoney key: ui.include_encrypted; do not translate this identifier.
+msgid "ui.include_encrypted"
+msgstr "\"{name}\" зашифровано. TextMoney не відкриває зашифровані файли."
+
+#. Stable TextMoney key: ui.include_outside; do not translate this identifier.
+msgid "ui.include_outside"
+msgstr "\"{name}\" розташовано поза вибраною папкою. На Android TextMoney може читати лише цю папку та вкладені в неї."
+
+#. Stable TextMoney key: ui.include_backup; do not translate this identifier.
+msgid "ui.include_backup"
+msgstr "Цей рядок також включає \"{name}\", резервну копію TextMoney. Змініть рядок, щоб він відповідав лише вашим файлам."
+
+#. Stable TextMoney key: ui.include_open_quote; do not translate this identifier.
+msgid "ui.include_open_quote"
+msgstr "Текст у лапках, що починається тут, не закрито до кінця файлу."
+
+#. Stable TextMoney key: ui.include_limit; do not translate this identifier.
+msgid "ui.include_limit"
+msgstr "Журнал включає понад {count} файлів."
+
+#. Stable TextMoney key: ui.include_backups_matched; do not translate this identifier.
+msgid "ui.include_backups_matched"
+msgstr "Нічого не збережено. Рядок include цього журналу відповідав би й файлам, які TextMoney зберігає поруч із ним, як-от резервним копіям або піктограмам. Змініть цей рядок, щоб він відповідав лише вашим файлам."
+
+#. Stable TextMoney key: ui.multi_file_unsafe; do not translate this identifier.
+msgid "ui.multi_file_unsafe"
+msgstr "Нічого не збережено. Ця зміна стосується кількох файлів, і її неможливо безпечно записати по одному файлу. Зробіть її в текстовому редакторі."
+
+#. Stable TextMoney key: ui.multi_file_partial; do not translate this identifier.
+msgid "ui.multi_file_partial"
+msgstr "Збережено: {saved}. Не підтверджено: {unsaved}. Перезавантажте й перевірте, перш ніж повторити."
+
+#. Stable TextMoney key: ui.category_move_files; do not translate this identifier.
+msgid "ui.category_move_files"
+msgstr "Ця категорія використовується в кількох файлах, тому перенести її тут неможливо. Зробіть це в текстовому редакторі."

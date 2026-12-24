@@ -14,6 +14,7 @@ from form_controls import click_async, transaction_form
 from app.domain.budgets import Budget
 from app.domain.ledger import LedgerError
 from app.infrastructure.desktop_storage import DesktopFolder
+from app.infrastructure.journal_files import JournalText
 from app.journal import FILENAME, Journal
 from app.localization import format_date
 from app.ui.finance import FinanceView
@@ -233,7 +234,7 @@ def test_open_menu_cannot_execute_after_context_changes(
             host.operations._search_changed(MagicMock())
         elif change == "source":
             assert host.journal is not None
-            host.journal.source += "\n; Reloaded\n"
+            host.journal.files = JournalText.single(host.journal.source + "\n; Reloaded\n")
         elif change == "journal":
             host.journal = None
         elif change == "screen":

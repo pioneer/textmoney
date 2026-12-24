@@ -351,9 +351,9 @@ def test_external_comparison_reloads_and_preserves_stale_draft_guards(tmp_path: 
         with pytest.raises(ConflictError, match="crud_stale"):
             await journal.delete_expense(identifier, before)
         assert (tmp_path / FILENAME).read_text() == current
-        invalid = current + '\ninclude "unsupported-private-name.beancount"\n'
+        invalid = current + '\nplugin "unsupported-private-name"\n'
         (tmp_path / FILENAME).write_text(invalid, newline="")
-        with pytest.raises(LedgerError, match=r"Line \d+ \(Include directive\)"):
+        with pytest.raises(LedgerError, match=r"Line \d+ \(Plugin directive\)"):
             await journal.poll()
         assert journal.external_before == current and journal.external_current == invalid
         assert journal.external_summary == {}

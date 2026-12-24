@@ -31,10 +31,10 @@ EXTERNAL = (
     [
         (VALID.encode(), JournalSnapshotState.READABLE, VALID, ""),
         (
-            b'include "unsupported.beancount"\n',
+            b'plugin "unsupported.module"\n',
             JournalSnapshotState.UNLOADABLE,
-            'include "unsupported.beancount"\n',
-            "Line 1 (Include directive)",
+            'plugin "unsupported.module"\n',
+            "Line 1 (Plugin directive)",
         ),
         (None, JournalSnapshotState.MISSING, "", ""),
         (b"", JournalSnapshotState.EMPTY, "", ""),
@@ -115,7 +115,7 @@ def test_refresh_updates_only_the_snapshot_and_never_advances_save_baseline(
 
 def test_snapshot_read_cannot_enable_saves_after_a_failed_load(tmp_path: Path) -> None:
     async def scenario() -> None:
-        source = b'include "unsupported.beancount"\n'
+        source = b'plugin "unsupported.module"\n'
         path = tmp_path / FILENAME
         path.write_bytes(source)
         journal = Journal(DesktopFolder(str(tmp_path), FILENAME))

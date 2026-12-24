@@ -221,6 +221,17 @@ finished.
 See [synchronization behavior and test limits](synchronization.md).
 Mocked SAF tests are not evidence of real-provider behavior or durability.
 
+### Included files
+
+Included files are read and written inside the chosen folder, by folder names
+below it; an include that leads outside is refused. Each file has its own backups
+and recovery record beside it, and goes through the save sequence below on its
+own. Listing several folders, reading in groups of 20 and writing into a
+subfolder have not been run on a device: follow the
+[phone checks](testing.md#journals-of-several-files). Some providers leave sizes
+or times out of listings; checking for outside changes then reads every file each
+time. Speed with many files has not been measured.
+
 ### API findings and save sequence
 
 The pinned `saf_stream` 3.1.0 Android implementation uses

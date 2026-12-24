@@ -2,6 +2,7 @@
 
 import gettext
 import re
+from collections.abc import Mapping
 from datetime import UTC, date, datetime
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from functools import cache
@@ -11,7 +12,14 @@ from typing import Final
 from babel.core import Locale
 from babel.numbers import format_decimal
 
-from app.domain.ledger import CURRENCY_REASON, UNUSED_PAD_REASON, LedgerError
+from app.domain.ledger import (
+    CURRENCY_REASON,
+    UNUSED_PAD_REASON,
+    JournalRefused,
+    KeyedError,
+    LedgerError,
+)
+from app.storage import PartialSave
 from app.timekeeping import local_datetime
 
 LOCALE_DIR: Final = Path(__file__).with_name("locale")
@@ -222,7 +230,24 @@ def system_language(locales: tuple[str, ...] | list[str]) -> str:
     return "en"
 
 
-def localized_error(language: str, message: str) -> str:
+def refusal_text(language: str, reason: str, values: Mapping[str, object]) -> str:
+    """The parser's English reason, or its translation when it is a catalog key."""
+    return translate(language, reason, **values) if reason in catalog_keys()["en"] else reason
+
+
+def localized_error(language: str, error: str | Exception) -> str:
+    """A refusal as shown to the user.
+
+    Pass the exception where there is one: some messages take file names and numbers from it.
+    """
+    if isinstance(error, JournalRefused) and error.file is not None and error.line is not None:
+        reason = refusal_text(language, error.reason, error.values)
+        return translate(
+            language, "refused_in_file", file=error.file, line=error.line, reason=reason
+        )
+    if isinstance(error, (KeyedError, PartialSave)):
+        return translate(language, error.key, **error.values)
+    message = str(error)
     if unused := _UNUSED_PAD.match(message):
         return translate(language, "error_pad_unused", line=unused["line"])
     if message.startswith("Line "):

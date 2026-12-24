@@ -6205,3 +6205,79 @@ msgid "ui.error_journal_backup"
 msgstr ""
 "Esta es una copia de seguridad. Cópiela en otra carpeta y cámbiele el "
 "nombre antes de abrirla."
+
+#. Stable TextMoney key: ui.save_to_file; do not translate this identifier.
+msgid "ui.save_to_file"
+msgstr "Guardar en"
+
+#. Stable TextMoney key: ui.entry_file; do not translate this identifier.
+msgid "ui.entry_file"
+msgstr "Archivo: {file}"
+
+#. Stable TextMoney key: ui.journal_viewer_file; do not translate this identifier.
+msgid "ui.journal_viewer_file"
+msgstr "Archivo"
+
+#. Stable TextMoney key: ui.saved_in_file; do not translate this identifier.
+msgid "ui.saved_in_file"
+msgstr "Guardado en {file} y verificado. Se creó una copia de seguridad."
+
+#. Stable TextMoney key: ui.refused_in_file; do not translate this identifier.
+msgid "ui.refused_in_file"
+msgstr "{file}, línea {line}: {reason}"
+
+#. Stable TextMoney key: ui.refused_body_files; do not translate this identifier.
+msgid "ui.refused_body_files"
+msgstr "TextMoney ha encontrado un problema en uno de los archivos del diario y no ha modificado nada. No se muestran saldos hasta que se puedan leer todos los archivos. Corrija el archivo en un editor de texto y vuelva a cargarlo."
+
+#. Stable TextMoney key: ui.include_missing; do not translate this identifier.
+msgid "ui.include_missing"
+msgstr "No existe el archivo \"{name}\"."
+
+#. Stable TextMoney key: ui.include_twice; do not translate this identifier.
+msgid "ui.include_twice"
+msgstr "\"{name}\" está incluido más de una vez. Cada archivo solo se puede incluir una vez."
+
+#. Stable TextMoney key: ui.include_unreadable; do not translate this identifier.
+msgid "ui.include_unreadable"
+msgstr "No se puede leer \"{name}\". Compruebe que es un archivo normal y que TextMoney puede abrirlo."
+
+#. Stable TextMoney key: ui.include_not_utf8; do not translate this identifier.
+msgid "ui.include_not_utf8"
+msgstr "\"{name}\" no es un archivo de texto UTF-8."
+
+#. Stable TextMoney key: ui.include_encrypted; do not translate this identifier.
+msgid "ui.include_encrypted"
+msgstr "\"{name}\" está cifrado. TextMoney no puede abrir archivos cifrados."
+
+#. Stable TextMoney key: ui.include_outside; do not translate this identifier.
+msgid "ui.include_outside"
+msgstr "\"{name}\" está fuera de la carpeta elegida. En Android, TextMoney solo puede leer esa carpeta y sus subcarpetas."
+
+#. Stable TextMoney key: ui.include_backup; do not translate this identifier.
+msgid "ui.include_backup"
+msgstr "Esta línea también incluye \"{name}\", una copia de seguridad de TextMoney. Cambie la línea para que solo coincida con sus propios archivos."
+
+#. Stable TextMoney key: ui.include_open_quote; do not translate this identifier.
+msgid "ui.include_open_quote"
+msgstr "El texto entre comillas que empieza aquí no se cierra antes del final del archivo."
+
+#. Stable TextMoney key: ui.include_limit; do not translate this identifier.
+msgid "ui.include_limit"
+msgstr "El diario incluye más de {count} archivos."
+
+#. Stable TextMoney key: ui.include_backups_matched; do not translate this identifier.
+msgid "ui.include_backups_matched"
+msgstr "No se ha guardado nada. Una línea include de este diario también coincidiría con archivos que TextMoney guarda junto a él, como copias de seguridad o iconos. Cambie esa línea para que solo coincida con sus propios archivos."
+
+#. Stable TextMoney key: ui.multi_file_unsafe; do not translate this identifier.
+msgid "ui.multi_file_unsafe"
+msgstr "No se ha guardado nada. Este cambio afecta a varios archivos y no se puede escribir de forma segura archivo por archivo. Hágalo en un editor de texto."
+
+#. Stable TextMoney key: ui.multi_file_partial; do not translate this identifier.
+msgid "ui.multi_file_partial"
+msgstr "Guardado: {saved}. Sin confirmar: {unsaved}. Vuelva a cargar y compruebe antes de reintentar."
+
+#. Stable TextMoney key: ui.category_move_files; do not translate this identifier.
+msgid "ui.category_move_files"
+msgstr "Esta categoría se usa en varios archivos, por lo que no se puede mover aquí. Muévala en un editor de texto."

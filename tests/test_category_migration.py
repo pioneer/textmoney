@@ -19,6 +19,7 @@ from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.beancount_journal import JournalCodec
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.engines import new_engine_status, reader_factory
+from app.infrastructure.journal_files import JournalText
 from app.journal import FILENAME, Journal
 from app.storage import StorageError, StorageSession, WriteError
 from tools import perf_journal
@@ -204,7 +205,7 @@ def test_migration_failures_preserve_original_and_do_not_commit(
         disk = original
         error = ConflictError
         if failure == "stale":
-            journal.source += "\n; new baseline\n"
+            journal.files = JournalText.single(journal.source + "\n; new baseline\n")
         elif failure == "tampered":
             plan = replace(plan, candidate=plan.candidate + "\n")
         elif failure == "conflict":

@@ -9,6 +9,7 @@ from finance_saf import FinanceSaf
 
 import app.ui.notification_recovery as recovery_ui
 from app.infrastructure.android_storage import AndroidFolder
+from app.infrastructure.journal_files import JournalText
 from app.infrastructure.notification_import import journal_identity
 from app.infrastructure.notification_store import (
     Evaluation,
@@ -33,7 +34,8 @@ def _recovery(path: Path) -> tuple[NotificationStore, NotificationRecovery, Magi
     journal = Journal(AndroidFolder(MagicMock(spec=FinanceSaf), "content://tree/one", FILENAME))
     journal.ready = True
     journal.storage.loaded = True
-    journal.source = journal.storage.draft = "Reviewed"
+    journal.files = JournalText.single("Reviewed")
+    journal.storage.draft = journal.source
     item = store.items(("pending",))[0]
     item = store.begin_review(item.id, item.review_snapshot, journal_id=journal_identity(journal))
     store.begin_import(item.id, journal_id=journal_identity(journal), snapshot=item.review_snapshot)

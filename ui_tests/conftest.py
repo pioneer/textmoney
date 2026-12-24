@@ -52,10 +52,18 @@ def first_start() -> bool:
 
 
 @pytest.fixture
-def journal_folder(tmp_path: Path, journal_text: str) -> Path:
+def journal_files() -> dict[str, str]:
+    """Further files of the journal folder by relative path; a test module overrides this."""
+    return {}
+
+
+@pytest.fixture
+def journal_folder(tmp_path: Path, journal_text: str, journal_files: dict[str, str]) -> Path:
     folder = tmp_path / "journal"
     folder.mkdir()
-    (folder / FILENAME).write_text(journal_text, encoding="utf-8", newline="")
+    for name, text in {FILENAME: journal_text, **journal_files}.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text, encoding="utf-8", newline="")
     return folder
 
 

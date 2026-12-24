@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.34-alpha15\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-23 05:55+0200\n"
-"PO-Revision-Date: 2026-12-23 05:55+0200\n"
+"POT-Creation-Date: 2026-12-24 01:01+0200\n"
+"PO-Revision-Date: 2026-12-24 01:01+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -5455,5 +5455,90 @@ msgstr ""
 #. Stable TextMoney key: ui.error_journal_backup; do not translate this
 #. identifier.
 msgid "ui.error_journal_backup"
+msgstr ""
+
+#. Stable TextMoney key: ui.save_to_file; do not translate this identifier.
+msgid "ui.save_to_file"
+msgstr ""
+
+#. Stable TextMoney key: ui.entry_file; do not translate this identifier.
+msgid "ui.entry_file"
+msgstr ""
+
+#. Stable TextMoney key: ui.journal_viewer_file; do not translate this
+#. identifier.
+msgid "ui.journal_viewer_file"
+msgstr ""
+
+#. Stable TextMoney key: ui.saved_in_file; do not translate this identifier.
+msgid "ui.saved_in_file"
+msgstr ""
+
+#. Stable TextMoney key: ui.refused_in_file; do not translate this identifier.
+msgid "ui.refused_in_file"
+msgstr ""
+
+#. Stable TextMoney key: ui.refused_body_files; do not translate this
+#. identifier.
+msgid "ui.refused_body_files"
+msgstr ""
+
+#. Stable TextMoney key: ui.include_missing; do not translate this identifier.
+msgid "ui.include_missing"
+msgstr ""
+
+#. Stable TextMoney key: ui.include_twice; do not translate this identifier.
+msgid "ui.include_twice"
+msgstr ""
+
+#. Stable TextMoney key: ui.include_unreadable; do not translate this
+#. identifier.
+msgid "ui.include_unreadable"
+msgstr ""
+
+#. Stable TextMoney key: ui.include_not_utf8; do not translate this identifier.
+msgid "ui.include_not_utf8"
+msgstr ""
+
+#. Stable TextMoney key: ui.include_encrypted; do not translate this
+#. identifier.
+msgid "ui.include_encrypted"
+msgstr ""
+
+#. Stable TextMoney key: ui.include_outside; do not translate this identifier.
+msgid "ui.include_outside"
+msgstr ""
+
+#. Stable TextMoney key: ui.include_backup; do not translate this identifier.
+msgid "ui.include_backup"
+msgstr ""
+
+#. Stable TextMoney key: ui.include_open_quote; do not translate this
+#. identifier.
+msgid "ui.include_open_quote"
+msgstr ""
+
+#. Stable TextMoney key: ui.include_limit; do not translate this identifier.
+msgid "ui.include_limit"
+msgstr ""
+
+#. Stable TextMoney key: ui.include_backups_matched; do not translate this
+#. identifier.
+msgid "ui.include_backups_matched"
+msgstr ""
+
+#. Stable TextMoney key: ui.multi_file_unsafe; do not translate this
+#. identifier.
+msgid "ui.multi_file_unsafe"
+msgstr ""
+
+#. Stable TextMoney key: ui.multi_file_partial; do not translate this
+#. identifier.
+msgid "ui.multi_file_partial"
+msgstr ""
+
+#. Stable TextMoney key: ui.category_move_files; do not translate this
+#. identifier.
+msgid "ui.category_move_files"
 msgstr ""
 

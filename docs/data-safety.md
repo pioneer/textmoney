@@ -89,6 +89,30 @@ read-only with the reason, publishes no balances from it or from an earlier
 version, and blocks every save until a reload succeeds. Choosing another folder,
 reloading and Settings stay available.
 
+## Journals of several files
+
+Everything above applies to each file of a journal that uses
+[`include`](journal-format.md#journals-of-several-files):
+
+- A file's backups are in a `backups/` folder next to that file. On Android its
+  recovery record is next to it too.
+- Before a save, every file and every include pattern is checked for outside
+  changes, not only the files about to be written. Any difference refuses the
+  save.
+- Each changed file is backed up and written on its own, in turn. No transaction
+  covers several files. TextMoney writes them only in an order where stopping
+  after any file leaves the journal openable with the same balances, and refuses
+  the action otherwise.
+- If a later file fails, the message names what was saved and what was not
+  confirmed. Reload and check before trying again: the first part is already in
+  the journal.
+- An include pattern can also match what TextMoney keeps beside the journal,
+  such as `2026/*` matching `2026/backups` or `*/*` matching icon files. Such a
+  journal opens, but a save that would create a matching file or folder is
+  refused before anything is written. Change the pattern to match only your own
+  files, for example `2026/*.beancount`.
+- Cleaning up old backups covers the folders of all the journal's files.
+
 ## Backup retention
 
 After a new journal has been written and read back successfully, automatic

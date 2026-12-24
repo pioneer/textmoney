@@ -115,6 +115,11 @@ See [AI setup](user-guide.md#configure-optional-ai-features) and
   have, under any name ending in `.beancount` or `.bean`. Journals opened before
   stay in a list to switch between. TextMoney validates edits,
   preserves unrelated journal content and uses backups and recovery safeguards.
+- **Journals of several files:** `include` lines are followed as Beancount does,
+  including patterns. New transactions go to the file you choose, edits stay in
+  their own file, and a missing file stops the journal from opening instead of
+  showing partial balances. See
+  [the journal format](journal-format.md#journals-of-several-files).
   See [data safety](data-safety.md) and
   [supported journal format](journal-format.md).
 - **Use across devices:** An external sync tool can synchronize the journal
@@ -136,7 +141,7 @@ TextMoney is distributed for **Android, Windows and Linux**. macOS and iOS
 versions may be possible, but are not currently released or validated; the
 main developer does not have Apple devices to test them.
 
-The app supports a subset of Beancount in a single journal; it is not a
+The app supports a subset of Beancount; it is not a
 general-purpose importer for every valid Beancount book. Unsupported
 accounting semantics prevent the journal from loading or saving, and some
 supported transactions cannot be edited. Expenses, income and refunds can be split

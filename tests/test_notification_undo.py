@@ -367,3 +367,48 @@ def test_inbox_indexes_the_journal_before_processed_is_opened(
         page.run_task.assert_not_called()
 
     asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    "other",
+    ["", '2026-01-02 * "Earlier"\n  Assets:Card  -1 EUR\n  Expenses:Food  1 EUR\n'],
+    ids=["empty file", "file with an entry"],
+)
+def test_an_import_into_an_included_file_can_be_undone(
+    store: NotificationStore, tmp_path: Path, other: str
+) -> None:
+    async def scenario() -> None:
+        journal = await _journal(tmp_path)
+        (tmp_path / "other.beancount").write_text(other)
+        main = (tmp_path / FILENAME).read_text() + 'include "other.beancount"\n'
+        (tmp_path / FILENAME).write_text(main)
+        await journal.load()
+        item = store.items(("pending",))[0]
+        await save_reviewed_notification(
+            store,
+            item.id,
+            journal,
+            lambda: journal.add_expense(
+                "Assets:Card",
+                "Expenses:Food",
+                "5",
+                "Example Shop",
+                "2026-11-23",
+                "Food",
+                "2026-11-23T12:00:00+00:00",
+                into="other.beancount",
+            ),
+            snapshot=item.review_snapshot,
+            now=_now,
+        )
+        assert '"Example Shop"' in (tmp_path / "other.beancount").read_text()
+        processed = _processed(store)
+        assert processed.transaction_fingerprint is not None
+        bridge = _bridge(READING)
+        plan = await prepare_import_undo(store, bridge, processed, journal, now=_now)
+        _, backup = await undo_import(store, bridge, plan, journal, now=_now)
+        assert backup
+        assert (tmp_path / "other.beancount").read_text().strip() == other.strip()
+        assert (tmp_path / FILENAME).read_text() == main
+
+    asyncio.run(scenario())

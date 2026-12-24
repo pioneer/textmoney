@@ -17,12 +17,12 @@ from app.domain.budgets import Budget
 from app.domain.category_migration import CategoryMigration, migrated_category
 from app.domain.ledger import LedgerError, Transaction, account_path
 from app.infrastructure.beancount_journal import (
-    append,
     entry_text,
     parse_budget,
     render,
     replace_directive,
 )
+from app.infrastructure.journal_files import JournalText
 from app.infrastructure.journal_rules import SourceIndex
 
 logger = logging.getLogger(__name__)
@@ -98,10 +98,15 @@ def _matches(
 
 
 class SourceEdits:
-    """One save's changes against one source text."""
+    """One save's changes against a journal's files, read as one text.
 
-    def __init__(self, source: str, index: SourceIndex, parser: Parser) -> None:
-        self._source = source
+    `index` counts its lines in that text and holds the statements the reader did not see (see
+    `journal_files.with_hidden`). Every change stays in the file of its entry.
+    """
+
+    def __init__(self, files: JournalText, index: SourceIndex, parser: Parser) -> None:
+        self._files = files
+        source = self._source = files.source
         self._index = index
         self._parser = parser
         # Where line N begins is `_offsets[N - 1]`.
@@ -118,12 +123,30 @@ class SourceEdits:
         self._changes: dict[int, str] = {}
         # The own text each changed entry has in the result, by position.
         self._texts: dict[int, str] = {}
-        self._appends: list[str] = []
+        # (file, text); None is the main file.
+        self._appends: list[tuple[str | None, str]] = []
+
+    @property
+    def files(self) -> JournalText:
+        return self._files
 
     @property
     def source(self) -> str:
         """The text these edits apply to."""
         return self._source
+
+    def file_of(self, entry: models.RawTreeModel) -> str:
+        """The name of the file that holds an entry given out here."""
+        position = self._owners.get(id(entry))
+        if position is None:
+            raise LedgerError("crud_lossless")
+        return self._files.parts[self._part(position)].name
+
+    def _part(self, position: int) -> int:
+        return self._files.part_of(self._chunks[position].start)
+
+    def _newline(self, position: int) -> str:
+        return "\r\n" if "\r\n" in self._files.parts[self._part(position)].text else "\n"
 
     def _ordinal(self, identifier: str) -> int:
         """The position of a transaction among the transactions, from its identifier."""
@@ -214,7 +237,7 @@ class SourceEdits:
         """Apply `update` to an entry given out here, or delete it when there is none."""
         position = self._given(entry)
         self._changes[position] = replace_directive(
-            self._chunks[position].text, entry, update, newline=self._newline
+            self._chunks[position].text, entry, update, newline=self._newline(position)
         )
         if update is not None:
             self._texts[position] = entry_text(entry)
@@ -227,7 +250,7 @@ class SourceEdits:
         """
         position = self._given(entry)
         self._changes[position] = replace_directive(
-            self._chunks[position].text, entry, None, newline=self._newline, text=text
+            self._chunks[position].text, entry, None, newline=self._newline(position), text=text
         )
         self._texts[position] = text.replace("\r\n", "\n")
 
@@ -252,10 +275,6 @@ class SourceEdits:
     def appended(self) -> bool:
         """Whether anything is added to the end of the journal."""
         return bool(self._appends)
-
-    @property
-    def _newline(self) -> str:
-        return "\r\n" if "\r\n" in self._source else "\n"
 
     def _given(self, entry: models.RawTreeModel) -> int:
         position = self._owners.get(id(entry))
@@ -285,8 +304,9 @@ class SourceEdits:
             hit = self._source.find(text, max(resume, hit + 1))
         return found
 
-    def append(self, text: str) -> None:
-        self._appends.append(text)
+    def append(self, text: str, into: str | None = None) -> None:
+        """Add `text` to the end of the file `into`; None is the main file."""
+        self._appends.append((into, text))
 
     def referenced(self, identifier: str, besides: models.Open) -> bool:
         """Whether anything but `besides` names this account, outside comments."""
@@ -309,19 +329,25 @@ class SourceEdits:
                 return True
         return False
 
-    def result(self) -> str:
-        source = self._source
-        limit = len(source)
+    def result(self) -> JournalText:
+        texts: dict[int, str] = {}
+        limit = len(self._source)
         for position in sorted(self._changes, reverse=True):
             chunk = self._chunks[position]
+            part = self._part(position)
             start = self._offsets[chunk.start - 1]
             end = start + len(chunk.text)
             assert end <= limit, "changed entries overlap"
-            source = source[:start] + self._changes[position] + source[end:]
             limit = start
-        for text in self._appends:
-            source = append(source, text)
-        return source
+            base = self._files.spans[part][0]
+            text = texts.get(part, self._files.parts[part].text)
+            texts[part] = text[: start - base] + self._changes[position] + text[end - base :]
+        result = self._files.with_texts(
+            {self._files.parts[part].name: text for part, text in texts.items()}
+        )
+        for into, text in self._appends:
+            result = result.appended(self._files.parts[0].name if into is None else into, text)
+        return result
 
     def _line(self, number: int) -> str:
         end = self._offsets[number] if number < len(self._offsets) else len(self._source)
@@ -394,10 +420,10 @@ class SourceEdits:
             return chunk
         headers = self._index.headers
         start = self._start(position)
+        # An entry's text ends where the next one begins, or where its file does.
+        end = self._files.spans[self._files.part_of(start)][1]
         if position + 1 < len(headers):
-            end = self._offsets[self._start(position + 1) - 1]
-        else:
-            end = len(self._source)
+            end = min(end, self._offsets[self._start(position + 1) - 1])
         text = self._source[self._offsets[start - 1] : end]
         file = self._parse(text, kind, headers[position])
         if len(_entries(file)) != 1:
@@ -416,11 +442,12 @@ class SourceEdits:
 
 def category_migration(
     edits: SourceEdits, budgets: Sequence[Budget], original: str, target: str
-) -> CategoryMigration:
+) -> tuple[CategoryMigration, JournalText]:
     """Move a category and everything under it, changing only the entries that name it.
 
-    `budgets` are the loaded journal's; a quoted budget account written with escapes does not
-    contain the name literally, so those are found through them.
+    Returns the plan and the files as it would leave them. `budgets` are the loaded journal's; a
+    quoted budget account written with escapes does not contain the name literally, so those are
+    found through them.
     """
 
     def moves(identifier: str) -> bool:
@@ -483,16 +510,19 @@ def category_migration(
                     token.value = migrated_category(token.value, original, target)
 
             edits.change(entry, update)
-    return CategoryMigration(
+    result = edits.result()
+    plan = CategoryMigration(
         original,
         target,
         edits.source,
-        edits.result(),
+        result.source,
         categories,
         transactions,
         counted_budgets,
         references,
+        result.changed_from(edits.files),
     )
+    return plan, result
 
 
 def _quoted_budget_account(entry: models.RawTreeModel) -> list[models.EscapedString]:

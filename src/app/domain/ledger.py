@@ -36,15 +36,37 @@ class LedgerError(Exception):
 
 
 class JournalRefused(LedgerError):
-    """The journal's text cannot be opened; `line` counts from 1, or is None when unknown."""
+    """The journal's text cannot be opened; `line` counts from 1, or is None when unknown.
+
+    In a journal of several files `file` names the one at fault and `line` is that file's line.
+    `values` fill in the message of a `reason` that is a message key.
+    """
 
     def __init__(
-        self, message: str, *, reason: str, line: int | None = None, column: int | None = None
+        self,
+        message: str,
+        *,
+        reason: str,
+        line: int | None = None,
+        column: int | None = None,
+        file: str | None = None,
+        values: Mapping[str, object] | None = None,
     ) -> None:
         super().__init__(message)
         self.reason = reason
         self.line = line
         self.column = column
+        self.file = file
+        self.values = dict(values or {})
+
+
+class KeyedError(LedgerError):
+    """A refusal shown from its message key; `values` may name files, so they are never logged."""
+
+    def __init__(self, key: str, **values: object) -> None:
+        super().__init__(key)
+        self.key = key
+        self.values = values
 
 
 def money(text: str) -> Decimal:

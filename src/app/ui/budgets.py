@@ -343,9 +343,9 @@ class BudgetView(ft.Column):
             if not isinstance(folder, (DesktopFolder, AndroidFolder)):
                 raise SharedDefaultsError("budget_order_unavailable")
             self.order_store = BudgetOrderStore(
-                AndroidRecordFiles(folder, ORDER_POLICY)
+                AndroidRecordFiles(folder, ORDER_POLICY, journal.storage.includes_own)
                 if isinstance(folder, AndroidFolder)
-                else DesktopRecordFiles(folder, ORDER_POLICY)
+                else DesktopRecordFiles(folder, ORDER_POLICY, journal.storage.includes_own)
             )
         store = self.order_store
         try:
@@ -701,7 +701,7 @@ class BudgetView(ft.Column):
             self.reveal_requested = False
             self.report_rows = ()
             self.results.controls = []
-            self.error.value = localized_error(self.host.language, str(exc))
+            self.error.value = localized_error(self.host.language, exc)
             self.error.visible = True
         except Exception as exc:
             self.reveal_requested = False

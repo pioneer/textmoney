@@ -24,6 +24,7 @@ from app.infrastructure.android_storage import AndroidFolder
 from app.infrastructure.beancount_journal import JournalCodec
 from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.engines import reader_factory
+from app.infrastructure.journal_files import JournalText
 from app.infrastructure.ledgermill_journal import LedgermillReader
 from app.journal import FILENAME, Journal
 from app.storage import JournalMissing, StorageError, WriteError
@@ -185,7 +186,7 @@ def test_append_preserves_comments_metadata_custom_directives_and_other_files(
 @pytest.mark.parametrize(
     "suffix",
     [
-        '\ninclude "other.beancount"\n',
+        "\npushtag #unsupported\n",
         '\nplugin "beancount.plugins.auto_accounts"\n',
         "\n2026-01-01 pad Assets:Cash Equity:Opening-Balances\n",
         '\n2026-01-01 quantum "unsupported"\n',
@@ -525,7 +526,9 @@ def test_a_refused_save_does_not_refuse_the_open_journal(tmp_path: Path) -> None
     async def refused_save() -> None:
         journal = await seeded(tmp_path)
         with pytest.raises(JournalRefused):
-            await journal._commit(journal.source + "2026-02-01 close Assets:Cash\n")
+            await journal._commit(
+                JournalText.single(journal.source + "2026-02-01 close Assets:Cash\n")
+            )
         assert journal.refusal is None and journal.ready
 
     asyncio.run(refused_save())
@@ -709,7 +712,9 @@ def test_the_new_engine_refuses_a_save_and_a_load_without_changing_the_file(
         await journal.load()
         before = path.read_bytes()
         with pytest.raises(JournalRefused):
-            await journal._commit(journal.source + "2026-10-01 balance Assets:Cash 0 EUR\n")
+            await journal._commit(
+                JournalText.single(journal.source + "2026-10-01 balance Assets:Cash 0 EUR\n")
+            )
         assert path.read_bytes() == before and journal.ready
 
         # Today's reader opens a bare heading mark; this one does not, and nor does Beancount.

@@ -12,6 +12,11 @@ from app.localization import format_amount
 ROW_HEIGHT = 64
 
 
+def split_amount_key(index: int) -> str:
+    """The key of the amount field of the line now at ``index``."""
+    return f"split-amount-{index}"
+
+
 @dataclass
 class LineRow:
     category: ft.Dropdown
@@ -192,6 +197,8 @@ class ExpenseLines:
 
     def _layout(self) -> None:
         self._flagged = None  # Positions moved, so the next check marks them again.
+        for index, row in enumerate(self.rows):
+            row.amount.key = split_amount_key(index)
         self.listing.controls = [row.control for row in self.rows]
         self.listing.height = ROW_HEIGHT * len(self.rows)
 

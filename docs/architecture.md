@@ -99,7 +99,10 @@ src/app/notices/          generated licence notices that ship with the app
 assets/                   canonical maintained assets
 tests/                    non-GUI behavior and task contract tests
 ui_tests/                 real-window flows on Linux, run by `inv test-ui`, not by `check`
+ui_tests/android.py       drives the Dev APK over adb and Android's UI tree
+ui_tests/android_app/     flows on an Android emulator, run by `inv test-ui-android`
 tools/ui_test_host.py     Flutter host project for ui_tests
+tools/android_emulator.py the emulator of those tests: SDK checks, start and stop, installing
 tasks.py                  the sole project automation interface
 ```
 

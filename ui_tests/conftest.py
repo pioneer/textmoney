@@ -16,6 +16,9 @@ from app.ui.finance import FOLDER_KEY, LANGUAGE_KEY, MOTION_KEY, THEME_KEY, TIME
 from ui_tests.driver import Driver, label
 from ui_tests.journal import synthetic_journal
 
+# The Android tests drive an emulator that only `uv run inv test-ui-android` prepares.
+collect_ignore = [] if os.environ.get("TEXTMONEY_UI_ANDROID_SERIAL") else ["android_app"]
+
 ROOT = Path(__file__).resolve().parent.parent
 # Phone preview is what `uv run inv run --mobile` shows; desktop is the navigation rail.
 WINDOW_SIZES = {"phone": (390, 844), "desktop": (1280, 900)}

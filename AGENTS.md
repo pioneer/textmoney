@@ -71,7 +71,6 @@
   own screens (folder picker, permissions, system Back). They come on top of the
   Linux tests. Leave them out only when Android is not affected, and say why. They
   run against a Dev APK of the change, so ask the maintainer before building one.
-  Until the emulator task exists (#159), report the Android tests as missing.
 - Label a ticket `Android UI tests passed` only after its Android UI tests have
   passed on the emulator. `UI tests passed` covers the Linux real-window tests only.
 - For a new app, replace names/identifiers and assets/icon.png. It is the only

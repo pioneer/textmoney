@@ -25,7 +25,7 @@ from PIL import Image, ImageChops
 from PIL.IcoImagePlugin import IcoImageFile
 
 import tasks
-from tools import engine_build
+from tools import android_emulator, engine_build
 
 BUILD_WHEELS = engine_build.build_wheels
 
@@ -937,13 +937,17 @@ def test_standalone_dev_apk_uses_isolated_identity_and_preserves_failures(
         (output / "textmoney.apk").write_bytes(b"standalone dev apk")
 
     monkeypatch.setattr(tasks, "execute", build)
+    source = android_emulator.ApkRecord("a" * 40, True)
+    monkeypatch.setattr(tasks, "apk_source", lambda: source)
     if failure:
         with pytest.raises(Exit, match="build failed"):
             tasks.build_android_dev(Context())
         assert previous.read_bytes() == b"previous dev apk"
+        assert not android_emulator.record_path(previous).exists()
     else:
         tasks.build_android_dev(Context())
         assert previous.read_bytes() == b"standalone dev apk"
+        assert android_emulator.read_apk_record(previous) == source
         assert not (output / "textmoney-0.4.11.apk").exists()
         assert not (output / "textmoney.apk").exists()
     stage_assets.assert_called_once_with(linux=False, windows=False, android=True)
@@ -962,6 +966,7 @@ def test_standalone_dev_apk_can_upload_after_build(
         (output / "textmoney-0.4.11.apk").write_bytes(b"dev apk")
 
     monkeypatch.setattr(tasks, "build_target", build)
+    monkeypatch.setattr(tasks, "apk_source", lambda: android_emulator.ApkRecord("a" * 40, False))
     upload = MagicMock()
     monkeypatch.setattr(tasks, "upload_telegram_file", upload)
 

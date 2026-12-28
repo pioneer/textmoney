@@ -10,7 +10,7 @@ import flet as ft
 import pytest
 from beancount import loader
 from flet.controls.device_info import DeviceInfo
-from form_controls import transaction_form
+from form_controls import form_rows, transaction_form
 from journal_fixtures import flat_balances, review_external_fixture
 
 from app.domain.journals import JournalRef
@@ -885,7 +885,7 @@ def test_hidden_saved_payee_and_original_dates_survive_edit_and_conflicting_draf
         payee.value = "Draft shop"
         tile.expanded = True
         description = next(
-            c for c in dialog.content.controls if isinstance(c, ft.TextField) and c.multiline
+            c for c in form_rows(dialog) if isinstance(c, ft.TextField) and c.multiline
         )
         description.value = "Unsaved\nsecond line"
         external = journal.source + "\n; external change\n"

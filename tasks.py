@@ -14,6 +14,7 @@ import threading
 import time
 import tomllib
 from base64 import b64decode, b64encode
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
@@ -24,7 +25,14 @@ from invoke.exceptions import Exit
 from invoke.tasks import task
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-from tools import engine_build, linux_appimage, release_notes, ui_test_host, windows_installer
+from tools import (
+    android_emulator,
+    engine_build,
+    linux_appimage,
+    release_notes,
+    ui_test_host,
+    windows_installer,
+)
 from tools import release as release_tools
 
 ROOT = Path(__file__).resolve().parent
@@ -40,6 +48,10 @@ UI_TEST_HOST_BINARY = (
 )
 UI_TEST_HOST_MARKER = UI_TEST_HOST / ".textmoney-ui-host"
 UI_TEST_TIMEOUT_SECONDS = 300
+ANDROID_UI_TESTS = "ui_tests/android_app"
+ANDROID_UI_OUTPUT = ROOT / "build/ui-test-android"
+# A screen dump takes seconds, so one flow on the emulator can take five minutes.
+ANDROID_UI_TEST_TIMEOUT_SECONDS = 600
 ANDROID_ICON_CANVAS_SIZE = 620
 ANDROID_ICON_BACKGROUND = "#E0F8EF"
 ANDROID_SIGNING_ENV = (
@@ -1628,6 +1640,56 @@ def ui_test_summary(report: Path) -> tuple[int, int, list[str]]:
     return passed, len(failed), failed
 
 
+def run_ui_tests(
+    runs: int,
+    prepare: Callable[[int, Path], tuple[list[str], dict[str, str]]],
+    *,
+    unset_env: tuple[str, ...] = (),
+    cannot_continue: Callable[[], str] = lambda: "",
+) -> None:
+    """Run UI tests `runs` times, report each run and fail if any run failed.
+
+    `prepare` gets the run number and the JUnit report path and returns the command
+    and its environment. `cannot_continue` is asked after each run; a reason it gives
+    ends the runs.
+    """
+    results: list[tuple[int, float, int, int, list[str], int]] = []
+    stopped = ""
+    with tempfile.TemporaryDirectory(prefix="textmoney-ui-") as scratch:
+        for number in range(1, runs + 1):
+            report = Path(scratch) / f"run-{number}.xml"
+            command, env = prepare(number, report)
+            started = time.monotonic()
+            code = 0
+            try:
+                execute(*command, env=env, unset_env=unset_env)
+            except Exit as failure:
+                code = failure.code or 1
+            elapsed = time.monotonic() - started
+            passed, failed, names = ui_test_summary(report)
+            results.append((number, elapsed, passed, failed, names, code))
+            if runs > 1:
+                progress(
+                    f"run {number}/{runs}: {format_elapsed(elapsed)}, "
+                    f"{passed} passed, {failed} failed"
+                    + (f" ({', '.join(names)})" if names else "")
+                )
+            if stopped := cannot_continue():
+                break
+    if runs > 1:
+        total = sum(item[1] for item in results)
+        bad = [item for item in results if item[3] or item[5]]
+        done = len(results)
+        progress(
+            f"{done if done == runs else f'{done} of {runs}'} runs in {format_elapsed(total)} "
+            f"(average {format_elapsed(total / done)}); {len(bad)} with failures."
+        )
+    if stopped:
+        raise Exit(stopped, code=1)
+    if any(item[3] or item[5] for item in results):
+        raise Exit("UI tests failed.", code=1)
+
+
 @task(
     help={
         "runs": "Run the UI tests this many times and report each run.",
@@ -1646,38 +1708,103 @@ def test_ui(context: Context, runs: int = 1, keyword: str = "") -> None:
     require_desktop_client()
     binary = prepare_ui_test_host()
     env = ui_test_env(binary)
-    results: list[tuple[int, float, int, int, list[str], int]] = []
-    with tempfile.TemporaryDirectory(prefix="textmoney-ui-") as scratch:
-        for number in range(1, runs + 1):
-            report = Path(scratch) / f"run-{number}.xml"
-            started = time.monotonic()
-            code = 0
-            try:
-                execute(
-                    *ui_test_command(keyword=keyword, report=report),
-                    env=env,
-                    unset_env=("WAYLAND_DISPLAY",),
-                )
-            except Exit as failure:
-                code = failure.code or 1
-            elapsed = time.monotonic() - started
-            passed, failed, names = ui_test_summary(report)
-            results.append((number, elapsed, passed, failed, names, code))
-            if runs > 1:
-                progress(
-                    f"run {number}/{runs}: {format_elapsed(elapsed)}, "
-                    f"{passed} passed, {failed} failed"
-                    + (f" ({', '.join(names)})" if names else "")
-                )
-    if runs > 1:
-        total = sum(item[1] for item in results)
-        bad = [item for item in results if item[3] or item[5]]
+    run_ui_tests(
+        runs,
+        lambda number, report: (ui_test_command(keyword=keyword, report=report), env),
+        unset_env=("WAYLAND_DISPLAY",),
+    )
+
+
+def android_test_command(*, keyword: str, report: Path) -> list[str]:
+    command = [
+        sys.executable,
+        "-m",
+        "pytest",
+        ANDROID_UI_TESTS,
+        "-p",
+        "no:xdist",
+        "-p",
+        "no:cacheprovider",
+        f"--timeout={ANDROID_UI_TEST_TIMEOUT_SECONDS}",
+        "--durations=0",
+        f"--junitxml={report}",
+    ]
+    return command + (["-k", keyword] if keyword else [])
+
+
+def android_apk_report(record: android_emulator.ApkRecord, apk: Path) -> None:
+    changes = "with" if record.uncommitted else "without"
+    progress(f"APK {apk.name}: commit {record.commit[:12]}, {changes} uncommitted changes.")
+    head = android_emulator.source_state(ROOT)[0]
+    if record.commit != head:
         progress(
-            f"{runs} runs in {format_elapsed(total)} "
-            f"(average {format_elapsed(total / runs)}); {len(bad)} with failures."
+            f"Warning: the APK was built from another commit than HEAD ({head[:12]}).", stderr=True
         )
-    if any(item[3] or item[5] for item in results):
-        raise Exit("UI tests failed.", code=1)
+
+
+@task(
+    help={
+        "apk": "Dev APK to test instead of the one of the current version in build/apk.",
+        "keyword": "Only tests matching this pytest -k expression.",
+        "runs": "Run the tests this many times and report each run.",
+        "serial": "Use this running emulator (emulator-NNNN) and leave it running.",
+    }
+)
+def test_ui_android(
+    context: Context, apk: str = "", keyword: str = "", runs: int = 1, serial: str = ""
+) -> None:
+    """Drive the Dev APK on an Android emulator (Linux only; not part of check)."""
+    if runs < 1:
+        raise Exit("--runs must be at least 1.", code=1)
+    if platform.system() != "Linux":
+        raise Exit(f"test-ui-android runs on Linux only; this host is {platform.system()}.", code=1)
+    version, _ = release_identity()
+    path = Path(apk).expanduser() if apk else ROOT / f"build/apk/textmoney-dev-{version}.apk"
+    try:
+        if serial:
+            android_emulator.require_emulator_serial(serial)
+        record = android_emulator.read_apk_record(path)
+        sdk = android_emulator.require_sdk(AndroidSDK.android_home_dir(), start=not serial)
+        identity = android_emulator.apk_identity(
+            capture_command(android_build_tool("aapt"), "dump", "badging", str(path))
+        )
+        if not serial:
+            android_emulator.require_memory()
+        compile_translations()
+        android_apk_report(record, path)
+        if serial:
+            emulator = android_emulator.named_emulator(sdk, serial)
+        else:
+            if android_emulator.ensure_avd(sdk):
+                progress(f"Created the {android_emulator.AVD_NAME} emulator.")
+            progress("Starting the emulator without a window...")
+            emulator = android_emulator.running_emulator(sdk, ANDROID_UI_OUTPUT / "emulator.log")
+        with emulator as adb:
+            progress(f"{adb.serial} is ready; installing the app...")
+            android_emulator.install(adb, path, identity)
+
+            def prepare(number: int, report: Path) -> tuple[list[str], dict[str, str]]:
+                artifacts = ANDROID_UI_OUTPUT / (f"run-{number}" if runs > 1 else "")
+                env = {
+                    "TEXTMONEY_UI_ANDROID_SERIAL": adb.serial,
+                    "TEXTMONEY_UI_ANDROID_ADB": adb.executable,
+                    "TEXTMONEY_UI_ANDROID_ARTIFACTS": str(artifacts),
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                }
+                return android_test_command(keyword=keyword, report=report), env
+
+            def lost_emulator() -> str:
+                if android_emulator.is_responding(adb):
+                    return ""
+                log = ANDROID_UI_OUTPUT / "emulator.log"
+                return f"The emulator {adb.serial} stopped answering during the tests; see {log}."
+
+            try:
+                run_ui_tests(runs, prepare, cannot_continue=lost_emulator)
+            finally:
+                android_apk_report(record, path)
+    except android_emulator.EmulatorError as exc:
+        raise Exit(str(exc), code=1) from exc
 
 
 @task(help={"workers": WORKERS_HELP})
@@ -1907,15 +2034,28 @@ def build_android(context: Context) -> None:
     build_target("apk")
 
 
+def apk_source() -> android_emulator.ApkRecord:
+    """What a Dev APK built now is made from, for the record beside it."""
+    try:
+        commit, uncommitted = android_emulator.source_state(ROOT)
+    except android_emulator.EmulatorError as exc:
+        raise Exit(str(exc), code=1) from exc
+    return android_emulator.ApkRecord(commit, uncommitted)
+
+
 @task(help={"upload_telegram": "Upload the completed APK to Telegram Saved Messages."})
 def build_android_dev(context: Context, upload_telegram: bool = False) -> None:
     """Build a standalone TextMoney Dev APK; optionally upload it to Telegram."""
-    build_target("apk", "--bundle-id", "com.pioneer.textmoney.dev", "--product", "TextMoney Dev")
+    # Read before the build, so edits made while it runs are not attributed to it.
+    record = apk_source()
+    build_target("apk", "--bundle-id", android_emulator.PACKAGE, "--product", "TextMoney Dev")
     version, _ = release_identity()
     output = ROOT / "build/apk"
     apk = output / f"textmoney-dev-{version}.apk"
     progress(f"Preparing development APK {apk.name}...")
+    android_emulator.record_path(apk).unlink(missing_ok=True)
     (output / f"textmoney-{version}.apk").replace(apk)
+    android_emulator.write_apk_record(apk, record)
     progress(f"Built {apk}.")
     if upload_telegram:
         upload_telegram_file(apk)

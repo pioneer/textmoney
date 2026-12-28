@@ -285,6 +285,10 @@ TRANSACTION_BODY_HEIGHT = 760
 # Keys the real-window UI tests find the transaction form's text fields by (`ui_tests/`).
 TRANSACTION_DESCRIPTION_KEY = "transaction-description"
 TRANSACTION_AMOUNT_KEY = "transaction-amount"
+# Android gives UI tests no label of a text field, so these fields carry an identifier
+# (their `resource-id`), which is neither shown nor announced.
+TRANSACTION_ACCOUNT_IDENTIFIER = "transaction-account"
+TRANSACTION_CATEGORY_IDENTIFIER = "transaction-category"
 TRANSACTION_FEE_KEY = "transaction-fee"
 TRANSACTION_CURRENCY_KEY = "transaction-currency"
 TRANSACTION_RECEIVED_KEY = "transaction-received"
@@ -8117,10 +8121,12 @@ class FinanceView(ft.Row):
             tooltip=self.tr("create_category"),
         )
         category_row = ft.Row([self._category_menu_anchor(category), category_create], spacing=0)
+        category_field = ft.Semantics(
+            content=category_row, identifier=TRANSACTION_CATEGORY_IDENTIFIER
+        )
         amount = ft.TextField(
             data="amount",
             key=TRANSACTION_AMOUNT_KEY,
-            expand=True,
             label=self.tr("amount"),
             value=str(abs(original_asset.amount)) if original_asset else "",
             autofocus=transaction is None,
@@ -9200,7 +9206,7 @@ class FinanceView(ft.Row):
                             row.category.value = None
                             row.category.leading_icon = split.icon("")
             category.visible = kind not in {"adjustment", "transfer"}
-            category_row.visible = category.visible and not lines_active()
+            category_field.visible = category_row.visible = category.visible and not lines_active()
             fee_fields.visible = kind in {"expense", "income", "transfer"}
             fee.visible = fee_category.visible = fee_fields.visible and bool(fee_enabled.value)
             fee_category_create.visible = fee_category.visible and bool(creatable_fee_branches)
@@ -9839,12 +9845,20 @@ class FinanceView(ft.Row):
                 if review is not None
                 else []
             ),
-            description,
-            ft.Row([sign, amount], spacing=8),
+            ft.Semantics(content=description, identifier=TRANSACTION_DESCRIPTION_KEY),
+            ft.Row(
+                [
+                    sign,
+                    ft.Semantics(content=amount, identifier=TRANSACTION_AMOUNT_KEY, expand=True),
+                ],
+                spacing=8,
+            ),
             sign_hint,
-            aligned_dropdown(account),
+            ft.Semantics(
+                content=aligned_dropdown(account), identifier=TRANSACTION_ACCOUNT_IDENTIFIER
+            ),
             aligned_dropdown(currency_menu),
-            category_row,
+            category_field,
             split_button,
             split.control,
             aligned_dropdown(destination),

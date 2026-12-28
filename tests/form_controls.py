@@ -13,6 +13,20 @@ from app.ui.datetime_fields import DateTimeFields
 from app.ui.tree_style import CategoryMenuAnchor
 
 
+def unwrapped(control: ft.Control) -> ft.Control:
+    """The control inside the wrapper that only gives a field its identifier."""
+    if isinstance(control, ft.Semantics):
+        assert control.content is not None
+        return control.content
+    return control
+
+
+def form_rows(dialog: ft.AlertDialog) -> list[ft.Control]:
+    """The transaction form's controls from top to bottom."""
+    assert isinstance(dialog.content, ft.Column)
+    return [unwrapped(control) for control in dialog.content.controls]
+
+
 def dropdown_field(control: ft.Control) -> ft.Control:
     return control.dropdown if isinstance(control, CategoryMenuAnchor) else control
 
@@ -118,7 +132,7 @@ def transaction_form(dialog: ft.AlertDialog) -> TransactionForm:
             when = control
         if isinstance(control.data, str):
             controls[control.data] = control
-        if isinstance(control, (ft.Container, fc.Canvas)) and isinstance(
+        if isinstance(control, (ft.Container, ft.Semantics, fc.Canvas)) and isinstance(
             control.content, ft.Control
         ):
             visit(control.content)

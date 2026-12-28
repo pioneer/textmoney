@@ -200,9 +200,61 @@ Linux, `xvfb-run` and the Flutter SDK that Flet installs; the one test that pres
 - A hidden window draws no frames, so the fixture shows the window and sizes it in one
   update before the first pump.
 - Limits: no hardware keys, Android Back or IME, no ripple or tap-feedback checks,
-  no screenshot comparison, Linux only. Check those on a device or desktop as before.
+  no screenshot comparison, Linux only. Android Back and Android's own screens are
+  covered [on an emulator](#driving-the-real-app-android); check the rest on a device
+  or desktop as before.
 - Without `xvfb-run`, point `FLET_TEST_FLUTTER_APP_DIR` and `FLET_TEST_APP_BINARY` at
   the built host and run `pytest ui_tests` on a desktop to watch the window.
+
+## Driving the real app (Android)
+
+`uv run inv test-ui-android` runs `ui_tests/android_app/` against the Dev APK on an
+Android emulator. The tests are outside the app: they tap and type over adb, read
+Android's own UI tree and check the journal file on the emulator. This covers what
+Linux cannot: Android's folder picker and permissions, saving through them, system
+Back, restart and the packaged engine. It is not part of `uv run inv check` or CI.
+
+It needs a Linux host with `/dev/kvm`, the Android SDK with the `emulator` package and
+`system-images;android-35;google_apis;x86_64`, 6 GB of available memory and a Dev APK
+from `uv run inv build-android-dev`; the task names whatever is missing. Do not run it
+beside `test-ui` or a build: on a loaded computer adb commands stall. A Gradle daemon
+left by the APK build keeps about 3 GB for a while.
+
+It is slow: every screen read takes a few seconds, so a test takes about two minutes and
+the two example tests about four, after about a minute to start the emulator. A busy
+computer adds to all of these.
+
+- The task creates the emulator `textmoney-ui` once, starts it without a window from a
+  clean state and always stops it. `--serial emulator-NNNN` uses one you started, and
+  leaves it running. Phones are refused: the tests clear app data and folders.
+- `build-android-dev` writes `<apk>.json` (commit, uncommitted changes, SHA-256) beside
+  the APK. The task refuses an APK without a matching one and warns when its commit is
+  not HEAD. Rebuild after changing the app; `--apk PATH` tests another build.
+- `--keyword TEXT` selects tests by name; `--runs N` repeats them and reports each run.
+  The runs end early if the emulator stops answering; its log is
+  `build/ui-test-android/emulator.log`.
+- A failed test keeps `screen.png`, `screen.xml`, `logcat.txt` and the journal folder
+  in `build/ui-test-android/<test>/`.
+
+To add a test for a ticket, copy `ui_tests/android_app/test_example.py`:
+
+- `android` is the app as after a new install; `opened_journal` has also opened a
+  synthetic journal through Android's picker and waits on Home. Override the
+  `journal_text` or `journal_files` fixture to start from something else.
+- Find things by the app's own labels (`label("key")`): `tap`, `tap_until`, `wait_for`,
+  `wait_for_gone`, `scroll_to`. A label matches a whole text or the first line of a
+  description, never a part of one.
+- Android gets no label for a text field or dropdown, so `fill` and `choose` take an
+  identifier. Give a new field one with `ft.Semantics(content=..., identifier=...)`;
+  it is neither shown nor announced.
+- `save`, `cancel`, `back`, `restart` and `opened_journal.wait_for(...)` cover the usual
+  steps. A screen dump takes seconds, so wait for what you expect; never sleep and read
+  once. `adb` types printable ASCII only.
+- A ticket's tests cover the main flow, checked in the saved journal when it saves, and
+  a cancel or refusal when the flow uses Android's own screens.
+
+Still checked on a phone: vendor differences, the on-screen keyboard, gesture Back, tap
+feedback, speed, notifications from real apps and cloud folders.
 
 ## Android popup Back
 

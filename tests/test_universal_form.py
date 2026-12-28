@@ -13,7 +13,9 @@ from form_controls import (
     click,
     click_async,
     dropdown_field,
+    form_rows,
     transaction_form,
+    unwrapped,
 )
 from journal_fixtures import flat_balances
 
@@ -261,7 +263,7 @@ def test_category_and_date_inputs_use_matching_row_spacing(
         form = transaction_form(dialog)
         category_row = next(
             control
-            for control in dialog.content.controls
+            for control in form_rows(dialog)
             if isinstance(control, ft.Row)
             and [dropdown_field(child) for child in control.controls]
             == [form.category, form.category_create]
@@ -333,7 +335,7 @@ def test_description_first_aligned_fields_and_sign_explanation_follow_account_ro
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
         assert isinstance(dialog.content, ft.Column)
-        assert dialog.content.controls[0] is form.description
+        assert form_rows(dialog)[0] is form.description
         assert form.sign.width == 132
         assert dialog.content.horizontal_alignment == ft.CrossAxisAlignment.STRETCH
         assert form.advanced.expanded_cross_axis_alignment == ft.CrossAxisAlignment.STRETCH
@@ -378,7 +380,7 @@ def test_description_first_aligned_fields_and_sign_explanation_follow_account_ro
                 )
                 assert form.second_account.label == translate(language, "destination_account")
                 assert form.second_account.visible == transferring
-                category_row = dialog.content.controls[5]
+                category_row = form_rows(dialog)[5]
                 assert isinstance(category_row, ft.Row)
                 assert category_row.visible == (not transferring)
                 special_row = advanced_fields.controls[0]
@@ -789,20 +791,22 @@ def test_sign_second_account_and_hidden_controls_preserve_draft_and_infer_only_v
         form = transaction_form(dialog)
         assert form.sign.selected == ["-"]
         assert isinstance(dialog.content, ft.Column)
-        assert dialog.content.controls[0] is form.description
-        row = dialog.content.controls[1]
-        assert isinstance(row, ft.Row) and row.controls == [form.sign, form.amount]
-        assert dialog.content.controls[2] is form.sign_hint
+        rows = form_rows(dialog)
+        assert rows[0] is form.description
+        row = rows[1]
+        assert isinstance(row, ft.Row)
+        assert [unwrapped(child) for child in row.controls] == [form.sign, form.amount]
+        assert rows[2] is form.sign_hint
         # The currency menus sit under the account and the destination, hidden until needed.
         for index, menu in ((4, form.currency_menu), (9, form.received_currency)):
-            menu_row = dialog.content.controls[index]
+            menu_row = rows[index]
             assert isinstance(menu_row, ft.Row) and menu_row.controls == [menu]
         # The split button and the (hidden) category lines follow the category row.
-        assert isinstance(dialog.content.controls[6], ft.TextButton)
-        assert dialog.content.controls[6].data == "split_start"
-        assert dialog.content.controls[7].data == "split_lines"
+        assert isinstance(rows[6], ft.TextButton)
+        assert rows[6].data == "split_start"
+        assert rows[7].data == "split_lines"
         for row, dropdown in zip(
-            [dialog.content.controls[3], dialog.content.controls[5], dialog.content.controls[8]],
+            [rows[3], rows[5], rows[8]],
             (form.account, form.category, form.second_account),
             strict=True,
         ):
@@ -1215,5 +1219,40 @@ def test_editing_summary_leads_with_the_kind_and_shows_saved_values(
         form.payee.value = "Another shop"
         change(form.payee)
         assert summary(form)[-1] == "Another shop"
+
+    asyncio.run(scenario())
+
+
+def test_fields_without_an_android_label_carry_identifiers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        journal = await seeded(tmp_path)
+        view, page = ui(journal, monkeypatch)
+        view._new_transaction(MagicMock())
+        dialog = page.show_dialog.call_args.args[0]
+        form = transaction_form(dialog)
+        assert isinstance(dialog.content, ft.Column)
+        wrappers = {}
+        for control in dialog.content.controls:
+            for item in [control, *getattr(control, "controls", [])]:
+                if isinstance(item, ft.Semantics):
+                    wrappers[item.identifier] = item
+        assert set(wrappers) == {
+            "transaction-description",
+            "transaction-amount",
+            "transaction-account",
+            "transaction-category",
+        }
+        assert wrappers["transaction-description"].content is form.description
+        assert wrappers["transaction-amount"].content is form.amount
+        # The wrapper takes the field's share of the row.
+        assert wrappers["transaction-amount"].expand is True and not form.amount.expand
+        category = wrappers["transaction-category"]
+        assert category.visible
+        form.sign.selected = ["transfer"]
+        change(form.sign)
+        # A wrapper left visible around the hidden row would leave a gap in the form.
+        assert not category.visible
 
     asyncio.run(scenario())

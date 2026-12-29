@@ -343,7 +343,7 @@ def test_unified_transfer_form_fee_edit_and_complete_deletion(
         assert isinstance(deduction, ft.Dropdown)
         assert isinstance(fee_category, ft.Dropdown)
         account.value, destination.value = "Assets:Bank", "Liabilities:Loan"
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         change(destination)
         assert not category.visible and not fee.visible
         assert destination.label == translate(language, "destination_account")
@@ -366,7 +366,7 @@ def test_unified_transfer_form_fee_edit_and_complete_deletion(
         view._edit_transaction(event)
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
-        assert form.sign.disabled and form.sign.selected == ["transfer"]
+        assert form.sign.disabled and form.sign.selected == {"transfer"}
         assert isinstance(form.advanced.subtitle, ft.Text)
         assert translate(language, "kind_transfer") in str(form.advanced.subtitle.value)
         destination, enabled, fee, deduction, fee_category = (
@@ -1128,7 +1128,7 @@ def test_exchange_unified_form_preview_draft_and_edit(
         assert isinstance(category, ft.Dropdown)
         assert isinstance(preview, ft.Text)
         account.value, destination.value = "Assets:Dollar", "Assets:Bank"
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         amount.value, credited.value = "105.00", "4200.00"
         change(destination)
         assert amount.label == f"{translate(language, 'exchange_debited')} (USD)"

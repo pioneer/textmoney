@@ -113,11 +113,11 @@ def test_old_java_gives_manual_installation_instructions(
                 ["java", "-version"],
                 0,
                 "",
-                'openjdk version "11.0.1"',
+                'openjdk version "17.0.21"',
             )
         ),
     )
-    with pytest.raises(Exit, match="sudo pacman"):
+    with pytest.raises(Exit, match="JDK 21 or newer.*\n.*jdk21-openjdk"):
         tasks.check_android_release_tools()
 
 

@@ -59,7 +59,7 @@ async def expense(journal: Journal, lines: list[tuple[str, str]] | None, total: 
 
 
 def fill_refund(form: TransactionForm, amount: str = "30") -> None:
-    form.sign.selected = ["+"]
+    form.sign.selected = {"+"}
     form.special.value = "reimbursement"
     change(form.sign)
     form.account.value = CASH

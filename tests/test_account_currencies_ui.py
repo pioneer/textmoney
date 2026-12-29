@@ -328,7 +328,7 @@ def test_the_menu_offers_only_what_the_category_also_takes(
 async def fill_and_save(
     view: FinanceView, form, dialog: ft.AlertDialog, category: str, amount: str = "3.00"
 ) -> None:  # noqa: ANN001
-    form.sign.selected = ["-"]
+    form.sign.selected = {"-"}
     change(form.sign)
     form.category.value = category
     select(form.category)
@@ -419,7 +419,7 @@ def test_a_transfer_into_a_flexible_account_can_become_an_exchange(
         view._new_transaction(MagicMock())
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         change(form.sign)
         choose_account(form, "Assets:Bank")
         form.second_account.value = "Assets:Wallet"
@@ -453,7 +453,7 @@ def test_the_destination_menu_follows_the_paid_currency_until_it_is_picked(
     async def scenario() -> None:
         view, page, _ = await opened(tmp_path, monkeypatch)
         form = open_form(view, page)
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         change(form.sign)
         choose_account(form, "Assets:Bank")
         form.second_account.value = "Assets:Wallet"

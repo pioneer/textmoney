@@ -59,7 +59,7 @@ def test_commission_form_creates_reopens_edits_and_deletes(
         view._new_transaction(MagicMock())
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
-        form.sign.selected = ["-" if kind == "expense" else "+"]
+        form.sign.selected = {"-" if kind == "expense" else "+"}
         change(form.sign)
         form.account.value = "Assets:Cash"
         form.category.value = "Expenses:Food" if kind == "expense" else "Income:Salary"
@@ -103,7 +103,7 @@ def test_commission_form_creates_reopens_edits_and_deletes(
         form = transaction_form(dialog)
         assert form.fee_enabled.value and form.fee.value == "5"
         assert form.fee_mode.value == "added"
-        assert Decimal(form.amount.value) == details.amount
+        assert Decimal(form.amount.value or "") == details.amount
         assert not form.advanced.expanded
         assert isinstance(form.advanced.subtitle, ft.Text)
         assert form.advanced.subtitle.value.split(" · ")[1] == view.tr(
@@ -148,21 +148,21 @@ def test_commission_drafts_are_mode_local_and_special_receipts_ignore_them(
         form.account.value, form.amount.value = "Assets:Cash", "100"
         form.fee_enabled.value, form.fee.value, form.fee_mode.value = True, "5", "deducted"
         change(form.fee_enabled)
-        form.sign.selected = ["+"]
+        form.sign.selected = {"+"}
         change(form.sign)
         assert not form.fee_enabled.value
         form.fee_enabled.value, form.fee.value = True, "9"
         change(form.fee_enabled)
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         change(form.sign)
         assert not form.fee_enabled.value
-        form.sign.selected = ["-"]
+        form.sign.selected = {"-"}
         change(form.sign)
         assert form.fee_enabled.value and form.fee.value == "5"
         assert (
             form.fee_mode.value == "deducted" and form.fee_category.value == "Expenses:Other-Fees"
         )
-        form.sign.selected = ["+"]
+        form.sign.selected = {"+"}
         change(form.sign)
         assert form.fee_enabled.value and form.fee.value == "9"
         form.special.value = "reimbursement"
@@ -230,7 +230,7 @@ def test_without_a_default_fee_category_a_new_fee_must_choose_one(
         view._new_transaction(MagicMock())
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
-        form.sign.selected = ["-"]
+        form.sign.selected = {"-"}
         change(form.sign)
         form.account.value, form.category.value = "Assets:Cash", "Expenses:Food"
         form.amount.value = "100"

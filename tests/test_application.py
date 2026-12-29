@@ -1,10 +1,13 @@
 import asyncio
 import json
 import logging
+from functools import partial
 from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
+import msgpack
 import pytest
+from flet.messaging.protocol import configure_encode_object_for_msgpack
 from flet.messaging.session import Session
 
 from app.application import WINDOW_STATE_KEY, _restore_desktop_window, main, report_page_error
@@ -276,10 +279,14 @@ def test_close_does_not_replace_newer_resized_window_size(
 
         previous_size = (800, 600)
         for width, height in ((960, 680), (1100, 750)):
-            session = Session(MagicMock())
-            session.get_page_patch()
+            connection = MagicMock()
+            encode = configure_encode_object_for_msgpack(ft.BaseControl)
+            connection.send_message.side_effect = partial(msgpack.packb, default=encode)
+            session = Session(connection)
+            msgpack.packb(session.get_page_patch(), default=encode)
             page = session.page
             await _restore_desktop_window(page)
+            page.update()
             original_size = (page.window.width, page.window.height)
             assert original_size == previous_size
 

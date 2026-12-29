@@ -15,7 +15,7 @@ Call `get_api` first for a known class and inspect the exact member/type. Verify
 enums and icon names with the dedicated tools. Search examples/docs, then retrieve
 the matching full content. Empty searches are not verification: consult official
 version-matching docs and installed source and report the fallback. If your
-runtime exposes no MCP tools, use the installed Flet 1.1.4 package and note that
+runtime exposes no MCP tools, use the installed Flet 1.2.2 package and note that
 fallback briefly instead of stopping at an unavailable-tool error. Use CLI help
 for flags and verify packaging metadata against a real build.
 

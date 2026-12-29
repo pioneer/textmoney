@@ -8,8 +8,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  flet: 1.1.4
-  material_ui: 1.6.0
+  flet: 1.2.2
+  material_ui: 1.7.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

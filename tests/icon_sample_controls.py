@@ -37,6 +37,7 @@ async def switch_tab(session: Session, dialog: IconSampleDialog, index: int) -> 
 
 
 async def open_chooser(session: Session, picker: IconPicker) -> IconSampleDialog:
+    picker.ai_section.visible = True
     await session.dispatch_event(picker.ai_reference._i, "click", None)
     dialog = session.page._dialogs.controls[-1]
     assert isinstance(dialog, IconSampleDialog) and dialog is picker.sample_dialog

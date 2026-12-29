@@ -486,14 +486,14 @@ def test_an_undetected_type_is_marked_on_the_sign_selector(
 ) -> None:
     async def check(opened: Opened) -> None:
         form = opened.form
-        assert form.sign.selected == []
+        assert form.sign.selected == set()
         assert form.sign.style is not None and form.sign.style.side is not None
         assert form.sign_hint.value == "Choose the transaction type"
         assert form.sign_hint.color == ft.Colors.ERROR
         assert form.account.label == "Account"
         assert opened.summary is not None and "Transaction type" in opened.summary
 
-        form.sign.selected = ["-"]
+        form.sign.selected = {"-"}
         change(form.sign)
         assert form.sign.style is not None and form.sign.style.side is None
         assert form.sign.style.padding is not None
@@ -552,7 +552,7 @@ FOOD, HOME = "Expenses:Food", "Expenses:Home"
 
 
 def _type(form: TransactionForm, kind: str) -> None:
-    form.sign.selected = ["-"] if kind == "expense" else ["+"]
+    form.sign.selected = {"-"} if kind == "expense" else {"+"}
     change(form.sign)
     if kind == "reimbursement":
         form.special.value = "reimbursement"
@@ -597,10 +597,10 @@ def test_review_form_offers_no_category_lines_for_transfers_or_no_type(
     async def check(opened: Opened) -> None:
         form = opened.form
         assert not form.split_button.visible
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         change(form.sign)
         assert not form.split_button.visible
-        form.sign.selected = ["-"]
+        form.sign.selected = {"-"}
         change(form.sign)
         assert form.split_button.visible
 
@@ -616,7 +616,7 @@ def test_starting_a_split_in_a_review_puts_the_fee_inside_the_total(
         assert form.split_lines.visible and not form.split_button.visible
         assert form.amount.value == "6.5"
         (first, second) = form.split_rows()
-        assert first[0].value == FOOD and Decimal(first[1].value) == 5
+        assert first[0].value == FOOD and Decimal(first[1].value or "") == 5
         assert (second[0].value, second[1].value) == (None, "")
 
     _review(tmp_path, monkeypatch, check, fee="1.5", fee_mode="added")

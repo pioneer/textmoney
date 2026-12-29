@@ -1,6 +1,6 @@
 # Flet and MCP
 
-The app pins Flet 1.1.4 and uses imperative controls with `ft.run(main)`.
+The app pins Flet 1.2.2 (Flutter 3.50.4) and uses imperative controls with `ft.run(main)`.
 Do not copy deprecated APIs or introduce `@ft.component`.
 Keep the runtime, `all` extras, MCP, Secure Storage, and local extensions' Python
 and Dart dependencies aligned. Tests check their pins and locked packages.
@@ -29,7 +29,7 @@ reads `opencode.json` and Codex reads `.codex/config.toml` in a trusted project.
 API, icon, example, documentation, and CLI tool groups are enabled with the
 server's verified environment flags. To verify a connection, call
 `get_api("Button", member="on_click")` or run `uv run inv verify-flet`.
-If an agent runtime exposes no local MCP tools, use the installed Flet 1.1.4
+If an agent runtime exposes no local MCP tools, use the installed Flet 1.2.2
 package and report that fallback briefly instead of treating the unavailable
 tool as an unresolved error.
 
@@ -78,7 +78,7 @@ Sources: [Flet documentation](https://flet.dev/docs/),
 
 ## Reduced motion
 
-The device-local Motion setting defaults to System. Flet 1.1.4 exposes the
+The device-local Motion setting defaults to System. Flet 1.2.2 exposes the
 platform flags through `SemanticsService.get_accessibility_features()`. TextMoney
 reads the snapshot on startup, when selecting System, and during its normal
 five-second refresh while the client is connected and visible. It checks both
@@ -90,16 +90,16 @@ in either environment.
 
 Reduced motion skips app-controlled theme and Material page transitions, the
 main More menu and Settings section animations, and animated scrolling to
-revealed items. Flet 1.1.4 does not expose a duration for its native alert
+revealed items. Flet 1.2.2 does not expose a duration for its native alert
 dialog transitions. Full motion restores the app's defaults and leaves native
 OS accessibility behavior in place.
 
 Track Linux frame pacing in [Flutter #191245](https://github.com/flutter/flutter/issues/191245)
 and GTK window-size scaling in [Flutter #191425](https://github.com/flutter/flutter/issues/191425).
-Re-profile Linux when stable Flet ships the
-[Wayland redraw fix](https://github.com/flutter/flutter/pull/195287) or later
-frame-pacing changes. [Flet 1.1.4](https://github.com/flet-dev/flet/blob/v1.1.4/.fvmrc)
-still pins Flutter 3.47.9. Compare input-to-visible feedback and UI/raster frame
+[Flet 1.2.2](https://github.com/flet-dev/flet/blob/v1.2.2/.fvmrc) pins Flutter
+3.50.4, which carries the
+[Wayland redraw fix](https://github.com/flutter/flutter/pull/195287). Re-profile
+Linux when display-driven VSync or later frame-pacing changes land. Compare input-to-visible feedback and UI/raster frame
 timings in a release build at the same window size, display scale, and motion
 setting. Record whether the run is on native Wayland or XWayland.
 The [Linux performance investigation](linux-performance-investigation.md) has the
@@ -120,7 +120,7 @@ theme. The Add transaction button has a stronger native hover overlay and
 elevation, while retaining its gradient and existing touch and focus feedback.
 Mobile and mobile preview keep their previous behavior.
 
-Flet 1.1.4 does not expose a cursor setting for `NavigationRail` destinations.
+Flet 1.2.2 does not expose a cursor setting for `NavigationRail` destinations.
 Desktop layouts use native text buttons for the rail instead, retaining selection
 semantics, keyboard focus, and clipped button feedback. The rail and its buttons
 remain mounted during navigation to preserve keyboard focus. Mobile retains the
@@ -133,7 +133,7 @@ The stock Flet web client does not contain local extensions. Run
 or manifest change, then use `uv run inv run-web` or `uv run inv debug-web`.
 The build requires the Flutter SDK and the same web build dependencies as
 `uv run inv build-web`. It copies the compiled Flutter web client and restores
-Flet 1.1.4's unconfigured index, so the dynamic server can patch it for its
+Flet 1.2.2's unconfigured index, so the dynamic server can patch it for its
 WebSocket rather than start Pyodide. Invoke sets `FLET_WEB_PATH` to this client
 and refuses a missing or stale client. Python changes still hot reload.
 `uv run inv build-web` and `uv run inv serve-web` remain the separate static
@@ -165,6 +165,37 @@ scope restores focus to the current dialog when no child retains it, so Escape
 can cancel the dialog after dismissing or selecting a search suggestion.
 If the popup extension's Python API changed, refresh its local wheel with
 `uv sync --locked --reinstall-package popup-keyboard` before running checks.
+
+## Flet 1.2.2 upgrade verification
+
+The runtime, CLI, desktop/web clients, platform assets, MCP, and local extension
+pins were upgraded together from 1.1.4, along with Flet Secure Storage. The popup
+extension uses `material_ui` `1.7.0`. Android builds use CPython 3.14.11, AGP
+9.3.1, and JDK 21, and keep the `jni` `1.1.2` and `jni_flutter` `1.0.4+1` pins.
+
+Two Flet behaviors needed app changes: `SegmentedButton.selected` is now a set,
+and `TextField.value` can be `None`.
+
+- `uv sync --locked` and `uv run inv verify-flet` passed.
+- `uv run inv test-popup-keyboard` passed `flutter analyze` and all 35 Dart tests
+  with Flutter 3.50.4.
+- `uv run inv check` passed translation validation, Ruff formatting and lint,
+  and Pyright. Pytest reported 7,068 passed and one native Windows test skipped.
+- All 529 real-window tests that run on this host passed, with 2 skipped, though
+  not in one pass. A first run crossed UTC midnight and 53 tests failed; they
+  passed on rerun. One other test stalled once while the machine was busy, then
+  passed three times in a row.
+- The Linux AppImage built, passed structural validation, and started under
+  Xvfb. The verified artifact is
+  `dist/linux/TextMoney-0.4.34-alpha15-x86_64.AppImage`.
+- A bare spinner in the stock desktop client on native Wayland with Skia ran at
+  59–60 fps with 1.2.2, both at 1280×720 and maximised, against 34–46 fps with
+  1.1.4 on the same machine.
+- The Android Dev APK built, `uv run inv check-beancount-apk` passed on a copy
+  under the release file name, and all 3 Android UI tests passed on the
+  emulator.
+- Web, Windows, macOS, iOS, a physical Android device, and interactive Linux
+  behavior remain unverified.
 
 ## Flet 1.1.4 upgrade verification
 
@@ -366,12 +397,12 @@ TextField client emits `submit` only with `shift_enter=True`: multiline and
 explicitly configured single-line fields use that event; other single-line fields
 use the focus-scoped listener. Input discovery
 follows Flet's dataclass control fields, excluding Python-only state.
-Flet 1.1.4 has no public programmatic button-click dispatch; the helper uses
+Flet 1.2.2 has no public programmatic button-click dispatch; the helper uses
 `button._trigger_event` and checks the active dialog stack. Regression tests
 exercise real sessions and protocol serialization; recheck these compatibility
 boundaries and actual keyboard delivery on a Flet upgrade.
 
-Flet 1.1.4's Material dropdown retains an internal Escape shortcut even after its
+Flet 1.2.2's Material dropdown retains an internal Escape shortcut even after its
 menu closes. The local popup keyboard extension uses a focus-scoped Flutter
 action dispatcher to forward only a **closed** menu's dismissal intent to the
 same listener's Escape handler. Open menus keep native Escape/Enter behavior.

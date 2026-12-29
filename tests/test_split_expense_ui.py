@@ -117,13 +117,13 @@ def test_split_button_is_offered_for_expenses_and_income_only(
         assert form.split_button.visible and form.split_button.icon == ft.Icons.CALL_SPLIT
         assert form.split_button.content == view.tr("split_between_categories")
         assert not form.split_lines.visible
-        form.sign.selected = ["+"]
+        form.sign.selected = {"+"}
         change(form.sign)
         assert form.split_button.visible and not form.split_lines.visible
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         change(form.sign)
         assert not form.split_button.visible and not form.split_lines.visible
-        form.sign.selected = ["-"]
+        form.sign.selected = {"-"}
         change(form.sign)
         assert form.split_button.visible
 
@@ -445,14 +445,14 @@ def test_lines_survive_sign_changes_and_come_back(
         type_amount(first[1], "30")
         pick(second[0], HOME)
         type_amount(second[1], "20")
-        form.sign.selected = ["+"]
+        form.sign.selected = {"+"}
         change(form.sign)
         assert not form.split_lines.visible and not save_of(dialog).disabled
         assert form.split_button.visible
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         change(form.sign)
         assert not form.split_lines.visible and not form.split_button.visible
-        form.sign.selected = ["-"]
+        form.sign.selected = {"-"}
         change(form.sign)
         assert form.split_lines.visible
         assert [(r[0].value, r[1].value) for r in form.split_rows()] == [(FOOD, "30"), (HOME, "20")]

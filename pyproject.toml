@@ -5,8 +5,8 @@ description = "TextMoney: offline-first personal expense tracking"
 requires-python = ">=3.13"
 license = "Apache-2.0"
 dependencies = [
-    "flet==1.1.4",
-    "flet-secure-storage==1.1.4",
+    "flet==1.2.2",
+    "flet-secure-storage==1.2.2",
     "httpx>=0.28.1,<0.29",
     "finance-saf==0.1.0",
     "notification-bridge==0.1.0",
@@ -29,8 +29,8 @@ textmoney-engine = { path = "engine" }
 
 [dependency-groups]
 dev = [
-    "flet[all,test]==1.1.4",
-    "flet-mcp==1.1.4",
+    "flet[all,test]==1.2.2",
+    "flet-mcp==1.2.2",
     "invoke>=2.2,<3",
     "pytest>=8,<10",
     "ruff>=0.13,<1",

@@ -1,5 +1,5 @@
 // The Flutter side of the UI tests (`uv run inv test-ui`): a trimmed copy of the
-// Flet 1.1.4 desktop client with this app's native extensions, and a `tester`
+// Flet desktop client with this app's native extensions, and a `tester`
 // hook the integration test fills before it runs. `lib/extensions.dart` is
 // written by the task from the extensions the app was built with.
 import 'dart:io';

@@ -175,7 +175,7 @@ def test_the_adjustment_form_offers_only_the_currencies_the_adjustment_account_t
         change(form.account)
         assert {o.key for o in form.currency_menu.options} == {"EUR", "USD"}
 
-        form.sign.selected = ["+"]
+        form.sign.selected = {"+"}
         change(form.sign)
         form.special.value = "adjustment"
         change(form.special)
@@ -188,7 +188,7 @@ def test_the_adjustment_form_offers_only_the_currencies_the_adjustment_account_t
         form = transaction_form(page.show_dialog.call_args.args[0])
         form.account.value = "Assets:Any"
         change(form.account)
-        form.sign.selected = ["+"]
+        form.sign.selected = {"+"}
         change(form.sign)
         form.special.value = "adjustment"
         change(form.special)

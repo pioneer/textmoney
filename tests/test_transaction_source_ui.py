@@ -119,7 +119,7 @@ def source_view_of(dialog: ft.AlertDialog) -> TransactionSourceView:
 
 async def choose(dialog: ft.AlertDialog, name: str) -> None:
     switch = switch_of(dialog)
-    switch.selected = [name]
+    switch.selected = {name}
     assert switch.on_change is not None
     await cast(AsyncMock, switch.on_change)(MagicMock())
 
@@ -172,7 +172,7 @@ def test_a_new_transaction_has_no_source_view_with_the_established_engine(
         harness = await build(tmp_path, monkeypatch)
         harness.view.new_engine_enabled = False
         dialog = harness.edit("Synthetic coffee")
-        assert switch_of(dialog).selected == ["form"]
+        assert switch_of(dialog).selected == {"form"}
         assert not source_view_of(dialog).visible
         harness.view._transaction_dialog(harness.journal)
         assert find(harness.dialog(), TRANSACTION_VIEW_SWITCH_KEY) is None
@@ -226,7 +226,7 @@ def test_an_invalid_form_stays_on_the_form_with_the_usual_alert(
         dialog = harness.edit("Synthetic coffee")
         transaction_form(dialog).amount.value = ""
         await choose(dialog, "source")
-        assert switch_of(dialog).selected == ["form"]
+        assert switch_of(dialog).selected == {"form"}
         assert not source_view_of(dialog).visible
         assert harness.dialog() is not dialog  # the alert over the editor
 
@@ -304,7 +304,7 @@ def test_a_kind_change_in_the_text_is_warned_about(
         assert isinstance(warning.content, ft.Text)
         assert warning.content.value == harness.view.tr("source_form_kind_changed")
         # Keep editing: still the text, with what was typed.
-        assert switch_of(dialog).selected == ["source"]
+        assert switch_of(dialog).selected == {"source"}
         keep, discard = warning.actions
         assert isinstance(keep, ft.TextButton) and isinstance(discard, ft.TextButton)
         assert keep.content == harness.view.tr("keep_editing")
@@ -314,7 +314,7 @@ def test_a_kind_change_in_the_text_is_warned_about(
         # Discard: back to the form as it was.
         await choose(dialog, "form")
         cast(AsyncMock, cast(ft.TextButton, harness.dialog().actions[-1]).on_click)(MagicMock())
-        assert switch_of(dialog).selected == ["form"]
+        assert switch_of(dialog).selected == {"form"}
         assert not source_view_of(dialog).visible
         assert transaction_form(dialog).amount.value == "4.50"
         assert harness.file == SOURCE.encode()
@@ -586,7 +586,7 @@ def test_details_of_a_transaction_the_form_cannot_open_can_edit_it_as_text(
         # The text-only editor is as wide as the other editors.
         assert isinstance(editor, EditorDialog) and editor.form.width == EDITOR_WIDTH
         switch = switch_of(editor)
-        assert switch.selected == ["source"] and switch.segments[0].disabled
+        assert switch.selected == {"source"} and switch.segments[0].disabled
         assert field_of(editor).value == FUTURE and source_view_of(editor).visible
         field_of(editor).value = FUTURE.replace("3.00", "3.25")
         await harness.save(editor)

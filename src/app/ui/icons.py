@@ -1034,7 +1034,7 @@ class IconPicker(EditorDialog):
         settings_factory = self.ai_settings
         if settings_factory is None or not self._can_start(self.ai_generate):
             return
-        description = self.ai_prompt.value.strip()
+        description = (self.ai_prompt.value or "").strip()
         if not description:
             self.ai_status.value = self.tr("icon_ai_prompt_required")
             self._feedback()
@@ -1126,7 +1126,7 @@ class IconPicker(EditorDialog):
         picture = self.picture
         if settings_factory is None or picture is None or not self._can_start(self.ai_cut):
             return
-        hint = self.ai_prompt.value
+        hint = self.ai_prompt.value or ""
 
         async def cut() -> None:
             box = await AIService(settings_factory()).understand_structured(

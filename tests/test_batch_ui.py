@@ -504,11 +504,11 @@ def test_batch_entry_rejects_unsupported_drafts(
         assert page.show_dialog.call_args.args[0] is dialog
         original.fee_enabled.value = False
         change(original.fee_enabled)
-        original.sign.selected = ["transfer"]
+        original.sign.selected = {"transfer"}
         change(original.sign)
         original.second_account.value = "Assets:Euro"
         change(original.second_account)
-        original.sign.selected = ["-"]
+        original.sign.selected = {"-"}
         change(original.sign)
         assert button.disabled
 
@@ -525,7 +525,7 @@ def test_income_batch_and_cancel_confirmation(
         view._new_transaction(MagicMock())
         original_dialog = page.show_dialog.call_args.args[0]
         original = transaction_form(original_dialog)
-        original.sign.selected = ["+"]
+        original.sign.selected = {"+"}
         change(original.sign)
         original.account.value = "Assets:Cash"
         original.category.value = "Income:Salary"

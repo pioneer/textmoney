@@ -29,17 +29,17 @@ WHEELS = OUT / "wheels"
 NOTICES = ROOT / "src/app/notices/engine.txt"
 MATURIN = "maturin==1.16.0"
 
-PYTHON_VERSION = "3.14.10"
-PYTHON_BUILD_DATE = "20261027"
+PYTHON_VERSION = "3.14.11"
+PYTHON_BUILD_DATE = "20261221"
 PYTHON_LIBRARY = "libpython3.14.so"
 PYTHON_URL = (
     "https://github.com/flet-dev/python-build/releases/download/"
     "{date}/python-android-dart-{version}-{abi}.tar.gz"
 )
 ANDROID_PYTHON_SHA256 = {
-    "arm64-v8a": "526ad2692fc312c65c2be8ebaacff9da358b4503195fd01b3771ce28954a8675",
-    "armeabi-v7a": "4b3e2a7fbaccb161f00022cb20939e4db0cd77d04cd78db23435845d505df65d",
-    "x86_64": "2c23a4303c53d00697834e4bee6ef7023978c2a90bf60b7e375755c9cccb1763",
+    "arm64-v8a": "18eb14ec5de34aa74cad8f3fbff8ad349e6477611d971523496e0d7ef3cc25b0",
+    "armeabi-v7a": "711777201d5fd49b564b8701c18d7d6adb61f535593e806605083ccc76f7d6a2",
+    "x86_64": "11e34d94a5e2e06c206802fcaf0f1bc87eef3058ee248ad52a76d9e4aa9b7327",
 }
 
 NDK_VERSION = "28.2.13676358"

@@ -917,7 +917,7 @@ def test_real_edit_dialog_cannot_be_cancelled_during_save(
         assert isinstance(cancel_listener, ft.KeyboardListener)
         assert isinstance(submit_listener, ft.KeyboardListener)
         cancel, submit = cancel_listener.content, submit_listener.content
-        saving = asyncio.create_task(session.dispatch_event(submit._i, "click", None))
+        saving = asyncio.ensure_future(session.dispatch_event(submit._i, "click", None))
         try:
             await asyncio.wait_for(started.wait(), timeout=5)
             assert cancel.disabled
@@ -1489,7 +1489,7 @@ def test_ctrl_enter_adds_the_pasted_text_and_enter_only_starts_a_line(
         switch = next(c for c in controls if isinstance(c, ft.SegmentedButton))
         field = next(c for c in controls if c.key == TRANSACTION_SOURCE_KEY)
         assert isinstance(field, NewlineTextField)
-        switch.selected = ["source"]
+        switch.selected = {"source"}
         assert switch.on_change is not None
         cast(Callable[[object], object], switch.on_change)(MagicMock())
         field.value = text

@@ -156,14 +156,7 @@ void main() {
             expect(rect.right, closeTo(size.width - 24 - 16, 0.01));
             final bottom = size.height - (keyboard > 24 ? keyboard : 24);
             final floor = 24 + (bottom - 24) * 0.2;
-            expect(
-              tester
-                  .widget<DropdownMenu<String>>(
-                    find.byType(DropdownMenu<String>),
-                  )
-                  .menuHeight,
-              closeTo((bottom - 24) * 0.8, 0.01),
-            );
+            expect(rect.height, closeTo((bottom - 24) * 0.8, 0.01));
             expect(rect.top, greaterThanOrEqualTo(floor - 0.01));
             expect(rect.bottom, lessThanOrEqualTo(bottom + 0.01));
             if (count == 30) {

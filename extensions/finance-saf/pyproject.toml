@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Minimal Flet bridge to Android SAF for TextMoney"
 requires-python = ">=3.13"
 license = "Apache-2.0"
-dependencies = ["flet==1.1.4"]
+dependencies = ["flet==1.2.2"]
 
 [build-system]
 requires = ["setuptools>=77"]

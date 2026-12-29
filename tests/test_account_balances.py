@@ -215,7 +215,7 @@ def test_form_transfer_shows_both_balances_and_liability_is_not_an_overdraft(
     journal = asyncio.run(seeded(tmp_path))
     view, page = open_form(journal, monkeypatch)
     form = transaction_form(page.show_dialog.call_args.args[0])
-    form.sign.selected = ["transfer"]
+    form.sign.selected = {"transfer"}
     form.account.value, form.second_account.value = "Liabilities:Card", "Assets:Euro"
     change(form.sign)
     form.amount.value, form.second_amount.value = "200", "4"

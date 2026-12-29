@@ -236,7 +236,7 @@ def test_advanced_fields_reserve_space_for_floating_time_label(
         form.payee.value = "Unfinished draft"
         form.when.clock.value = "17:"
         for sign in ("+", "transfer", "-"):
-            form.sign.selected = [sign]
+            form.sign.selected = {sign}
             change(form.sign)
             assert form.advanced.controls == [fields]
             assert fields.controls[index + 1] is form.when.time_controls
@@ -362,7 +362,7 @@ def test_description_first_aligned_fields_and_sign_explanation_follow_account_ro
         for second in ("", "Assets:Cash", "Assets:Dollar"):
             form.second_account.value = second
             for sign in ("-", "+", "transfer"):
-                form.sign.selected = [sign]
+                form.sign.selected = {sign}
                 change(form.sign)
                 negative = sign == "-"
                 transferring = sign == "transfer"
@@ -406,7 +406,7 @@ def test_create_category_from_transaction_and_select_it(
         form = transaction_form(transaction_dialog)
         assert form.category.hint_text == translate("uk", "category_none_available")
         if mode == "+":
-            form.sign.selected = ["+"]
+            form.sign.selected = {"+"}
             change(form.sign)
         click(form.category_create)
         category_dialog = page.show_dialog.call_args.args[0]
@@ -685,7 +685,7 @@ def test_explicit_transfer_creates_edits_and_reverses_with_source_and_destinatio
                     form.second_amount.value,
                     form.amount.value,
                 )
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         change(form.sign)
         form.fee_enabled.value = fee_case != "none"
         form.fee.value = "5"
@@ -729,7 +729,7 @@ def test_explicit_transfer_creates_edits_and_reverses_with_source_and_destinatio
         view._edit_transaction(event)
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
-        assert form.sign.selected == ["transfer"] and form.sign.disabled
+        assert form.sign.selected == {"transfer"} and form.sign.disabled
         assert not form.advanced.expanded
         original_primary, original_second = form.account.value, form.second_account.value
         amount, received, currency = (
@@ -789,7 +789,7 @@ def test_sign_second_account_and_hidden_controls_preserve_draft_and_infer_only_v
         view._new_transaction(MagicMock())
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
-        assert form.sign.selected == ["-"]
+        assert form.sign.selected == {"-"}
         assert isinstance(dialog.content, ft.Column)
         rows = form_rows(dialog)
         assert rows[0] is form.description
@@ -829,20 +829,20 @@ def test_sign_second_account_and_hidden_controls_preserve_draft_and_infer_only_v
         form.amount.value, form.second_amount.value = "12.34", "400.00"
         form.description.value, form.payee.value = "Draft\ntext", "Person"
         original_time = form.when.values()
-        form.sign.selected = ["+"]
+        form.sign.selected = {"+"}
         change(form.sign)
         assert form.amount.value == "12.34"
         assert form.category.value is None
         form.category.value = "Income:Salary"
         form.second_account.value = "Assets:Dollar"
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         change(form.second_account)
         assert not form.category.visible and not form.special.visible
         assert form.second_amount.value == "400.00"
         form.second_account.value = "Assets:Cash"
         change(form.second_account)
         assert not form.second_amount.visible and form.second_amount.value == "400.00"
-        form.sign.selected = ["+"]
+        form.sign.selected = {"+"}
         change(form.sign)
         assert form.category.visible and form.category.value == "Income:Salary"
         assert not form.second_account.visible
@@ -850,7 +850,7 @@ def test_sign_second_account_and_hidden_controls_preserve_draft_and_infer_only_v
         form.special.value = "adjustment"
         change(form.special)
         assert not form.category.visible
-        form.sign.selected = ["-"]
+        form.sign.selected = {"-"}
         change(form.sign)
         assert form.category.value == "Expenses:Food"
         assert form.amount.value == "12.34" and form.second_amount.value == "400.00"
@@ -907,14 +907,14 @@ def test_saved_kind_protection_is_visible_and_enforced(
         assert not form.advanced.expanded
         assert isinstance(form.advanced.subtitle, ft.Text) and form.advanced.subtitle.value
         form.second_account.value = "Assets:Cash"
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         change(form.sign)
         await dialog.actions[-1].on_click(MagicMock())
         assert_validation_error(view, page, "crud_transaction_readonly")
         assert journal.source == source
         assert journal.transaction_for_edit(original.id) == original
         form.second_account.value = ""
-        form.sign.selected = ["+" if kind == "expense" else "-"]
+        form.sign.selected = {"+" if kind == "expense" else "-"}
         change(form.sign)
         await dialog.actions[-1].on_click(MagicMock())
         assert_validation_error(view, page, "crud_transaction_readonly")
@@ -1002,7 +1002,7 @@ def test_primary_account_cannot_be_selected_as_second(
         view._new_transaction(MagicMock())
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         form.account.value = "Assets:Bank"
         change(form.account)
         assert "Assets:Bank" not in {o.key for o in form.second_account.options}
@@ -1030,14 +1030,14 @@ def test_mode_controls_save_semantics_and_retains_hidden_transfer_draft(
         assert [segment.value for segment in form.sign.segments] == ["-", "+", "transfer"]
         form.account.value, form.second_account.value = "Assets:Dollar", "Assets:Bank"
         form.amount.value, form.second_amount.value = "105", "4200"
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         change(form.sign)
         form.fee_enabled.value, form.fee.value, form.fee_currency.value = True, "5", "USD"
         change(form.fee_enabled)
         assert form.second_account.visible and form.second_amount.visible
         assert form.fee.visible and form.fee_currency.visible
         for ordinary in ("-", "+"):
-            form.sign.selected = [ordinary]
+            form.sign.selected = {ordinary}
             change(form.sign)
             assert not form.second_account.visible and not form.second_amount.visible
             assert not form.fee.visible and not form.fee_currency.visible
@@ -1046,7 +1046,7 @@ def test_mode_controls_save_semantics_and_retains_hidden_transfer_draft(
             assert not form.fee_enabled.value and form.fee.value == "0"
             assert form.second_account.value == "Assets:Bank"
             assert (form.amount.value, form.second_amount.value) == ("105", "4200")
-        form.sign.selected = [mode]
+        form.sign.selected = {mode}
         change(form.sign)
         form.category.value = "Income:Salary" if mode == "+" else "Expenses:Food"
         await dialog.actions[-1].on_click(MagicMock())
@@ -1075,7 +1075,7 @@ def test_transfer_requires_destination_and_retains_saved_kind_protection(
         view._new_transaction(MagicMock())
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         form.account.value, form.amount.value = "Assets:Bank", "10"
         change(form.sign)
         assert form.second_account.visible and not form.category.visible
@@ -1094,10 +1094,10 @@ def test_transfer_requires_destination_and_retains_saved_kind_protection(
         view._edit_transaction(event)
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
-        assert form.sign.disabled and form.sign.selected == ["transfer"]
+        assert form.sign.disabled and form.sign.selected == {"transfer"}
         assert form.second_account.visible and not form.second_account.disabled
         original = journal.source
-        form.sign.selected = ["+"]
+        form.sign.selected = {"+"}
         change(form.sign)
         await dialog.actions[-1].on_click(MagicMock())
         assert_validation_error(view, page, "crud_transaction_readonly")
@@ -1154,7 +1154,7 @@ def test_collapsed_advanced_names_what_it_holds_and_shows_values_as_filled(
         change(form.payee)
         assert summary(form)[-1] == tr("advanced_payee")
 
-        form.sign.selected = ["+"]
+        form.sign.selected = {"+"}
         change(form.sign)
         assert summary(form)[-1] == tr("advanced_sender")
         form.special.value = "reimbursement"
@@ -1164,7 +1164,7 @@ def test_collapsed_advanced_names_what_it_holds_and_shows_values_as_filled(
         change(form.special)
         assert summary(form)[0] == tr("kind_adjustment")
 
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         change(form.sign)
         assert summary(form) == [
             tr("transfer_fee"),
@@ -1184,7 +1184,7 @@ def test_advanced_summary_uses_the_fee_currency_of_an_exchange(
         view.language = "en"
         view._new_transaction(MagicMock())
         form = transaction_form(page.show_dialog.call_args.args[0])
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         form.account.value, form.second_account.value = "Assets:Bank", "Assets:Dollar"
         change(form.sign)
         form.fee_enabled.value, form.fee.value = True, "3"
@@ -1250,7 +1250,7 @@ def test_fields_without_an_android_label_carry_identifiers(
         assert wrappers["transaction-amount"].expand is True and not form.amount.expand
         category = wrappers["transaction-category"]
         assert category.visible
-        form.sign.selected = ["transfer"]
+        form.sign.selected = {"transfer"}
         change(form.sign)
         # A wrapper left visible around the hidden row would leave a gap in the form.
         assert not category.visible

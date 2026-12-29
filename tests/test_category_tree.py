@@ -546,7 +546,7 @@ def test_parent_selectors_follow_the_code_setting_when_modifying_categories(
             view._new_transaction(MagicMock())
             transaction = transaction_form(page.show_dialog.call_args.args[0])
             transaction.description.value = "Unsaved transaction"
-            transaction.sign.selected = ["+" if root == "Income" else "-"]
+            transaction.sign.selected = {"+" if root == "Income" else "-"}
             change(transaction.sign)
             click(transaction.category_create)
             dialog = page.show_dialog.call_args.args[0]

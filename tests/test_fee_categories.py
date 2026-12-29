@@ -139,7 +139,7 @@ def test_every_fee_selector_shows_hierarchy_and_only_configured_branches(
         assert not checkbox(view, "Expenses:Fees-Other").value
         view._new_transaction(MagicMock())
         form = transaction_form(page.show_dialog.call_args.args[0])
-        form.sign.selected = [{"expense": "-", "income": "+", "transfer": "transfer"}[kind]]
+        form.sign.selected = {{"expense": "-", "income": "+", "transfer": "transfer"}[kind]}
         change(form.sign)
         form.fee_enabled.value = True
         change(form.fee_enabled)

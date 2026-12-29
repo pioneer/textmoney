@@ -595,11 +595,11 @@ def test_fee_picker_follows_the_category_mode(tmp_path: Path) -> None:
     wizard = start(host)
     categories_step(wizard)
     mode = next(c for c in walk(wizard) if isinstance(c, ft.SegmentedButton))
-    mode.selected = ["empty"]
+    mode.selected = {"empty"}
     asyncio.run(wizard._category_mode_changed(SimpleNamespace(control=mode)))  # type: ignore[arg-type]
     # Preset categories are not offered when starting empty, so neither is a fee choice.
     assert fee_picker(wizard) is None and wizard.fee_block.visible is False
-    mode.selected = ["recommended"]
+    mode.selected = {"recommended"}
     asyncio.run(wizard._category_mode_changed(SimpleNamespace(control=mode)))  # type: ignore[arg-type]
     picker = fee_picker(wizard)
     assert picker is not None and picker.value == key_of(wizard, "bank_fees")

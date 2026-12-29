@@ -63,8 +63,12 @@ def test_the_beancount_switches_take_the_windows_value_after_a_refresh(
         session, view = open_settings(monkeypatch)
         for _ in range(2):
             refresh(session, view)
+            # Without a journal folder this row is disabled, and Flet ignores taps on it.
+            view.beancount_toggle.disabled = view.beancount_toggle_tile.disabled = False
             for switch in (view.new_engine_toggle, view.beancount_toggle):
+                # Python's own change must be sent before the client's value counts.
                 switch.value = False
+                switch.update()
                 session.apply_patch(switch._i, {"value": True})
                 assert switch.value is True
 

@@ -134,7 +134,7 @@ def test_new_forms_preselect_only_primary_account_and_keep_manual_choices(
         view._new_transaction(MagicMock())
         form = transaction_form(page.show_dialog.call_args.args[0])
         if kind == "transfer":
-            form.sign.selected = ["transfer"]
+            form.sign.selected = {"transfer"}
             change(form.sign)
         else:
             form.choose(kind)
@@ -354,7 +354,7 @@ def test_saving_new_transaction_uses_default_account(
         dialog = page.show_dialog.call_args.args[0]
         form = transaction_form(dialog)
         if kind == "transfer":
-            form.sign.selected = ["transfer"]
+            form.sign.selected = {"transfer"}
             change(form.sign)
             form.second_account.value = "Assets:Cash"
             change(form.second_account)

@@ -38,7 +38,7 @@ async def income_setup(
 
 
 def fill_income(form: TransactionForm, amount: str = "2950") -> None:
-    form.sign.selected = ["+"]
+    form.sign.selected = {"+"}
     change(form.sign)
     form.account.value = "Assets:Cash"
     form.category.value = SALARY

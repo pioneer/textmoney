@@ -113,7 +113,7 @@ class TransactionForm:
     def choose(self, kind: str) -> None:
         """Exercise sign/advanced controls, not a hidden operation selector."""
         assert kind in {"expense", "income", "reimbursement", "adjustment"}
-        self.sign.selected = ["-" if kind == "expense" else "+"]
+        self.sign.selected = {"-" if kind == "expense" else "+"}
         self.special.value = kind if kind != "expense" else "income"
         change(self.sign)
 

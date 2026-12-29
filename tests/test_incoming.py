@@ -507,7 +507,7 @@ def test_unified_form_creates_edits_and_deletes_each_supported_movement(
             form.amount,
         )
         description, when = form.description, form.when
-        assert form.sign.selected == ["-"]
+        assert form.sign.selected == {"-"}
         assert not form.advanced.expanded
         form.choose(kind)
         assert account.label == translate(

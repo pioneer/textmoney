@@ -291,18 +291,18 @@ def check_android_release_tools() -> None:
         if shutil.which(command) is None:
             raise Exit(
                 f"Missing {command}. On Manjaro, run in your console:\n"
-                "sudo pacman -S --needed jdk17-openjdk github-cli\n"
+                "sudo pacman -S --needed jdk21-openjdk github-cli\n"
                 "Then authenticate with: gh auth login",
                 code=1,
             )
     result = subprocess.run(["java", "-version"], capture_output=True, text=True, check=False)
     match = re.search(r'version "(\d+)', result.stdout + result.stderr)
-    if result.returncode or match is None or int(match[1]) < 17:
+    if result.returncode or match is None or int(match[1]) < 21:
         raise Exit(
-            "JDK 17 or newer is required. On Manjaro, run in your console:\n"
-            "sudo pacman -S --needed jdk17-openjdk\n"
+            "JDK 21 or newer is required. On Manjaro, run in your console:\n"
+            "sudo pacman -S --needed jdk21-openjdk\n"
             "archlinux-java status\n"
-            "sudo archlinux-java set java-17-openjdk\n"
+            "sudo archlinux-java set java-21-openjdk\n"
             "java -version",
             code=1,
         )

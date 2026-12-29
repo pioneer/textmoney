@@ -53,7 +53,7 @@ Published version history lives in
 pyproject.toml and uv.lock. Review upgrades deliberately, verify current Flet MCP
 contracts, then run `uv run inv check` and a real build. Flet runtime, CLI extras,
 MCP, Secure Storage, and the local extensions' Python and Dart dependencies are
-pinned together to stable 1.1.4.
+pinned together to stable 1.2.2.
 Python helper subprocesses use Invoke's `sys.executable`, keeping translation
 and diagnostic tools in the same uv environment on every host. They do not
 resolve another `python` from the system installation or `PATH`.
@@ -217,7 +217,7 @@ ship obsolete renamed-module bytecode. Source files are preserved.
 | Tasks | Host / tools | Output |
 | --- | --- | --- |
 | `build-web` | Linux, Windows, macOS; Flutter | `build/web` |
-| `build-android-dev`, `build-android`, `build-android-aab` | Linux, Windows, macOS; JDK 17, Android SDK | `build/apk`, `build/aab` |
+| `build-android-dev`, `build-android`, `build-android-aab` | Linux, Windows, macOS; JDK 21, Android SDK | `build/apk`, `build/aab` |
 | `build-ios` | macOS; Xcode 15+, CocoaPods 1.16+, provisioning/certificates | `build/ipa` |
 | `build-ios-simulator` | macOS; Xcode and CocoaPods, no signing required | `build/ios-simulator` |
 | `build-macos` | macOS; Xcode and CocoaPods | `build/macos` |
@@ -357,11 +357,10 @@ project root (not `tool.flet.app.path`). Flet packages its Python module and
 requires rebuilding the APK; the stock Flet desktop/mobile client does not
 contain it. The bridge is only instantiated on Android.
 
-`tool.flet.flutter.pubspec.dependency_overrides.jni = "1.1.0"` overrides the
-Flet shell's stale 1.0.0 pin: current Android SharedPreferences bindings require
-JNI 1.1. The initial build reproduced that compile failure. Revisit the override
-when upgrading Flet. SAF Dart dependencies are explicitly version-pinned in the
-local extension's pubspec.
+`tool.flet.flutter.pubspec.dependency_overrides` pins `jni` 1.1.2 and
+`jni_flutter` 1.0.4+1 together to avoid a known Android startup crash (see
+[Flet](flet.md)). Revisit the pins when upgrading Flet. SAF Dart dependencies are
+explicitly version-pinned in the local extension's pubspec.
 
 Runtime dependencies include the pinned pure-Python Beancount parser candidates,
 Lark, timezone data and Babel's budget formatting support. Official Beancount,
@@ -798,9 +797,9 @@ environment protection, install tools, change system Java, build, or publish.
 If tools are missing, install them yourself in a console. On Manjaro:
 
 ```sh
-sudo pacman -S --needed jdk17-openjdk github-cli
+sudo pacman -S --needed jdk21-openjdk github-cli
 archlinux-java status
-sudo archlinux-java set java-17-openjdk
+sudo archlinux-java set java-21-openjdk
 java -version
 gh auth login
 ```
@@ -856,7 +855,7 @@ unset FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD FLET_ANDROID_SIGNING_KEY_PASSWORD
 
 The release task also needs `gh` authenticated to
 `pioneer/textmoney` and Android SDK Build Tools (`apksigner` and `aapt`).
-Requires JDK 17.
+Requires JDK 21.
 
 The unified `release.yml` workflow is dispatched from `main` with an exact
 candidate SHA and version; pushing a tag does not trigger it. It checks the

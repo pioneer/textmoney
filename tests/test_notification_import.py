@@ -1279,7 +1279,7 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
             view._transaction_dialog(journal, review=review)
             dialog = page.show_dialog.call_args.args[0]
             form = transaction_form(dialog)
-            assert form.sign.selected == ["-"]
+            assert form.sign.selected == {"-"}
             assert form.account.value == "Assets:Cash"
             assert form.category.value == "Expenses:Food"
             assert form.amount.value == "5"
@@ -1423,10 +1423,10 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
             assert len(store.items(("pending",))) == 1
             assert len(journal.ledger.transactions) == 1
             currency.value = "EUR"
-            form.sign.selected = []
+            form.sign.selected = set()
             await click_async(dialog.actions[-1])
             assert len(journal.ledger.transactions) == 1
-            form.sign.selected = ["-"]
+            form.sign.selected = {"-"}
             change(form.sign)
             form.amount.value = "invalid"
             await click_async(dialog.actions[-1])
@@ -1714,13 +1714,13 @@ def test_rule_fee_survives_a_change_of_transaction_type(
 
             await previews[0]._apply(MagicMock())
 
-            assert form.sign.selected == (["+"] if kind == "income" else ["transfer"])
+            assert form.sign.selected == ({"+"} if kind == "income" else {"transfer"})
             assert form.fee_enabled.value and form.fee.value == "3"
             # Every value the preview proposed is now in the form.
             _apply_open_rule(view, dialog, monkeypatch)
             assert view.tr("notification_apply_no_changes") in _dialog_texts(previews[1].form)
             # Switching back restores what the expense held.
-            form.sign.selected = ["-"]
+            form.sign.selected = {"-"}
             change(form.sign)
             assert form.fee.value == "2" and form.category.value == "Expenses:Food"
         finally:
@@ -2154,10 +2154,10 @@ def test_a_rule_that_changes_the_type_parks_the_lines_and_switching_back_restore
 
             await previews[0]._apply(MagicMock())
 
-            assert form.sign.selected == ["+"]
+            assert form.sign.selected == {"+"}
             assert not form.split_lines.visible and form.split_button.visible
             assert form.category.value == "Income:Salary" and form.amount.value == "9"
-            form.sign.selected = ["-"]
+            form.sign.selected = {"-"}
             change(form.sign)
             # The total is the rule's; the line that followed takes what the other leaves.
             assert form.split_lines.visible and form.amount.value == "9"

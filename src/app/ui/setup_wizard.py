@@ -606,7 +606,7 @@ class SetupWizard(ft.Container):
                 ),
                 ft.Segment(value="empty", label=ft.Text(self.tr("setup_categories_empty"))),
             ],
-            selected=["recommended" if self.draft.recommended else "empty"],
+            selected={"recommended" if self.draft.recommended else "empty"},
             on_change=self._category_mode_changed,
         )
         controls: list[ft.Control] = [

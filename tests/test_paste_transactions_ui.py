@@ -50,7 +50,7 @@ async def adding(
 
 async def choose(dialog: ft.AlertDialog, name: str) -> None:
     switch = switch_of(dialog)
-    switch.selected = [name]
+    switch.selected = {name}
     assert switch.on_change is not None
     handled = cast(Callable[[object], object], switch.on_change)(MagicMock())
     if handled is not None:
@@ -85,7 +85,7 @@ def test_the_add_editor_offers_the_text_view_with_features_and_the_new_engine(
 ) -> None:
     async def scenario() -> None:
         _, dialog = await adding(tmp_path, monkeypatch)
-        assert switch_of(dialog).selected == ["form"]
+        assert switch_of(dialog).selected == {"form"}
         assert not source_view_of(dialog).visible
         assert label_of(submit_of(dialog)) == "Save changes"
 
@@ -121,7 +121,7 @@ def test_editing_still_has_its_own_switch_with_the_new_engine(
         harness = await build(tmp_path, monkeypatch, engine=True)
         harness.view.new_engine_enabled = True
         dialog = harness.edit("Second")
-        assert switch_of(dialog).selected == ["form"]
+        assert switch_of(dialog).selected == {"form"}
         assert find(dialog, TRANSACTION_SOURCE_KEY) is not None
         # The edit editor keeps Copy; only the add editor pastes.
         assert source_view_of(dialog).copy_button is not None

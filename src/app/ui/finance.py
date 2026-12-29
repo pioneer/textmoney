@@ -7074,7 +7074,7 @@ class FinanceView(ft.Row):
                 ),
                 ft.Segment(value="source", label=self.tr("source_view_beancount")),
             ],
-            selected=["form" if form_available else "source"],
+            selected={"form" if form_available else "source"},
             show_selected_icon=False,
         )
 
@@ -8064,13 +8064,13 @@ class FinanceView(ft.Row):
                 ft.Segment(value="+", label="+"),
                 ft.Segment(value="transfer", label="↔"),
             ],
-            selected=[
+            selected={
                 "transfer"
                 if transfer
                 else "-"
                 if not transaction or transaction.kind == "expense"
                 else "+"
-            ],
+            },
             allow_empty_selection=review is not None,
             show_selected_icon=False,
             style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=8)),
@@ -8289,13 +8289,13 @@ class FinanceView(ft.Row):
         surface_time = initial is not None and initial.time is None
         if review is not None and initial is not None and marks is not None:
             sign.selected = (
-                ["-"]
+                {"-"}
                 if initial.kind == "expense"
-                else ["+"]
+                else {"+"}
                 if initial.kind == "income"
-                else ["transfer"]
+                else {"transfer"}
                 if initial.kind == "transfer"
-                else []
+                else set()
             )
             account.value = (
                 initial.account
@@ -8321,7 +8321,7 @@ class FinanceView(ft.Row):
             when.clock.value = marks.read(initial, review.item.posted, self._effective_zone())
             if review.state is not None:
                 state = review.state
-                sign.selected = list(state.sign)
+                sign.selected = set(state.sign)
                 special.value = state.special
                 account.value, category.value = state.account, state.category
                 amount.value, destination.value = state.amount, state.destination
@@ -8442,9 +8442,9 @@ class FinanceView(ft.Row):
                     held[item.currency] = held.get(item.currency, ZERO) - item.amount
 
         def operation() -> str:
-            if sign.selected == ["transfer"]:
+            if sign.selected == {"transfer"}:
                 return "transfer"
-            if sign.selected == ["-"]:
+            if sign.selected == {"-"}:
                 return "expense"
             if not sign.selected:
                 return ""
@@ -8896,12 +8896,12 @@ class FinanceView(ft.Row):
                 "amount_transfer_hint"
                 if transferring
                 else "amount_debit_hint"
-                if sign.selected == ["-"]
+                if sign.selected == {"-"}
                 else "amount_credit_hint"
             )
             account.label = self.tr(
                 "source_account"
-                if transferring or sign.selected == ["-"]
+                if transferring or sign.selected == {"-"}
                 else "destination_account"
                 if sign.selected
                 else "primary_account"
@@ -9150,7 +9150,7 @@ class FinanceView(ft.Row):
                 category.value = category_values.get(kind)
                 fee_drafts[previous_kind] = (
                     bool(fee_enabled.value),
-                    fee.value,
+                    fee.value or "",
                     fee_mode.value,
                     fee_category.value,
                     fee_currency.value,
@@ -9221,7 +9221,7 @@ class FinanceView(ft.Row):
             reference.visible = kind == "reimbursement" and transaction is None
             if reference.visible:
                 fill_references()
-            special.visible = sign.selected == ["+"]
+            special.visible = sign.selected == {"+"}
             update_advanced_summary()
             for row in dropdown_rows:
                 row.visible = dropdown_row_field(row).visible
@@ -9630,7 +9630,7 @@ class FinanceView(ft.Row):
                     park_lines(previous_kind)
                     fee_drafts[previous_kind] = (
                         bool(fee_enabled.value),
-                        fee.value,
+                        fee.value or "",
                         fee_mode.value,
                         fee_category.value,
                         fee_currency.value,
@@ -9640,13 +9640,13 @@ class FinanceView(ft.Row):
                     show_lines(new_kind)
                 category_values[new_kind] = values["category"]
                 sign.selected = (
-                    ["-"]
+                    {"-"}
                     if new_kind == "expense"
-                    else ["+"]
+                    else {"+"}
                     if new_kind == "income"
-                    else ["transfer"]
+                    else {"transfer"}
                     if new_kind == "transfer"
-                    else []
+                    else set()
                 )
                 if new_kind == "income":
                     special.value = "income"
@@ -9903,7 +9903,7 @@ class FinanceView(ft.Row):
                 return
             park_lines(operation())
             review.state = NotificationFormState(
-                list(sign.selected),
+                sorted(sign.selected),
                 special.value,
                 account.value,
                 category.value,
@@ -9968,7 +9968,7 @@ class FinanceView(ft.Row):
         run_save: list[Callable[[], Awaitable[None]]] = []
 
         def source_selected() -> bool:
-            return source_enabled and view_switch.selected == ["source"]
+            return source_enabled and view_switch.selected == {"source"}
 
         async def form_text() -> str:
             """The text a save of the form would put in place of the transaction."""
@@ -9989,7 +9989,7 @@ class FinanceView(ft.Row):
             return await journal.save_transaction_text(transaction.id, text, source)
 
         def show_view(name: str) -> None:
-            view_switch.selected = [name]
+            view_switch.selected = {name}
             form_body.visible = name == "form"
             source_view.visible = name == "source"
             self.page.update()
@@ -10027,14 +10027,14 @@ class FinanceView(ft.Row):
         async def switch_view(event: ft.Event[ft.SegmentedButton]) -> None:
             nonlocal shown_text
             assert transaction is not None
-            wanted = "source" if view_switch.selected == ["source"] else "form"
+            wanted = "source" if view_switch.selected == {"source"} else "form"
             converting(True)
             try:
                 if wanted == "source":
                     try:
                         text = await form_text()
                     except Exception as exc:
-                        view_switch.selected = ["form"]
+                        view_switch.selected = {"form"}
                         self._error(exc, notify=True, dialog_validation=True)
                         return
                     shown_text = text
@@ -10048,16 +10048,16 @@ class FinanceView(ft.Row):
                 try:
                     draft = await journal.transaction_draft(transaction.id, text, source)
                 except TransactionTextRefused as exc:
-                    view_switch.selected = ["source"]
+                    view_switch.selected = {"source"}
                     source_view.show_refusal(exc)
                     self.page.update()
                     return
                 except Exception as exc:
-                    view_switch.selected = ["source"]
+                    view_switch.selected = {"source"}
                     self._error(exc, notify=True, dialog_validation=True)
                     return
                 if draft.form_error is not None:
-                    view_switch.selected = ["source"]
+                    view_switch.selected = {"source"}
                     self.page.update()
                     keep_or_discard(
                         draft.form_error
@@ -10076,7 +10076,7 @@ class FinanceView(ft.Row):
             """Show the form or the text of the new transactions; nothing is converted."""
             nonlocal adding_text
             assert paste_view is not None and save_button is not None
-            adding_text = view_switch.selected == ["source"]
+            adding_text = view_switch.selected == {"source"}
             # One choice, shown under whichever of the two is open.
             if target_file is not None and pasted_file is not None:
                 if adding_text:

@@ -2090,6 +2090,10 @@ msgstr "Opening balance (optional)"
 msgid "ui.create_category"
 msgstr "Create category"
 
+#. Stable TextMoney key: ui.add_subcategory; do not translate this identifier.
+msgid "ui.add_subcategory"
+msgstr "Add subcategory"
+
 #. Stable TextMoney key: ui.category_path; do not translate this identifier.
 msgid "ui.category_path"
 msgstr "Category code"

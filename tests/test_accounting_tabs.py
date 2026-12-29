@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
 import pytest
-from form_controls import assert_deletion_title, click
+from form_controls import assert_deletion_title, change, click
 from journal_fixtures import flat_balances
 
 from app.domain.ledger import EPOCH, LedgerError
@@ -15,6 +15,7 @@ from app.infrastructure.desktop_storage import DesktopFolder
 from app.journal import FILENAME, Journal
 from app.localization import date_input
 from app.ui.datetime_fields import DateTimeFields
+from app.ui.dialogs import EditorDialog
 from app.ui.finance import FinanceView
 from app.ui.layout import HoverRow
 from app.ui.tree_style import CategoryMenuAnchor
@@ -879,3 +880,145 @@ def test_cancel_preserves_creation_draft_without_writing(
         assert page.show_dialog.call_args.args[0] is not dialog
 
     asyncio.run(scenario())
+
+
+def open_subcategory(
+    view: FinanceView, page: MagicMock, parent: str
+) -> tuple[EditorDialog, dict[str, ft.Control]]:
+    """The form that a category's own Add subcategory opens, and its fields."""
+    assert view.journal is not None
+    item = next(item for item in view.journal.ledger.categories if item.id == parent)
+    (button,) = view._add_subcategory_actions(item)
+    assert isinstance(button, ft.IconButton)
+    click(button)
+    dialog = page.show_dialog.call_args.args[0]
+    assert isinstance(dialog, EditorDialog)
+    fields: dict[str, ft.Control] = {}
+    for control in dialog.form.controls:
+        for child in control.controls if isinstance(control, ft.Row) else [control]:
+            child = child.dropdown if isinstance(child, CategoryMenuAnchor) else child
+            if isinstance(child, (ft.TextField, ft.Dropdown)) and child.data:
+                fields[str(child.data)] = child
+    return dialog, fields
+
+
+@pytest.mark.parametrize("root", ["Expenses", "Income"])
+def test_add_subcategory_fills_in_the_parent_and_adds_one_category(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, root: str
+) -> None:
+    async def scenario() -> None:
+        view, page = setup_view(monkeypatch)
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
+        await journal.load()
+        await journal.create_category("Food", "Food", root=root)
+        view.journal = journal
+        original = journal.source
+        dialog, fields = open_subcategory(view, page, f"{root}:Food")
+        parent = fields["quick_category_parent"]
+        name, code = fields["quick_category_name"], fields["quick_category_path"]
+        assert isinstance(parent, ft.Dropdown) and parent.value == f"{root}:Food"
+        assert isinstance(name, ft.TextField) and isinstance(code, ft.TextField)
+        assert not name.value and not code.value
+        heading = dialog.form.controls[0]
+        assert isinstance(heading, ft.Text)
+        assert heading.value == view.tr("kind_income" if root == "Income" else "kind_expense")
+        name.value = "Snacks"
+        change(name)
+        assert code.value == f"{root}:Food:Snacks"
+        assert journal.source == original
+        await submit(dialog)
+        page.pop_dialog.assert_called_once()
+        added = [line for line in journal.source.splitlines() if line not in original.splitlines()]
+        assert [line for line in added if " open " in line] == [
+            next(line for line in added if f"open {root}:Food:Snacks" in line)
+        ]
+        assert view.error_message is None
+
+    asyncio.run(scenario())
+
+
+def test_add_subcategory_keeps_the_unfinished_create_category_form(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        view, page = setup_view(monkeypatch)
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
+        await journal.load()
+        await journal.create_category("Food", "Food")
+        view.journal = journal
+        original = journal.source
+        open_creation(view, page, True)
+        # A typed code stays; an untouched one follows the name.
+        view._category_code_changed(MagicMock())
+        view._dismiss(MagicMock())
+        _, fields = open_subcategory(view, page, "Expenses:Food")
+        name = fields["quick_category_name"]
+        assert isinstance(name, ft.TextField)
+        name.value = "Snacks"
+        change(name)
+        view._dismiss(MagicMock())
+        view._create_category(MagicMock())
+        assert view.category_root.value == "Income"
+        assert view.category_id.value == "Work:Salary"
+        assert view.category_name.value == "Salary"
+        assert journal.source == original
+        assert (tmp_path / FILENAME).read_text(newline="") == original
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("failure", ["collision", "storage"])
+def test_refused_subcategory_keeps_its_form_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    async def scenario() -> None:
+        view, page = setup_view(monkeypatch)
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
+        await journal.load()
+        await journal.create_category("Food", "Food")
+        await journal.create_category("Food:Snacks", "Snacks")
+        view.journal = journal
+        original = journal.source
+        dialog, fields = open_subcategory(view, page, "Expenses:Food")
+        name, code = fields["quick_category_name"], fields["quick_category_path"]
+        assert isinstance(name, ft.TextField) and isinstance(code, ft.TextField)
+        name.value = "Snacks again"
+        change(name)
+        if failure == "collision":
+            code.value = "Expenses:Food:Snacks"
+            change(code)
+        else:
+            monkeypatch.setattr(
+                journal,
+                "create_category",
+                AsyncMock(side_effect=OSError("synthetic write failure")),
+            )
+        typed = code.value
+        await submit(dialog)
+        page.pop_dialog.assert_not_called()
+        assert page.show_dialog.call_count == 2
+        message = page.show_dialog.call_args.args[0]
+        assert isinstance(message.content, ft.Text) and message.content.value
+        assert (name.value, code.value) == ("Snacks again", typed)
+        assert not dialog.actions[-1].disabled
+        if failure == "collision":
+            assert view.error_message is None
+        else:
+            assert view.error_message or view.message_key == "error_unexpected"
+        assert journal.source == original
+        assert (tmp_path / FILENAME).read_text(newline="") == original
+
+    asyncio.run(scenario())
+
+
+def test_add_subcategory_refuses_a_parent_that_is_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    view, page = setup_view(monkeypatch)
+    journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
+    asyncio.run(journal.load())
+    view.journal = journal
+    view._add_subcategory(MagicMock(control=MagicMock(data=("category", "Expenses:Gone"))))
+    message = page.show_dialog.call_args.args[0]
+    assert not isinstance(message, EditorDialog)
+    page.show_dialog.assert_called_once()

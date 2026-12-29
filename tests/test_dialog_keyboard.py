@@ -12,7 +12,7 @@ import msgpack
 import pytest
 from flet.messaging.protocol import configure_encode_object_for_msgpack
 from flet.messaging.session import Session
-from form_controls import assert_deletion_title, transaction_form
+from form_controls import assert_deletion_title, click, transaction_form
 from popup_keyboard import PopupMenuBackScope
 
 from app.domain.ledger import EPOCH
@@ -22,7 +22,13 @@ from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.notification_store import QueueItem
 from app.journal import FILENAME, Journal
 from app.localization import date_input
-from app.ui.dialogs import EDITOR_WIDTH, EditorDialog, NewlineTextField, show_dialog
+from app.ui.dialogs import (
+    EDITOR_WIDTH,
+    EditorDialog,
+    NewlineTextField,
+    _controls,
+    show_dialog,
+)
 from app.ui.finance import FinanceView
 from app.ui.notification_discard import NotificationDiscardDialog
 
@@ -667,6 +673,140 @@ def test_create_category_is_as_wide_as_the_transaction_editor_and_its_fields_fil
         (alternatives,) = row.controls
         assert isinstance(alternatives, ft.Dropdown) and alternatives.visible
         assert alternatives.expand is True and alternatives.width is None
+
+    asyncio.run(scenario())
+
+
+def open_row_category(session: Session, view: FinanceView, journal: Journal) -> ft.AlertDialog:
+    """The form of Add subcategory on the Food row."""
+    item = next(item for item in journal.ledger.categories if item.id == "Expenses:Food")
+    (button,) = view._add_subcategory_actions(item)
+    assert isinstance(button, ft.IconButton)
+    click(button)
+    dialog = session.page._dialogs.controls[-1]
+    assert isinstance(dialog, ft.AlertDialog)
+    return dialog
+
+
+def category_form_fields(dialog: ft.AlertDialog) -> tuple[ft.TextField, ft.TextField]:
+    """The name and code fields, inside the keyboard or Back wrapper of the form."""
+    column = dialog.content
+    while not isinstance(column, ft.Column):
+        assert isinstance(column, (ft.KeyboardListener, PopupMenuBackScope))
+        column = column.content
+    fields = {c.data: c for c in column.controls if isinstance(c, ft.TextField)}
+    return fields["quick_category_name"], fields["quick_category_path"]
+
+
+@pytest.mark.parametrize("platform", [ft.PagePlatform.LINUX, ft.PagePlatform.ANDROID])
+@pytest.mark.parametrize("opener", ["row", "transaction", "budget"])
+def test_category_form_starts_in_the_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, platform: ft.PagePlatform, opener: str
+) -> None:
+    async def scenario() -> None:
+        session, view, journal = await finance_session(tmp_path, monkeypatch)
+        session.page.platform = platform
+        session.page.width = 1920
+        view._apply_layout(1920)
+        if opener == "row":
+            open_row_category(session, view, journal)
+        else:
+            if opener == "transaction":
+                view._transaction_dialog(journal)
+                parent = session.page._dialogs.controls[-1]
+                assert isinstance(parent, ft.AlertDialog)
+                button: ft.Control = transaction_form(cast(ft.AlertDialog, parent)).category_create
+            else:
+                view.budgets._form()
+                button = next(
+                    control
+                    for control in _controls(session.page._dialogs.controls[-1])
+                    if control.data == "budget_category_create"
+                )
+            await session.dispatch_event(button._i, "click", None)
+        name, code = category_form_fields(cast(ft.AlertDialog, session.page._dialogs.controls[-1]))
+        assert name.autofocus and not code.autofocus
+
+    asyncio.run(scenario())
+
+
+def test_android_keyboard_done_saves_the_category_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        session, view, journal = await finance_session(tmp_path, monkeypatch)
+        session.page.platform = ft.PagePlatform.ANDROID
+        session.page.width = 390
+        view._apply_layout(390)
+        started, release = asyncio.Event(), asyncio.Event()
+        create_category = journal.create_category
+        calls = 0
+
+        async def slow(*args: object, **kwargs: object) -> object:
+            nonlocal calls
+            calls += 1
+            started.set()
+            await release.wait()
+            return await create_category(*args, **kwargs)  # type: ignore[arg-type]
+
+        monkeypatch.setattr(journal, "create_category", slow)
+        dialog = open_row_category(session, view, journal)
+        name, _code = category_form_fields(dialog)
+        name.value = "Snacks"
+        await session.dispatch_event(name._i, "change", None)
+        saving = asyncio.ensure_future(session.dispatch_event(name._i, "submit", None))
+        try:
+            await asyncio.wait_for(started.wait(), timeout=5)
+            await asyncio.wait_for(session.dispatch_event(name._i, "submit", None), timeout=5)
+        finally:
+            release.set()
+            await saving
+        assert calls == 1
+        assert not dialog.open
+        assert [item.id for item in journal.ledger.categories] == [
+            "Expenses:Food",
+            "Expenses:Food:Snacks",
+        ]
+
+    asyncio.run(scenario())
+
+
+def test_desktop_enter_saves_the_category_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        session, view, journal = await finance_session(tmp_path, monkeypatch)
+        session.page.width = 1920
+        view._apply_layout(1920)
+        dialog = open_row_category(session, view, journal)
+        name, _code = category_form_fields(dialog)
+        # The keyboard helper owns Enter; a second handler here would save twice.
+        assert name.on_submit is None
+        name.value = "Snacks"
+        await session.dispatch_event(name._i, "change", None)
+        await session.dispatch_event(name._i, "focus", None)
+        await press(session, "Enter")
+        assert not dialog.open
+        assert [item.id for item in journal.ledger.categories] == [
+            "Expenses:Food",
+            "Expenses:Food:Snacks",
+        ]
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize("width", [599, 600])
+def test_category_form_of_a_row_is_a_main_editor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, width: int
+) -> None:
+    async def scenario() -> None:
+        session, view, journal = await finance_session(tmp_path, monkeypatch)
+        session.page.width = width
+        view._apply_layout(width)
+        editor = open_row_category(session, view, journal)
+        assert isinstance(editor, EditorDialog)
+        assert editor.form.width == (width if width == 599 else EDITOR_WIDTH)
+        assert editor.form.height == (float("inf") if width == 599 else None)
 
     asyncio.run(scenario())
 

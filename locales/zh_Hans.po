@@ -2084,6 +2084,10 @@ msgstr "期初余额（可选）"
 msgid "ui.create_category"
 msgstr "创建分类"
 
+#. Stable TextMoney key: ui.add_subcategory; do not translate this identifier.
+msgid "ui.add_subcategory"
+msgstr "添加子分类"
+
 #. Stable TextMoney key: ui.category_path; do not translate this identifier.
 msgid "ui.category_path"
 msgstr "分类代码"

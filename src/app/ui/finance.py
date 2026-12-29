@@ -293,6 +293,8 @@ TRANSACTION_FEE_KEY = "transaction-fee"
 TRANSACTION_CURRENCY_KEY = "transaction-currency"
 TRANSACTION_RECEIVED_KEY = "transaction-received"
 TRANSACTION_RECEIVED_CURRENCY_KEY = "transaction-received-currency"
+# The name field of the category form over a screen or another form (`ui_tests/`).
+QUICK_CATEGORY_NAME_KEY = "quick-category-name"
 # The Form | Beancount switch of the transaction editor (`ui_tests/`).
 TRANSACTION_VIEW_SWITCH_KEY = "transaction-view-switch"
 TRANSACTION_FILE_KEY = "transaction-file"
@@ -3030,7 +3032,10 @@ class FinanceView(ft.Row):
                 labels.append(self._code_caption(identifier))
             if item and (status := self._status_label(item)):
                 labels.append(status)
-            actions = self._entity_actions(item) if item else []
+            actions: list[ft.Control] = self._entity_actions(item) if item else []
+            if root and not self._mobile_item_actions:
+                # A top-level category; a heading has no tap menu on phones.
+                actions = [self._add_subcategory_button(identifier, "create_category")]
             row: ft.Control = ft.Row(
                 [
                     *self._entity_icon_controls(identifier),
@@ -3081,6 +3086,8 @@ class FinanceView(ft.Row):
         kind = "category" if isinstance(item, Category) else "account"
         limit = self._row_currency(item, currency)
         return [
+            # First, so that the other icons stay where they are.
+            *self._add_subcategory_actions(item),
             ft.IconButton(
                 icon=ft.Icons.RECEIPT_LONG,
                 tooltip=self.tr("show_operations"),
@@ -3109,6 +3116,53 @@ class FinanceView(ft.Row):
                 on_click=self._delete_entity,
             ),
         ]
+
+    def _add_subcategory_actions(self, item: Account | Category) -> list[ft.Control]:
+        if not isinstance(item, Category):
+            return []
+        today = self.journal.today() if self.journal is not None else self._today()
+        if not self._can_be_parent(item, today):
+            return []
+        return [self._add_subcategory_button(item.id, "add_subcategory")]
+
+    def _add_subcategory_button(self, identifier: str, label: str) -> ft.IconButton:
+        return ft.IconButton(
+            icon=ft.Icons.ADD,
+            tooltip=self.tr(label),
+            data=("category", identifier),
+            icon_size=20,
+            on_click=self._add_subcategory,
+            style=ft.ButtonStyle(visual_density=ft.VisualDensity.COMPACT),
+        )
+
+    def _add_subcategory(self, event: ft.Event[ft.IconButton]) -> None:
+        """Open the category form under a row, or for a top-level category under a heading."""
+        try:
+            journal = self._require_journal()
+            _, identifier = event.control.data
+            root, _, path = identifier.partition(":")
+            if path and not any(
+                item.id == identifier and self._can_be_parent(item, journal.today())
+                for item in journal.ledger.categories
+            ):
+                raise LedgerError("crud_missing")
+            self._quick_category_dialog(
+                journal,
+                journal.source,
+                None,
+                roots=(root,),
+                parent=identifier if path else None,
+                editor=True,
+                on_created=lambda created, _source: self._reveal_category(created),
+            )
+        except Exception as exc:
+            self._error(exc, notify=True)
+
+    def _reveal_category(self, identifier: str) -> None:
+        """Open every parent of a new category, so that the list shows it."""
+        parts = identifier.split(":")
+        for length in range(1, len(parts)):
+            self.category_expansion[":".join(parts[:length])] = True
 
     def _check_balance_actions(
         self, item: Account | Category, currency: str = ""
@@ -7143,12 +7197,15 @@ class FinanceView(ft.Row):
         self,
         journal: Journal,
         source: str,
-        when: DateTimeFields,
+        when: DateTimeFields | None,
         *,
         roots: tuple[str, *tuple[str, ...]],
         on_created: Callable[[str, str], None],
         fee_branches: tuple[str, ...] | None = None,
+        parent: str | None = None,
+        editor: bool = False,
     ) -> None:
+        """The short category form. With `editor` it is a main editor of the screen under it."""
         icon_store = self.icons
         icon = IconDraft(
             self.page,
@@ -7163,7 +7220,9 @@ class FinanceView(ft.Row):
         )
         icon_heads = dict(icon_store.heads) if icon_store is not None else {}
         try:
-            category_opened_default = date.fromisoformat(when.values()[0])
+            category_opened_default = (
+                self._today() if when is None else date.fromisoformat(when.values()[0])
+            )
         except LedgerError:
             category_opened_default = self._today()
         if not EPOCH <= category_opened_default <= self._today():
@@ -7189,17 +7248,19 @@ class FinanceView(ft.Row):
             data="quick_category_path",
             label=self.tr("category_path"),
             hint_text=self.tr("category_path_hint"),
-            autofocus=True,
         )
         category_name = ft.TextField(
+            key=QUICK_CATEGORY_NAME_KEY,
             data="quick_category_name",
             label=self.tr("category_name"),
             keyboard_type=ft.KeyboardType.NAME,
+            # Typing a code first would stop the automatic code.
+            autofocus=True,
         )
         category_parent = ft.Dropdown(
             data="quick_category_parent",
             label=self.tr("code_suggestion_parent"),
-            value="",
+            value=parent or "",
             expand=True,
         )
         category_status = ft.Text(size=12, color=ft.Colors.OUTLINE)
@@ -7327,7 +7388,7 @@ class FinanceView(ft.Row):
         cancel = ft.TextButton(self.tr("crud_cancel"), on_click=self._dismiss)
         create = ft.TextButton(self.tr("create_category"))
 
-        async def save_category(event: ft.Event[ft.TextButton]) -> None:
+        async def run_create() -> None:
             async def save() -> None:
                 if self.journal is not journal or journal.source != source:
                     raise ConflictError("crud_stale")
@@ -7361,47 +7422,75 @@ class FinanceView(ft.Row):
                 finally:
                     on_created(identifier, updated_source)
 
+            async def action() -> None:
+                try:
+                    await save()
+                except LedgerError as exc:
+                    # A screen keeps no error of a form over it; a transaction or budget does.
+                    if not editor or not journal.ready or not journal.storage.loaded:
+                        raise
+                    self._error(exc, notify=True, dialog_validation=True)
+
             create.disabled = cancel.disabled = True
             icon.disabled = True
             try:
-                await self._action(save)
+                await self._action(action)
             finally:
                 create.disabled = cancel.disabled = False
                 icon.disabled = False
                 self.page.update()
 
+        async def save_category(event: ft.Event[ft.TextButton]) -> None:
+            await run_create()
+
+        async def name_submitted(event: ft.Event[ft.TextField]) -> None:
+            # A second Done while the first one saves must not add the category again.
+            if not create.disabled:
+                await run_create()
+
         create.on_click = save_category
+        # The keyboard's Done. On desktop `show_dialog` already saves on Enter.
+        if self.page.platform in {ft.PagePlatform.ANDROID, ft.PagePlatform.IOS}:
+            category_name.on_submit = name_submitted
         update_suggestion()
+        category_parent.leading_icon = self._entity_dropdown_icon(category_parent.value or "")
+        form = ft.Column(
+            [
+                ft.Row([category_root]) if len(roots) > 1 else ft.Text(root_labels[roots[0]]),
+                *(
+                    [ft.Text(self.tr("fee_category_branch_required"))]
+                    if fee_branches and "Expenses" not in fee_branches
+                    else []
+                ),
+                ft.Row([self._category_menu_anchor(category_parent)]),
+                category_name,
+                icon,
+                category_path,
+                category_opened,
+                category_status,
+                regenerate,
+                ft.Row([category_alternatives]),
+            ],
+            tight=True,
+            spacing=12,
+            width=EDITOR_WIDTH,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
         show_dialog(
             self.page,
-            ft.AlertDialog(
+            EditorDialog(
+                self.tr("category_form_title"),
+                form,
+                [cancel, create],
+                compact=lambda: self.screen_class == ScreenClass.COMPACT,
+                width=EDITOR_WIDTH,
+            )
+            if editor
+            else ft.AlertDialog(
                 modal=True,
                 scrollable=True,
                 title=self.tr("category_form_title"),
-                content=ft.Column(
-                    [
-                        ft.Row([category_root])
-                        if len(roots) > 1
-                        else ft.Text(root_labels[roots[0]]),
-                        *(
-                            [ft.Text(self.tr("fee_category_branch_required"))]
-                            if fee_branches and "Expenses" not in fee_branches
-                            else []
-                        ),
-                        ft.Row([self._category_menu_anchor(category_parent)]),
-                        category_name,
-                        icon,
-                        category_path,
-                        category_opened,
-                        category_status,
-                        regenerate,
-                        ft.Row([category_alternatives]),
-                    ],
-                    tight=True,
-                    spacing=12,
-                    width=EDITOR_WIDTH,
-                    horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-                ),
+                content=form,
                 actions=[cancel, create],
             ),
         )
@@ -11158,6 +11247,10 @@ class FinanceView(ft.Row):
             ),
         )
 
+    @staticmethod
+    def _can_be_parent(item: Category, today: date) -> bool:
+        return item.active and not item.closed_by(today)
+
     def _category_parent_options(
         self, categories: tuple[Category, ...], root: str, today: date
     ) -> list[ft.DropdownOption]:
@@ -11165,7 +11258,7 @@ class FinanceView(ft.Row):
         items = [
             item
             for item in sorted(categories, key=lambda item: item.id.split(":"))
-            if item.active and not item.closed_by(today) and item.id.startswith(f"{root}:")
+            if self._can_be_parent(item, today) and item.id.startswith(f"{root}:")
         ]
         labels = {item.id: self._entity_display_name(item.id, item.name) for item in items}
         suffixes = self._choice_suffixes(
@@ -11649,6 +11742,7 @@ class FinanceView(ft.Row):
                 opened=date.fromisoformat(category_opened.values()[0]),
             )
             identifier = code.code
+            self._reveal_category(identifier)
             self.category_id.value = self.category_name.value = ""
             self.category_parent.value = ""
             self.category_code_manual = False

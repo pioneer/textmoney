@@ -64,6 +64,9 @@ transactions offer details rather than editing, and deletion stays unavailable.
 Accounts/categories with history still cannot be deleted; use Edit to change
 their active state.
 
+On a category that can be a parent, **Add subcategory** comes first; see
+[adding categories](#add-accounts-categories-and-opening-balances).
+
 On an account, **Check balance** opens the [balance check](#check-an-accounts-balance)
 when the new engine is on; it appears with the other account actions.
 
@@ -178,6 +181,14 @@ move or rename.
    the category; edit that date later in the category's **Edit** dialog. Select
    the Income category type to create income categories. On mobile, Accounts
    and Categories are under **More**.
+
+To add a subcategory, use the parent itself: on Windows and Linux choose **+**
+(**Add subcategory**) on its row; on Android tap the category and choose **Add
+subcategory**. The form opens with the type and parent filled in and the cursor
+in the name. Type a name and press Enter on desktop, or Done on the Android
+keyboard. The list then shows the new category under its open parent. On desktop,
+**+** beside **Expenses** or **Income** creates a top-level category. Inactive and
+closed categories do not offer the action.
 
 Account/category creation offers **Choose icon** with a preview. The same picker
 is available in an existing item's Edit dialog and when creating a category

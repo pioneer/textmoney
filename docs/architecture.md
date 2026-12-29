@@ -528,7 +528,11 @@ oracles, not runtime engines. There are no envelopes or rollover rules. See
 [budgeting](budgets.md) for calculation boundaries and reference tests.
 
 Accounts and Categories are separate screens, each reusing its existing panel,
-forms and actions; there is no shared Accounting tab container.
+forms and actions; there is no shared Accounting tab container. A category's
+**Add subcategory** row action uses the short category form shared with
+transactions and budgets, shown as a main editor, so the Create category draft is
+left alone. Saving from either form on Categories opens every parent of the new
+category.
 Budgets is a single screen available
 from primary navigation. Reports contains only its reporting overview. Creation sits above the budget report
 cards; dated limit actions reuse the existing budget dialogs, right-aligned beside

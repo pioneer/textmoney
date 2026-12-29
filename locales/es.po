@@ -2458,6 +2458,10 @@ msgstr "Saldo inicial (opcional)"
 msgid "ui.create_category"
 msgstr "Crear categoría"
 
+#. Stable TextMoney key: ui.add_subcategory; do not translate this identifier.
+msgid "ui.add_subcategory"
+msgstr "Añadir subcategoría"
+
 #. Stable TextMoney key: ui.category_path; do not translate this identifier.
 msgid "ui.category_path"
 msgstr "Código de la categoría"

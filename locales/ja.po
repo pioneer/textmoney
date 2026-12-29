@@ -2113,6 +2113,10 @@ msgstr "期首残高（任意）"
 msgid "ui.create_category"
 msgstr "カテゴリを作成"
 
+#. Stable TextMoney key: ui.add_subcategory; do not translate this identifier.
+msgid "ui.add_subcategory"
+msgstr "子カテゴリを追加"
+
 #. Stable TextMoney key: ui.category_path; do not translate this identifier.
 msgid "ui.category_path"
 msgstr "カテゴリコード"

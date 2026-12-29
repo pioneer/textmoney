@@ -278,9 +278,9 @@ def show_dialog(
                     and _enabled(focused)
                 )
             ):
-                # Flet only emits TextField.submit with shift_enter=True.
-                # Multiline inputs use that event; other focused widgets keep
-                # their native Enter handling instead of submitting the form.
+                # Multiline inputs submit through their own `submit` event, so
+                # this covers single-line ones; other focused widgets keep their
+                # native Enter handling instead of submitting the form.
                 await click(submit)
 
         # Scope listeners to the route's focus tree, not Page's hardware keys:

@@ -10,7 +10,14 @@ import flet.canvas as fc
 import msgpack
 import pytest
 from flet.messaging.protocol import configure_encode_object_for_msgpack
-from form_controls import category_content, change, click, dropdown_field, transaction_form
+from form_controls import (
+    category_content,
+    change,
+    click,
+    click_async,
+    dropdown_field,
+    transaction_form,
+)
 from popup_keyboard import CategoryMenuConnector, MobileCategoryMenu
 
 from app.domain.ledger import Category
@@ -423,7 +430,11 @@ def test_income_expense_sections_have_equal_layout_and_nested_actions(language: 
             ":Shops" if category.id.startswith("Expenses") else ":Salary"
         )
         for node in [parent, leaf]:
-            operations, edit, delete = row(node).controls[1:]
+            add, operations, edit, delete = row(node).controls[1:]
+            assert isinstance(add, ft.IconButton)
+            assert add.data == ("category", node.data)
+            assert add.tooltip == view.tr("add_subcategory")
+            assert add.on_click == view._add_subcategory
             assert isinstance(operations, ft.IconButton)
             assert operations.data == ("category", node.data)
             assert operations.on_click == view._show_entity_operations
@@ -624,6 +635,125 @@ def test_parent_selectors_follow_the_code_setting_when_modifying_categories(
         assert not (tmp_path / "backups").exists()
         if transaction is not None:
             assert transaction.description.value == "Unsaved transaction"
+
+    asyncio.run(scenario())
+
+
+def tree_nodes(view: FinanceView) -> dict[str, ft.Control]:
+    """Every built row of the category tree by its identifier."""
+    found: dict[str, ft.Control] = {}
+
+    def visit(control: ft.Control) -> None:
+        node = tree_item(control)
+        if not isinstance(node, (ft.ExpansionTile, ft.ListTile)):
+            return
+        labels = row(node)
+        buttons = [item for item in labels.controls if isinstance(item, ft.IconButton)]
+        identifier = str(node.data) if node.data else str(cast(tuple[str, str], buttons[0].data)[1])
+        found[identifier] = node
+        if isinstance(node, ft.ExpansionTile):
+            for child in node.controls or []:
+                visit(child)
+
+    for section in view.category_list.controls:
+        visit(section)
+    return found
+
+
+def add_buttons(node: ft.Control) -> list[ft.IconButton]:
+    return [
+        item
+        for item in row(node).controls
+        if isinstance(item, ft.IconButton) and item.icon == ft.Icons.ADD
+    ]
+
+
+@pytest.mark.parametrize("mobile", [False, True])
+def test_add_subcategory_is_offered_only_where_a_category_can_be_a_parent(mobile: bool) -> None:
+    view = FinanceView()
+    view._mobile_item_actions = mobile
+    opened = date(1970, 1, 1)
+    categories = (
+        Category("Expenses:Active", "Active", opened),
+        Category("Expenses:Active:Leaf", "Leaf", opened),
+        Category("Expenses:Inactive", "Inactive", opened, active=False),
+        Category("Expenses:Closed", "Closed", opened, closed=date(2000, 1, 1)),
+        Category("Expenses:Path:Only", "Only", opened),
+    )
+    items = {item.id: item for item in categories}
+    offered = {
+        identifier: [
+            button.tooltip
+            for button in view._entity_actions(item)
+            if isinstance(button, ft.IconButton) and button.icon == ft.Icons.ADD
+        ]
+        for identifier, item in items.items()
+    }
+    label = view.tr("add_subcategory")
+    assert offered == {
+        "Expenses:Active": [label],
+        "Expenses:Active:Leaf": [label],
+        "Expenses:Inactive": [],
+        "Expenses:Closed": [],
+        "Expenses:Path:Only": [label],
+    }
+    expense, income = view._category_tree(categories)
+    for heading, identifier in ((expense, "Expenses"), (income, "Income")):
+        buttons = add_buttons(heading)
+        if mobile:
+            assert not buttons
+        else:
+            (button,) = buttons
+            assert button.tooltip == view.tr("create_category")
+            assert button.data == ("category", identifier)
+    assert isinstance(expense, ft.ExpansionTile) and expense.controls is not None
+    path = next(node for node in map(tree_item, expense.controls) if node.data == "Expenses:Path")
+    assert len(row(path).controls) == 1
+
+
+@pytest.mark.parametrize("entry", ["row", "create"])
+@pytest.mark.parametrize(
+    "parent",
+    # A collapsed parent, a leaf and a parent two levels deep.
+    ["Expenses:Food", "Expenses:Food:Shops:Market", "Expenses:Food:Shops"],
+)
+def test_saving_a_category_opens_all_of_its_parents(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, entry: str, parent: str
+) -> None:
+    async def scenario() -> None:
+        page = MagicMock(spec=ft.Page)
+        page.width = 1366
+        monkeypatch.setattr(FinanceView, "page", property(lambda _: page))
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME))
+        await journal.load()
+        await journal.create_category("Food:Shops:Market", "Market")
+        view = FinanceView()
+        view.journal = journal
+        view._refresh()
+        assert not view.category_expansion
+        if entry == "row":
+            (button,) = add_buttons(tree_nodes(view)[parent])
+            click(button)
+            form = page.show_dialog.call_args.args[0].content
+            name = next(c for c in form.controls if c.data == "quick_category_name")
+            name.value = "Synthetic child"
+            change(name)
+        else:
+            view._create_category(MagicMock())
+            view.category_parent.value = parent
+            view.category_name.value = "Synthetic child"
+            view._category_attributes_changed(MagicMock())
+        await click_async(page.show_dialog.call_args.args[0].actions[-1])
+        (created,) = [
+            item.id for item in journal.ledger.categories if item.name == "Synthetic child"
+        ]
+        assert created.startswith(f"{parent}:")
+        parts = created.split(":")
+        nodes = tree_nodes(view)
+        for length in range(1, len(parts)):
+            node = nodes[":".join(parts[:length])]
+            assert isinstance(node, ft.ExpansionTile) and node.expanded
+        assert created in nodes
 
     asyncio.run(scenario())
 

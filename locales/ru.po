@@ -2096,6 +2096,10 @@ msgstr "Начальный баланс (необязательно)"
 msgid "ui.create_category"
 msgstr "Создать категорию"
 
+#. Stable TextMoney key: ui.add_subcategory; do not translate this identifier.
+msgid "ui.add_subcategory"
+msgstr "Добавить подкатегорию"
+
 #. Stable TextMoney key: ui.category_path; do not translate this identifier.
 msgid "ui.category_path"
 msgstr "Код категории"

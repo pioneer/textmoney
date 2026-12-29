@@ -395,10 +395,13 @@ The shared helper adds `PopupKeyboardListener` controls (subclasses of Flet's
 `KeyboardListener`) around content and actions.
 Listeners follow the dialog's focus tree, so dropdown menus and nested pickers
 can consume keys without also closing/submitting the parent. Action-button Enter
-uses native activation, not a second synthetic click. The pinned Material
-TextField client emits `submit` only with `shift_enter=True`: multiline and
-explicitly configured single-line fields use that event; other single-line fields
-use the focus-scoped listener. Input discovery
+uses native activation, not a second synthetic click. Multiline fields and
+single-line fields with `shift_enter=True` emit `submit` on Enter; on desktop
+other single-line fields use the focus-scoped listener. The pinned client also
+emits `submit` for a plain single-line field, which is what the Android keyboard's
+Done does, so set such a handler on Android and iOS only: on desktop it would run
+beside the listener and submit twice. The name field of the short category form
+does this. Input discovery
 follows Flet's dataclass control fields, excluding Python-only state.
 Flet 1.2.2 has no public programmatic button-click dispatch; the helper uses
 `button._trigger_event` and checks the active dialog stack. Regression tests

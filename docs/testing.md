@@ -757,6 +757,22 @@ They cover Escape dismissal, pointer/keyboard selection, outside clicks, and
 mouse-opened date/icon dialogs closed with Escape, Cancel or Save.
 `uv run inv check` remains the Python/protocol suite and does not require Flutter.
 
+## Add subcategory
+
+`ui_tests/test_add_subcategory.py` and the unit tests cover both layouts; the
+tester cannot press keys or show a keyboard. Check on a phone:
+
+- **Add subcategory** opens the keyboard at once, and the name stays visible above it.
+- Done saves; a quick double tap on Done adds one category.
+- After a refused name, the form is still there with its text.
+- Back closes the keyboard, then the form, and saves nothing.
+
+On desktop:
+
+- Enter saves once and Escape cancels.
+- In a window about 390 px wide, a long name three levels deep is still readable
+  beside its four icons.
+
 ## Existing-category migration
 
 Focused synthetic tests cover Expenses/Income, LF/CRLF, whole-subtree typed

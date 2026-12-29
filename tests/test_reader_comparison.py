@@ -109,8 +109,11 @@ OPENED_BY_BOTH = {
 
 
 def synthetic() -> dict[str, str]:
+    # A checkout may end the fixture's lines with CRLF, which would leave the `crlf` form
+    # nothing to change.
+    compatibility = (FIXTURES / "compatibility.beancount").read_bytes().decode("utf-8")
     return {
-        "compatibility": (FIXTURES / "compatibility.beancount").read_bytes().decode("utf-8"),
+        "compatibility": compatibility.replace("\r\n", "\n"),
         # A month of January, so that the extra directives fall inside it: they add a budget, a
         # price and dates in metadata, to a category the household does not declare.
         "household": perf_journal.build("tiny", date(2026, 1, 31))[0]

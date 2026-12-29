@@ -174,7 +174,7 @@ class Desktop(App):
             (self.books, "books.beancount", OTHER),
         ):
             folder.mkdir()
-            (folder / name).write_text(text, encoding="utf-8")
+            (folder / name).write_text(text, encoding="utf-8", newline="")
 
     def picks(self, path: Path | None) -> None:
         """The next file the system's dialog returns."""

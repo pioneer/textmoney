@@ -35,7 +35,9 @@ def tree(root: Path, files: tuple[str, ...] = FILES) -> None:
 def globbed(root: Path, pattern: str) -> list[str]:
     """What `glob` finds for a pattern written in a file of `root`, as `expand` names it."""
     found = glob.glob(os.path.join(glob.escape(str(root)), pattern), recursive=True)
-    return sorted({os.path.relpath(os.path.normpath(path), root) for path in found})
+    return sorted(
+        {Path(os.path.relpath(os.path.normpath(path), root)).as_posix() for path in found}
+    )
 
 
 @pytest.mark.parametrize(

@@ -1459,7 +1459,7 @@ def test_ctrl_enter_adds_the_pasted_text_and_enter_only_starts_a_line(
     text = '2026-02-01 * "Pasted"\n  Expenses:Food  2.00 EUR\n  Assets:Cash  -2.00 EUR'
 
     async def scenario() -> None:
-        (tmp_path / FILENAME).write_text(head)
+        (tmp_path / FILENAME).write_text(head, newline="")
         session = keyboard_session()
         session.connection.loop = asyncio.get_running_loop()
         monkeypatch.setattr(FinanceView, "page", property(lambda _: session.page))

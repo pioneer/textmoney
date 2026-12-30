@@ -1,7 +1,8 @@
 """#106: a journal of several files is read whole and saved file by file.
 
-Android folder access, notifications and the native file picker cannot be driven here; they are
-covered by `tests/test_android_includes.py` and the manual checks.
+Android folder access, notifications and the native file picker cannot be driven here. Folder
+access is covered by `android_app/test_multi_file_journal.py` and `tests/test_android_includes.py`,
+the rest by the manual checks.
 """
 
 from datetime import date, timedelta

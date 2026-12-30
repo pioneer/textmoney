@@ -40,6 +40,7 @@ class Node:
     focused: bool
     bounds: tuple[int, int, int, int]
     identifier: str = ""
+    checked: bool = False
 
     def matches(self, label: str) -> bool:
         """Exactly the text or description, or the first line of the description.
@@ -79,6 +80,7 @@ def parse_screen(xml: str) -> list[Node]:
                 focused=element.get("focused") == "true",
                 bounds=(left, top, right, bottom),
                 identifier=element.get("resource-id", ""),
+                checked=element.get("checked") == "true",
             )
         )
     return nodes
@@ -490,8 +492,13 @@ def open_journal(android: Android, text: str, files: dict[str, str]) -> Journal:
     android.wait_for(label("setup_existing_records"), timeout=90)
     android.tap_until(label("setup_existing_records"), "USE THIS FOLDER", wait=30)
     android.pick_journal_folder()
+    confirm = label("journal_first_title", name=FILENAME)
+    choose = label("journal_choose_title")
+    # A folder with several journal files at its top asks which one, with none preselected.
+    if android.wait_for_any(choose, confirm, timeout=60) == choose:
+        android.tap(FILENAME)
+        android.tap_until(label("journal_open_action"), confirm, wait=30)
     # "Open" confirms a journal TextMoney has not saved before.
-    android.wait_for(label("journal_open_action"), timeout=60)
     android.tap_until(label("journal_open_action"), label("setup_open_records"), wait=30)
     android.tap_until(label("setup_open_records"), label("setup_next"))
     android.tap_until(label("setup_next"), label("setup_go_home"))

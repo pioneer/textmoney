@@ -1159,11 +1159,20 @@ AppImage.
 
 ## Journals of several files
 
-Unit tests and `ui_tests/test_multi_file_journal.py` cover desktop. Android folder
-access, notifications and the native file picker are not reachable there, and
-Windows has no interactive run. Use synthetic journals only.
+Unit tests and `ui_tests/test_multi_file_journal.py` cover desktop.
+`ui_tests/android_app/test_multi_file_journal.py` covers Android folder access on an
+emulator: opening with a subfolder and an include pattern (1), saving an expense and a
+refund to a file in the subfolder (2, 3), changes made outside the app (4), a deleted
+file (5) and a `../` include (6).
+`ui_tests/android_app/test_multi_file_notification.py` imports a notification, saves it to a
+file other than the main one and undoes it (8). The notification is the Messages app's, for a
+synthetic SMS sent to the emulator. On the Android 15 emulator the app gets "Sensitive
+notification content hidden" instead of the SMS's text, so the test allows reading it over adb;
+check SMS notifications on a phone. Speed and battery (7) have no automated run, and neither
+does the native file picker on the desktop. Windows has no interactive run. Use synthetic
+journals only.
 
-Phone:
+Phone, for 7, and for the rest to catch vendor differences:
 
 1. Copy a journal with a subfolder and an include pattern into a folder. Open it:
    only the main file asks for the first review.

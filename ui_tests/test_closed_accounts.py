@@ -481,7 +481,7 @@ async def test_a_refused_journal_names_the_line_and_the_reason(
 
 
 @pytest.mark.parametrize("journal_opens", [False])
-@pytest.mark.parametrize("extra_preferences", [{}], ids=["established"])
+@pytest.mark.parametrize("extra_preferences", [{NEW_ENGINE_KEY: "off"}], ids=["established"])
 async def test_the_established_engine_still_refuses_close(app: Driver) -> None:
     await app.wait_for_text_containing(f"Line {line_of(closed_journal(), CLOSE_LINES[0][:-1])}")
     await assert_untouched(app, closed_journal())

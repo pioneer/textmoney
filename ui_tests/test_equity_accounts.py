@@ -474,7 +474,7 @@ async def test_a_refused_journal_names_the_line_and_the_reason(
 
 
 @pytest.mark.parametrize("journal_opens", [False])
-@pytest.mark.parametrize("extra_preferences", [{}], ids=["established"])
+@pytest.mark.parametrize("extra_preferences", [{NEW_ENGINE_KEY: "off"}], ids=["established"])
 async def test_without_the_new_engine_these_accounts_are_still_refused(app: Driver) -> None:
     # The established reader stops at the first equity account that declares a currency.
     await app.wait_for_text_containing(f"Line {line_of(equity_journal(), OPENING_OPEN)}")

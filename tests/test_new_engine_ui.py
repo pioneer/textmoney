@@ -1,4 +1,4 @@
-"""The Settings → Beancount switch that opens journals with the new accounting engine."""
+"""The new accounting engine, used by default, and the Settings → Beancount switch back."""
 
 import asyncio
 import importlib
@@ -43,37 +43,59 @@ def reader(view: FinanceView) -> object:
     return journal._reader
 
 
-def test_the_switch_is_off_until_turned_on_and_is_remembered(
+def test_the_new_engine_is_used_until_turned_off_and_the_choice_is_remembered(
     app: App, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def scenario() -> None:
         view = app.view
         await app.open(app.good)
-        assert not view.new_engine_toggle.value
-        assert not isinstance(reader(view), LedgermillReader)
+        assert view.new_engine_toggle.value
+        assert isinstance(reader(view), LedgermillReader)
         ledger = view._require_journal().ledger
         view._navigate("settings")
         tree = texts(view)
         assert translate("en", "new_engine_setting") in tree
         assert translate("en", "new_engine_help") in tree
 
-        await switch(view, True)
+        await switch(view, False)
 
-        assert isinstance(reader(view), LedgermillReader)
+        assert not isinstance(reader(view), LedgermillReader)
         # The same ledger, so whatever refers to a transaction still does.
         assert view._require_journal().ledger == ledger
         assert view.current_screen == "settings"
-        assert await DesktopPreferences().get(NEW_ENGINE_KEY) == "on"
+        assert await DesktopPreferences().get(NEW_ENGINE_KEY) == "off"
 
         restarted = await restart(app, monkeypatch)
-        assert restarted.new_engine_toggle.value
+        assert not restarted.new_engine_toggle.value
         assert not restarted.new_engine_toggle.disabled
-        assert isinstance(reader(restarted), LedgermillReader)
+        assert not isinstance(reader(restarted), LedgermillReader)
         assert restarted._require_journal().ledger == ledger
 
-        await switch(restarted, False)
-        assert not isinstance(reader(restarted), LedgermillReader)
-        assert await DesktopPreferences().get(NEW_ENGINE_KEY) == "off"
+        await switch(restarted, True)
+        assert isinstance(reader(restarted), LedgermillReader)
+        assert await DesktopPreferences().get(NEW_ENGINE_KEY) == "on"
+
+        again = await restart(app, monkeypatch)
+        assert again.new_engine_toggle.value
+        assert isinstance(reader(again), LedgermillReader)
+
+    asyncio.run(scenario())
+
+
+def test_the_choice_saved_while_the_engine_was_optional_is_left_alone(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        old_key = "textmoney.new-engine.v1"
+        await DesktopPreferences().set(old_key, "off")
+        await DesktopPreferences().set(finance.FOLDER_KEY, str(app.good))
+
+        view = await restart(app, monkeypatch)
+
+        assert view.new_engine_toggle.value
+        assert isinstance(reader(view), LedgermillReader)
+        assert await DesktopPreferences().get(old_key) == "off"
+        assert await DesktopPreferences().get(NEW_ENGINE_KEY) is None
 
     asyncio.run(scenario())
 
@@ -112,12 +134,12 @@ def test_the_switch_stays_visible_whatever_the_beancount_switch_says(
 def test_the_switch_works_before_a_folder_is_chosen(app: App) -> None:
     async def scenario() -> None:
         view = app.view
-        await switch(view, True)
+        await switch(view, False)
         assert view.journal is None
 
         await app.open(app.good)
 
-        assert isinstance(reader(view), LedgermillReader)
+        assert not isinstance(reader(view), LedgermillReader)
 
     asyncio.run(scenario())
 
@@ -129,10 +151,10 @@ def test_a_setting_that_cannot_be_saved_changes_nothing(app: App) -> None:
         assert view.preferences is not None
         view.preferences.set = AsyncMock(return_value=False)
 
-        await switch(view, True)
+        await switch(view, False)
 
-        assert not view.new_engine_toggle.value and not view.new_engine_enabled
-        assert not isinstance(reader(view), LedgermillReader)
+        assert view.new_engine_toggle.value and view.new_engine_enabled
+        assert isinstance(reader(view), LedgermillReader)
         assert translate("en", "new_engine_setting_failed") in (view.message.value or "")
 
     asyncio.run(scenario())
@@ -146,16 +168,11 @@ def test_a_journal_only_the_new_engine_refuses_stays_closed_and_unchanged(
         path.write_text(path.read_text(encoding="utf-8") + "*\n", encoding="utf-8")
         before = path.read_bytes()
         view = app.view
-        await app.open(app.good)
-        view._navigate("settings")
-        app.page.show_dialog.reset_mock()
 
         with caplog.at_level(logging.DEBUG):
-            await switch(view, True)
+            await app.open(app.good)
 
         assert view.new_engine_toggle.value and not view.new_engine_toggle.disabled
-        assert view.current_screen == "settings"
-        app.page.show_dialog.assert_not_called()
         assert "Line 6, column 1" in (view.message.value or "")
         view._navigate("home")
         assert_refused(view)
@@ -163,10 +180,14 @@ def test_a_journal_only_the_new_engine_refuses_stays_closed_and_unchanged(
         assert "Zebrawood" not in caplog.text and "Narwhal" not in caplog.text
 
         view._navigate("settings")
+        app.page.show_dialog.reset_mock()
         await switch(view, False)
+        assert view.current_screen == "settings"
+        app.page.show_dialog.assert_not_called()
         view._navigate("home")
         assert view.screen_host.content is not view.refused_view
         assert "Zebrawood" in texts(view)
+        assert path.read_bytes() == before
 
     asyncio.run(scenario())
 
@@ -178,7 +199,23 @@ def test_an_invalid_saved_setting_is_reported(app: App, monkeypatch: pytest.Monk
         view = await restart(app, monkeypatch)
 
         assert translate("en", "new_engine_setting_invalid") in (view.message.value or "")
-        assert not view.new_engine_toggle.value
+        assert view.new_engine_toggle.value
+
+    asyncio.run(scenario())
+
+
+def test_an_earlier_invalid_setting_leaves_one_reader_for_everything(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        await DesktopPreferences().set(finance.HOME_BUDGETS_KEY, "maybe")
+
+        app.view = await restart(app, monkeypatch)
+        await app.open(app.good)
+
+        assert isinstance(reader(app.view), LedgermillReader)
+        snapshot_reader = app.view.journal_snapshots._reader_factory(app.view._today)
+        assert isinstance(snapshot_reader, LedgermillReader)
 
     asyncio.run(scenario())
 
@@ -204,6 +241,22 @@ def test_without_a_working_engine_the_switch_is_off_and_cannot_be_used(
         assert view.new_engine_toggle.disabled
         # The saved choice waits for a build where the engine works.
         assert await DesktopPreferences().get(NEW_ENGINE_KEY) == "on"
+
+    asyncio.run(scenario())
+
+
+def test_a_view_that_read_no_setting_does_not_use_a_missing_engine(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        monkeypatch.setattr(finance, "new_engine_status", lambda: "missing")
+
+        app.view = app.new_view()
+        await app.open(app.good)
+
+        assert not isinstance(reader(app.view), LedgermillReader)
+        assert app.view._require_journal().ready
+        assert not app.view.new_engine_toggle.value
 
     asyncio.run(scenario())
 

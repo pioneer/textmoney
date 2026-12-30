@@ -135,7 +135,9 @@ async def assert_no_figures(app: Driver) -> None:
 
 
 @pytest.mark.parametrize(
-    "extra_preferences", [{}, {NEW_ENGINE_KEY: "on"}], ids=["established", "new-engine"]
+    "extra_preferences",
+    [{NEW_ENGINE_KEY: "off"}, {NEW_ENGINE_KEY: "on"}],
+    ids=["established", "new-engine"],
 )
 async def test_opens_at_the_faulty_line_with_the_reason(app: Driver) -> None:
     before = app.journal_bytes()

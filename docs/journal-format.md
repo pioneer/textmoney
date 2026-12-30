@@ -489,6 +489,41 @@ budgets or supported-accounting validation failures also block saving.
 There is no automatic conversion to the supported subset or silent data removal.
 Fix or restore the journal externally, then reload.
 
+### Journals that now open read-only
+
+The Android, Linux and Windows apps open journals with the
+[accounting engine](beancount-compatibility.md#accounting-engine-in-the-apps) by default. It is
+stricter than the reader used before, so a journal that opened earlier may now open read-only,
+with the line named. The file is not changed. Indented comments left behind by an old deletion can
+be repaired in the app. For now, **Settings → Beancount → Open journals with the new engine** can
+be turned off to open the journal as before.
+
+Refused, as Beancount refuses it:
+
+- an indented comment that belongs to no entry;
+- a `note` dated before its account opens;
+- the same metadata key twice in one entry;
+- a negative amount with a total price (`@@`) that does not balance exactly;
+- a line holding only `*` or `#`;
+- an unindented comment between an entry's first line and its indented lines;
+- a backslash at the end of a line inside quoted text.
+
+Refused although Beancount accepts it:
+
+- a letter as a transaction flag, such as `P`;
+- an amount ending in a dot, such as `2.`.
+
+Limits of the engine:
+
+- a line over 256 KiB;
+- a number over 28 digits, or a calculation too large to evaluate;
+- a year of more than four digits;
+- `\0`–`\7`, `\u`, `\v` or `\x` in quoted text;
+- a second `option "title"` with another value.
+
+TextMoney reports one problem at a time: the first syntax error it finds. Correct it and reload to
+see the next.
+
 Lossless edits preserve unrelated bytes, including comments and LF/CRLF line
 endings. A candidate is validated before storage changes, but preservation alone
 is not full Beancount compatibility. See [Data safety](data-safety.md) for backup,

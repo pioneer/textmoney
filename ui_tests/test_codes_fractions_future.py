@@ -385,7 +385,9 @@ async def test_any_other_option_is_refused_with_its_line_and_name(
     assert await app.count(label("refused_title")) == 0
 
 
-@pytest.mark.parametrize(("extra_preferences", "journal_opens"), [({}, False)], ids=["switch-off"])
+@pytest.mark.parametrize(
+    ("extra_preferences", "journal_opens"), [({NEW_ENGINE_KEY: "off"}, False)], ids=["switch-off"]
+)
 async def test_the_journal_opens_only_with_the_new_engine(app: Driver) -> None:
     await app.wait_for_text(label("refused_title"))
     refusal = app.view.journal.refusal.error

@@ -1769,6 +1769,10 @@ msgstr "Dieses Journal kann nicht geöffnet werden"
 msgid "ui.refused_body"
 msgstr "TextMoney hat ein Problem gefunden und die Datei nicht geändert. Korrigieren Sie sie in einem Texteditor und laden Sie dann neu. Bis dahin können Sie sie nur lesen."
 
+#. Stable TextMoney key: ui.refused_engine_hint; do not translate this identifier.
+msgid "ui.refused_engine_hint"
+msgstr "Wenn sich dieses Journal vor dem Update öffnen ließ, schalten Sie {setting} aus, um es wie bisher zu öffnen."
+
 msgid "ui.refused_repair_title"
 msgstr "TextMoney kann das reparieren"
 
@@ -1866,7 +1870,7 @@ msgid "ui.new_engine_setting"
 msgstr "Journale mit der neuen Engine öffnen"
 
 msgid "ui.new_engine_help"
-msgstr "Schneller, aber noch in der Erprobung. Wenn sich ein Journal nicht öffnen lässt, schalten Sie dies aus."
+msgstr "Schneller und prüft das Journal so wie Beancount. Wenn sich ein Journal nach einem Update nicht mehr öffnen lässt, schalten Sie dies vorerst aus."
 
 msgid "ui.new_engine_missing"
 msgstr "In dieser Version der App nicht enthalten."

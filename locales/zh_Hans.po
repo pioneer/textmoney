@@ -1419,6 +1419,10 @@ msgstr "无法打开此账本"
 msgid "ui.refused_body"
 msgstr "TextMoney 发现了问题，未更改文件。请在文本编辑器中修正，然后重新加载。在此之前只能查看。"
 
+#. Stable TextMoney key: ui.refused_engine_hint; do not translate this identifier.
+msgid "ui.refused_engine_hint"
+msgstr "如果此账本在更新前可以打开，请关闭 {setting}，即可像以前一样打开。"
+
 msgid "ui.refused_repair_title"
 msgstr "TextMoney 可以修复此问题"
 
@@ -1497,7 +1501,7 @@ msgid "ui.new_engine_setting"
 msgstr "使用新引擎打开账本"
 
 msgid "ui.new_engine_help"
-msgstr "速度更快，但仍在测试中。如果账本无法打开，请关闭此选项。"
+msgstr "速度更快，并像 Beancount 一样检查账本。如果更新后账本无法打开，请暂时关闭此选项。"
 
 msgid "ui.new_engine_missing"
 msgstr "此版本的应用未包含该引擎。"

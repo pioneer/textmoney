@@ -40,7 +40,7 @@ GOOD = (
     "  Expenses:Quokka    1.00 EUR\n"
 )
 OTHER = "1970-01-01 open Assets:Okapi EUR\n"
-BROKEN = "1970-01-01 open Assets:Cash EUR\n2026-02-01 close Assets:Cash\n"
+BROKEN = '1970-01-01 open Assets:Cash EUR\nplugin "synthetic"\n'
 
 
 def label(key: str, **values: object) -> str:

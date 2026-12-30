@@ -16,6 +16,7 @@ from app.domain.journals import decode_journals
 from app.infrastructure.preferences import DesktopPreferences
 from app.journal import FILENAME
 from app.localization import translate
+from app.ui import finance
 from app.ui.finance import DATA_SCREENS, JOURNALS_KEY, FinanceView
 
 GOOD = (
@@ -26,7 +27,7 @@ GOOD = (
     "  Expenses:Quokka    4321.09 EUR\n"
 )
 NAMES = ("Zebrawood", "Quokka", "Narwhal", "4,321.09", "4321.09")
-BROKEN = "1970-01-01 open Assets:Cash EUR\n; synthetic comment\n2026-02-01 close Assets:Cash\n"
+BROKEN = '1970-01-01 open Assets:Cash EUR\n; synthetic comment\nplugin "synthetic"\n'
 REASON = "Unsupported accounting semantics; use the official engine."
 
 
@@ -336,7 +337,7 @@ def test_a_reason_without_a_line_is_shown_above_the_text(app: App) -> None:
 
 def test_expanded_lines_survive_changing_screens(app: App) -> None:
     async def scenario() -> None:
-        text = "1970-01-01 open Assets:Cash EUR\n" + "\n" * 900 + "2026-02-01 close Assets:Cash\n"
+        text = "1970-01-01 open Assets:Cash EUR\n" + "\n" * 900 + 'plugin "synthetic"\n'
         (app.broken / FILENAME).write_text(text, encoding="utf-8")
         await app.open(app.broken)
         lines = app.view.refused_view.lines
@@ -347,5 +348,60 @@ def test_expanded_lines_survive_changing_screens(app: App) -> None:
         app.view._navigate("home")
 
         assert len(lines.line_controls.controls) == count
+
+    asyncio.run(scenario())
+
+
+def engine_hint(language: str) -> str:
+    place = " → ".join(
+        translate(language, key)
+        for key in ("nav_settings", "beancount_section", "new_engine_setting")
+    )
+    return translate(language, "refused_engine_hint", setting=place)
+
+
+async def switch_engine(view: FinanceView, value: bool) -> None:
+    view.new_engine_toggle.value = value
+    await view._new_engine_changed(MagicMock(control=view.new_engine_toggle))
+
+
+def test_the_view_names_the_engine_switch_only_while_the_new_engine_reads(app: App) -> None:
+    async def scenario() -> None:
+        view = app.view
+        await app.open(app.broken)
+        hint = view.refused_view.engine_hint
+        # Plain text, so there is nothing to tap.
+        assert isinstance(hint, ft.Text) and hint in view.refused_view.controls
+        assert hint.visible and hint.value == engine_hint("en")
+
+        view._navigate("settings")
+        await switch_engine(view, False)
+        view._navigate("home")
+        assert_refused(view)
+        assert not hint.visible and not hint.value
+
+        view._navigate("settings")
+        await switch_engine(view, True)
+        view._navigate("home")
+        assert hint.visible and hint.value == engine_hint("en")
+
+        await view._apply_language("uk")
+        assert_refused(view)
+        assert hint.value == engine_hint("uk") != engine_hint("en")
+
+    asyncio.run(scenario())
+
+
+def test_without_the_new_engine_the_view_does_not_name_the_switch(
+    app: App, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        monkeypatch.setattr(finance, "new_engine_status", lambda: "missing")
+        app.view = app.new_view()
+
+        await app.open(app.broken)
+
+        assert_refused(app.view)
+        assert not app.view.refused_view.engine_hint.visible
 
     asyncio.run(scenario())

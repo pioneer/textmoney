@@ -437,7 +437,7 @@ async def test_a_malformed_check_keeps_the_journal_closed(app: Driver) -> None:
 
 
 @pytest.mark.parametrize("journal_text", [journal_with()], ids=["no-checks"])
-@pytest.mark.parametrize("extra_preferences", [{}], ids=["established-engine"])
+@pytest.mark.parametrize("extra_preferences", [{NEW_ENGINE_KEY: "off"}], ids=["established-engine"])
 async def test_without_the_new_engine_there_is_no_check_balance(app: Driver) -> None:
     before = app.journal_text()
     await open_accounts(app)

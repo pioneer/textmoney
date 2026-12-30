@@ -68,7 +68,7 @@ On a category that can be a parent, **Add subcategory** comes first; see
 [adding categories](#add-accounts-categories-and-opening-balances).
 
 On an account, **Check balance** opens the [balance check](#check-an-accounts-balance)
-when the new engine is on; it appears with the other account actions.
+unless the new engine is turned off; it appears with the other account actions.
 
 Windows/Linux retain their familiar inline action icons/buttons, including in
 narrow windows. Mobile action presentation is platform-based, not width-based,
@@ -431,7 +431,7 @@ file and has no such action. On desktop, **Enter** in the text starts a new line
 
 ### Add transactions as Beancount text
 
-With **Show Beancount features** on and **Open journals with the new engine** on, the editor
+With **Show Beancount features** on, unless **Open journals with the new engine** is turned off, the editor
 for a new transaction has the same **Form | Beancount** choice. **Beancount** starts empty and
 takes one or more transactions written as in a Beancount file. **Paste** puts the text on the
 clipboard into the field, after one blank line when the field already has text. The form's draft
@@ -531,8 +531,8 @@ See [reporting](reporting.md) for calculations and report scope.
 A journal whose entries balance can still miss a transaction or hold one twice. A **balance
 check** compares what TextMoney holds for an account with the real balance (the bank app, a
 statement, the wallet) and keeps the comparison in the journal, so a later change that breaks it
-is noticed. Balance checks need **Settings → Beancount → Open journals with the new engine**;
-without it the action is not shown.
+is noticed. Balance checks need the new engine; with **Settings → Beancount → Open journals with
+the new engine** turned off the action is not shown.
 
 On **Accounts**, choose **Check balance** on an account (on a phone, tap the account and choose it
 from the menu). Pick the day and type the actual balance **at the end of that day**; today is
@@ -604,15 +604,17 @@ controls to copy an excerpt without the line numbers. Refresh reads a new
 snapshot. The screen never edits the journal, and normal background loading does
 not replace the displayed snapshot.
 
-**Settings → Beancount → Open journals with the new engine** opens journals with a
-faster engine that is still being tested. It is off by default and applies to this
-device only. It is shown whether **Show Beancount features** is on or off. Balances, budgets and transactions stay the same, and nothing in the
-journal changes when you switch. If a journal does not open with it, the app says
-which line is the problem; turn the switch off to open the journal as before. It also opens
-journals with closed accounts and journals where an amount is left out for Beancount to work out,
-and shows the worked-out amount;
-the file keeps it left out until you change that transaction in TextMoney, which then writes its
-amounts.
+**Settings → Beancount → Open journals with the new engine** is on by default on Android, Linux
+and Windows and applies to this device only. It is shown whether **Show Beancount features** is
+on or off. The new engine opens journals faster and checks them as Beancount does; balances,
+budgets and transactions stay the same, and nothing in the journal changes when you switch. It also
+opens journals with closed accounts and journals where an amount is left out for Beancount to work
+out, and shows the worked-out amount; the file keeps it left out until you change that transaction
+in TextMoney, which then writes its amounts.
+
+Because it is stricter, a journal that opened before an update may now open read-only, with the
+faulty line named; see [what is refused](journal-format.md#journals-that-now-open-read-only).
+Correct the line, or for now turn the switch off to open the journal as before.
 
 The app version/build appear in the Settings header and in **About**.
 Translation maintenance is documented in [localization](localization.md).
@@ -1057,7 +1059,11 @@ Correct the file in a text editor, then tap **Reload data**. You can also choose
 **Open another journal**. Settings keeps working, and restarting the app shows the same
 view until the file is corrected.
 
-With **Open journals with the new engine** on (Settings → Beancount), a journal can
+While the new engine is in use, the view also says that a journal which opened before an update
+can be opened as before, and names the switch to turn off: **Settings → Beancount → Open journals
+with the new engine**.
+
+Unless that switch is turned off, a journal can
 be refused because of an indented comment with no entry above it. Older TextMoney
 versions left such comments behind when they deleted an entry. The view then
 shows **TextMoney can repair this** with a **Repair…** button. It lists each line

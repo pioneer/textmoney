@@ -191,8 +191,7 @@ Linux, `xvfb-run` and the Flutter SDK that Flet installs; the one test that pres
   or `tap_option`, which taps the topmost match. Wait for the journal to be written
   with `wait_for_journal` instead of sleeping.
 - A test module starts from another journal or device setting by overriding the
-  `journal_text` or `extra_preferences` fixture (see `ui_tests/test_trailing_spaces.py`,
-  which also turns the new engine on).
+  `journal_text` or `extra_preferences` fixture (see `ui_tests/test_trailing_spaces.py`).
 - The host is a profile build. A debug build fails at startup on a layout assertion
   in the main body (a scrollable column with an expanded child) that the release
   client does not hit. Profile builds also lack Flutter's debug-only text shortcut,
@@ -1005,23 +1004,26 @@ financial data. These are checks to perform, not claims of completed device test
 
 Use a copy of a journal.
 
-1. Turn on **Settings → Beancount → Open journals with the new engine** (visible
-   with **Show Beancount features** on or off). Balances,
-   budgets and the latest transactions stay the same, and the journal file is not
-   changed.
+1. After an update, **Settings → Beancount → Open journals with the new engine** (visible
+   with **Show Beancount features** on or off) is on without touching it, also where it was
+   turned off before. Balances, budgets and the latest transactions stay the same as before the
+   update, and the journal file is not changed.
 2. Add, edit and delete an expense.
-3. Restart. The switch is still on. Compare the time to open a large synthetic
-   journal (`uv run inv perf-journal`) with the switch on and off.
+3. Turn the switch off and restart: it is still off. Turn it on and restart. Compare the time
+   to open a large synthetic journal (`uv run inv perf-journal`) with the switch on and off.
 4. Break one line of the copy. The journal stays closed and the message names the
-   line. Turn the switch off: the same line is named.
+   line. Turn the switch off: the same line is named. Add a line holding only `*` to another
+   copy: with the switch on, the refused view names the switch under **Reload data** and
+   **Open another journal**, in the app's language, and the text does not react to taps. Turn
+   the switch off: the journal opens. Restart: it still opens.
 5. On a copy of a hand-written journal with a heading on the first line, a date such as
    `2026-1-2` and `\q` in a description, and a last line of only spaces with no line break
-   after it, turn the switch on: the same balances and
+   after it, with the switch on (the default): the same balances and
    text, and the file is unchanged. Change a transaction's flag to `P`, or an amount to
    `2.`: the message names the line and says what is wrong.
 6. On a copy of a synthetic journal with an expense whose account line has no amount, one
    whose category line has no amount, a line with a number but no currency and an exchange
-   written `-10.00 USD @ EUR`, turn the switch on: the journal opens, and Home balances, the
+   written `-10.00 USD @ EUR`, with the switch on: the journal opens, and Home balances, the
    transactions list, a category report and a budget show the worked-out amounts (`bean-query`
    or Fava on the desktop copy agree). The file is unchanged. Add an expense and edit another
    transaction: the left-out lines stay left out. Change only the description of one left-out
@@ -1031,7 +1033,7 @@ Use a copy of a journal.
    reader's own message.
 7. On a copy of a synthetic journal with a closed account with a zero balance, a closed account
    with money left, a closed expense category and a closed income category, each used before its
-   closing day, turn the switch on: the journal opens, the file is unchanged, and Home leaves out
+   closing day, with the switch on: the journal opens, the file is unchanged, and Home leaves out
    the zero-balance account and shows the other with "Closed <date>". Accounts and Categories show
    all four as closed, and a category report for an earlier month shows the closed categories
    with the label. New expense, income and transfer forms and the default account and fee category
@@ -1101,7 +1103,7 @@ phone-sized layout, in light and dark.
 4. Break it again while the app is open: the view appears by itself. An open form
    keeps its input and cannot save.
 5. Change to another folder and back; restart the app.
-6. With **Open journals with the new engine** on, use a synthetic journal with two
+6. With **Open journals with the new engine** on (the default), use a synthetic journal with two
    indented comments left after a blank line and after an `option` line. The
    **TextMoney can repair this** card appears and says 2 lines. **Repair…** lists
    both lines as they are and as they will be. Cancel leaves the file unchanged.
@@ -1114,7 +1116,7 @@ phone-sized layout, in light and dark.
 
 ## Other currency codes, small fractions, later dates, queries and options (#143)
 
-With **Open journals with the new engine** on, use a synthetic journal with `option "render_commas"
+With **Open journals with the new engine** on (the default), use a synthetic journal with `option "render_commas"
 "TRUE"`, a `query`, an account in `VT` with an exchange from EUR, an account with `0.00012345 BTC`,
 a `1.500 EUR` income and two transactions dated next week and next month:
 

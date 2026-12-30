@@ -34,6 +34,8 @@ class RefusedJournalView(ft.Column):
         self.read_only_text = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.unknown_line = ft.Text()
         self.unknown_reason = ft.Text(color=ft.Colors.ERROR, selectable=True)
+        self.engine_setting: str | None = None
+        self.engine_hint = ft.Text(color=ft.Colors.ON_SURFACE_VARIANT, visible=False)
         self.unknown = ft.Column([self.unknown_line, self.unknown_reason], spacing=4, visible=False)
         self.repair_title = ft.Text(weight=ft.FontWeight.W_600, expand=True)
         self.repair_body = ft.Text()
@@ -64,6 +66,7 @@ class RefusedJournalView(ft.Column):
                 ),
                 self.explanation,
                 ft.Row([self.reload_button, self.change_button], wrap=True, spacing=12),
+                self.engine_hint,
                 self.repair_card,
                 ft.Row(
                     [
@@ -107,6 +110,14 @@ class RefusedJournalView(ft.Column):
         self.repair_card.visible = refusal.repair is not None
         self.render_labels()
 
+    def show_engine_hint(self, setting: str | None) -> None:
+        """Name the switch that opens a journal only the new engine refuses; None hides it."""
+        self.engine_setting = setting
+        self.engine_hint.visible = setting is not None
+        self.engine_hint.value = (
+            self.tr("refused_engine_hint", setting=setting) if setting is not None else ""
+        )
+
     def clear(self) -> None:
         if self.refusal is None:
             return
@@ -125,6 +136,7 @@ class RefusedJournalView(ft.Column):
         self.reload_button.content = self.tr("reload")
         self.change_button.content = self.tr("journal_open_another")
         self.read_only_text.value = self.tr("journal_viewer_read_only")
+        self.show_engine_hint(self.engine_setting)
         self.repair_title.value = self.tr("refused_repair_title")
         self.repair_button.content = self.tr("refused_repair_button")
         repair = self.refusal.repair if self.refusal else None

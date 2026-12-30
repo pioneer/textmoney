@@ -219,7 +219,7 @@ def test_currency_groups_preserve_account_rows_and_actions_after_edit_and_reload
                 assert listing.horizontal_alignment == ft.CrossAxisAlignment.STRETCH
                 for row, identifier in zip(listing.controls, expected, strict=True):
                     assert isinstance(row, HoverRow) and isinstance(row.content, ft.Row)
-                    labels, operations, edit, remove = row.content.controls
+                    labels, operations, check, edit, remove = row.content.controls
                     assert isinstance(labels, ft.Column)
                     account = next(a for a in view.journal.ledger.accounts if a.id == identifier)
                     texts = [label.value for label in labels.controls if isinstance(label, ft.Text)]
@@ -238,6 +238,10 @@ def test_currency_groups_preserve_account_rows_and_actions_after_edit_and_reload
                         assert isinstance(button, ft.IconButton)
                         assert button.data == ("account", identifier)
                         assert button.on_click == handler
+                    # The new engine, on by default, can compare the row with the real balance.
+                    assert isinstance(check, ft.IconButton)
+                    assert check.icon == ft.Icons.FACT_CHECK_OUTLINED
+                    assert check.tooltip == view.tr("balance_check_action")
                     identifiers.append(identifier)
             assert set(identifiers) == {a.id for a in view.journal.ledger.accounts}
             assert len(identifiers) == len(set(identifiers))

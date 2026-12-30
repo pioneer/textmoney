@@ -1441,6 +1441,10 @@ msgstr "Цей журнал неможливо відкрити"
 msgid "ui.refused_body"
 msgstr "TextMoney виявив проблему й не змінював файл. Виправте його в текстовому редакторі та перезавантажте. До того файл можна лише читати."
 
+#. Stable TextMoney key: ui.refused_engine_hint; do not translate this identifier.
+msgid "ui.refused_engine_hint"
+msgstr "Якщо цей журнал відкривався до оновлення, вимкніть {setting}, щоб відкрити його як раніше."
+
 msgid "ui.refused_repair_title"
 msgstr "TextMoney може це виправити"
 
@@ -1523,7 +1527,7 @@ msgid "ui.new_engine_setting"
 msgstr "Відкривати журнали новим рушієм"
 
 msgid "ui.new_engine_help"
-msgstr "Швидше, але ще тестується. Якщо журнал не відкривається, вимкніть це."
+msgstr "Швидше й перевіряє журнал так, як Beancount. Якщо журнал перестав відкриватися після оновлення, поки що вимкніть це."
 
 msgid "ui.new_engine_missing"
 msgstr "Не входить до цієї версії застосунку."

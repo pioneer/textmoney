@@ -1442,6 +1442,10 @@ msgstr "この帳簿は開けません"
 msgid "ui.refused_body"
 msgstr "TextMoney は問題を検出したため、ファイルを変更していません。テキストエディタで修正してから再読み込みしてください。それまでは閲覧のみ可能です。"
 
+#. Stable TextMoney key: ui.refused_engine_hint; do not translate this identifier.
+msgid "ui.refused_engine_hint"
+msgstr "アップデート前にこの帳簿が開けていた場合は、{setting} をオフにすると以前と同じように開けます。"
+
 msgid "ui.refused_repair_title"
 msgstr "TextMoney で修復できます"
 
@@ -1520,7 +1524,7 @@ msgid "ui.new_engine_setting"
 msgstr "新しいエンジンで帳簿を開く"
 
 msgid "ui.new_engine_help"
-msgstr "高速ですが、まだテスト中です。帳簿が開けない場合はオフにしてください。"
+msgstr "高速で、Beancount と同じように帳簿を検査します。アップデート後に帳簿が開かなくなった場合は、当面オフにしてください。"
 
 msgid "ui.new_engine_missing"
 msgstr "このバージョンのアプリには含まれていません。"

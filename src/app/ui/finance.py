@@ -312,7 +312,8 @@ def navigation_key(screen: str) -> str:
 
 BACKUP_CLEANUP_KEY = "textmoney.backup-cleanup.v1"
 HOME_BUDGETS_KEY = "textmoney.home-budgets.v1"
-NEW_ENGINE_KEY = "textmoney.new-engine.v1"
+# v1 held the opt-in choice of the test period; it is left alone and no longer read.
+NEW_ENGINE_KEY = "textmoney.new-engine.v2"
 NOTIFICATION_IMPORT_KEY = "textmoney.notification-import.v1"
 SETUP_KEY = "textmoney.setup.v1"
 DEFAULT_FEE_KEY = "textmoney.default-fee-category.v1"
@@ -573,9 +574,11 @@ class FinanceView(ft.Row):
         self.timezone_name = "system"
         self.auto_backup_cleanup = True
         self.show_home_budgets = True
-        # The saved choice; a build without a working engine keeps it and reads as before.
-        self.new_engine_enabled = False
-        self.new_engine_status: NewEngineStatus = "available"
+        # The saved choice, on unless turned off; a build without a working engine keeps the
+        # choice and reads with the established reader.
+        self.new_engine_enabled = True
+        self.new_engine_status: NewEngineStatus = new_engine_status()
+        self.journal_snapshots.use_reader(self._journal_reader())
         self.show_codes = False
         # Made on the first copy: a service registers with the page when it is built.
         self._clipboard: ft.Clipboard | None = None
@@ -1360,6 +1363,12 @@ class FinanceView(ft.Row):
     def _new_engine_used(self) -> bool:
         return self.new_engine_enabled and self.new_engine_status == "available"
 
+    def _new_engine_place(self) -> str:
+        """Where the engine switch is, in the words the user sees."""
+        return " → ".join(
+            self.tr(key) for key in ("nav_settings", "beancount_section", "new_engine_setting")
+        )
+
     def _journal_reader(self) -> ReaderFactory:
         return reader_factory(self._new_engine_used())
 
@@ -2047,6 +2056,10 @@ class FinanceView(ft.Row):
             self.lost_view.clear()
         if refusal is None or self.lost is not None:
             self.refused_view.clear()
+        # Outside show(), which returns early for a refusal it already shows.
+        self.refused_view.show_engine_hint(
+            self._new_engine_place() if self._new_engine_used() else None
+        )
         if self.current_screen in DATA_SCREENS:
             if self.lost is not None:
                 self.lost_view.show(self.lost)
@@ -4559,8 +4572,7 @@ class FinanceView(ft.Row):
             saved_new_engine = await self.preferences.get(NEW_ENGINE_KEY)
             if saved_new_engine not in {None, "on", "off"}:
                 raise PreferencesError("new_engine_setting_invalid")
-            self.new_engine_status = new_engine_status()
-            self.new_engine_enabled = saved_new_engine == "on"
+            self.new_engine_enabled = saved_new_engine != "off"
             self.journal_snapshots.use_reader(self._journal_reader())
             try:
                 fee_settings = await self.preferences.get(FEE_CATEGORIES_KEY)

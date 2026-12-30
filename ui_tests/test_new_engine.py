@@ -1,7 +1,7 @@
 """#129: the Settings switch that opens journals with the new engine, in a real window.
 
-Each test starts with the switch off, the default, unless it says otherwise. Opening speed,
-also part of #129, is measured on a phone and is not checked here.
+Since #135 the switch starts on: each test starts that way unless it says otherwise. Opening
+speed, also part of #129, is measured on a phone and is not checked here.
 """
 
 from datetime import date
@@ -62,6 +62,12 @@ async def set_new_engine(app: Driver, on: bool) -> None:
     assert app.view.new_engine_toggle.value == on
 
 
+def engine_hint() -> str:
+    """What the refused view says while the new engine is in use."""
+    keys = ("nav_settings", "beancount_section", "new_engine_setting")
+    return label("refused_engine_hint", setting=" → ".join(label(key) for key in keys))
+
+
 async def assert_synthetic_figures(app: Driver) -> None:
     """Accounts, transactions, budgets and balances of the synthetic journal, screen by screen."""
     await app.navigate("home")
@@ -102,17 +108,39 @@ async def wait_for_refused_view(app: Driver, line: int, reason: str) -> None:
     assert await app.count(WALLET) == 0
 
 
-async def test_the_switch_turns_the_new_engine_on_and_off_with_the_same_figures(
+async def test_the_switch_turns_the_new_engine_off_and_on_with_the_same_figures(
     app: Driver,
 ) -> None:
     before = app.journal_bytes()
-    assert not app.view.new_engine_enabled and not reads_with_new_engine(app)
+    assert app.view.new_engine_toggle.value and reads_with_new_engine(app)
+    await assert_synthetic_figures(app)
+
+    await set_new_engine(app, False)
     await assert_synthetic_figures(app)
 
     await set_new_engine(app, True)
     await assert_synthetic_figures(app)
+    assert app.journal_bytes() == before
 
-    await set_new_engine(app, False)
+
+@pytest.mark.parametrize(
+    "extra_preferences",
+    [{"textmoney.new-engine.v1": "off"}],
+    ids=["turned-off-while-it-was-optional"],
+)
+async def test_after_the_update_an_earlier_choice_does_not_keep_the_engine_off(
+    app: Driver,
+) -> None:
+    before = app.journal_bytes()
+    assert app.view.new_engine_toggle.value and reads_with_new_engine(app)
+    await assert_synthetic_figures(app)
+    assert app.journal_bytes() == before
+
+
+@pytest.mark.parametrize("extra_preferences", [{NEW_ENGINE_KEY: "off"}], ids=["turned-off"])
+async def test_a_switch_left_off_reads_with_the_established_engine(app: Driver) -> None:
+    before = app.journal_bytes()
+    assert not app.view.new_engine_toggle.value and not reads_with_new_engine(app)
     await assert_synthetic_figures(app)
     assert app.journal_bytes() == before
 
@@ -126,8 +154,8 @@ async def test_the_compatibility_journal_shows_beancounts_figures(
     from beancount.core import data, realization
 
     before = app.journal_bytes()
-    if new_engine:
-        await set_new_engine(app, True)
+    if not new_engine:
+        await set_new_engine(app, False)
     # Official Beancount is the oracle, so both engines are held to the same figures.
     entries, errors, _options = loader.load_string(app.journal_text())
     assert not errors
@@ -157,6 +185,7 @@ async def test_the_compatibility_journal_shows_beancounts_figures(
     assert app.journal_bytes() == before
 
 
+@pytest.mark.parametrize("journal_opens", [False])
 @pytest.mark.parametrize(
     "journal_text", [synthetic_journal() + "*\n"], ids=["a-line-holding-only-a-star"]
 )
@@ -165,20 +194,17 @@ async def test_a_journal_only_the_new_engine_refuses_stays_closed_and_unchanged(
 ) -> None:
     before = app.journal_bytes()
     line = next_line(synthetic_journal())
-    await app.wait_for_text(WALLET)
-
-    await set_new_engine(app, True)
-    # The switch keeps the user in Settings, where it can be turned off again.
-    assert app.view.current_screen == "settings"
-    # Settings says it too, in the longer wording of the status message.
-    await app.wait_for_text_containing(f"Line {line}, column 1")
     await wait_for_refused_view(app, line, SYNTAX_REASON)
+    await app.wait_for_text(engine_hint())
     assert app.journal_bytes() == before
 
     await set_new_engine(app, False)
+    # The switch keeps the user in Settings.
+    assert app.view.current_screen == "settings"
     await app.navigate("home")
     await app.wait_for_text(WALLET)
     assert await app.count(label("refused_title")) == 0
+    assert await app.count(engine_hint()) == 0
     assert app.journal_bytes() == before
 
 
@@ -193,25 +219,27 @@ async def test_a_journal_both_engines_refuse_shows_the_same_line_and_reason(app:
     app.journal.write_text(broken, encoding="utf-8", newline="")
     before = app.journal_bytes()
 
-    await wait_for_refused_view(app, line, UNBALANCED_REASON)
-    await set_new_engine(app, True)
-    await wait_for_refused_view(app, line, UNBALANCED_REASON)
-    await set_new_engine(app, False)
-    await wait_for_refused_view(app, line, UNBALANCED_REASON)
+    for on in (True, False, True):
+        if on != reads_with_new_engine(app):
+            await set_new_engine(app, on)
+        await wait_for_refused_view(app, line, UNBALANCED_REASON)
+        if on:
+            await app.wait_for_text(engine_hint())
+        else:
+            await app.wait_for_gone(engine_hint())
     assert app.journal_bytes() == before
 
 
 async def test_the_switch_can_be_turned_back_without_leaving_settings(app: Driver) -> None:
     before = app.journal_bytes()
-    for on in (True, False, True):
+    for on in (False, True, False):
         await set_new_engine(app, on)
     assert app.journal_bytes() == before
 
 
-async def test_an_expense_is_saved_after_turning_the_new_engine_on(app: Driver) -> None:
+async def test_an_expense_is_saved_with_the_default_engine(app: Driver) -> None:
     before = app.journal_text()
-    await set_new_engine(app, True)
-    await app.navigate("home")
+    assert reads_with_new_engine(app)
     await app.wait_for_text(BAKERY)
     await open_bakery_editor(app)
     await app.enter_text(TRANSACTION_AMOUNT_KEY, "130.00")

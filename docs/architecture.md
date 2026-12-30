@@ -166,8 +166,8 @@ the repaired text and then writes it through the ordinary `StorageSession.write`
 even when another problem remains, which then becomes the refusal, but never when
 the reader would still refuse at a repaired or remaining leftover line.
 
-**Settings → Beancount** can open journals with the engine in `engine/` instead
-(off by default, local to the device). `Journal` and `JournalSnapshotSession`
+Journals are opened with the engine in `engine/` by default;
+**Settings → Beancount** returns to `JournalCodec` (the choice is local to the device). `Journal` and `JournalSnapshotSession`
 take a reader factory, so loading, polling, recovery, the check before every save
 and the journal viewer use the chosen one. There is one way of reading: nothing
 falls back to the other reader, so a journal the chosen one refuses stays closed.

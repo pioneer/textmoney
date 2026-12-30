@@ -1712,6 +1712,10 @@ msgstr "Este diario no se puede abrir"
 msgid "ui.refused_body"
 msgstr "TextMoney ha encontrado un problema y no ha modificado el archivo. Corríjalo en un editor de texto y vuelva a cargarlo. Hasta entonces solo puede leerlo."
 
+#. Stable TextMoney key: ui.refused_engine_hint; do not translate this identifier.
+msgid "ui.refused_engine_hint"
+msgstr "Si este diario se abría antes de la actualización, desactive {setting} para abrirlo como antes."
+
 msgid "ui.refused_repair_title"
 msgstr "TextMoney puede repararlo"
 
@@ -1806,7 +1810,7 @@ msgid "ui.new_engine_setting"
 msgstr "Abrir los diarios con el motor nuevo"
 
 msgid "ui.new_engine_help"
-msgstr "Más rápido, pero aún en pruebas. Si un diario no se abre, desactive esta opción."
+msgstr "Más rápido y comprueba el diario como lo hace Beancount. Si un diario dejó de abrirse tras una actualización, desactive esta opción por ahora."
 
 msgid "ui.new_engine_missing"
 msgstr "No incluido en esta versión de la aplicación."

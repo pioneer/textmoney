@@ -303,7 +303,8 @@ engine. Neither route is implemented or claimed successful here.
 
 The Android, Linux and Windows apps contain the [accounting engine](../engine/README.md)
 (Ledgermill 0.3.0, not the official Beancount). **Settings → Beancount → Open journals with the new
-engine** opens journals with it; it is off by default. Changes are written the same way with either
+engine** opens journals with it; it is on by default, and turning the switch off goes back to
+TextMoney's own reader. Changes are written the same way with either
 reader: only the changed entries are parsed again, and the chosen reader checks the whole result.
 **Run Beancount diagnostics** also checks it, on synthetic journals built in the code.
 
@@ -411,7 +412,7 @@ the first line, dates such as `2026-1-2` or `2026/01/02`, other backslash escape
 quoted text, a lowercase `option "operating_currency"` and a last line of only spaces or tabs with
 no line break after it open as with the established reader:
 TextMoney gives the engine an adjusted copy with the same lines, and the file is not changed. The
-engine follows Beancount more closely in places, so with the switch on the following journals stay
+engine follows Beancount more closely in places, so with the engine the following journals stay
 closed, unchanged, with the line named:
 
 | Journal | Note |
@@ -426,7 +427,7 @@ closed, unchanged, with the line named:
 | `close` of `Equity:Opening-Balances` or `Equity:Balance-Adjustments` | Refused on purpose: TextMoney records opening balances and adjustments there |
 | A `balance` with a negative tolerance, such as `~ -0.5` | Refused as a syntax error at its line; Beancount reads it and always fails the check |
 | Two `balance` lines for one account, currency and day with different amounts | Beancount reports an error; the journal stays closed at the later line |
-| A line over 256 KB | |
+| A line over 256 KiB | |
 | Numbers over 28 digits, and calculations too large to evaluate | |
 | A transaction that leaves out an amount Beancount cannot work out, such as two postings without amounts in one currency | Beancount refuses it too; the message says a left-out amount cannot be worked out from the other postings (#138) |
 | One posting without an amount in a transaction that uses several currencies and has no exchange price | Beancount splits it into one posting per currency; TextMoney refuses it as it refuses the same transaction written out in full (#148) |

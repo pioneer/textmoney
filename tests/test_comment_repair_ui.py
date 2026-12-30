@@ -96,6 +96,7 @@ def test_another_reason_shows_no_card(app: App) -> None:
 def test_the_established_reader_opens_the_journal_so_there_is_no_card(app: App) -> None:
     async def scenario() -> None:
         path = folder(app, "left", LEFTOVERS)
+        await switch(app.view, False)
         await app.open(path)
         assert app.view.screen_host.content is not app.view.refused_view
         assert not app.view.refused_view.repair_card.visible

@@ -342,7 +342,7 @@ async def test_a_pad_that_fills_nothing_is_refused_at_its_line(
 
 
 @pytest.mark.parametrize("journal_opens", [False])
-@pytest.mark.parametrize("extra_preferences", [{}], ids=["established"])
+@pytest.mark.parametrize("extra_preferences", [{NEW_ENGINE_KEY: "off"}], ids=["established"])
 async def test_without_the_new_engine_a_pad_is_still_refused(app: Driver) -> None:
     before = padded_journal()
     await app.wait_for_text_containing(f"Line {line_of(before, PAD)}")

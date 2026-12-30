@@ -1729,6 +1729,10 @@ msgstr "Ce journal ne peut pas être ouvert"
 msgid "ui.refused_body"
 msgstr "TextMoney a détecté un problème et n’a pas modifié le fichier. Corrigez-le dans un éditeur de texte, puis rechargez. En attendant, vous pouvez seulement le lire."
 
+#. Stable TextMoney key: ui.refused_engine_hint; do not translate this identifier.
+msgid "ui.refused_engine_hint"
+msgstr "Si ce journal s'ouvrait avant la mise à jour, désactivez {setting} pour l'ouvrir comme avant."
+
 msgid "ui.refused_repair_title"
 msgstr "TextMoney peut réparer cela"
 
@@ -1823,7 +1827,7 @@ msgid "ui.new_engine_setting"
 msgstr "Ouvrir les journaux avec le nouveau moteur"
 
 msgid "ui.new_engine_help"
-msgstr "Plus rapide, mais encore en test. Si un journal ne s'ouvre pas, désactivez cette option."
+msgstr "Plus rapide, et vérifie le journal comme Beancount. Si un journal ne s'ouvre plus après une mise à jour, désactivez cette option pour le moment."
 
 msgid "ui.new_engine_missing"
 msgstr "Non inclus dans cette version de l'application."

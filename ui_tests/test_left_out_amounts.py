@@ -372,7 +372,9 @@ async def test_deleting_a_left_out_transaction_can_be_cancelled_or_confirmed(app
     assert backups(app) == [JOURNAL.encode()]
 
 
-@pytest.mark.parametrize(("extra_preferences", "journal_opens"), [({}, False)], ids=["switch-off"])
+@pytest.mark.parametrize(
+    ("extra_preferences", "journal_opens"), [({NEW_ENGINE_KEY: "off"}, False)], ids=["switch-off"]
+)
 async def test_the_journal_opens_only_with_the_new_engine(app: Driver) -> None:
     await app.wait_for_text(label("refused_title"))
     refusal = app.view.journal.refusal.error

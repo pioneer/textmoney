@@ -17,6 +17,7 @@ from app.journal import FILENAME
 from app.shared_defaults import POLICY, SharedDefaults
 from app.ui.finance import (
     BEANCOUNT_SECTION_KEY,
+    NEW_ENGINE_KEY,
     TRANSACTION_AMOUNT_KEY,
     TRANSACTION_DESCRIPTION_KEY,
 )
@@ -241,6 +242,7 @@ async def test_enter_adds_a_line_and_ctrl_enter_saves_the_text(app: Driver) -> N
     assert after == before.replace(original, original.replace(BAKERY_AMOUNT, "131.00"))
 
 
+@pytest.mark.parametrize("extra_preferences", [{NEW_ENGINE_KEY: "off"}], ids=["established-engine"])
 async def test_the_new_transaction_has_no_beancount_view_with_the_established_engine(
     app: Driver,
 ) -> None:
@@ -249,7 +251,7 @@ async def test_the_new_transaction_has_no_beancount_view_with_the_established_en
     await app.navigate("home")
     await app.wait_for_text(BAKERY)
     await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
-    # Adding text needs the new engine, which is off here.
+    # Adding text needs the new engine, which is turned off here.
     assert await app.count(label("source_view_beancount")) == 0
     assert await app.count(label("source_view_form")) == 0
     assert app.journal_bytes() == before

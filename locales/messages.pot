@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.34\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-29 20:36+0200\n"
-"PO-Revision-Date: 2026-12-29 20:36+0200\n"
+"POT-Creation-Date: 2026-12-30 05:44+0200\n"
+"PO-Revision-Date: 2026-12-30 05:44+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -1389,6 +1389,11 @@ msgid "ui.refused_title"
 msgstr ""
 
 msgid "ui.refused_body"
+msgstr ""
+
+#. Stable TextMoney key: ui.refused_engine_hint; do not translate this
+#. identifier.
+msgid "ui.refused_engine_hint"
 msgstr ""
 
 msgid "ui.refused_repair_title"

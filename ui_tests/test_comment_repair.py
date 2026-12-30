@@ -231,7 +231,9 @@ async def test_a_journal_refused_for_another_reason_offers_no_repair(app: Driver
 
 
 @pytest.mark.parametrize(
-    ("extra_preferences", "journal_opens"), [({}, True)], ids=["established-engine"]
+    ("extra_preferences", "journal_opens"),
+    [({NEW_ENGINE_KEY: "off"}, True)],
+    ids=["established-engine"],
 )
 async def test_the_offer_appears_when_the_new_engine_is_turned_on(app: Driver) -> None:
     before = app.journal_bytes()

@@ -88,7 +88,7 @@ def changed(app: Driver, before: dict[str, bytes]) -> set[str]:
 
 
 async def open_form(app: Driver, amount: str = "5.00") -> None:
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, NEW)
     await app.enter_text(TRANSACTION_AMOUNT_KEY, amount)
     await app.tap_text(label("source_account"))

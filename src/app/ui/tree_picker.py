@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 import flet as ft
 
 from app.localization import translate
+from app.ui.fields import FieldSurface
 from app.ui.tree_style import CompactTree, compact_tree_tile
 
 
@@ -34,7 +35,7 @@ class TreePicker(ft.AlertDialog):
         self.listing = ft.Column(spacing=0)
         self.content = ft.Column(
             [
-                self.search,
+                FieldSurface(self.search),
                 ft.TextButton(all_label, data="", on_click=self._choose),
                 CompactTree(self.listing),
             ],

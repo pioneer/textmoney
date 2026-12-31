@@ -1039,8 +1039,8 @@ def test_inbox_check_surfaces_unmatched_notifications_as_unprocessed(tmp_path: P
         assert inbox.tabs.selected_index == 0
         assert store.count(("unmatched",)) == 1
         card = _cards(inbox)[0]
-        assert card.border is not None and card.border_radius == 12
-        assert card.bgcolor == ft.Colors.SURFACE and card.on_click is None
+        assert card.border is None and card.border_radius == 12
+        assert card.bgcolor == ft.Colors.SURFACE_CONTAINER_LOW and card.on_click is None
     finally:
         store.close()
 
@@ -1307,7 +1307,7 @@ def test_pending_card_is_compact_named_and_leads_with_the_signed_amount(tmp_path
         inbox.render()
 
         card = _cards(inbox)[0]
-        assert card.border is not None and card.border_radius == 12 and card.on_click is None
+        assert card.border is None and card.border_radius == 12 and card.on_click is None
         controls = list(_walk(card))
         app_images = [control for control in controls if isinstance(control, ft.Image)]
         assert len(app_images) == 1 and app_images[0].width == 24
@@ -1606,11 +1606,9 @@ def test_each_card_state_offers_exactly_its_own_actions(tmp_path: Path) -> None:
             assert card.on_click is None, key
             # Only the saving card is outlined as something that went wrong.
             assert card.border == (
-                ft.Border.all(2, ft.Colors.ERROR)
-                if key == "saving"
-                else ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
+                ft.Border.all(2, ft.Colors.ERROR) if key == "saving" else None
             ), key
-            assert card.bgcolor == ft.Colors.SURFACE
+            assert card.bgcolor == ft.Colors.SURFACE_CONTAINER_LOW
         assert "notification_inbox_status_saving" in _texts(_card(inbox, "saving"))
         assert ft.Icons.SYNC_PROBLEM in _icons(_card(inbox, "saving"))
         assert "notification_inbox_reposted_skipped" in _texts(_card(inbox, "maybe"))
@@ -1958,7 +1956,7 @@ def test_duplicate_sheet_reports_the_choice(tmp_path: Path) -> None:
                     control
                     for control in _walk(single.sheet.content)
                     if isinstance(control, ft.Container)
-                    and control.border is not None
+                    and control.bgcolor == ft.Colors.SURFACE_CONTAINER
                     and isinstance(control.content, ft.Column)
                 ]
             )
@@ -1972,7 +1970,7 @@ def test_duplicate_sheet_reports_the_choice(tmp_path: Path) -> None:
             control
             for control in _walk(sheet.sheet.content)
             if isinstance(control, ft.Container)
-            and control.border is not None
+            and control.bgcolor == ft.Colors.SURFACE_CONTAINER
             and isinstance(control.content, ft.Column)
         ]
         assert len(candidate_cards) == 2
@@ -2456,14 +2454,14 @@ def _empty(inbox: NotificationInbox) -> tuple[ft.IconData, list[str], ft.Button 
             True,
             ft.Icons.NOTIFICATIONS_OFF,
             ["notification_inbox_setup_title", "notification_inbox_setup"],
-            ("notification_inbox_settings", "FilledButton", ft.Icons.SETTINGS_OUTLINED),
+            ("notification_inbox_settings", "FilledButton", ft.Icons.TUNE),
         ),
         (
             "manual",
             False,
             ft.Icons.NOTIFICATIONS_OFF,
             ["notification_inbox_setup_title", "notification_inbox_setup"],
-            ("notification_inbox_settings", "FilledButton", ft.Icons.SETTINGS_OUTLINED),
+            ("notification_inbox_settings", "FilledButton", ft.Icons.TUNE),
         ),
     ],
 )
@@ -3260,9 +3258,9 @@ def test_app_bar_offers_check_and_a_menu_with_the_rare_actions(
         assert inbox.check.icon == ft.Icons.REFRESH
         assert inbox.check.tooltip == "notification_inbox_check"
         assert inbox.check.on_click == inbox._check
-        assert inbox.menu.icon == ft.Icons.MORE_VERT and inbox.menu.tooltip == "nav_more"
+        assert inbox.menu.icon == ft.Icons.MORE_HORIZ and inbox.menu.tooltip == "nav_more"
         assert [(*_menu_entry(item), item.on_click) for item in inbox.menu.items] == [
-            (ft.Icons.SETTINGS_OUTLINED, "notification_inbox_settings", inbox._settings),
+            (ft.Icons.TUNE, "notification_inbox_settings", inbox._settings),
             (ft.Icons.RESTORE, "notification_inbox_menu_older", inbox._old_history),
             (ft.Icons.MANAGE_HISTORY, "notification_inbox_menu_reapply", inbox._re_evaluate),
         ]
@@ -3823,3 +3821,21 @@ def test_waiting_cards_are_listed_by_notification_time_not_by_when_first_seen(
         inbox, _, _ = _inbox(store)
 
         assert [cast(QueueItem, card.data).key for card in _cards(inbox)] == ["later", "earlier"]
+
+
+def test_menu_takes_the_app_entries_below_its_own(tmp_path: Path) -> None:
+    with closing(_configured_store(tmp_path)) as store:
+        inbox, _bridge, _review = _inbox(store)
+        own = [inbox.settings, inbox.old_history, inbox.re_evaluate]
+        assert inbox.menu.items == own and inbox.menu.icon == ft.Icons.MORE_HORIZ
+        # Import settings must not look like the app's Settings below it.
+        assert _menu_entry(inbox.settings)[0] == ft.Icons.TUNE
+        entry = ft.PopupMenuItem(data="accounts")
+        inbox.set_more([entry], None)
+        assert inbox.menu.items == [*own, inbox.more_divider, entry]
+        assert inbox.more == [entry]
+        dot = ft.Badge(small_size=8)
+        inbox.set_more([entry], dot)
+        assert isinstance(inbox.menu.icon, ft.Icon) and inbox.menu.icon.badge is dot
+        inbox.set_more([], None)
+        assert inbox.menu.items == own and inbox.menu.icon == ft.Icons.MORE_HORIZ

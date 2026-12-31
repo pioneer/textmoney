@@ -71,7 +71,7 @@ async def test_opens_with_the_same_figures(app: Driver, tail: str) -> None:
 
 async def test_saving_another_entry_keeps_the_journal_valid(app: Driver, tail: str) -> None:
     before = app.journal_text()
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, "Synthetic coffee")
     await app.enter_text(TRANSACTION_AMOUNT_KEY, "45.50")
     await app.tap_text(label("source_account"))

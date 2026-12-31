@@ -110,7 +110,7 @@ def _transaction_card(
             tight=True,
         ),
         padding=12,
-        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+        bgcolor=ft.Colors.SURFACE_CONTAINER,
         border_radius=10,
     )
 

@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
 import pytest
-from form_controls import assert_deletion_title, change, click
+from form_controls import assert_deletion_title, change, click, field_of, unwrapped
 from journal_fixtures import flat_balances
 
 from app.domain.ledger import EPOCH, LedgerError
@@ -306,7 +306,7 @@ def test_account_creation_fields_have_matching_widths(
         assert dialog.content.horizontal_alignment == ft.CrossAxisAlignment.STRETCH
         account_type_row = dialog.content.controls[0]
         assert isinstance(account_type_row, ft.Row)
-        assert account_type_row.controls == [view.account_root]
+        assert [field_of(c) for c in account_type_row.controls] == [view.account_root]
         assert view.account_root.expand is True
         assert account_type_row.width is None and not account_type_row.wrap
         alternatives = view.account_suggestion_alternatives
@@ -317,7 +317,8 @@ def test_account_creation_fields_have_matching_widths(
         alternatives_row = next(
             control
             for control in dialog.content.controls
-            if isinstance(control, ft.Row) and control.controls == [alternatives]
+            if isinstance(control, ft.Row)
+            and [field_of(c) for c in control.controls] == [alternatives]
         )
         assert alternatives.expand is True and alternatives.width is None
         assert alternatives_row.width is None and not alternatives_row.wrap
@@ -367,21 +368,21 @@ def test_category_creation_dropdowns_fill_the_form(
                 for control in dialog.content.controls
                 if isinstance(control, ft.Row)
                 and (
-                    control.controls == [dropdown]
+                    [field_of(c) for c in control.controls] == [dropdown]
                     or (
                         len(control.controls) == 1
-                        and isinstance(control.controls[0], CategoryMenuAnchor)
-                        and control.controls[0].dropdown is dropdown
+                        and isinstance(unwrapped(control.controls[0]), CategoryMenuAnchor)
+                        and field_of(control.controls[0]) is dropdown
                     )
                 )
             )
             assert row.width is None and not row.wrap
             assert dropdown.expand is True and dropdown.width is None
             if dropdown is view.category_parent and width <= 599:
-                assert isinstance(row.controls[0], CategoryMenuAnchor)
+                assert isinstance(unwrapped(row.controls[0]), CategoryMenuAnchor)
                 assert dropdown.menu_height == 672
             else:
-                assert row.controls[0] is dropdown
+                assert field_of(row.controls[0]) is dropdown
 
     asyncio.run(scenario())
 
@@ -420,7 +421,7 @@ def test_entity_edit_codes_are_fully_visible_and_fields_fill_the_form(
         assert dialog.content.horizontal_alignment == ft.CrossAxisAlignment.STRETCH
         name = next(
             control
-            for control in dialog.content.controls
+            for control in map(field_of, dialog.content.controls)
             if isinstance(control, ft.TextField)
             and control.label == view.tr("category_name" if category else "account_name")
         )
@@ -428,7 +429,7 @@ def test_entity_edit_codes_are_fully_visible_and_fields_fill_the_form(
         if not category:
             opening = next(
                 control
-                for control in dialog.content.controls
+                for control in map(field_of, dialog.content.controls)
                 if isinstance(control, ft.TextField) and control.label == view.tr("opening_balance")
             )
             assert opening.width is None
@@ -901,6 +902,7 @@ def open_subcategory(
     for control in dialog.form.controls:
         for child in control.controls if isinstance(control, ft.Row) else [control]:
             child = child.dropdown if isinstance(child, CategoryMenuAnchor) else child
+            child = field_of(child)
             if isinstance(child, (ft.TextField, ft.Dropdown)) and child.data:
                 fields[str(child.data)] = child
     return dialog, fields

@@ -33,8 +33,8 @@ from app.shared_defaults import SharedDefaultsError
 from app.storage import StorageError
 from app.ui.datetime_fields import DateTimeFields
 from app.ui.dialogs import show_dialog
+from app.ui.fields import FieldSurface
 from app.ui.layout import action_toolbar, month_navigation
-from app.ui.theme import action_gradient
 from app.ui.tree_style import CompactTree
 
 if TYPE_CHECKING:
@@ -46,23 +46,13 @@ logger = logging.getLogger(__name__)
 
 def budget_progress_bar(
     consumed: Decimal, overspent: bool, *, compact: bool = False
-) -> ft.ProgressBar | ft.Container:
-    bar = ft.ProgressBar(
+) -> ft.ProgressBar:
+    return ft.ProgressBar(
         value=float(max(Decimal(0), min(Decimal(100), consumed))) / 100,
-        color=ft.Colors.ERROR if overspent else ft.Colors.WHITE,
-        bgcolor=ft.Colors.SECONDARY_CONTAINER if overspent else ft.Colors.TRANSPARENT,
+        color=ft.Colors.ERROR if overspent else ft.Colors.PRIMARY,
+        bgcolor=ft.Colors.PRIMARY_CONTAINER,
         height=3 if compact else None,
         bar_height=3 if compact else None,
-    )
-    if overspent:
-        return bar
-    return ft.Container(
-        bgcolor=ft.Colors.SECONDARY_CONTAINER,
-        content=ft.ShaderMask(
-            content=bar,
-            shader=action_gradient(),
-            blend_mode=ft.BlendMode.SRC_IN,
-        ),
     )
 
 
@@ -102,7 +92,7 @@ class BudgetView(ft.Column):
             text_style=ft.TextStyle(size=16),
             on_select=self._category_changed,
         )
-        self.scope_row = ft.Row([self.scope])
+        self.scope_row = ft.Row([FieldSurface(self.scope)])
         self.currency = ft.Dropdown(value="", width=220, on_select=self._changed, visible=False)
         self.overspent = ft.Checkbox(value=False, on_change=self._changed)
         self.reset = ft.TextButton(on_click=self._reset)
@@ -121,7 +111,7 @@ class BudgetView(ft.Column):
         self.filters = ft.Column(
             [
                 self.scope_row,
-                self.currency,
+                FieldSurface(self.currency),
                 self.overspent,
                 self.active_filters,
                 self.reset,
@@ -767,7 +757,12 @@ class BudgetView(ft.Column):
             ft.AlertDialog(
                 title=tr("budget_choose_month"),
                 scrollable=True,
-                content=ft.Column([month, year, error], width=320, tight=True, spacing=16),
+                content=ft.Column(
+                    [FieldSurface(month), FieldSurface(year), error],
+                    width=320,
+                    tight=True,
+                    spacing=16,
+                ),
                 actions=[
                     ft.TextButton(tr("crud_cancel"), on_click=self.host._dismiss),
                     ft.TextButton(tr("budget_show_month"), on_click=select),
@@ -1351,7 +1346,7 @@ class BudgetView(ft.Column):
                 journal, source, effective, roots=roots, on_created=select_created
             )
 
-        category_row = ft.Row([self.host._category_menu_anchor(category)], spacing=0)
+        category_row = ft.Row([FieldSurface(self.host._category_menu_anchor(category))], spacing=0)
         if not stop:
             category_row.controls.append(
                 ft.IconButton(
@@ -1386,9 +1381,9 @@ class BudgetView(ft.Column):
                     )
                 ),
                 category_row,
-                amount,
-                currency,
-                ft.Row([interval]),
+                FieldSurface(amount),
+                FieldSurface(currency),
+                ft.Row([FieldSurface(interval)]),
                 ft.Text(tr("budget_effective")),
                 effective,
             ],

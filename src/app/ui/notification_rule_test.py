@@ -20,7 +20,7 @@ Tone = Literal["ok", "warning", "neutral", "bad"]
 _TONES: dict[Tone, tuple[ft.ColorValue, ft.ColorValue]] = {
     "ok": (ft.Colors.PRIMARY_CONTAINER, ft.Colors.ON_PRIMARY_CONTAINER),
     "warning": (ft.Colors.TERTIARY_CONTAINER, ft.Colors.ON_TERTIARY_CONTAINER),
-    "neutral": (ft.Colors.SURFACE, ft.Colors.ON_SURFACE),
+    "neutral": (ft.Colors.SURFACE_CONTAINER, ft.Colors.ON_SURFACE),
     "bad": (ft.Colors.ERROR_CONTAINER, ft.Colors.ON_ERROR_CONTAINER),
 }
 _OUTCOMES: dict[Outcome, str] = {
@@ -77,7 +77,6 @@ def verdict(
         padding=12,
         border_radius=12,
         bgcolor=background,
-        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT) if tone == "neutral" else None,
     )
 
 
@@ -245,7 +244,7 @@ def _preview(
         data=("preview",),
         padding=ft.Padding.symmetric(horizontal=12, vertical=10),
         border_radius=12,
-        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+        bgcolor=ft.Colors.SURFACE_CONTAINER,
     )
 
 

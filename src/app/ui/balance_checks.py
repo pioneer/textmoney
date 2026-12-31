@@ -35,6 +35,7 @@ from app.localization import (
 )
 from app.ui.datetime_fields import DateTimeFields
 from app.ui.dialogs import EditorDialog, show_dialog
+from app.ui.fields import FieldSurface
 from app.ui.operations import OperationsLocation
 
 logger = logging.getLogger(__name__)
@@ -147,7 +148,7 @@ class BalanceCheckDialog:
         self.form = ft.Column(
             [
                 self.day,
-                self.amount,
+                FieldSurface(self.amount),
                 self.calculated,
                 self.status,
                 self.find,

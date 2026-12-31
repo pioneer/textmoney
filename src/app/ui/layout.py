@@ -144,7 +144,7 @@ def settings_section(content: ft.Control, *, expandable: bool = False) -> ft.Con
     return ft.Container(
         content=content,
         padding=0 if expandable else 16,
-        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
         border_radius=12,
         clip_behavior=ft.ClipBehavior.ANTI_ALIAS if expandable else None,
     )

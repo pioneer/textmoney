@@ -10,15 +10,17 @@ import flet.canvas as fc
 from popup_keyboard import CategoryMenuConnector, PopupMenuBackScope
 
 from app.ui.datetime_fields import DateTimeFields
-from app.ui.tree_style import CategoryMenuAnchor
+from app.ui.fields import FieldSurface, field_of
 
 
 def unwrapped(control: ft.Control) -> ft.Control:
-    """The control inside the wrapper that only gives a field its identifier."""
+    """The control inside the wrappers that give a field its identifier and its box."""
     if isinstance(control, ft.Semantics):
         assert control.content is not None
+        control = control.content
+    if isinstance(control, ft.Card) and isinstance(control.content, ft.SegmentedButton):
         return control.content
-    return control
+    return control.wrapped if isinstance(control, FieldSurface) else control
 
 
 def form_rows(dialog: ft.AlertDialog) -> list[ft.Control]:
@@ -28,7 +30,7 @@ def form_rows(dialog: ft.AlertDialog) -> list[ft.Control]:
 
 
 def dropdown_field(control: ft.Control) -> ft.Control:
-    return control.dropdown if isinstance(control, CategoryMenuAnchor) else control
+    return field_of(control)
 
 
 def assert_deletion_title(dialog: ft.AlertDialog, title: str) -> None:
@@ -103,8 +105,8 @@ class TransactionForm:
         rows = []
         for item in listing.controls:
             assert isinstance(item, ft.Container) and isinstance(item.content, ft.Row)
-            _, anchor, amount, remove = item.content.controls
-            dropdown = dropdown_field(anchor)
+            _, anchor, amount_box, remove = item.content.controls
+            dropdown, amount = field_of(anchor), field_of(amount_box)
             assert isinstance(dropdown, ft.Dropdown)
             assert isinstance(amount, ft.TextField) and isinstance(remove, ft.IconButton)
             rows.append((dropdown, amount, remove))
@@ -132,11 +134,11 @@ def transaction_form(dialog: ft.AlertDialog) -> TransactionForm:
             when = control
         if isinstance(control.data, str):
             controls[control.data] = control
-        if isinstance(control, (ft.Container, ft.Semantics, fc.Canvas)) and isinstance(
+        if isinstance(control, (ft.Card, ft.Container, ft.Semantics, fc.Canvas)) and isinstance(
             control.content, ft.Control
         ):
             visit(control.content)
-        if isinstance(control, (ft.Row, ft.Column, ft.ExpansionTile)):
+        if isinstance(control, (ft.Row, ft.Column, ft.ExpansionTile, ft.Stack)):
             for child in control.controls or []:
                 visit(child)
 

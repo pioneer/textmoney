@@ -2,7 +2,8 @@
 
 import json
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from functools import partial
 from pathlib import Path
 
@@ -112,48 +113,62 @@ def isolated_env(
     return tmp_path
 
 
-@pytest_asyncio.fixture
-async def app(
+@pytest.fixture
+def start_app(
     request: pytest.FixtureRequest,
     layout: str,
     isolated_env: Path,
     journal_folder: Path,
     journal_opens: bool,
     first_start: bool,
-) -> AsyncIterator[Driver]:
+) -> Callable[[], AbstractAsyncContextManager[Driver]]:
+    """Start the app and stop it on exit; a test that restarts it enters this twice."""
     host = os.environ.get("FLET_TEST_FLUTTER_APP_DIR")
-    if not host:
-        pytest.skip("Run these tests with `uv run inv test-ui`; it builds the Flutter host.")
-    # Imported here: flet.testing needs numpy and scikit-image.
-    from flet.testing import FletTestApp
 
-    test_app = FletTestApp(
-        flutter_app_dir=Path(host),
-        flet_app_main=partial(app_main, mobile_preview=layout == "phone"),
-        assets_dir=ROOT / "assets",
-        test_path=str(request.path),
-        skip_pump_and_settle=True,
-        start_timeout=START_TIMEOUT_SECONDS,
-    )
-    await test_app.start()
-    try:
-        width, height = WINDOW_SIZES[layout]
-        window = test_app.page.window
-        # The app hides its window until it is ready; a hidden window draws no frames,
-        # so a pump would wait for ever.
-        window.visible = True
-        window.width = width
-        window.height = height
-        window.update()
-        driver = Driver(test_app, journal_folder, layout)
-        await driver.pump(500)
-        if first_start:
-            await driver.wait_for_text(label("setup_existing_records"), timeout=30)
-            await driver.pump(300)
-        elif journal_opens:
-            await driver.wait_until_loaded()
-        else:
-            await driver.wait_until_refused()
+    @asynccontextmanager
+    async def start() -> AsyncIterator[Driver]:
+        if not host:
+            pytest.skip("Run these tests with `uv run inv test-ui`; it builds the Flutter host.")
+        # Imported here: flet.testing needs numpy and scikit-image.
+        from flet.testing import FletTestApp
+
+        test_app = FletTestApp(
+            flutter_app_dir=Path(host),
+            flet_app_main=partial(app_main, mobile_preview=layout == "phone"),
+            assets_dir=ROOT / "assets",
+            test_path=str(request.path),
+            skip_pump_and_settle=True,
+            start_timeout=START_TIMEOUT_SECONDS,
+        )
+        await test_app.start()
+        try:
+            width, height = WINDOW_SIZES[layout]
+            window = test_app.page.window
+            # The app hides its window until it is ready; a hidden window draws no frames,
+            # so a pump would wait for ever.
+            window.visible = True
+            window.width = width
+            window.height = height
+            window.update()
+            driver = Driver(test_app, journal_folder, layout)
+            await driver.pump(500)
+            if first_start:
+                await driver.wait_for_text(label("setup_existing_records"), timeout=30)
+                await driver.pump(300)
+            elif journal_opens:
+                await driver.wait_until_loaded()
+            else:
+                await driver.wait_until_refused()
+            yield driver
+        finally:
+            await test_app.teardown()
+
+    return start
+
+
+@pytest_asyncio.fixture
+async def app(
+    start_app: Callable[[], AbstractAsyncContextManager[Driver]],
+) -> AsyncIterator[Driver]:
+    async with start_app() as driver:
         yield driver
-    finally:
-        await test_app.teardown()

@@ -198,7 +198,12 @@ def test_new_records_flow_writes_once_and_hands_over_to_first_transaction(
     async def scenario() -> None:
         tiles = [control for control in walk(wizard) if isinstance(control, ft.ListTile)]
         assert len(tiles) == 2 and all(tile.on_click is not None for tile in tiles)
-        cards = [control for control in walk(wizard) if isinstance(control, ft.Card)]
+        cards = [
+            control
+            for control in walk(wizard)
+            if isinstance(control, ft.Card) and isinstance(control.content, ft.ListTile)
+        ]
+        assert len(cards) == 2
         assert all(card.clip_behavior == ft.ClipBehavior.ANTI_ALIAS for card in cards)
         await click(tile(wizard))
         assert wizard.finding == FolderFinding.NEW

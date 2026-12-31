@@ -65,7 +65,7 @@ async def open_editor(app: Driver, title: str) -> None:
 
 async def open_new_refund(app: Driver, amount: str) -> None:
     """A new expense reimbursement into Wallet, with no category picked yet."""
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.tap_text("+")
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, REFUND)
     await app.enter_text(TRANSACTION_AMOUNT_KEY, amount)

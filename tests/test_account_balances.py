@@ -280,9 +280,7 @@ def test_operations_totals_sum_accounts_per_currency_including_liabilities(
         ] == [view.operations.summary_help]
         assert view.operations.summary_help.value == view.tr("operations_summary_help")
         assert view.operations_totals.visible
-        surface = view.operations_totals.content
-        assert isinstance(surface, ft.Container)
-        strip = surface.content
+        strip = view.operations_totals.content
         assert isinstance(strip, ft.Row) and not strip.wrap and strip.scroll
         assert not view.operations_totals_values.wrap
         assert view.operations_totals_label.value == view.tr("operations_totals")

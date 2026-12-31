@@ -14,7 +14,14 @@ from unittest.mock import call as mock_call
 import flet as ft
 import pytest
 from finance_saf import FinanceSaf
-from form_controls import TransactionForm, change, click, click_async, transaction_form
+from form_controls import (
+    TransactionForm,
+    change,
+    click,
+    click_async,
+    field_of,
+    transaction_form,
+)
 from popup_keyboard import PopupMenuBackScope
 
 import app.infrastructure.notification_import as notification_import
@@ -327,6 +334,33 @@ def test_android_notification_composition_navigation_and_badge(
     assert view.transactions_screen.controls == [view.notification_inbox.control]
     # No floating add button can trap the last card underneath it.
     assert page.floating_action_button is None
+    # The inbox replaces the screen header, so its own menu carries the "More" entries.
+    own = [inbox.settings, inbox.old_history, inbox.re_evaluate]
+    assert inbox.menu.items[:3] == own
+    assert [item.data for item in inbox.menu.items[3:]] == [
+        None,
+        "accounts",
+        "categories",
+        None,
+        "settings",
+    ]
+    # A control cannot be in two menus.
+    assert not {id(item) for item in inbox.menu.items} & {
+        id(item) for item in view.overflow_menu.items
+    }
+    view._apply_layout(1280)
+    assert inbox.menu.items == own
+    view._apply_layout(390)
+    with monkeypatch.context() as patch:
+        leave = MagicMock()
+        patch.setattr(inbox, "leave", leave)
+        accounts = next(item for item in inbox.menu.items if item.data == "accounts")
+        assert accounts.on_click is not None
+        cast(Callable[[object], None], accounts.on_click)(MagicMock(control=accounts))
+        assert view.current_screen == "accounts" and not view.notification_inbox_open
+        # Leaving through the menu writes what waits behind Undo, as the bar does.
+        leave.assert_called()
+    assert view._back() and view.notification_inbox_open
     assert transactions is view.bottom_buttons[1]
     assert view._back()
     assert not view.notification_inbox_open
@@ -1414,7 +1448,7 @@ def test_notification_editor_preserves_edits_and_saves_only_after_review(
             form.description.value = "Edited while reviewing"
             currency = next(
                 control
-                for control in dialog.content.content.controls
+                for control in map(field_of, dialog.content.content.controls)
                 if control.data == "notification_currency"
             )
             assert isinstance(currency, ft.TextField)
@@ -2519,6 +2553,10 @@ def test_transactions_header_keeps_its_height_and_import_icon_without_pending_it
     view.current_screen = "home"
     view._build_navigation()
     assert not view.header_actions.visible
+    # A phone's header ends with "More" on every screen, so its height stays.
+    assert view.screen_header.padding == ft.Padding.only(left=20, right=8, top=8, bottom=8)
+    view.screen_class = finance_ui.ScreenClass.EXPANDED
+    view._build_navigation()
     assert view.screen_header.padding == ft.Padding.symmetric(horizontal=20, vertical=16)
 
 

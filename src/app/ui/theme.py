@@ -1,21 +1,18 @@
-"""Shared mint surfaces and semantic gradients for both appearances."""
+"""The app's one look, built from a color theme for both appearances.
+
+Controls use `ft.Colors` roles only, so switching the theme means replacing `page.theme`
+and `page.dark_theme`. Some roles have a fixed meaning here; see docs/architecture.md.
+"""
 
 import flet as ft
 
-ACCENT_SURFACE = "#d5f3e5"
-NAVIGATION_SURFACE = "#effaf5"
-PRIMARY_COLOR = "#016d59"
-ON_ACCENT_SURFACE = "#205f50"
-DARK_ACCENT_SURFACE = "#203f32"
-DARK_NAVIGATION_SURFACE = "#14241e"
+from app.ui.palettes import DEFAULT_PALETTE, PALETTES, Palette
 
-
-def action_gradient() -> ft.LinearGradient:
-    return ft.LinearGradient(colors=[ft.Colors.PRIMARY, ft.Colors.SECONDARY])
-
-
-def selection_gradient() -> ft.LinearGradient:
-    return ft.LinearGradient(colors=[ft.Colors.PRIMARY_CONTAINER, ft.Colors.SECONDARY_CONTAINER])
+CORNER_RADIUS = 12
+_SHADOW = "#000000"
+# Error colors are the same in every theme, so overspending is always the same red.
+_LIGHT_ERRORS = ("#ba1a1a", "#ffffff", "#ffdad6", "#410002")
+_DARK_ERRORS = ("#ffb4ab", "#690005", "#93000a", "#ffdad6")
 
 
 def desktop_pointer(page: ft.Page, *, mobile_preview: bool = False) -> bool:
@@ -33,120 +30,159 @@ def click_cursor() -> dict[ft.ControlState, ft.MouseCursor]:
     }
 
 
+def _button_style(*, fill: str, edge: str, text: str, ink: str) -> ft.ButtonStyle:
+    foreground: dict[ft.ControlState, str] = {
+        ft.ControlState.DISABLED: ft.Colors.with_opacity(0.38, ink),
+        ft.ControlState.DEFAULT: text,
+    }
+    return ft.ButtonStyle(
+        shape=ft.RoundedRectangleBorder(radius=CORNER_RADIUS),
+        side=ft.BorderSide(1, edge),
+        elevation={ft.ControlState.DISABLED: 0, ft.ControlState.DEFAULT: 1},
+        # Without an explicit shadow color an OutlinedButton draws no shadow.
+        shadow_color=_SHADOW,
+        bgcolor=fill,
+        color=foreground,
+        icon_color=foreground,
+    )
+
+
+def raised_style() -> ft.ButtonStyle:
+    """The boxed look of `Button`, for a control that only sometimes has a box."""
+    return _button_style(
+        fill=ft.Colors.SURFACE_CONTAINER_LOWEST,
+        edge=ft.Colors.OUTLINE_VARIANT,
+        text=ft.Colors.PRIMARY,
+        ink=ft.Colors.ON_SURFACE,
+    )
+
+
+def _color_scheme(p: Palette, *, dark: bool) -> ft.ColorScheme:
+    error, on_error, error_container, on_error_container = _DARK_ERRORS if dark else _LIGHT_ERRORS
+    return ft.ColorScheme(
+        surface=p.page,
+        surface_container_lowest=p.field,
+        surface_container_low=p.card,
+        # Cards inside dialogs: a dialog can have the card color itself.
+        surface_container=p.dialog_card,
+        surface_container_high=p.tile,
+        surface_container_highest=p.tile,
+        on_surface=p.ink,
+        on_surface_variant=p.muted,
+        primary=p.primary,
+        on_primary=p.on_primary,
+        secondary=p.primary,
+        on_secondary=p.on_primary,
+        primary_container=p.track,
+        on_primary_container=p.on_track,
+        secondary_container=p.tile,
+        on_secondary_container=p.on_tile,
+        tertiary=p.add,
+        on_tertiary=p.on_add,
+        tertiary_container=p.notice,
+        on_tertiary_container=p.on_notice,
+        primary_fixed=p.pill,
+        on_primary_fixed=p.on_pill,
+        secondary_fixed=p.nav,
+        on_secondary_fixed=p.on_nav,
+        outline_variant=p.edge,
+        error=error,
+        on_error=on_error,
+        error_container=error_container,
+        on_error_container=on_error_container,
+    )
+
+
+def _theme(p: Palette, *, dark: bool, desktop: bool) -> ft.Theme:
+    side = ft.BorderSide(1, p.edge)
+    shape = ft.RoundedRectangleBorder(radius=CORNER_RADIUS)
+    error = (_DARK_ERRORS if dark else _LIGHT_ERRORS)[0]
+
+    def button() -> ft.ButtonStyle:
+        return _button_style(fill=p.field, edge=p.edge, text=p.primary, ink=p.ink)
+
+    def box(line: ft.BorderSide) -> ft.OutlineInputBorder:
+        return ft.OutlineInputBorder(border_radius=CORNER_RADIUS, side=line)
+
+    theme = ft.Theme(
+        color_scheme_seed=p.primary,
+        scaffold_bgcolor=p.page,
+        color_scheme=_color_scheme(p, dark=dark),
+        button_theme=ft.ButtonTheme(style=button()),
+        outlined_button_theme=ft.OutlinedButtonTheme(style=button()),
+        filled_button_theme=ft.FilledButtonTheme(style=button()),
+        segmented_button_theme=ft.SegmentedButtonTheme(
+            style=ft.ButtonStyle(
+                shape=shape, side=side, elevation=1, shadow_color=_SHADOW, bgcolor=p.field
+            )
+        ),
+        # For the fields without a `FieldSurface`; the wrapped ones replace the border.
+        input_decoration_theme=ft.InputDecorationTheme(
+            filled=True,
+            fill_color=p.field,
+            border={
+                ft.ControlState.FOCUSED: box(ft.BorderSide(2, p.primary)),
+                ft.ControlState.ERROR: box(ft.BorderSide(1, error)),
+                ft.ControlState.DEFAULT: box(side),
+            },
+        ),
+        # A plain `ft.Card` is the raised box behind a field.
+        card_theme=ft.CardTheme(
+            elevation=1,
+            margin=0,
+            color=p.field,
+            shadow_color=_SHADOW,
+            shape=ft.RoundedRectangleBorder(radius=CORNER_RADIUS, side=side),
+        ),
+        navigation_rail_theme=ft.NavigationRailTheme(
+            bgcolor=p.nav,
+            indicator_color=ft.Colors.TRANSPARENT,
+            selected_label_text_style=ft.TextStyle(color=p.on_nav),
+            unselected_label_text_style=ft.TextStyle(color=p.on_nav),
+        ),
+        bottom_appbar_theme=ft.BottomAppBarTheme(bgcolor=p.nav),
+        dialog_theme=ft.DialogTheme(bgcolor=p.dialog),
+        dropdown_theme=ft.DropdownTheme(menu_style=ft.MenuStyle(bgcolor=p.dialog)),
+        popup_menu_theme=ft.PopupMenuTheme(color=p.dialog),
+        date_picker_theme=ft.DatePickerTheme(
+            bgcolor=p.dialog,
+            header_bgcolor=p.dialog,
+            range_picker_bgcolor=p.dialog,
+            range_picker_header_bgcolor=p.dialog,
+        ),
+        time_picker_theme=ft.TimePickerTheme(bgcolor=p.dialog),
+        floating_action_button_theme=ft.FloatingActionButtonTheme(
+            bgcolor=ft.Colors.TERTIARY,
+            foreground_color=ft.Colors.ON_TERTIARY,
+            size_constraints=ft.BoxConstraints(min_width=56, min_height=56, max_height=56),
+        ),
+    )
+    if dark:
+        theme.surfaces = ft.ThemeSurfaces.TONAL
+    return _desktop_actions(theme) if desktop else theme
+
+
 def _desktop_actions(theme: ft.Theme) -> ft.Theme:
+    """Add the pointer cursor without losing the look the button themes carry."""
+    for buttons in (theme.button_theme, theme.outlined_button_theme, theme.filled_button_theme):
+        if buttons is not None and buttons.style is not None:
+            buttons.style.mouse_cursor = click_cursor()
     style = ft.ButtonStyle(mouse_cursor=click_cursor())
-    theme.button_theme = ft.ButtonTheme(style=style)
     theme.text_button_theme = ft.TextButtonTheme(style=style)
-    theme.filled_button_theme = ft.FilledButtonTheme(style=style)
-    theme.outlined_button_theme = ft.OutlinedButtonTheme(style=style)
     theme.icon_button_theme = ft.IconButtonTheme(style=style)
     if theme.popup_menu_theme is not None:
         theme.popup_menu_theme.mouse_cursor = click_cursor()
     if theme.floating_action_button_theme is not None:
         theme.floating_action_button_theme.hover_color = ft.Colors.with_opacity(
-            0.7, ft.Colors.ON_PRIMARY
+            0.7, ft.Colors.ON_TERTIARY
         )
         theme.floating_action_button_theme.hover_elevation = 12
     return theme
 
 
-def light_theme(*, desktop: bool = False) -> ft.Theme:
-    theme = ft.Theme(
-        color_scheme_seed=PRIMARY_COLOR,
-        scaffold_bgcolor="#ffffff",
-        color_scheme=ft.ColorScheme(
-            primary=PRIMARY_COLOR,
-            on_primary="#ffffff",
-            secondary="#00836a",
-            on_secondary="#ffffff",
-            primary_container="#bcebd6",
-            on_primary_container=ON_ACCENT_SURFACE,
-            surface="#ffffff",
-            surface_container_low="#ffffff",
-            surface_container_highest="#ffffff",
-            on_surface="#202725",
-            on_surface_variant="#59645f",
-            outline_variant="#d7e7df",
-            secondary_container=ACCENT_SURFACE,
-            on_secondary_container=ON_ACCENT_SURFACE,
-        ),
-        navigation_rail_theme=ft.NavigationRailTheme(
-            bgcolor=NAVIGATION_SURFACE,
-            indicator_color=ft.Colors.TRANSPARENT,
-        ),
-        bottom_appbar_theme=ft.BottomAppBarTheme(bgcolor=NAVIGATION_SURFACE),
-        dialog_theme=ft.DialogTheme(bgcolor="#ffffff"),
-        dropdown_theme=ft.DropdownTheme(menu_style=ft.MenuStyle(bgcolor="#ffffff")),
-        popup_menu_theme=ft.PopupMenuTheme(color="#ffffff"),
-        date_picker_theme=ft.DatePickerTheme(
-            bgcolor="#ffffff",
-            header_bgcolor="#ffffff",
-            range_picker_bgcolor="#ffffff",
-            range_picker_header_bgcolor="#ffffff",
-        ),
-        time_picker_theme=ft.TimePickerTheme(bgcolor="#ffffff"),
-        floating_action_button_theme=ft.FloatingActionButtonTheme(
-            bgcolor=ft.Colors.PRIMARY,
-            foreground_color=ft.Colors.ON_PRIMARY,
-            size_constraints=ft.BoxConstraints(min_width=56, min_height=56, max_height=56),
-        ),
-    )
-    return _desktop_actions(theme) if desktop else theme
+def light_theme(name: str = DEFAULT_PALETTE, *, desktop: bool = False) -> ft.Theme:
+    return _theme(PALETTES[name][0], dark=False, desktop=desktop)
 
 
-def dark_theme(*, desktop: bool = False) -> ft.Theme:
-    popup_surface = "#172a21"
-    theme = ft.Theme(
-        color_scheme_seed="#81c6b3",
-        surfaces=ft.ThemeSurfaces.TONAL,
-        scaffold_bgcolor="#101c18",
-        color_scheme=ft.ColorScheme(
-            primary="#8ddfc2",
-            on_primary="#00382d",
-            secondary="#b4eed9",
-            on_secondary="#00382d",
-            primary_container="#2a5140",
-            on_primary_container="#bcebd6",
-            secondary_container=DARK_ACCENT_SURFACE,
-            on_secondary_container="#bcebd6",
-            surface="#101c18",
-            surface_container_low=popup_surface,
-            surface_container_highest="#294237",
-            on_surface="#e3eee8",
-            on_surface_variant="#b5c8be",
-            outline_variant="#344d41",
-        ),
-        navigation_rail_theme=ft.NavigationRailTheme(
-            bgcolor=DARK_NAVIGATION_SURFACE,
-            indicator_color=ft.Colors.TRANSPARENT,
-        ),
-        bottom_appbar_theme=ft.BottomAppBarTheme(bgcolor=DARK_NAVIGATION_SURFACE),
-        dialog_theme=ft.DialogTheme(bgcolor=popup_surface),
-        dropdown_theme=ft.DropdownTheme(menu_style=ft.MenuStyle(bgcolor=popup_surface)),
-        popup_menu_theme=ft.PopupMenuTheme(color=popup_surface),
-        date_picker_theme=ft.DatePickerTheme(
-            bgcolor=popup_surface,
-            header_bgcolor=popup_surface,
-            range_picker_bgcolor=popup_surface,
-            range_picker_header_bgcolor=popup_surface,
-        ),
-        time_picker_theme=ft.TimePickerTheme(bgcolor=popup_surface),
-        floating_action_button_theme=ft.FloatingActionButtonTheme(
-            bgcolor=ft.Colors.PRIMARY,
-            foreground_color=ft.Colors.ON_PRIMARY,
-            size_constraints=ft.BoxConstraints(min_width=56, min_height=56, max_height=56),
-        ),
-    )
-    return _desktop_actions(theme) if desktop else theme
-
-
-def summary_theme(*, dark: bool = False) -> ft.Theme:
-    surface = DARK_ACCENT_SURFACE if dark else ACCENT_SURFACE
-    foreground = "#bcebd6" if dark else ON_ACCENT_SURFACE
-    return ft.Theme(
-        color_scheme=ft.ColorScheme(
-            surface=surface,
-            primary=foreground,
-        ),
-        text_button_theme=ft.TextButtonTheme(style=ft.ButtonStyle(bgcolor=surface)),
-    )
+def dark_theme(name: str = DEFAULT_PALETTE, *, desktop: bool = False) -> ft.Theme:
+    return _theme(PALETTES[name][1], dark=True, desktop=desktop)

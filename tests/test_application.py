@@ -34,7 +34,7 @@ def test_page_startup() -> None:
     assert page.theme_mode == ft.ThemeMode.SYSTEM
     assert page.theme.scaffold_bgcolor == "#ffffff"
     assert page.theme.color_scheme.surface == "#ffffff"
-    assert page.theme.floating_action_button_theme.bgcolor == ft.Colors.PRIMARY
+    assert page.theme.floating_action_button_theme.bgcolor == ft.Colors.TERTIARY
     assert page.dark_theme == dark_theme()
     assert [locale.language_tag for locale in page.locale_configuration.supported_locales] == [
         "en",

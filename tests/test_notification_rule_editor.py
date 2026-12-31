@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
 import pytest
+from form_controls import field_of, unwrapped
 from popup_keyboard import CategoryMenuConnector, MobileCategoryMenu, PopupMenuBackScope
 
 from app.domain.ledger import Account, Category, Ledger
@@ -418,7 +419,7 @@ def test_phone_category_menu_spans_screen_and_shows_tree(tmp_path: Path) -> None
     store, editor = _category_tree_editor(tmp_path, width=390, platform=ft.PagePlatform.ANDROID)
     try:
         category = editor.mappings["category"][1]
-        anchor = editor.category_row.controls[1]
+        anchor = unwrapped(editor.category_row.controls[1])
         assert isinstance(anchor, CategoryMenuAnchor) and anchor.dropdown is category
         assert isinstance(anchor.content, MobileCategoryMenu)
         assert anchor.content.menu_height_limit == 672
@@ -457,7 +458,7 @@ def test_desktop_category_menu_spans_form_and_draws_connectors(tmp_path: Path) -
     store, editor = _category_tree_editor(tmp_path, width=1280)
     try:
         category = editor.mappings["category"][1]
-        assert editor.category_row.controls[1] is category
+        assert field_of(editor.category_row.controls[1]) is category
         assert category.menu_width == 360
         assert category.menu_style is not None
         assert category.menu_style.bgcolor == "#ffffff"
@@ -495,16 +496,16 @@ def test_rule_editor_category_menu_follows_width_changes(tmp_path: Path) -> None
         dialog = editor.open()
         assert isinstance(dialog, EditorDialog)
         category = editor.mappings["category"][1]
-        assert isinstance(editor.category_row.controls[1], CategoryMenuAnchor)
+        assert isinstance(unwrapped(editor.category_row.controls[1]), CategoryMenuAnchor)
         page.width = 1280
         dialog._apply_layout(1280)
-        assert editor.category_row.controls[1] is category
+        assert field_of(editor.category_row.controls[1]) is category
         assert category.menu_width == 360
         assert category.menu_style and category.menu_style.alignment
         assert category.menu_style.alignment.x < -1
         page.width = 390
         dialog._apply_layout(390)
-        anchor = editor.category_row.controls[1]
+        anchor = unwrapped(editor.category_row.controls[1])
         assert isinstance(anchor, CategoryMenuAnchor) and anchor.dropdown is category
         assert isinstance(anchor.content, MobileCategoryMenu)
         assert category.menu_width is None

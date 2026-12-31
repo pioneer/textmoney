@@ -42,6 +42,7 @@ from app.journal import Journal
 from app.localization import LANGUAGES, localized_error, translate, translate_plural
 from app.ui.datetime_fields import DateTimeFields
 from app.ui.dialogs import EditorDialog, show_dialog
+from app.ui.fields import FieldSurface
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +118,8 @@ class SetupWizard(ft.Container):
             on_blur=self._currency_committed,
             on_submit=self._currency_committed,
         )
+        # Kept, so that drawing the step again leaves the field as the client has it.
+        self.main_currency_box = FieldSurface(self.main_currency)
         self.start_field: DateTimeFields | None = None
         self.group_counts: dict[bool, ft.Text] = {}
         self.fee_block = ft.Column(spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH)
@@ -193,7 +196,7 @@ class SetupWizard(ft.Container):
             return
         panel = ft.Container(
             width=min(PANEL_WIDTH, max(320, (width or PANEL_WIDTH) - 48)),
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             border_radius=12,
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             content=self.frame,
@@ -267,21 +270,24 @@ class SetupWizard(ft.Container):
                 ft.Row(
                     [
                         ft.Container(content=title, expand=True),
-                        ft.Dropdown(
-                            width=150,
-                            dense=True,
-                            value=self.host.setup_language_choice(),
-                            options=[
-                                ft.DropdownOption(key="system", text=self.tr("language_system")),
-                                *[
+                        FieldSurface(
+                            ft.Dropdown(
+                                width=150,
+                                value=self.host.setup_language_choice(),
+                                options=[
                                     ft.DropdownOption(
-                                        key=code, text=translate(code, "language_name")
-                                    )
-                                    for code in LANGUAGES
+                                        key="system", text=self.tr("language_system")
+                                    ),
+                                    *[
+                                        ft.DropdownOption(
+                                            key=code, text=translate(code, "language_name")
+                                        )
+                                        for code in LANGUAGES
+                                    ],
                                 ],
-                            ],
-                            tooltip=self.tr("language"),
-                            on_select=self._language_selected,
+                                tooltip=self.tr("language"),
+                                on_select=self._language_selected,
+                            )
                         ),
                     ],
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -327,9 +333,8 @@ class SetupWizard(ft.Container):
         return ft.Card(
             elevation=0,
             margin=0,
-            shape=ft.RoundedRectangleBorder(
-                radius=12, side=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)
-            ),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            shape=ft.RoundedRectangleBorder(radius=12),
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             content=ft.ListTile(
                 leading=ft.Icon(icon, color=ft.Colors.PRIMARY),
@@ -531,7 +536,7 @@ class SetupWizard(ft.Container):
             )
         self.body.controls = [
             ft.Text(self.tr("setup_accounts_intro")),
-            self.main_currency,
+            self.main_currency_box,
             ft.Column(rows, spacing=0),
             ft.Row(
                 [
@@ -580,18 +585,24 @@ class SetupWizard(ft.Container):
             ft.Text(self.tr("setup_fee_title"), size=16, weight=ft.FontWeight.W_500),
             ft.Row(
                 [
-                    ft.Dropdown(
-                        expand=True,
-                        label=self.tr("setup_fee_label"),
-                        value=NO_FEE_CATEGORY if picked is None else str(picked),
-                        options=[
-                            *(
-                                ft.DropdownOption(key=str(index), text=item_name(item, self.label))
-                                for index, item in chosen
-                            ),
-                            ft.DropdownOption(key=NO_FEE_CATEGORY, text=self.tr("setup_fee_none")),
-                        ],
-                        on_select=self._fee_selected,
+                    FieldSurface(
+                        ft.Dropdown(
+                            expand=True,
+                            label=self.tr("setup_fee_label"),
+                            value=NO_FEE_CATEGORY if picked is None else str(picked),
+                            options=[
+                                *(
+                                    ft.DropdownOption(
+                                        key=str(index), text=item_name(item, self.label)
+                                    )
+                                    for index, item in chosen
+                                ),
+                                ft.DropdownOption(
+                                    key=NO_FEE_CATEGORY, text=self.tr("setup_fee_none")
+                                ),
+                            ],
+                            on_select=self._fee_selected,
+                        )
                     )
                 ]
             ),
@@ -610,7 +621,7 @@ class SetupWizard(ft.Container):
             on_change=self._category_mode_changed,
         )
         controls: list[ft.Control] = [
-            ft.Row([mode]),
+            ft.Row([ft.Card(content=mode)]),
             ft.Text(
                 self.tr(
                     "setup_categories_intro"
@@ -1180,7 +1191,11 @@ class SetupWizard(ft.Container):
             self.host.page,
             EditorDialog(
                 self.tr("setup_account_new") if index is None else item_name(item, self.label),
-                ft.Column([name, kind, currency, balance], spacing=12, tight=True),
+                ft.Column(
+                    [FieldSurface(name), kind, FieldSurface(currency), FieldSurface(balance)],
+                    spacing=12,
+                    tight=True,
+                ),
                 [
                     ft.TextButton(self.tr("crud_cancel"), on_click=close),
                     ft.TextButton(self.tr("setup_done"), on_click=done),
@@ -1236,7 +1251,7 @@ class SetupWizard(ft.Container):
             self.host.page,
             EditorDialog(
                 self.tr(title) if index is None else item_name(item, self.label),
-                ft.Column([name], spacing=12, tight=True),
+                ft.Column([FieldSurface(name)], spacing=12, tight=True),
                 [
                     ft.TextButton(self.tr("crud_cancel"), on_click=close),
                     ft.TextButton(self.tr("setup_done"), on_click=done),

@@ -7,6 +7,7 @@ import flet as ft
 
 from app.domain.journals import JournalRef
 from app.ui.dialogs import show_dialog
+from app.ui.theme import raised_style
 
 _WIDTH = 400
 
@@ -72,10 +73,6 @@ class _Question:
 
 def _column(*controls: ft.Control) -> ft.Column:
     return ft.Column(list(controls), tight=True, spacing=12, width=_WIDTH)
-
-
-def _primary() -> ft.ButtonStyle:
-    return ft.ButtonStyle(bgcolor=ft.Colors.PRIMARY, color=ft.Colors.ON_PRIMARY)
 
 
 class JournalPicker:
@@ -194,7 +191,7 @@ class JournalChoice:
         self.submit = question.button(
             translate("journal_open_action"), lambda: on_choose(self.choice.value or "")
         )
-        self.submit.style = _primary()
+        self.submit.style = raised_style()
         self.submit.disabled = True
         self.choice = ft.RadioGroup(
             content=ft.Column(
@@ -257,7 +254,7 @@ def confirm_first_open(
         cancelled=on_cancel,
     )
     submit = question.button(translate("journal_open_action"), on_open)
-    submit.style = _primary()
+    submit.style = raised_style()
     question.dialog.actions = [question.cancel, submit]
     return question.show()
 
@@ -281,7 +278,7 @@ def confirm_same_journal(
         page, translate, translate("journal_same_title"), _column(*map(ft.Text, lines))
     )
     same = question.button(translate("journal_same_yes"), on_same)
-    same.style = _primary()
+    same.style = raised_style()
     other = question.button(translate("journal_same_no"), on_other)
     question.dialog.actions = [question.cancel, other, same]
     return question.show(second_choice=True)
@@ -302,7 +299,7 @@ def no_journal_here(
     )
     if on_new is not None:
         submit = question.button(translate("journal_new_here"), on_new)
-        submit.style = _primary()
+        submit.style = raised_style()
         question.dialog.actions = [question.cancel, submit]
     return question.show()
 
@@ -322,6 +319,6 @@ def journal_not_found(
         _column(ft.Text(place, selectable=True), ft.Text(translate("journal_lost_body"))),
     )
     submit = question.button(translate("journal_find"), on_find)
-    submit.style = _primary()
+    submit.style = raised_style()
     question.dialog.actions = [question.cancel, submit]
     return question.show()

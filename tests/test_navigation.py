@@ -12,9 +12,10 @@ import pytest
 from flet.controls.object_patch import ObjectPatch
 from flet.messaging.protocol import configure_encode_object_for_msgpack
 from flet.messaging.session import Session
-from form_controls import click
+from form_controls import click, field_of, unwrapped
 from popup_keyboard import ScreenMenuBackScope
 
+from app.domain.journals import JournalRef
 from app.domain.ledger import Account, Ledger
 from app.domain.operations import OperationScope
 from app.infrastructure.desktop_storage import DesktopFolder
@@ -23,7 +24,6 @@ from app.journal import FILENAME, Journal
 from app.ui import finance
 from app.ui.finance import FinanceView
 from app.ui.operations import OperationsLocation
-from app.ui.theme import DARK_NAVIGATION_SURFACE
 
 
 @pytest.fixture
@@ -94,8 +94,8 @@ def test_compact_navigation_leaves_room_for_system_insets(
     assert view.navigation_bar.height is None
     assert view.navigation_bar.content is view.navigation_row
     assert all(button.height == 80 for button in view.bottom_buttons)
-    assert isinstance(view.overflow_menu.content, ft.Column)
-    assert view.overflow_menu.content.height == 80
+    more = view.overflow_menu.content
+    assert isinstance(more, ft.Container) and (more.width, more.height) == (48, 48)
 
 
 def test_desktop_compact_overflow_keeps_native_menu_and_click_cursor(
@@ -107,7 +107,7 @@ def test_desktop_compact_overflow_keeps_native_menu_and_click_cursor(
     content = view.overflow_menu.content
     assert isinstance(content, ft.GestureDetector)
     assert content.mouse_cursor == ft.MouseCursor.CLICK
-    assert isinstance(content.content, ft.Column)
+    assert isinstance(content.content, ft.Container)
 
 
 @pytest.mark.parametrize("width", [600, 800, 1366])
@@ -118,8 +118,7 @@ def test_desktop_rail_has_clickable_selected_destinations(
     page.width = width
     view._desktop_pointer = True
     view._apply_layout(width)
-    surface = cast(ft.Container, cast(ft.Container, view.controls[0]).content)
-    assert surface.content is view.desktop_rail
+    assert cast(ft.Container, view.controls[0]).content is view.desktop_rail
     assert view.vertical_alignment == ft.CrossAxisAlignment.STRETCH
     assert [button.data for button in view.desktop_rail_buttons] == list(finance.RAIL_DESTINATIONS)
     assert [item.selected for item in view.desktop_rail_semantics] == [
@@ -161,8 +160,7 @@ def test_desktop_rail_has_clickable_selected_destinations(
 def test_mobile_rail_remains_native(navigation: tuple[FinanceView, MagicMock]) -> None:
     view, _page = navigation
     view._apply_layout(800)
-    surface = cast(ft.Container, cast(ft.Container, view.controls[0]).content)
-    assert surface.content is view.nav_rail
+    assert cast(ft.Container, view.controls[0]).content is view.nav_rail
     assert view.vertical_alignment == ft.CrossAxisAlignment.CENTER
     assert not view.desktop_rail_buttons
 
@@ -579,10 +577,10 @@ def test_mobile_groups_follow_the_shared_order_and_navigate_directly(
         view.navigation_forward,
         view.header_titles,
         view.header_actions,
+        view.more_slot,
     ]
-    for item, semantics in zip(
-        view.navigation_row.controls, (*view.bottom_semantics, view.more_semantics), strict=True
-    ):
+    tabs = [slot for slot in view.navigation_row.controls if slot is not view.bottom_add_slot]
+    for item, semantics in zip(tabs, view.bottom_semantics, strict=True):
         assert isinstance(item, ft.Container)
         assert isinstance(item.content, ft.MergeSemantics)
         assert item.content.content is semantics
@@ -707,11 +705,13 @@ def test_settings_keep_group_frames_and_right_aligned_local_actions(
     for section in (storage, device, home, journal, about):
         assert isinstance(section, ft.Container)
         assert section.padding == 16 and section.border_radius == 12
-        assert section.border == ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
+        assert section.border is None
+        assert section.bgcolor == ft.Colors.SURFACE_CONTAINER_LOW
     assert view.settings_screen.horizontal_alignment == ft.CrossAxisAlignment.STRETCH
     assert view.ai_section in view.settings_screen.controls
     assert view.ai_section.content is view.ai_panel.control
-    assert view.ai_section.border == ft.Border.all(1, ft.Colors.OUTLINE_VARIANT)
+    assert view.ai_section.border is None
+    assert view.ai_section.bgcolor == ft.Colors.SURFACE_CONTAINER_LOW
     assert view.ai_section.border_radius == 12
     assert view.ai_section.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
     assert view.ai_panel.control.tile_padding == 16
@@ -723,7 +723,7 @@ def test_settings_keep_group_frames_and_right_aligned_local_actions(
     assert isinstance(home_heading, ft.Text)
     assert home_heading.value == view.tr("home_section")
     assert home.content.controls[1] is view.home_budgets_toggle
-    assert view.operating_currencies in home.content.controls
+    assert view.operating_surface in home.content.controls
     assert isinstance(home.content.controls[2], ft.Divider)
     beancount = view.settings_screen.controls[
         view.settings_screen.controls.index(view.ai_section) + 1
@@ -799,25 +799,28 @@ def test_settings_selectors_share_bounded_field_layout(
     assert view.tr("device_settings") in device_headings
     assert home_headings[0] == view.tr("home_section")
     assert view.tr("home_currencies_help") in home_headings
-    assert view.operating_currencies in home_items
+    assert view.operating_surface in home_items
     assert view.tr("journal_defaults") in journal_headings
     fields = [
         item
         for item in device_items + journal_items
         if isinstance(item, ft.Container) and isinstance(item.content, ft.Row) and item.width == 480
     ]
-    assert len(fields) == 6
+    assert len(fields) == 7
     rows = [field.content for field in fields]
     assert all(isinstance(row, ft.Row) for row in rows)
-    assert [row.controls[0] for row in rows if isinstance(row, ft.Row)][:4] == [
+    assert [field_of(unwrapped(row.controls[0])) for row in rows if isinstance(row, ft.Row)][
+        :5
+    ] == [
         view.language_choice,
+        view.color_theme_choice,
         view.theme_choice,
         view.motion_field,
         view.timezone_choice,
     ]
-    assert isinstance(fields[4].content, ft.Row)
-    assert fields[4].content.controls[0] is view.default_account
-    assert fields[5].content is view.default_fee_row
+    assert isinstance(fields[5].content, ft.Row)
+    assert field_of(fields[5].content.controls[0]) is view.default_account
+    assert fields[6].content is view.default_fee_row
     ai_fields = [
         item
         for item in view.ai_panel.form.controls
@@ -825,7 +828,7 @@ def test_settings_selectors_share_bounded_field_layout(
     ]
     ai_rows = [field.content for field in ai_fields]
     assert all(isinstance(row, ft.Row) for row in ai_rows)
-    assert [row.controls[0] for row in ai_rows if isinstance(row, ft.Row)] == [
+    assert [field_of(row.controls[0]) for row in ai_rows if isinstance(row, ft.Row)] == [
         view.ai_panel.provider,
         view.ai_panel.key,
         *view.ai_panel.models.values(),
@@ -834,7 +837,7 @@ def test_settings_selectors_share_bounded_field_layout(
     assert view.ai_panel.key.password
     for width in (320, 360, 800, 1366):
         view._apply_layout(width)
-        assert fields[5].content is view.default_fee_row
+        assert fields[6].content is view.default_fee_row
 
 
 def test_settings_refresh_preserves_expanded_sections_and_drafts(
@@ -894,9 +897,7 @@ def test_mobile_more_settings_opens_separate_view_and_back_restores_screen(
     assert view._back()
     assert view.current_screen == screen
     assert page.bottom_appbar is view.navigation_bar
-    assert page.floating_action_button is (
-        None if screen in {"accounts", "categories"} else view.fab
-    )
+    assert page.floating_action_button is None
     assert view.overflow_menu.visible
     if screen in {"accounts", "categories"}:
         assert view._selected_index() == 4
@@ -922,13 +923,8 @@ def test_settings_destination_follows_layout_width(
     else:
         assert page.bottom_appbar is None
         assert isinstance(view.controls[0], ft.Container)
-        surface = view.controls[0].content
-        assert isinstance(surface, ft.Container)
-        assert surface.content is view.nav_rail
-        assert surface.bgcolor == ft.Colors.SURFACE
-        assert view.controls[0].dark_theme == ft.Theme(
-            color_scheme=ft.ColorScheme(surface=DARK_NAVIGATION_SURFACE)
-        )
+        assert view.controls[0].content is view.nav_rail
+        assert view.controls[0].bgcolor == ft.Colors.SECONDARY_FIXED
         view.nav_rail.selected_index = 6
         view._rail_changed(MagicMock(control=view.nav_rail))
         assert view.current_screen == "settings"
@@ -998,7 +994,7 @@ def test_bottom_selection_updates_existing_indicators(
             for item_index, button in enumerate(view.bottom_buttons)
             if isinstance(button.content, ft.Column)
             and isinstance(button.content.controls[0], ft.Container)
-            and button.content.controls[0].gradient is not None
+            and button.content.controls[0].bgcolor is not None
         ]
         assert selected == [index]
         assert all(
@@ -1056,17 +1052,12 @@ def test_remounted_home_and_navigation_patches_match_client(
     assert [row["value"] for row in home["controls"][4]["controls"]] == [
         f"new {i}" for i in range(after)
     ]
-    buttons = client["controls"][1]["content"]["controls"]
-    assert [item["content"]["content"]["selected"] for item in buttons] == [
-        True,
-        False,
-        False,
-        False,
-        False,
-    ]
+    slots = client["controls"][1]["content"]["controls"]
+    tabs = slots[:2] + slots[3:]  # the add button is in the middle
+    assert [item["content"]["content"]["selected"] for item in tabs] == [True, False, False, False]
     assert [
-        item["content"]["content"]["content"]["content"]["controls"][0].get("gradient") is not None
-        for item in buttons[:4]
+        item["content"]["content"]["content"]["content"]["controls"][0].get("bgcolor") is not None
+        for item in tabs
     ] == [True, False, False, False]
 
 
@@ -1264,7 +1255,9 @@ def test_budget_report_opens_from_navigation_and_returns_without_losing_state(
         assert view.budgets_screen.controls == [budgets]
         assert len(view.nav_rail.destinations) == 7
         assert len(view.bottom_buttons) == 4
-        assert view.screen_host.padding == ft.Padding.only(bottom=96)
+        assert view.screen_host.padding == (
+            None if resized_width <= 599 else ft.Padding.only(bottom=96)
+        )
         assert page.bottom_appbar is (view.navigation_bar if resized_width <= 599 else None)
         view._navigate("home")
         view._navigate("budgets")
@@ -1364,9 +1357,9 @@ def test_home_keeps_scroll_clearance_for_floating_action(
     for screen in ("home", "transactions", "settings", "home"):
         view._navigate(screen)
     assert view.screen_host.content is view.home_screen
-    assert view.screen_host.padding == ft.Padding.only(bottom=96)
+    assert view.screen_host.padding == (ft.Padding.only(bottom=96) if width >= 600 else None)
     assert view.body.scroll == ft.ScrollMode.AUTO
-    assert page.floating_action_button is view.fab
+    assert page.floating_action_button is (view.fab if width >= 600 else None)
     assert view.home_activity.controls == [activity]
 
 
@@ -1420,8 +1413,7 @@ def test_screen_clearance_updates_on_resize_and_does_not_accumulate(
             view._refresh_labels()
             expected = (
                 ft.Padding.only(bottom=96)
-                if screen in {"home", "budgets"}
-                or (screen in {"accounts", "settings"} and width >= 600)
+                if screen in {"home", "budgets", "accounts", "settings"} and width >= 600
                 else None
             )
             assert view.screen_host.padding == expected
@@ -1535,3 +1527,90 @@ def test_every_new_visit_starts_at_the_top_of_the_shared_scroll_view(
     scroll.side_effect = failure
     asyncio.run(view._scroll_to_top())
     error.assert_called_once_with(failure, notify=True)
+
+
+def test_phone_bar_has_the_add_button_in_the_middle(
+    navigation: tuple[FinanceView, MagicMock],
+) -> None:
+    view, page = navigation
+    slots = view.navigation_row.controls
+    assert len(slots) == 5 and all(slot.expand == 1 for slot in slots)
+    assert slots[2] is view.bottom_add_slot
+    assert [button.data for button in view.bottom_buttons] == [
+        "home",
+        "transactions",
+        "budgets",
+        "reports",
+    ]
+    add = view.bottom_add
+    assert add.key == finance.navigation_key("add")
+    assert add.on_click == view._new_transaction
+    assert (add.width, add.height, add.border_radius) == (60, 48, 16)
+    assert add.ink and add.clip_behavior == ft.ClipBehavior.ANTI_ALIAS
+    # Only the button takes taps, and it is a plus without text.
+    assert view.bottom_add_slot.on_click is None
+    assert isinstance(add.content, ft.Icon) and add.content.icon == ft.Icons.ADD
+    assert view.bottom_add_semantics.label == view.tr("add_transaction")
+    assert add.tooltip == ft.Tooltip(view.tr("add_transaction"), exclude_from_semantics=True)
+    view._build_navigation()
+    view._apply_layout(360)
+    assert view.bottom_add is add and view.navigation_row.controls[2] is view.bottom_add_slot
+    for screen in finance.RAIL_DESTINATIONS:
+        view._navigate(screen)
+        assert page.floating_action_button is None
+        assert page.bottom_appbar is view.navigation_bar
+
+
+def test_bar_add_button_is_disabled_without_a_journal_and_stays_in_place(
+    navigation: tuple[FinanceView, MagicMock], tmp_path: Path
+) -> None:
+    view, _page = navigation
+    assert view.bottom_add.disabled and view.bottom_add.opacity == 0.38
+    view._set_fab_ready(True)
+    assert not view.bottom_add.disabled and view.bottom_add.opacity == 1
+    # A refused or lost journal cannot be written, on Settings too.
+    view.lost = JournalRef(str(tmp_path), FILENAME)
+    view._set_fab_ready(True)
+    assert view.bottom_add.disabled and view.bottom_add.opacity == 0.38
+    assert view.bottom_add.visible and view.bottom_add_slot.visible
+
+
+def test_more_is_the_last_control_of_the_phone_header(
+    navigation: tuple[FinanceView, MagicMock],
+) -> None:
+    view, page = navigation
+    header = view.screen_header.content
+    assert isinstance(header, ft.Row) and header.controls[-1] is view.more_slot
+    assert view.more_slot.content is view.more_semantics
+    assert view.more_semantics.content is view.overflow_menu
+    assert view.more_slot not in view.navigation_row.controls
+    # The icon has no text, so the name is set for screen readers.
+    assert view.more_semantics.button
+    assert view.more_semantics.label == view.tr("nav_more")
+    assert view.overflow_menu.menu_position == ft.PopupMenuPosition.UNDER
+    for screen in ("home", "transactions", "accounts", "settings"):
+        view._navigate(screen)
+        assert view.more_semantics.visible
+        assert view.screen_header.padding == ft.Padding.only(left=20, right=8, top=8, bottom=8)
+    # No tab is selected on a screen that More opens.
+    assert not any(semantics.selected for semantics in view.bottom_semantics)
+    assert view.more_semantics.selected
+    page.width = 1280
+    view._apply_layout(1280)
+    assert not view.more_semantics.visible and not view.overflow_menu.visible
+    assert view.screen_header.padding == ft.Padding.symmetric(horizontal=20, vertical=16)
+    assert page.floating_action_button is view.fab
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_only_a_floating_add_button_needs_scroll_clearance(
+    navigation: tuple[FinanceView, MagicMock], width: int
+) -> None:
+    view, page = navigation
+    page.width = width
+    view._apply_layout(width)
+    view._navigate("home")
+    expected = None if width == 390 else ft.Padding.only(bottom=96)
+    assert view.screen_host.padding == expected
+    assert view.report_balances_frame.padding == expected
+    assert view.operations_pager_frame.padding == expected

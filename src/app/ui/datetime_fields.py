@@ -8,6 +8,7 @@ import flet as ft
 from app.domain.ledger import LedgerError
 from app.localization import date_input, parse_date_input, translate
 from app.timekeeping import local_datetime, picker_timestamp, wall_timestamp
+from app.ui.fields import FieldSurface
 from app.ui.locales import flet_locale
 
 
@@ -75,6 +76,7 @@ class DateTimeFields(ft.Column):
         return translate(self.language, key, **values)
 
     def _labels(self) -> None:
+        self.clock.expand = True
         self.occurred.label = self.tr("date")
         self.occurred.hint_text = self.tr("date_hint")
         self.occurred.helper = self.tr("date_hint")
@@ -83,7 +85,7 @@ class DateTimeFields(ft.Column):
         self.time_controls.controls = [
             ft.Row(
                 [
-                    self.clock,
+                    FieldSurface(self.clock),
                     ft.IconButton(
                         icon=ft.Icons.SCHEDULE,
                         tooltip=self.tr("pick_time"),
@@ -106,7 +108,6 @@ class DateTimeFields(ft.Column):
             self._date_row(self.occurred),
             *([] if self.compact else self.time_controls.controls),
         ]
-        self.clock.expand = True
 
     def set_language(self, language: str) -> None:
         if language == self.language:
@@ -169,7 +170,7 @@ class DateTimeFields(ft.Column):
 
         return ft.Row(
             [
-                field,
+                FieldSurface(field),
                 ft.IconButton(
                     icon=ft.Icons.CALENDAR_TODAY,
                     tooltip=self.tr(

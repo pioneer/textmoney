@@ -20,6 +20,9 @@ src/app/localization.py    gettext catalog loading, runtime language discovery a
 src/app/timekeeping.py     default clock and native date-picker timezone transport
 src/app/ui/datetime_fields.py shared manual/date-picker/time-picker controls
 src/app/ui/dialogs.py       shared desktop popup Escape/Cancel and Enter/Submit behavior
+src/app/ui/palettes.py      light and dark colors of every color theme
+src/app/ui/theme.py         the Flet theme built from one palette
+src/app/ui/fields.py        the raised box behind inputs
 src/app/ui/icons.py         icon catalogue, import, own pictures and AI icon picker
 src/app/ui/icon_samples.py  AI sample chooser: category and account trees with search
 src/app/ui/entity_labels.py  display names and code-free disambiguation of selector entries
@@ -325,21 +328,25 @@ validation, compilation and Weblate setup. One width classifier selects bottom n
 a navigation rail for medium/expanded displays. The ordered rail destinations are
 the single source for compact navigation: exclude Settings from the first four
 destinations and put the remainder, followed by Settings, in a localized More
-menu. Currently the bottom bar has five equal, labeled slots: Home, Transactions,
-Budgets, Reports and More. More opens an upward native popup with Accounts,
-Categories and a divider before Settings. A native BottomAppBar hosts the four
-navigation buttons and PopupMenuButton, retaining the platform bottom safe area.
-The bar has no explicit Flet height: Flet applies it outside Flutter's safe area,
-which would compress the 80-pixel buttons when system navigation is present.
-Unlike NavigationBar destinations, the popup is itself the entire fifth tap
-target; merged semantics expose each button and its selection as one action.
+menu. Currently the bottom bar has five equal slots: Home, Transactions, the add
+button, Budgets and Reports. A native BottomAppBar hosts the four navigation
+buttons and the add button, retaining the platform bottom safe area. The bar has
+no explicit Flet height: Flet applies it outside Flutter's safe area, which would
+compress the 80-pixel buttons when system navigation is present. Merged semantics
+expose each button and its selection as one action. The add button is a plus
+without text; only the button itself reacts to taps, and it is disabled rather
+than hidden while no journal can be written.
+
+More is a PopupMenuButton at the end of the screen header, with Accounts,
+Categories and a divider before Settings. The notification inbox replaces that
+header, so its own menu carries the same entries under its three actions. Each
+menu has its own items, because a control cannot be in two menus.
 On screen changes the content frame is recreated around the retained screen host.
 This avoids a stale offscreen list diff observed with Flet 1.1.2. The diff could
 abort the patch for a remounted screen before the navigation bar updates.
-There are no duplicate header navigation menus. Compact overflow screens,
-including Settings, keep the bar visible with More selected, but hide the
-transaction action. Opening or dismissing More does not change the screen,
-selection or history. A session navigation-history cursor
+Compact overflow screens, including Settings, keep the bar visible with no tab
+selected; More is marked as selected for assistive technology. Opening or
+dismissing More does not change the screen, selection or history. A session navigation-history cursor
 tracks all destination changes, preserving screen state across Back, Settings
 and resizing. Each Operations visit captures its account/category, immutable
 scope, filter-panel visibility and a bounded-page cursor, not transaction pages.
@@ -358,7 +365,8 @@ delegates at the start. On web, screen changes create browser history entries
 and browser Back/Forward restore the same session cursor. Web is not a released
 or validated platform.
 Medium/expanded layouts use Home, Transactions, Budgets, Reports, Accounts, Categories and
-Settings rail destinations without the header gear or More menu. Budgets
+Settings rail destinations without the header gear or More menu, and keep the
+floating add button. Budgets
 selects its own item in both layouts and has no temporary back-to-Reports action.
 This follows available width, not the operating system.
 Per-item action presentation is instead platform-based: Android/iOS use native
@@ -414,18 +422,35 @@ language/theme choices are saved locally. Domain functions use Python types and 
 exceptions. Services decide retry, timeout, cancellation, and user-facing failure
 semantics. Adapters expose expected errors without hiding unexpected failures.
 
-The light theme uses white content/input surfaces, nearly-white mint navigation
-(`#effaf5`), and pale mint icon/Operations summary surfaces (`#d5f3e5`).
-The primary action has a subtle dark-green gradient (`#016d59` to `#00836a`);
-selected navigation pills blend `#bcebd6` to `#d5f3e5`. Both the desktop rail
-and compact bottom bar keep flat navigation backgrounds. Dark mode uses deep
-green surfaces with legible mint accents and matching semantic gradients, never
-the light mint surfaces. Shared theme roles drive gradients so system/light/dark
-changes apply without rebuilding decoration or changing financial meaning.
-The action remains a native floating action button with a decorative gradient fill;
-budget gradients mask native progress indicators and leave over-budget bars red.
-Application dialogs, dropdown menus and date/time picker surfaces are white in
-light mode and deep green in dark mode.
+Settings offers a color theme (Mint, Teal, Grey, Sunflower, Tangerine, Berry,
+Violet or Espresso) separately from the light/dark/system appearance. Both are
+saved on the device, never in the journal; no saved value, or an unknown one,
+means Mint. `app.ui.palettes` holds one light and one dark palette per theme, and
+`app.ui.theme` builds the whole Flet theme from a palette. Controls name
+`ft.Colors` roles only, so a new choice replaces `page.theme` and
+`page.dark_theme` without rebuilding any screen. These roles have a fixed meaning:
+
+| Role | Used for |
+| --- | --- |
+| `SURFACE` | the page |
+| `SURFACE_CONTAINER_LOW` | cards on the page |
+| `SURFACE_CONTAINER` | cards inside dialogs |
+| `SURFACE_CONTAINER_LOWEST` | fields and boxed buttons |
+| `PRIMARY_CONTAINER` | totals and the unfilled part of budget bars |
+| `SECONDARY_CONTAINER` | icon tiles and information notes |
+| `TERTIARY` | the add button |
+| `TERTIARY_CONTAINER` | notices such as "May already be entered" |
+| `PRIMARY_FIXED` | the selected tab |
+| `SECONDARY_FIXED` | the bottom bar and side menu |
+| `OUTLINE_VARIANT` | the faint edge of buttons and fields |
+
+Error colors are the same in every theme, so over-budget bars are always the same
+red. Cards have a soft background and no outline. Buttons, dropdowns and text
+fields share rounded corners, a faint edge and a light shadow; text actions
+without a box stay plain. Flet inputs cannot draw a shadow, so layouts place each
+single-line field and dropdown in a `FieldSurface` (`app.ui.fields`), which draws
+the box behind it and follows the field's visibility, width and height. Read the
+input back from a layout with `field_of`.
 Transaction leading icons have a rounded theme-aware background; grouping dates
 and both report-month headings include a calendar icon. The main status line
 uses matching small outlined-circle success, information or error/warning icons.
@@ -444,16 +469,16 @@ for accounts that declare no currency and hold nothing; Home leaves it out.
 Categories remains an unframed list. On Accounts, Categories, and Budgets, page
 actions fill the content width when it is below 560 logical pixels. Budget
 history is outlined and stacks below Create budget in this layout. Above that
-breakpoint the actions are compact and right-aligned. Borders remain around
-meaningful Home/Accounts currency, Operations summary,
+breakpoint the actions are compact and right-aligned. Soft card backgrounds
+mark meaningful Home/Accounts currency, Operations summary,
 Reports and Settings groups (16-pixel padding, 12-pixel corners), not whole
 management screens. Settings actions align to the right of their own section;
 Cancel precedes Save. Shared action and month-navigation layouts live in
 `app.ui.layout`. Reports and Budgets use matching 16-pixel medium-weight month
 headings, calendar icons and 48-pixel arrow targets. Budgets groups its month
 navigation with Current month and the right-aligned filter toggle to avoid an
-extra toolbar row. The floating transaction action and its scroll clearance
-are unchanged.
+extra toolbar row. Screens keep 96 pixels of scroll clearance only where the
+floating add button exists, not on phones.
 On medium and expanded layouts, editable list rows use a faint, theme-aware
 hover background spanning their content and actions. This includes Accounts,
 category leaves, Operations and Home transactions, budget cards and dated budget

@@ -43,8 +43,7 @@ class RefusedJournalView(ft.Column):
         # Not tappable itself: only its native button is, and that gives its own ripple.
         self.repair_card = ft.Container(
             visible=False,
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             border_radius=12,
             padding=12,
             content=ft.Column(
@@ -74,7 +73,6 @@ class RefusedJournalView(ft.Column):
                         self.filename,
                         ft.Container(
                             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-                            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
                             border_radius=16,
                             padding=ft.Padding.symmetric(horizontal=10, vertical=5),
                             content=self.read_only_text,

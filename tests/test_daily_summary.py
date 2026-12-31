@@ -8,7 +8,7 @@ from unittest.mock import MagicMock
 
 import flet as ft
 import pytest
-from form_controls import click
+from form_controls import click, field_of
 
 from app.domain.ledger import EPOCH, Account, Category, Ledger, Posting, Transaction
 from app.domain.reporting import currency_totals, period_report
@@ -321,10 +321,12 @@ def test_operations_filters_start_hidden_and_toggle_without_losing_selections(
     assert view.operations_filter_toggle.tooltip == view.tr("operations_filters")
     assert all(isinstance(row, ft.Row) for row in view.operations_filters.controls)
     assert [
-        row.controls for row in view.operations_filters.controls if isinstance(row, ft.Row)
+        [field_of(control) for control in row.controls]
+        for row in view.operations_filters.controls
+        if isinstance(row, ft.Row)
     ] == [
         [view.operations_account],
-        view.operations_category_row.controls,
+        [view.operations_category],
         [view.operations.start, view.operations.end_date],
         [view.operations.currency],
         [view.operations.search],

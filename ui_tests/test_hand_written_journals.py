@@ -199,7 +199,7 @@ async def test_saving_an_expense_keeps_every_hand_written_line(
     before = app.journal_text()
     assert app.view.new_engine_enabled
 
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, NEW_EXPENSE)
     await app.enter_text(TRANSACTION_AMOUNT_KEY, NEW_AMOUNT)
     await app.tap_text(label("source_account"))

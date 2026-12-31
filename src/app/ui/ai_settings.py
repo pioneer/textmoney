@@ -13,6 +13,7 @@ from app.infrastructure.ai import (
     Capability,
     Provider,
 )
+from app.ui.fields import FieldSurface
 from app.ui.layout import action_toolbar, settings_field
 
 _FUNCTIONS = {
@@ -88,18 +89,18 @@ class AISettingsPanel:
         }
         self.model_status = {capability: ft.Text() for capability in _FUNCTIONS}
         self.model_rows = {
-            capability: settings_field(ft.Row([self.models[capability]]))
+            capability: settings_field(ft.Row([FieldSurface(self.models[capability])]))
             for capability in _FUNCTIONS
         }
         self.form = ft.Column(
             [
-                settings_field(ft.Row([self.provider])),
+                settings_field(ft.Row([FieldSurface(self.provider)])),
                 ft.Semantics(
                     content=self.key_status_banner,
                     container=True,
                     live_region=True,
                 ),
-                settings_field(ft.Row([self.key])),
+                settings_field(ft.Row([FieldSurface(self.key)])),
                 action_toolbar(self.save, self.remove),
                 ft.Divider(),
                 self.refresh_models,

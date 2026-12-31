@@ -364,7 +364,7 @@ async def test_deleting_a_budget_removes_only_its_line(app: Driver) -> None:
 
 
 # How far down Settings the Save button of the display currencies is on screen.
-CURRENCY_SAVE_OFFSET = {"desktop": 1000, "phone": 1200}
+CURRENCY_SAVE_OFFSET = {"desktop": 1000, "phone": 1280}
 
 
 async def set_display_currencies(app: Driver, value: str) -> None:

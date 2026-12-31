@@ -10,6 +10,7 @@ from app.icons import DISPLAY_SIZE, IconAsset
 from app.localization import translate
 from app.ui.dialogs import EditorDialog
 from app.ui.entity_labels import entity_display_name
+from app.ui.fields import FieldSurface
 from app.ui.tree_style import CompactTree, compact_tree_leaf, compact_tree_tile
 
 NO_SAMPLE = "none"
@@ -162,7 +163,7 @@ class IconSampleDialog(EditorDialog):
         ]
         if catalogue.samples:
             controls = [
-                self.search,
+                FieldSurface(self.search),
                 *controls,
                 self.tabs,
                 CompactTree(self.listing),

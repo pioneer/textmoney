@@ -90,7 +90,7 @@ async def test_another_file_is_opened_saved_to_and_left_again(
 
     await go_home(app)
     await app.wait_for_text(WALLET)
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, NEW_EXPENSE)
     await app.enter_text(TRANSACTION_AMOUNT_KEY, "45.50")
     await app.tap_text(label("source_account"))
@@ -238,7 +238,7 @@ async def test_the_setup_assistant_opens_an_existing_file_under_another_name(
     found = label("setup_folder_records", folder=other.parent.name)
     await app.tap_text_until(label("setup_existing_records"), found)
     await app.tap_text_until(label("setup_open_records"), label("setup_done_records"))
-    await app.tap_text_until(label("setup_go_home"), label("add_transaction"))
+    await app.tap_text_until(label("setup_go_home"), label("home_recent"))
     await app.wait_for_text(WALLET)
 
     remembered = decode_journals(await app.view.preferences.get(JOURNALS_KEY))

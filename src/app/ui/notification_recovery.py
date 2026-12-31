@@ -17,6 +17,7 @@ from app.infrastructure.notification_store import (
 from app.journal import Journal
 from app.storage import StorageError
 from app.ui.dialogs import EditorDialog, show_dialog
+from app.ui.fields import FieldSurface
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +78,7 @@ class NotificationRecovery:
                 value = item.draft.get(key)
                 if isinstance(value, str) and value:
                     details.append(ft.Text(f"{self.tr(label)}: {value}", selectable=True))
-        details.extend([self.outcome, self.acknowledge, self.status])
+        details.extend([FieldSurface(self.outcome), self.acknowledge, self.status])
         self.form = ft.Column(details, spacing=10)
         self.dialog: EditorDialog | None = None
 

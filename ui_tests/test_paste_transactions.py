@@ -35,7 +35,7 @@ async def open_text_to_add(app: Driver) -> str:
     await app.navigate("home")
     await app.wait_for_text(BAKERY)
     before = app.journal_text()
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.tap_text(label("source_view_beancount"))
     await app.wait_for_text(label("source_text_label"))
     await app.wait_for_text(label("paste_help"))

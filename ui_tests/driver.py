@@ -177,18 +177,62 @@ class Driver:
         The first tap after start-up is sometimes dropped when the host is heavily loaded.
         A retry is reported as a warning, so a test never hides a flake it had to repeat.
         """
+        await self._tap_until(
+            lambda: self.tap_text(text), repr(text), expected, attempts=attempts, wait=wait
+        )
+
+    async def _tap_until(
+        self,
+        tap: Callable[[], Any],
+        what: str,
+        expected: str,
+        *,
+        attempts: int = 3,
+        wait: float = 4.0,
+    ) -> None:
         for attempt in range(1, attempts + 1):
-            await self.tap_text(text)
+            await tap()
             try:
                 await self.wait_for_text(expected, timeout=wait)
             except AssertionError:
                 if attempt == attempts:
                     raise
                 warnings.warn(
-                    f"Tapping {text!r} did not show {expected!r}; tapping again.", stacklevel=2
+                    f"Tapping {what} did not show {expected!r}; tapping again.", stacklevel=3
                 )
             else:
                 return
+
+    async def open_add_transaction(self) -> None:
+        """Open the form: a phone has a bare plus in its bar, the desktop a labeled button."""
+        expected = label("crud_description_label")
+        if self.phone:
+            await self._tap_until(
+                lambda: self.tap_key(navigation_key("add")), "the add button", expected
+            )
+        else:
+            await self.tap_text_until(label("add_transaction"), expected)
+
+    async def wait_until_adding_is_blocked(self) -> None:
+        """The desktop drops its add button; a phone keeps the one in the bar, disabled."""
+        if not self.phone:
+            await self.wait_for_gone(label("add_transaction"))
+            return
+
+        async def disabled() -> bool:
+            return bool(self.view.bottom_add.disabled)
+
+        await self.wait_until(disabled, "the add button to be disabled")
+
+    async def wait_until_adding_is_possible(self) -> None:
+        if not self.phone:
+            await self.wait_for_text(label("add_transaction"))
+            return
+
+        async def enabled() -> bool:
+            return not self.view.bottom_add.disabled
+
+        await self.wait_until(enabled, "the add button to be enabled")
 
     async def tap_option(self, text: str) -> None:
         """Tap a menu entry. The open menu is the topmost overlay, so it is the last match."""
@@ -211,6 +255,10 @@ class Driver:
         """Open a screen from the bottom bar or the rail; on the phone some are under More."""
         if self.phone and screen in mobile_destination_groups()[1]:
             titles = {"accounts": "accounts_title", "categories": "categories_title"}
+            # More is in the header, which scrolls away with the screen: scroll up first.
+            if self.view.body.scroll is not None:
+                await self.view.body.scroll_to(offset=0, duration=0)
+                await self.pump(300)
             await self.tap_key(navigation_key("more"))
             await self.tap_option(label(titles.get(screen, f"nav_{screen}")))
         else:

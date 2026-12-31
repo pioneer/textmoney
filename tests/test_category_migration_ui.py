@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
 import pytest
-from form_controls import change, click, click_async
+from form_controls import change, click, click_async, field_of
 
 from app.domain.category_migration import CategoryMigration
 from app.infrastructure.android_storage import AndroidFolder
@@ -51,9 +51,8 @@ async def setup(
 def controls(dialog: ft.AlertDialog) -> list[ft.Control]:
     assert isinstance(dialog.content, ft.Column)
     children = dialog.content.controls
-    return children + [
-        child for row in children if isinstance(row, ft.Row) for child in row.controls
-    ]
+    nested = [child for row in children if isinstance(row, ft.Row) for child in row.controls]
+    return [field_of(child) for child in children + nested]
 
 
 def submit(dialog: ft.AlertDialog) -> ft.TextButton:

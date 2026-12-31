@@ -218,6 +218,14 @@ def test_arrival_time_only_stands_in_for_a_missing_time_on_the_arrival_date() ->
     assert arrival_time(ARRIVED, day, None, "Pacific/Auckland") is None
 
 
+def marked(field: ft.TextField | ft.Dropdown) -> bool:
+    """Whether the box draws the red line under an input that still needs a value."""
+    assert isinstance(field.border, dict)
+    border = field.border[ft.ControlState.DEFAULT]
+    assert isinstance(border, ft.UnderlineInputBorder) and border.side is not None
+    return border.side.color == ft.Colors.ERROR
+
+
 def _walk(control: ft.Control):
     yield control
     content = getattr(control, "content", None)
@@ -632,7 +640,7 @@ def test_unbalanced_lines_are_listed_marked_and_explained_by_save(
         assert opened.summary == "Still to complete: Categories"
         (first, second) = form.split_rows()
         # The second line has no category yet: it is outlined and comes first to fill.
-        assert second[0].border_color == ft.Colors.ERROR and first[0].border_color is None
+        assert marked(second[0]) and not marked(first[0])
         assert form.category.error_text is None
         save = _action(opened.dialog)
         assert not save.disabled
@@ -647,10 +655,10 @@ def test_unbalanced_lines_are_listed_marked_and_explained_by_save(
 
         second[0].value = HOME
         change(second[0])
-        assert second[0].border_color is None
+        assert not marked(second[0])
         # The next problem is the amount line 2 still lacks.
         assert opened.summary == "Still to complete: Categories"
-        assert second[0].border_color is None and second[1].border_color == ft.Colors.ERROR
+        assert not marked(second[0]) and marked(second[1])
         # Line 1 follows what line 2 leaves, so lines add up; an empty line 2 amount does not.
         assert first[1].value == "5"
         second[1].value = "2"
@@ -659,7 +667,7 @@ def test_unbalanced_lines_are_listed_marked_and_explained_by_save(
 
         second[1].value = ""
         change(second[1])
-        assert second[1].border_color == ft.Colors.ERROR
+        assert marked(second[1])
         first[1].value = "2"
         change(first[1])
         await click_async(save)

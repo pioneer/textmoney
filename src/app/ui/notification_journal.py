@@ -9,6 +9,7 @@ from app.infrastructure.notification_import import journal_identity
 from app.infrastructure.notification_store import QueueItem
 from app.journal import Journal
 from app.ui.dialogs import show_dialog
+from app.ui.theme import raised_style
 
 # Stands in for a name while a sentence is translated, to find where it goes.
 _NAME = "\x00"
@@ -94,18 +95,19 @@ class NotificationJournalDialog:
             if item.journal_label
             else self.tr("notification_journal_folder_unknown")
         )
-        primary = ft.ButtonStyle(bgcolor=ft.Colors.PRIMARY, color=ft.Colors.ON_PRIMARY)
         self.cancel = ft.TextButton(self.tr("crud_cancel"), on_click=self._cancel)
         self.choose = ft.TextButton(
             self.tr("journal_open_another"),
-            style=primary if saving else None,
+            style=raised_style() if saving else None,
             on_click=self._choose,
         )
         self.use_open = (
             None
             if saving
             else ft.TextButton(
-                self.tr("notification_journal_use_open"), style=primary, on_click=self._use_open
+                self.tr("notification_journal_use_open"),
+                style=raised_style(),
+                on_click=self._use_open,
             )
         )
         if saving:

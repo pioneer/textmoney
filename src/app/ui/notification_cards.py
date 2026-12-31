@@ -117,7 +117,9 @@ def source_quote(title: str, body: str, *, lines: int | None) -> ft.Control | No
     return ft.Container(
         content=ft.SelectionArea(content=ft.Column(content, spacing=0, tight=True)),
         padding=ft.Padding.only(left=10),
-        border=ft.Border.only(left=ft.BorderSide(3, ft.Colors.OUTLINE_VARIANT)),
+        border=ft.Border.only(
+            left=ft.BorderSide(3, ft.Colors.with_opacity(0.5, ft.Colors.OUTLINE))
+        ),
     )
 
 
@@ -368,10 +370,8 @@ class NotificationCards:
             margin=ft.Margin.only(bottom=8),
             padding=ft.Padding.only(left=12, top=4, right=4, bottom=4),
             border_radius=12,
-            bgcolor=ft.Colors.SURFACE,
-            border=ft.Border.all(
-                2 if saving else 1, ft.Colors.ERROR if saving else ft.Colors.OUTLINE_VARIANT
-            ),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            border=ft.Border.all(2, ft.Colors.ERROR) if saving else None,
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         )
 

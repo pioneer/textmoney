@@ -31,7 +31,7 @@ async def choose(app: Driver, sign: str) -> None:
 async def fill_after_switching(app: Driver, final: str) -> None:
     """Open a new transaction and go through every type before settling on `final`."""
     await app.wait_for_text(BAKERY)
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, NEW)
     await app.enter_text(TRANSACTION_AMOUNT_KEY, AMOUNT)
     await app.wait_for_text(label("amount_debit_hint"))

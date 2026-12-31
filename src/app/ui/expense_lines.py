@@ -8,6 +8,8 @@ import flet as ft
 
 from app.domain.ledger import ZERO, LedgerError, lines_remaining, money
 from app.localization import format_amount
+from app.ui.fields import FieldSurface, mark_input
+from app.ui.tree_style import CategoryMenuAnchor
 
 ROW_HEIGHT = 64
 
@@ -46,7 +48,7 @@ class ExpenseLines:
         currency: Callable[[], str],
         totals: Callable[[], tuple[Decimal | None, Decimal | None]],
         options: Callable[[], list[ft.DropdownOption]],
-        anchor: Callable[[ft.Dropdown], ft.Control],
+        anchor: Callable[[ft.Dropdown], ft.Dropdown | CategoryMenuAnchor],
         icon: Callable[[str], ft.Control | None],
         changed: Callable[[], None],
         collapsed: Callable[[str | None], None],
@@ -96,7 +98,7 @@ class ExpenseLines:
                 spacing=4,
                 tight=True,
             ),
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            bgcolor=ft.Colors.SURFACE_CONTAINER,
             border_radius=8,
             padding=ft.Padding.only(left=4, top=8, right=8, bottom=4),
             visible=False,
@@ -185,7 +187,7 @@ class ExpenseLines:
             remove,
             ft.Container(
                 ft.Row(
-                    [handle, self.anchor(dropdown), field, remove],
+                    [handle, FieldSurface(self.anchor(dropdown)), FieldSurface(field), remove],
                     spacing=4,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
@@ -300,10 +302,8 @@ class ExpenseLines:
         flagged, part = self._flagged or (None, None)
         for index, row in enumerate(self.rows):
             marked = index in duplicates or (index == flagged and part == "category")
-            row.category.border_color = ft.Colors.ERROR if marked else None
-            row.amount.border_color = (
-                ft.Colors.ERROR if index == flagged and part == "amount" else None
-            )
+            mark_input(row.category, error=marked)
+            mark_input(row.amount, error=index == flagged and part == "amount")
 
     def refresh(self) -> None:
         """Update the following line, the counter and the error marks from the values."""

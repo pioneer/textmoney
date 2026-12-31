@@ -2208,6 +2208,42 @@ msgstr "日本語"
 msgid "ui.appearance"
 msgstr "外観"
 
+#. Stable TextMoney key: ui.color_theme; do not translate this identifier.
+msgid "ui.color_theme"
+msgstr "カラーテーマ"
+
+#. Stable TextMoney key: ui.color_theme_mint; do not translate this identifier.
+msgid "ui.color_theme_mint"
+msgstr "ミント"
+
+#. Stable TextMoney key: ui.color_theme_teal; do not translate this identifier.
+msgid "ui.color_theme_teal"
+msgstr "ティール"
+
+#. Stable TextMoney key: ui.color_theme_grey; do not translate this identifier.
+msgid "ui.color_theme_grey"
+msgstr "グレー"
+
+#. Stable TextMoney key: ui.color_theme_sunflower; do not translate this identifier.
+msgid "ui.color_theme_sunflower"
+msgstr "ひまわり"
+
+#. Stable TextMoney key: ui.color_theme_tangerine; do not translate this identifier.
+msgid "ui.color_theme_tangerine"
+msgstr "タンジェリン"
+
+#. Stable TextMoney key: ui.color_theme_berry; do not translate this identifier.
+msgid "ui.color_theme_berry"
+msgstr "ベリー"
+
+#. Stable TextMoney key: ui.color_theme_violet; do not translate this identifier.
+msgid "ui.color_theme_violet"
+msgstr "バイオレット"
+
+#. Stable TextMoney key: ui.color_theme_espresso; do not translate this identifier.
+msgid "ui.color_theme_espresso"
+msgstr "エスプレッソ"
+
 #. Stable TextMoney key: ui.motion; do not translate this identifier.
 msgid "ui.motion"
 msgstr "モーション"
@@ -2494,6 +2530,10 @@ msgstr "言語を保存できませんでした。現在の選択がそのまま
 #. Stable TextMoney key: ui.error_theme_save; do not translate this identifier.
 msgid "ui.error_theme_save"
 msgstr "外観の設定を保存できませんでした。"
+
+#. Stable TextMoney key: ui.error_color_theme_save; do not translate this identifier.
+msgid "ui.error_color_theme_save"
+msgstr "カラーテーマを保存できませんでした。"
 
 #. Stable TextMoney key: ui.account_list_title; do not translate this
 #. identifier.

@@ -2187,6 +2187,42 @@ msgstr "English"
 msgid "ui.appearance"
 msgstr "Appearance"
 
+#. Stable TextMoney key: ui.color_theme; do not translate this identifier.
+msgid "ui.color_theme"
+msgstr "Color theme"
+
+#. Stable TextMoney key: ui.color_theme_mint; do not translate this identifier.
+msgid "ui.color_theme_mint"
+msgstr "Mint"
+
+#. Stable TextMoney key: ui.color_theme_teal; do not translate this identifier.
+msgid "ui.color_theme_teal"
+msgstr "Teal"
+
+#. Stable TextMoney key: ui.color_theme_grey; do not translate this identifier.
+msgid "ui.color_theme_grey"
+msgstr "Grey"
+
+#. Stable TextMoney key: ui.color_theme_sunflower; do not translate this identifier.
+msgid "ui.color_theme_sunflower"
+msgstr "Sunflower"
+
+#. Stable TextMoney key: ui.color_theme_tangerine; do not translate this identifier.
+msgid "ui.color_theme_tangerine"
+msgstr "Tangerine"
+
+#. Stable TextMoney key: ui.color_theme_berry; do not translate this identifier.
+msgid "ui.color_theme_berry"
+msgstr "Berry"
+
+#. Stable TextMoney key: ui.color_theme_violet; do not translate this identifier.
+msgid "ui.color_theme_violet"
+msgstr "Violet"
+
+#. Stable TextMoney key: ui.color_theme_espresso; do not translate this identifier.
+msgid "ui.color_theme_espresso"
+msgstr "Espresso"
+
 #. Stable TextMoney key: ui.motion; do not translate this identifier.
 msgid "ui.motion"
 msgstr "Motion"
@@ -2486,6 +2522,10 @@ msgstr "The language could not be saved. Your current choice remains active."
 #. Stable TextMoney key: ui.error_theme_save; do not translate this identifier.
 msgid "ui.error_theme_save"
 msgstr "The appearance setting could not be saved."
+
+#. Stable TextMoney key: ui.error_color_theme_save; do not translate this identifier.
+msgid "ui.error_color_theme_save"
+msgstr "The color theme could not be saved."
 
 #. Stable TextMoney key: ui.account_list_title; do not translate this
 #. identifier.

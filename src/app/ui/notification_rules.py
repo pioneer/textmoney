@@ -29,6 +29,7 @@ from app.ui.entity_labels import (
     entity_display_name,
     ledger_names,
 )
+from app.ui.fields import FieldSurface, pinned_field_height
 from app.ui.notification_draft import DraftProblem
 from app.ui.notification_rule_test import TestedForm, result_view, verdict
 from app.ui.notification_samples import (
@@ -445,8 +446,7 @@ class NotificationRuleEditor:
             ),
             padding=14,
             border_radius=16,
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+            bgcolor=ft.Colors.SURFACE_CONTAINER,
             visible=False,
         )
         note_color = ft.Colors.ON_SECONDARY_CONTAINER
@@ -467,40 +467,43 @@ class NotificationRuleEditor:
         rows: list[ft.Control] = [
             self.drafted_note,
             self.sample_header,
-            self.sample_choice,
-            self.sample_title,
+            FieldSurface(self.sample_choice),
+            FieldSurface(self.sample_title),
             self.sample_body,
             self.ai_callout,
             self.ai_hint,
             self.ai_again,
             self.details_header,
-            self.name,
-            self.source,
-            self.action,
-            _anchored(self.title_key, self.title_pattern),
-            _anchored(self.body_key, self.body_pattern),
+            FieldSurface(self.name),
+            FieldSurface(self.source),
+            FieldSurface(self.action),
+            _anchored(self.title_key, FieldSurface(self.title_pattern)),
+            _anchored(self.body_key, FieldSurface(self.body_pattern)),
             self.enabled,
-            self.priority,
+            FieldSurface(self.priority),
             self.mapping_header,
         ]
         for field, _label in _MAPPING_FIELDS:
             mode, value = self.mappings[field]
             if field == "category":
-                self.category_row.controls = [mode, self._category_menu_anchor(value)]
+                self.category_row.controls = [
+                    FieldSurface(mode),
+                    FieldSurface(self._category_menu_anchor(value)),
+                ]
                 rows.append(self.category_row)
             else:
                 rows.append(
                     ft.Row(
-                        [mode, value],
+                        [FieldSurface(mode), FieldSurface(value)],
                         spacing=_MAPPING_ROW_SPACING,
                         vertical_alignment=ft.CrossAxisAlignment.CENTER,
                     )
                 )
         rows.extend(
             [
-                self.decimal_separator,
-                self.grouping_separator,
-                self.date_format,
+                FieldSurface(self.decimal_separator),
+                FieldSurface(self.grouping_separator),
+                FieldSurface(self.date_format),
                 self.currency_symbols,
                 _anchored(self.test_key, self.test_header),
                 self.test_help,
@@ -696,7 +699,7 @@ class NotificationRuleEditor:
         )
         return dropdown
 
-    def _category_menu_anchor(self, dropdown: ft.Dropdown) -> ft.Control:
+    def _category_menu_anchor(self, dropdown: ft.Dropdown) -> ft.Dropdown | CategoryMenuAnchor:
         if not self._category_compact:
             return self._wide_category_menu(dropdown)
         dropdown.menu_width = None
@@ -706,6 +709,7 @@ class NotificationRuleEditor:
             menu_style_provider=lambda: category_menu_base_style(self.page),
             mobile=True,
             menu_height=_CATEGORY_MENU_HEIGHT,
+            field_height=pinned_field_height(self.page.platform),
         )
 
     def _apply_compact(self, compact: bool) -> None:
@@ -714,9 +718,10 @@ class NotificationRuleEditor:
         self._category_compact = compact
         dropdown = self.mappings["category"][1]
         current = self.category_row.controls[1]
-        if isinstance(current, CategoryMenuAnchor):
-            current.restore()
-        self.category_row.controls[1] = self._category_menu_anchor(dropdown)
+        content = current.wrapped if isinstance(current, FieldSurface) else current
+        if isinstance(content, CategoryMenuAnchor):
+            content.restore()
+        self.category_row.controls[1] = FieldSurface(self._category_menu_anchor(dropdown))
 
     def _mapping_options(self, field: str, mode: ft.Dropdown, value: ft.Dropdown) -> None:
         selected_mode = cast(str, mode.value or "none")

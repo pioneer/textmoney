@@ -55,12 +55,13 @@ def test_version_is_shown_beside_the_title_in_settings_only(
             view.navigation_forward,
             view.header_titles,
             view.header_actions,
+            view.more_slot,
         ]
         assert isinstance(view.header_titles, ft.Row)
         assert view.header_titles.controls == [view.page_title, view.release_label]
         assert header.padding == (
             ft.Padding.only(left=20, right=8, top=8, bottom=8)
-            if screen == "transactions"
+            if screen == "transactions" or width <= 599
             else ft.Padding.symmetric(horizontal=20, vertical=16)
         )
         assert view.page_title.value == view.tr(

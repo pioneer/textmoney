@@ -12,7 +12,7 @@ import msgpack
 import pytest
 from flet.messaging.protocol import configure_encode_object_for_msgpack
 from flet.messaging.session import Session
-from form_controls import assert_deletion_title, click, transaction_form
+from form_controls import assert_deletion_title, click, field_of, transaction_form
 from popup_keyboard import PopupMenuBackScope
 
 from app.domain.ledger import EPOCH
@@ -187,7 +187,7 @@ def test_category_transactions_dialog_keys_close_without_writes(
         assert isinstance(dialog, ft.AlertDialog) and dialog.open
         assert isinstance(dialog.content, ft.KeyboardListener)
         assert isinstance(dialog.content.content, ft.Column)
-        search = dialog.content.content.controls[1]
+        search = field_of(dialog.content.content.controls[1])
         assert isinstance(search, ft.TextField)
         await session.dispatch_event(search._i, "focus", None)
         await press(session, key)
@@ -219,7 +219,7 @@ def test_budget_preview_keys_cancel_or_open_operations(
         assert action.content.content == "Показати в Операціях"
         assert isinstance(dialog.content, ft.KeyboardListener)
         assert isinstance(dialog.content.content, ft.Column)
-        search = dialog.content.content.controls[1]
+        search = field_of(dialog.content.content.controls[1])
         assert isinstance(search, ft.TextField)
         await session.dispatch_event(search._i, "focus", None)
         await press(session, key)
@@ -664,13 +664,13 @@ def test_create_category_is_as_wide_as_the_transaction_editor_and_its_fields_fil
         assert isinstance(column, ft.Column)
         assert column.width == editor.form.width == EDITOR_WIDTH
 
-        name = next(c for c in column.controls if c.data == "quick_category_name")
+        name = next(c for c in map(field_of, column.controls) if c.data == "quick_category_name")
         assert isinstance(name, ft.TextField)
         name.value = "Продукти"
         await session.dispatch_event(name._i, "change", None)
         row = column.controls[-1]
         assert isinstance(row, ft.Row)
-        (alternatives,) = row.controls
+        (alternatives,) = map(field_of, row.controls)
         assert isinstance(alternatives, ft.Dropdown) and alternatives.visible
         assert alternatives.expand is True and alternatives.width is None
 
@@ -694,7 +694,7 @@ def category_form_fields(dialog: ft.AlertDialog) -> tuple[ft.TextField, ft.TextF
     while not isinstance(column, ft.Column):
         assert isinstance(column, (ft.KeyboardListener, PopupMenuBackScope))
         column = column.content
-    fields = {c.data: c for c in column.controls if isinstance(c, ft.TextField)}
+    fields = {c.data: c for c in map(field_of, column.controls) if isinstance(c, ft.TextField)}
     return fields["quick_category_name"], fields["quick_category_path"]
 
 
@@ -827,7 +827,7 @@ def test_category_editor_other_suggestions_fill_the_form(
         assert alternatives.visible
         assert alternatives.expand is True and alternatives.width is None
         assert any(
-            isinstance(row, ft.Row) and row.controls == [alternatives]
+            isinstance(row, ft.Row) and [field_of(c) for c in row.controls] == [alternatives]
             for row in editor.form.controls
         )
 
@@ -1089,7 +1089,9 @@ def test_category_migration_keyboard_gates_acknowledgement_and_retains_nested_dr
         assert isinstance(editor, ft.AlertDialog)
         assert isinstance(editor.content, ft.KeyboardListener)
         assert isinstance(editor.content.content, ft.Column)
-        name = next(c for c in editor.content.content.controls if isinstance(c, ft.TextField))
+        name = next(
+            c for c in map(field_of, editor.content.content.controls) if isinstance(c, ft.TextField)
+        )
         name.value = "Unsaved name"
         advanced = next(
             c for c in editor.content.content.controls if isinstance(c, ft.ExpansionTile)
@@ -1100,7 +1102,9 @@ def test_category_migration_keyboard_gates_acknowledgement_and_retains_nested_dr
         assert isinstance(target, ft.AlertDialog)
         assert isinstance(target.content, ft.KeyboardListener)
         assert isinstance(target.content.content, ft.Column)
-        code = next(c for c in target.content.content.controls if isinstance(c, ft.TextField))
+        code = next(
+            c for c in map(field_of, target.content.content.controls) if isinstance(c, ft.TextField)
+        )
         code.value = "Meals"
         await session.dispatch_event(code._i, "focus", None)
         await press(session, "Enter")
@@ -1516,7 +1520,7 @@ def test_report_month_enter_keeps_invalid_year_and_selects_valid_year(
         assert isinstance(dialog, ft.AlertDialog)
         assert isinstance(dialog.content, ft.KeyboardListener)
         assert isinstance(dialog.content.content, ft.Column)
-        month, year, error = dialog.content.content.controls
+        month, year, error = map(field_of, dialog.content.content.controls)
         assert isinstance(month, ft.Dropdown)
         assert isinstance(year, ft.TextField)
         assert isinstance(error, ft.Text)

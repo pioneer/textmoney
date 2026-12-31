@@ -17,10 +17,11 @@ For release-file selection and platform caveats, see
 
 On desktop, the sidebar opens Home, Transactions, Budgets, Reports, Accounts,
 Categories and Settings. On a phone, the bottom bar shows Home, Transactions,
-Budgets, Reports and **More**. More opens Accounts, Categories and Settings,
-with Settings separated from the journal-management entries. The bar remains
-visible on these screens with More selected. Opening or dismissing the menu
-does not change your current screen.
+the add button (**+**), Budgets and Reports. **More** (⋯) at the top right opens
+Accounts, Categories and Settings, with Settings separated from the
+journal-management entries. In the notification inbox, the same entries are at
+the bottom of its menu. Opening or dismissing the menu does not change your
+current screen.
 On the desktop app, shared **Back** and **Forward** header arrows retrace visits;
 unavailable directions stay visible but disabled. Use **Alt+Left/Right** on
 Windows/Linux, or **Command+[/]** on macOS. Operations visits restore their own
@@ -567,8 +568,11 @@ journal that has balance checks.
 
 ## Adjust appearance and display settings
 
-Settings offers system/light/dark appearance and system or explicit timezones.
-Translations are English, German, Spanish, French, Japanese, Portuguese, Russian, Ukrainian and Simplified Chinese. Only English, Ukrainian and Russian have been proofread by native speakers; the other translations still need review, and feedback from native speakers is welcome. Language, theme, motion, clock timezone,
+Settings offers a color theme (Mint, Teal, Grey, Sunflower, Tangerine, Berry,
+Violet or Espresso), system/light/dark appearance and system or explicit
+timezones. A color theme changes the whole app at once. Over-budget amounts stay
+red in every theme.
+Translations are English, German, Spanish, French, Japanese, Portuguese, Russian, Ukrainian and Simplified Chinese. Only English, Ukrainian and Russian have been proofread by native speakers; the other translations still need review, and feedback from native speakers is welcome. Language, color theme, appearance, motion, clock timezone,
 backup cleanup and the Home-budget toggle remain device-local.
 The Settings page labels device settings separately from journal-shared defaults.
 The **Beancount** section at the end holds **Show Beancount features**, which is off by

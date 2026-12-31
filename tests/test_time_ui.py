@@ -10,7 +10,7 @@ import flet as ft
 import pytest
 from beancount import loader
 from flet.controls.device_info import DeviceInfo
-from form_controls import form_rows, transaction_form
+from form_controls import field_of, form_rows, transaction_form
 from journal_fixtures import flat_balances, review_external_fixture
 
 from app.domain.journals import JournalRef
@@ -425,9 +425,9 @@ def test_transactions_keep_scroll_clearance_for_floating_action(
     footer = view.transactions_screen.controls[-1]
     assert isinstance(footer, ft.Container)
     assert footer.content is view.operations.navigation[1]
-    assert footer.padding == ft.Padding.only(bottom=96)
+    assert footer.padding == (ft.Padding.only(bottom=96) if width >= 600 else None)
     assert view.body.scroll == ft.ScrollMode.AUTO
-    assert page.floating_action_button is view.fab
+    assert page.floating_action_button is (view.fab if width >= 600 else None)
 
 
 def test_transaction_separators_follow_resizing_without_rebuilding_rows(
@@ -816,20 +816,22 @@ def test_description_is_prominent_and_currency_settings_are_in_home_in_all_langu
         description, tile = form.description, form.advanced
         assert description.multiline and description.min_lines == 1
         assert description.text_size == 17
-        assert form.payee not in dialog.content.controls
+        assert form.payee not in form_rows(dialog)
         assert not tile.expanded
         home = view.settings_screen.controls[2]
         assert isinstance(home, ft.Container) and isinstance(home.content, ft.Column)
-        assert view.operating_currencies in home.content.controls
-        assert isinstance(view.operating_currencies.margin, ft.Margin)
-        assert view.operating_currencies.margin.top >= 8
+        assert view.operating_surface in home.content.controls
+        assert view.operating_surface.wrapped is view.operating_currencies
+        assert isinstance(view.operating_surface.margin, ft.Margin)
+        assert view.operating_surface.margin.top >= 8
         assert view.operating_currencies.label == translate(language, "crud_operating")
         assert isinstance(view.operating_currencies.label, str)
         assert "Fava" not in view.operating_currencies.label
         assert translate(language, "home_currencies_help") in texts(home.content)
     view.startup_complete = True
     view._apply_layout(390)
-    assert page.floating_action_button is view.fab
+    # Phones add from the bottom bar instead of the floating button.
+    assert page.floating_action_button is None
     view._apply_layout(1366)
     view._apply_layout(2000)
 
@@ -980,7 +982,9 @@ def test_opening_transaction_editor_uses_safe_account_balance_edit(
         assert code.value == view.tr("transaction_code", identifier=original.id)
         assert code.selectable and code.italic and code.size == 12
         assert any("1970" in str(c.value) for c in details.controls if isinstance(c, ft.Text))
-        amount = next(c for c in dialog.content.controls if isinstance(c, ft.TextField))
+        amount = next(
+            c for c in map(field_of, dialog.content.controls) if isinstance(c, ft.TextField)
+        )
         assert amount.value == ("0" if mode == "zero" else "100")
         amount.value = "5" if mode == "negative" else "120"
         expected = before

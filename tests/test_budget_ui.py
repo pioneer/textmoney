@@ -19,6 +19,7 @@ from form_controls import (
     click,
     click_async,
     dropdown_field,
+    field_of,
 )
 
 from app.domain.budgets import Budget, BudgetRow
@@ -48,10 +49,10 @@ def walk(control: ft.Control) -> Iterator[ft.Control]:
     yield control
     if isinstance(control, ft.Tabs):
         yield from walk(control.content)
-    if isinstance(control, (ft.Column, ft.Row, ft.ListView)):
+    if isinstance(control, (ft.Column, ft.Row, ft.ListView, ft.Stack)):
         for child in control.controls:
             yield from walk(child)
-    if isinstance(control, (ft.Container, ft.ShaderMask, fc.Canvas)) and isinstance(
+    if isinstance(control, (ft.Card, ft.Container, ft.ShaderMask, fc.Canvas)) and isinstance(
         control.content, ft.Control
     ):
         yield from walk(control.content)
@@ -591,7 +592,8 @@ def test_budget_navigation_responsive_and_localized(
         host._back()
         assert host.current_screen == "budgets"
         assert host.screen_host.content is host.budgets_screen
-        assert host.screen_host.padding == ft.Padding.only(bottom=96)
+        clearance = None if width <= 599 else ft.Padding.only(bottom=96)
+        assert host.screen_host.padding == clearance
         host._navigate("categories")
         assert host.screen_host.content is host.categories_screen
         assert host.accounts_panel.width == host.categories_panel.width
@@ -1353,7 +1355,7 @@ def test_month_switch_and_month_picker_preserve_invalid_draft(
         host.budgets._pick_month(MagicMock())
         dialog = page.show_dialog.call_args.args[0]
         assert isinstance(dialog.content, ft.Column)
-        month, year, error = dialog.content.controls
+        month, year, error = map(field_of, dialog.content.controls)
         assert isinstance(month, ft.Dropdown)
         assert isinstance(year, ft.TextField) and isinstance(error, ft.Text)
         year.value = "unfinished"
@@ -1384,7 +1386,9 @@ def fields(
 ) -> tuple[ft.Dropdown, ft.TextField, ft.TextField, DateTimeFields]:
     assert isinstance(dialog.content, ft.Column)
     category = next(item for item in walk(dialog.content) if isinstance(item, ft.Dropdown))
-    amount, currency = [item for item in dialog.content.controls if isinstance(item, ft.TextField)]
+    amount, currency = [
+        item for item in map(field_of, dialog.content.controls) if isinstance(item, ft.TextField)
+    ]
     effective = next(item for item in dialog.content.controls if isinstance(item, DateTimeFields))
     return category, amount, currency, effective
 
@@ -1849,7 +1853,7 @@ def test_polling_refresh_keeps_budget_input_controls_and_parents_stable(
         host.budgets._pick_month(MagicMock())
         dialog = page.show_dialog.call_args.args[0]
         assert isinstance(dialog.content, ft.Column)
-        year = dialog.content.controls[1]
+        year = field_of(dialog.content.controls[1])
         assert isinstance(year, ft.TextField)
         year.value = "unfinished year"
         host.budgets.filters.visible = True
@@ -2005,7 +2009,7 @@ def test_hidden_filters_keep_selections_across_navigation_and_resize(
             report.active_filters,
             report.reset,
         ):
-            assert control in report.filters.controls
+            assert control in [field_of(item) for item in report.filters.controls]
         for control in (report.period, report.current, report.previous, report.next):
             assert control in tuple(walk(report))
             assert control not in tuple(walk(report.filters))
@@ -2239,7 +2243,7 @@ def test_budget_preview_is_bounded_and_hands_full_scope_to_operations(
         host.budgets._transactions(MagicMock(control=ft.IconButton(data=original)))
         dialog = page.show_dialog.call_args.args[0]
         assert isinstance(dialog.content, ft.Column)
-        labels, search, listing = dialog.content.controls
+        labels, search, listing = map(field_of, dialog.content.controls)
         assert isinstance(labels, ft.Column)
         assert isinstance(search, ft.TextField) and search.on_change
         assert isinstance(listing, ft.Column)
@@ -2428,7 +2432,7 @@ def test_budget_transaction_rows_preserve_currency_and_payee_filters(
         host.budgets._transactions(MagicMock(control=ft.TextButton(data=original)))
         dialog = page.show_dialog.call_args.args[0]
         assert isinstance(dialog.content, ft.Column)
-        search, listing = dialog.content.controls[1:]
+        search, listing = map(field_of, dialog.content.controls[1:])
         assert isinstance(search, ft.TextField) and search.on_change
         assert isinstance(listing, ft.Column)
 

@@ -218,9 +218,7 @@ class NotificationInbox:
             ft.Text(),
             ft.Text(),
         )
-        self.settings = menu_item(
-            ft.Icons.SETTINGS_OUTLINED, self.settings_label, on_click=self._settings
-        )
+        self.settings = menu_item(ft.Icons.TUNE, self.settings_label, on_click=self._settings)
         self.old_history = menu_item(
             ft.Icons.RESTORE, self.old_history_label, on_click=self._old_history
         )
@@ -228,10 +226,13 @@ class NotificationInbox:
             ft.Icons.MANAGE_HISTORY, self.re_evaluate_label, on_click=self._re_evaluate
         )
         self.menu = ft.PopupMenuButton(
-            icon=ft.Icons.MORE_VERT,
+            icon=ft.Icons.MORE_HORIZ,
             menu_position=ft.PopupMenuPosition.UNDER,
             items=[self.settings, self.old_history, self.re_evaluate],
         )
+        # The app's own entries under the inbox's, where this menu stands in for "More".
+        self.more: list[ft.PopupMenuItem] = []
+        self.more_divider = ft.PopupMenuItem()
         self.app_bar = ft.Container(
             ft.Row(
                 [
@@ -444,6 +445,15 @@ class NotificationInbox:
         self.hidden_changes = self._recent_changes()
         self.render()
 
+    def set_more(self, items: list[ft.PopupMenuItem], update_dot: ft.Badge | None) -> None:
+        """Show `items` under the inbox's own menu entries; none where there is a side menu."""
+        self.more = items
+        own = [self.settings, self.old_history, self.re_evaluate]
+        self.menu.items = [*own, self.more_divider, *items] if items else own
+        self.menu.icon = (
+            ft.Icon(ft.Icons.MORE_HORIZ, badge=update_dot) if update_dot else ft.Icons.MORE_HORIZ
+        )
+
     def render(self) -> None:
         self._render_app_bar()
         self._render_tabs()
@@ -483,7 +493,7 @@ class NotificationInbox:
             title, message = "notification_inbox_setup_title", "notification_inbox_setup"
             action = ft.FilledButton(
                 self.tr("notification_inbox_settings"),
-                icon=ft.Icons.SETTINGS_OUTLINED,
+                icon=ft.Icons.TUNE,
                 on_click=self._settings,
                 disabled=self.busy,
             )

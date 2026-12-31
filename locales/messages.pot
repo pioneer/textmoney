@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: TextMoney 0.4.34\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-30 05:44+0200\n"
-"PO-Revision-Date: 2026-12-30 05:44+0200\n"
+"POT-Creation-Date: 2026-12-31 00:38+0200\n"
+"PO-Revision-Date: 2026-12-31 00:38+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -2150,6 +2150,47 @@ msgstr ""
 msgid "ui.appearance"
 msgstr ""
 
+#. Stable TextMoney key: ui.color_theme; do not translate this identifier.
+msgid "ui.color_theme"
+msgstr ""
+
+#. Stable TextMoney key: ui.color_theme_mint; do not translate this identifier.
+msgid "ui.color_theme_mint"
+msgstr ""
+
+#. Stable TextMoney key: ui.color_theme_teal; do not translate this identifier.
+msgid "ui.color_theme_teal"
+msgstr ""
+
+#. Stable TextMoney key: ui.color_theme_grey; do not translate this identifier.
+msgid "ui.color_theme_grey"
+msgstr ""
+
+#. Stable TextMoney key: ui.color_theme_sunflower; do not translate this
+#. identifier.
+msgid "ui.color_theme_sunflower"
+msgstr ""
+
+#. Stable TextMoney key: ui.color_theme_tangerine; do not translate this
+#. identifier.
+msgid "ui.color_theme_tangerine"
+msgstr ""
+
+#. Stable TextMoney key: ui.color_theme_berry; do not translate this
+#. identifier.
+msgid "ui.color_theme_berry"
+msgstr ""
+
+#. Stable TextMoney key: ui.color_theme_violet; do not translate this
+#. identifier.
+msgid "ui.color_theme_violet"
+msgstr ""
+
+#. Stable TextMoney key: ui.color_theme_espresso; do not translate this
+#. identifier.
+msgid "ui.color_theme_espresso"
+msgstr ""
+
 #. Stable TextMoney key: ui.motion; do not translate this identifier.
 msgid "ui.motion"
 msgstr ""
@@ -2433,6 +2474,11 @@ msgstr ""
 
 #. Stable TextMoney key: ui.error_theme_save; do not translate this identifier.
 msgid "ui.error_theme_save"
+msgstr ""
+
+#. Stable TextMoney key: ui.error_color_theme_save; do not translate this
+#. identifier.
+msgid "ui.error_color_theme_save"
 msgstr ""
 
 #. Stable TextMoney key: ui.account_list_title; do not translate this

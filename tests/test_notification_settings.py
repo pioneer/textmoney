@@ -367,8 +367,8 @@ def test_rule_list_is_phone_safe_and_keeps_actions_reachable(tmp_path: Path, cou
         cards = _rule_cards(panel)
         assert len(cards) == count
         for position, card in enumerate(cards, start=1):
-            assert card.border is not None
-            assert card.bgcolor is None
+            assert card.border is None
+            assert card.bgcolor == ft.Colors.SURFACE_CONTAINER_LOW
             column = _card_column(card)
             assert not any(
                 isinstance(control, ft.Text) and control.expand for control in column.controls
@@ -1337,20 +1337,6 @@ def test_import_button_stays_available_when_setup_state_cannot_be_read(
         assert any(record.exc_info for record in caplog.records)
 
 
-def _primary_buttons(panel: NotificationSettingsPanel) -> list[ft.Control]:
-    buttons = (
-        panel.enable,
-        panel.access_button,
-        panel.refresh_action,
-        panel.choose_apps,
-        panel.open_inbox,
-    )
-    return [button for button in buttons if button.visible and button.style is _PRIMARY]
-
-
-_PRIMARY = notification_settings._PRIMARY_STYLE
-
-
 @pytest.mark.parametrize(
     ("mode", "access", "app", "primary"),
     [
@@ -1363,7 +1349,7 @@ _PRIMARY = notification_settings._PRIMARY_STYLE
         ("manual", NotificationAccess(True, True), True, "open_inbox"),
     ],
 )
-def test_exactly_one_action_is_highlighted_for_the_current_state(
+def test_the_theme_styles_every_action_and_refresh_shows_only_when_next(
     tmp_path: Path,
     mode: Literal["off", "manual"],
     access: NotificationAccess | None,
@@ -1377,10 +1363,10 @@ def test_exactly_one_action_is_highlighted_for_the_current_state(
         panel.access = access
         panel.render()
 
-        assert _primary_buttons(panel) == [getattr(panel, primary)]
-        for other in (panel.enable, panel.access_button, panel.choose_apps, panel.open_inbox):
-            if other is not getattr(panel, primary):
-                assert other.style is notification_settings._TONAL_STYLE
+        # One look for all of them: the next step is not painted differently.
+        for button in (panel.enable, panel.access_button, panel.choose_apps, panel.open_inbox):
+            assert button.style is None
+        assert getattr(panel, primary).visible
         assert panel.refresh_action.visible == (primary == "refresh_action")
 
 

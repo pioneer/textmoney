@@ -1,5 +1,5 @@
-from datetime import date
 from decimal import Decimal
+from itertools import product
 from unittest.mock import MagicMock
 
 import flet as ft
@@ -8,95 +8,127 @@ import pytest
 from app.domain.ledger import LedgerError
 from app.ui.budgets import budget_progress_bar
 from app.ui.finance import FinanceView
-from app.ui.theme import (
-    ACCENT_SURFACE,
-    DARK_ACCENT_SURFACE,
-    DARK_NAVIGATION_SURFACE,
-    NAVIGATION_SURFACE,
-    ON_ACCENT_SURFACE,
-    PRIMARY_COLOR,
-    dark_theme,
-    light_theme,
-)
+from app.ui.palettes import DEFAULT_PALETTE, PALETTES
+from app.ui.theme import dark_theme, light_theme, raised_style
 from app.ui.tree_style import CategoryMenuAnchor
 
+APPEARANCES = [(name, dark) for name, dark in product(PALETTES, (False, True))]
+APPEARANCE_IDS = [f"{name}-{'dark' if dark else 'light'}" for name, dark in APPEARANCES]
 
-def test_light_palette_uses_white_content_and_approved_mint() -> None:
-    theme = light_theme()
+
+def theme_of(name: str, dark: bool, *, desktop: bool = False) -> ft.Theme:
+    return (dark_theme if dark else light_theme)(name, desktop=desktop)
+
+
+def test_themes_are_listed_in_order_and_mint_is_the_default() -> None:
+    assert list(PALETTES) == [
+        "mint",
+        "teal",
+        "grey",
+        "sunflower",
+        "tangerine",
+        "berry",
+        "violet",
+        "espresso",
+    ]
+    assert DEFAULT_PALETTE == "mint"
+    assert light_theme() == light_theme("mint") and dark_theme() == dark_theme("mint")
+
+
+@pytest.mark.parametrize("name,dark", APPEARANCES, ids=APPEARANCE_IDS)
+def test_every_theme_takes_its_colors_from_its_own_palette(name: str, dark: bool) -> None:
+    palette = PALETTES[name][dark]
+    theme = theme_of(name, dark)
     scheme = theme.color_scheme
     assert scheme is not None
-    assert theme.color_scheme_seed == PRIMARY_COLOR == "#016d59"
-    assert scheme.surface == scheme.surface_container_low == "#ffffff"
-    assert scheme.surface_container_highest == "#ffffff"
-    assert scheme.primary == PRIMARY_COLOR and scheme.on_primary == "#ffffff"
-    assert scheme.secondary_container == ACCENT_SURFACE == "#d5f3e5"
-    assert scheme.on_secondary_container == ON_ACCENT_SURFACE
-    assert scheme.on_surface == "#202725"
-    assert scheme.on_surface_variant == "#59645f"
-    assert scheme.outline_variant == "#d7e7df"
+    assert theme.color_scheme_seed == scheme.primary == palette.primary
+    assert theme.scaffold_bgcolor == scheme.surface == palette.page
+    assert scheme.surface_container_low == palette.card
+    assert scheme.surface_container == palette.dialog_card
+    assert scheme.surface_container_lowest == palette.field
+    assert scheme.tertiary == palette.add and scheme.tertiary_container == palette.notice
+    assert scheme.primary_fixed == palette.pill and scheme.secondary_fixed == palette.nav
     assert theme.navigation_rail_theme is not None
-    assert theme.navigation_rail_theme.bgcolor == NAVIGATION_SURFACE == "#effaf5"
+    assert theme.navigation_rail_theme.bgcolor == palette.nav
     assert theme.navigation_rail_theme.indicator_color == ft.Colors.TRANSPARENT
     assert theme.bottom_appbar_theme is not None
-    assert theme.bottom_appbar_theme.bgcolor == NAVIGATION_SURFACE
-
-
-def test_summary_surfaces_have_separate_light_and_dark_mint() -> None:
-    view = FinanceView()
-    summary = view._daily_summary(MagicMock(), date(2026, 11, 5), ())
-    for surface in (view.operations_totals, summary):
-        assert surface.theme is not None
-        assert surface.theme.color_scheme is not None
-        assert surface.theme.color_scheme.surface == ACCENT_SURFACE
-        assert surface.theme.color_scheme.primary == ON_ACCENT_SURFACE
-        assert surface.dark_theme is not None
-        assert surface.dark_theme.color_scheme is not None
-        assert surface.dark_theme.color_scheme.surface == DARK_ACCENT_SURFACE
-        assert surface.theme_mode is None
-    assert summary.theme is not None
-    assert summary.theme.text_button_theme is not None
-    assert summary.theme.text_button_theme.style is not None
-    assert summary.theme.text_button_theme.style.bgcolor == ACCENT_SURFACE
-    assert isinstance(view.operations_totals.content, ft.Container)
-    assert view.operations_totals.content.bgcolor == ft.Colors.SURFACE
-
-
-def test_dark_palette_keeps_navigation_and_popups_dark() -> None:
-    theme = dark_theme()
-    assert theme.color_scheme is not None
-    assert theme.color_scheme.surface == theme.scaffold_bgcolor == "#101c18"
-    assert theme.color_scheme.secondary_container == DARK_ACCENT_SURFACE
-    assert theme.navigation_rail_theme is not None
-    assert theme.navigation_rail_theme.bgcolor == DARK_NAVIGATION_SURFACE
-    assert theme.bottom_appbar_theme is not None
-    assert theme.bottom_appbar_theme.bgcolor == DARK_NAVIGATION_SURFACE
-    assert theme.dialog_theme is not None and theme.dialog_theme.bgcolor == "#172a21"
+    assert theme.bottom_appbar_theme.bgcolor == palette.nav
+    assert theme.dialog_theme is not None and theme.dialog_theme.bgcolor == palette.dialog
+    assert theme.popup_menu_theme is not None
+    assert theme.popup_menu_theme.color == palette.dialog
     assert theme.dropdown_theme is not None and theme.dropdown_theme.menu_style is not None
-    assert theme.dropdown_theme.menu_style.bgcolor == "#172a21"
+    assert theme.dropdown_theme.menu_style.bgcolor == palette.dialog
+    assert theme.date_picker_theme is not None
+    assert theme.date_picker_theme.bgcolor == palette.dialog
+    assert theme.time_picker_theme is not None
+    assert theme.time_picker_theme.bgcolor == palette.dialog
 
 
-def test_gradient_decorations_retain_native_actions_and_theme_roles() -> None:
+def test_overspending_is_the_same_red_in_every_theme() -> None:
+    for dark in (False, True):
+        errors = set()
+        for name in PALETTES:
+            scheme = theme_of(name, dark).color_scheme
+            assert scheme is not None
+            errors.add(
+                (scheme.error, scheme.on_error, scheme.error_container, scheme.on_error_container)
+            )
+        assert len(errors) == 1
+
+
+@pytest.mark.parametrize("name,dark", APPEARANCES, ids=APPEARANCE_IDS)
+def test_buttons_fields_and_cards_share_corners_edge_and_shadow(name: str, dark: bool) -> None:
+    palette = PALETTES[name][dark]
+    theme = theme_of(name, dark)
+    edge = ft.BorderSide(1, palette.edge)
+    buttons = (theme.button_theme, theme.outlined_button_theme, theme.filled_button_theme)
+    for button in buttons:
+        assert button is not None and button.style is not None
+        assert button.style.shape == ft.RoundedRectangleBorder(radius=12)
+        assert button.style.side == edge and button.style.bgcolor == palette.field
+    assert theme.card_theme is not None
+    assert theme.card_theme.shape == ft.RoundedRectangleBorder(radius=12, side=edge)
+    assert theme.card_theme.color == palette.field and theme.card_theme.elevation == 1
+    # A text action stays plain.
+    assert theme.text_button_theme is None
+
+
+@pytest.mark.parametrize("name,dark", APPEARANCES, ids=APPEARANCE_IDS)
+def test_pointer_cursor_is_added_without_losing_the_boxed_look(name: str, dark: bool) -> None:
+    mobile = theme_of(name, dark)
+    desktop = theme_of(name, dark, desktop=True)
+    assert desktop.button_theme is not None and desktop.button_theme.style is not None
+    assert mobile.button_theme is not None and mobile.button_theme.style is not None
+    assert desktop.button_theme.style.bgcolor == mobile.button_theme.style.bgcolor
+    assert desktop.button_theme.style.side == mobile.button_theme.style.side
+    assert desktop.button_theme.style.mouse_cursor is not None
+    assert mobile.button_theme.style.mouse_cursor is None
+
+
+def test_raised_style_names_roles_so_it_follows_the_theme() -> None:
+    style = raised_style()
+    assert style.bgcolor == ft.Colors.SURFACE_CONTAINER_LOWEST
+    assert style.side == ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)
+
+
+def test_navigation_marks_the_selected_screen_with_the_pill() -> None:
+    view = FinanceView()
+    view._build_navigation()
+    selected_icon = view.nav_rail.destinations[0].selected_icon
+    assert isinstance(selected_icon, ft.Container)
+    assert selected_icon.bgcolor == ft.Colors.PRIMARY_FIXED
+    pill, unselected = view.bottom_items[0][0], view.bottom_items[1][0]
+    assert pill.bgcolor == ft.Colors.PRIMARY_FIXED and unselected.bgcolor is None
+    assert view.bottom_add.bgcolor == ft.Colors.TERTIARY
+
+
+def test_desktop_add_button_uses_the_add_color_and_waits_for_a_journal() -> None:
     view = FinanceView()
     assert view.fab.content is view.fab_surface
     assert view.fab.on_click == view._new_transaction
     assert view.fab.disabled
     assert view.fab_surface.opacity == 0.38
-    assert isinstance(view.fab_surface.gradient, ft.LinearGradient)
-    assert view.fab_surface.gradient.colors == [ft.Colors.PRIMARY, ft.Colors.SECONDARY]
-    view._build_navigation()
-    selected_icon = view.nav_rail.destinations[0].selected_icon
-    assert isinstance(selected_icon, ft.Container)
-    assert isinstance(selected_icon.gradient, ft.LinearGradient)
-    bottom = view._bottom_content("Home", ft.Icons.HOME, True)
-    pill = bottom.controls[0]
-    assert isinstance(pill, ft.Container) and isinstance(pill.gradient, ft.LinearGradient)
-    assert pill.gradient == selected_icon.gradient
-    assert pill.gradient.colors == [
-        ft.Colors.PRIMARY_CONTAINER,
-        ft.Colors.SECONDARY_CONTAINER,
-    ]
-    unselected = view._bottom_content("Other", ft.Icons.HOME, False).controls[0]
-    assert isinstance(unselected, ft.Container) and unselected.gradient is None
+    assert view.fab_surface.bgcolor == ft.Colors.TERTIARY
 
 
 @pytest.mark.parametrize("desktop", [True, False])
@@ -114,33 +146,16 @@ def test_fab_cursor_tracks_readiness_without_changing_mobile(desktop: bool) -> N
 
 
 @pytest.mark.parametrize("consumed,expected", [("-5", 0), ("50", 0.5), ("125", 1)])
-def test_budget_gradient_preserves_native_value_and_red_overspending(
+def test_budget_bar_keeps_its_value_and_turns_red_when_overspent(
     consumed: str, expected: float
 ) -> None:
     progress = budget_progress_bar(Decimal(consumed), False, compact=True)
-    assert isinstance(progress, ft.Container) and isinstance(progress.content, ft.ShaderMask)
-    native = progress.content.content
-    assert isinstance(native, ft.ProgressBar)
-    assert native.value == expected
-    assert native.height == native.bar_height == 3
-    assert progress.content.blend_mode == ft.BlendMode.SRC_IN
-    assert native.bgcolor == ft.Colors.TRANSPARENT
+    assert progress.value == expected
+    assert progress.height == progress.bar_height == 3
+    assert progress.color == ft.Colors.PRIMARY
+    assert progress.bgcolor == ft.Colors.PRIMARY_CONTAINER
     overspent = budget_progress_bar(Decimal(consumed), True)
-    assert isinstance(overspent, ft.ProgressBar)
     assert overspent.value == expected and overspent.color == ft.Colors.ERROR
-
-
-def test_light_popup_surfaces_are_white() -> None:
-    theme = light_theme()
-    assert theme.dialog_theme is not None and theme.dialog_theme.bgcolor == "#ffffff"
-    assert theme.popup_menu_theme is not None and theme.popup_menu_theme.color == "#ffffff"
-    assert theme.dropdown_theme is not None and theme.dropdown_theme.menu_style is not None
-    assert theme.dropdown_theme.menu_style.bgcolor == "#ffffff"
-    assert theme.date_picker_theme is not None
-    assert theme.date_picker_theme.bgcolor == "#ffffff"
-    assert theme.date_picker_theme.header_bgcolor == "#ffffff"
-    assert theme.date_picker_theme.range_picker_bgcolor == "#ffffff"
-    assert theme.time_picker_theme is not None and theme.time_picker_theme.bgcolor == "#ffffff"
 
 
 @pytest.mark.parametrize("background", ["#ffffff", "#223344", None])
@@ -236,8 +251,7 @@ def test_status_error_icon_resets_after_success() -> None:
     assert view.message_icon.icon == ft.Icons.CHECK_CIRCLE_OUTLINE
 
 
-@pytest.mark.parametrize("theme", [light_theme(), dark_theme()], ids=["light", "dark"])
-def test_palette_text_contrast(theme: ft.Theme) -> None:
+def contrast(first: str, second: str) -> float:
     def luminance(color: str) -> float:
         channels = [int(color[index : index + 2], 16) / 255 for index in (1, 3, 5)]
         linear = [
@@ -248,23 +262,34 @@ def test_palette_text_contrast(theme: ft.Theme) -> None:
             value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722), strict=True)
         )
 
-    scheme = theme.color_scheme
-    assert scheme is not None
-    for foreground, background in (
-        (scheme.on_surface, scheme.surface),
-        (scheme.on_surface_variant, scheme.surface),
-        (scheme.on_surface, scheme.secondary_container),
-        (scheme.on_surface_variant, scheme.secondary_container),
-        (scheme.primary, scheme.surface),
-        (scheme.on_secondary_container, scheme.secondary_container),
-        (scheme.on_secondary_container, scheme.primary_container),
-        (scheme.on_primary, scheme.primary),
-        (scheme.on_primary, scheme.secondary),
-        (
-            scheme.on_surface,
-            NAVIGATION_SURFACE if theme == light_theme() else DARK_NAVIGATION_SURFACE,
-        ),
-    ):
-        assert isinstance(foreground, str) and isinstance(background, str)
-        lighter, darker = sorted((luminance(foreground), luminance(background)), reverse=True)
-        assert (lighter + 0.05) / (darker + 0.05) >= 4.5, (foreground, background)
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+@pytest.mark.parametrize("name,dark", APPEARANCES, ids=APPEARANCE_IDS)
+def test_palette_text_contrast(name: str, dark: bool) -> None:
+    palette = PALETTES[name][dark]
+    pairs = [
+        (text, surface)
+        for text in ("ink", "muted", "primary")
+        for surface in ("page", "card", "dialog", "dialog_card", "field")
+    ] + [
+        ("on_primary", "primary"),
+        ("on_tile", "tile"),
+        ("on_track", "track"),
+        ("on_nav", "nav"),
+        ("on_pill", "pill"),
+        ("on_add", "add"),
+        ("on_notice", "notice"),
+        ("ink", "notice"),
+        ("ink", "tile"),
+        ("ink", "track"),
+    ]
+    for text, surface in pairs:
+        assert contrast(getattr(palette, text), getattr(palette, surface)) >= 4.5, (text, surface)
+    scheme = theme_of(name, dark).color_scheme
+    assert scheme is not None and isinstance(scheme.error, str)
+    for surface in ("page", "card", "dialog", "field"):
+        assert contrast(scheme.error, getattr(palette, surface)) >= 4.5, ("error", surface)
+    # The bar is a graphic, which needs less than text does.
+    assert contrast(palette.primary, palette.track) >= 3

@@ -24,7 +24,12 @@ class CategoryMenuAnchor(fc.Canvas):
         menu_style_provider: Callable[[], ft.MenuStyle | None] | None = None,
         mobile: bool = False,
         menu_height: float | None = None,
+        field_height: float | None = None,
     ) -> None:
+        # Where the field is drawn shorter than 56 the anchor holds it to that height too.
+        self._pinned_height = field_height if dropdown.height is None else None
+        if self._pinned_height is not None:
+            dropdown.height = self._pinned_height
         height = dropdown.height or 56
         base_menu_height = dropdown.menu_height
         base_menu_style = dropdown.menu_style
@@ -53,6 +58,8 @@ class CategoryMenuAnchor(fc.Canvas):
         self._align_menu()
 
     def restore(self) -> None:
+        if self._pinned_height is not None:
+            self.dropdown.height = None
         self.dropdown.menu_height = self._base_menu_height
         self.dropdown.menu_style = self._base_menu_style
 
@@ -60,6 +67,8 @@ class CategoryMenuAnchor(fc.Canvas):
         super().before_update()
         # A fixed height would squeeze the field to make room for its error text.
         self.height = None if self.dropdown.error_text else self._closed_height
+        if self._pinned_height is not None:
+            self.dropdown.height = None if self.dropdown.error_text else self._pinned_height
         self._align_menu()
 
     def _align_menu(self) -> None:
@@ -167,7 +176,7 @@ class CategoryConnectorRow(fc.Canvas):
         center = min(self._header_height or height, height) / 2
         shapes: list[fc.Shape] = []
         paint = ft.Paint(
-            color=ft.Colors.OUTLINE_VARIANT,
+            color=ft.Colors.with_opacity(0.5, ft.Colors.OUTLINE),
             stroke_width=1.25,
             style=ft.PaintingStyle.STROKE,
         )

@@ -103,8 +103,8 @@ async def wait_for_refused_view(app: Driver, line: int, reason: str) -> None:
     await app.wait_for_text(label("refused_title"), timeout=20)
     await app.wait_for_text(label("refused_reason", line=line, reason=reason))
     assert_refusal(app, line, reason)
-    # The window drops the add button a moment after the view appears.
-    await app.wait_for_gone(label("add_transaction"))
+    # The window drops or disables the add button a moment after the view appears.
+    await app.wait_until_adding_is_blocked()
     assert await app.count(WALLET) == 0
 
 

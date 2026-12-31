@@ -116,7 +116,7 @@ async def tap_row_action(app: Driver, name: str, currency: str, action: str) -> 
 
 
 async def open_expense_form(app: Driver, account: str, amount: str = "3.00") -> None:
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, NEW)
     await app.enter_text(TRANSACTION_AMOUNT_KEY, amount)
     await app.tap_text(label("source_account"))
@@ -294,7 +294,7 @@ async def test_a_transfer_to_an_account_with_no_declared_currency_can_exchange(
     app: Driver,
 ) -> None:
     before = app.journal_text()
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, NEW)
     await app.tap_text("↔")
     await app.tap_text(label("source_account"))

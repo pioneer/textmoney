@@ -16,7 +16,9 @@ from form_controls import (
     click,
     click_async,
     dropdown_field,
+    field_of,
     transaction_form,
+    unwrapped,
 )
 from popup_keyboard import CategoryMenuConnector, MobileCategoryMenu
 
@@ -153,7 +155,7 @@ def test_persistent_category_selectors_use_the_compact_menu_layout(
         (view.budgets.scope_row, view.budgets.scope),
     ):
         assert len(row.controls) == 1
-        anchor = row.controls[0]
+        anchor = unwrapped(row.controls[0])
         assert isinstance(anchor, CategoryMenuAnchor)
         assert anchor.dropdown is dropdown
         assert isinstance(anchor.content, MobileCategoryMenu)
@@ -165,7 +167,7 @@ def test_persistent_category_selectors_use_the_compact_menu_layout(
         (view.default_fee_row, view.default_fee),
         (view.budgets.scope_row, view.budgets.scope),
     ):
-        assert row.controls == [dropdown]
+        assert [field_of(c) for c in row.controls] == [dropdown]
         assert dropdown.menu_height is None
         assert dropdown.menu_style is None
 
@@ -241,7 +243,7 @@ def test_category_menu_lines_continue_through_descendants_and_end_at_last_siblin
         assert option.style == ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=12))
         for shape in option.content.shapes:
             assert isinstance(shape, (fc.Line, fc.Path))
-            assert shape.paint.color == ft.Colors.OUTLINE_VARIANT
+            assert shape.paint.color == ft.Colors.with_opacity(0.5, ft.Colors.OUTLINE)
             assert shape.paint.stroke_width == 1.25
             assert shape.paint.style == ft.PaintingStyle.STROKE
 
@@ -575,7 +577,7 @@ def test_parent_selectors_follow_the_code_setting_when_modifying_categories(
             name, code = (
                 next(
                     control
-                    for control in dialog.content.controls
+                    for control in map(field_of, dialog.content.controls)
                     if isinstance(control, ft.TextField) and control.data == key
                 )
                 for key in ("quick_category_name", "quick_category_path")
@@ -735,7 +737,8 @@ def test_saving_a_category_opens_all_of_its_parents(
             (button,) = add_buttons(tree_nodes(view)[parent])
             click(button)
             form = page.show_dialog.call_args.args[0].content
-            name = next(c for c in form.controls if c.data == "quick_category_name")
+            name = next(c for c in map(field_of, form.controls) if c.data == "quick_category_name")
+            assert isinstance(name, ft.TextField)
             name.value = "Synthetic child"
             change(name)
         else:

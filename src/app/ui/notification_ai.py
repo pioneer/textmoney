@@ -14,6 +14,7 @@ from app.infrastructure.notification_ai import (
 )
 from app.infrastructure.notification_store import IncomingNotification, QueueItem
 from app.ui.dialogs import EditorDialog, show_dialog
+from app.ui.fields import FieldSurface
 from app.ui.notification_samples import (
     sample_option_text,
     sample_origin,
@@ -117,8 +118,8 @@ class NotificationAIConsent:
         self.form = ft.Column(
             [
                 ft.Text(self.tr("notification_ai_consent", model=model.label), selectable=True),
-                self.sample_choice,
-                self.title,
+                FieldSurface(self.sample_choice),
+                FieldSurface(self.title),
                 self.body,
                 self.progress,
                 self.status,

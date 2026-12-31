@@ -107,8 +107,9 @@ See [AI setup](user-guide.md#configure-optional-ai-features) and
 - **Desktop navigation:** Shared Back/Forward arrows and keyboard shortcuts
   retrace screen visits, restoring each Operations visit's filters and page.
   Escape cancels the active popup, including after closing a dropdown menu.
-  Mobile retains Back navigation without a Forward button; its bottom bar
-  groups Accounts, Categories and Settings under a labeled More menu.
+  Mobile retains Back navigation without a Forward button. A phone's bottom bar
+  has the add button in the middle, and the More menu at the top right holds
+  Accounts, Categories and Settings.
   See [navigation](user-guide.md#find-your-way-around).
 - **Offline, local records:** Core tracking needs no sign-up or backend. The journal is a
   plain-text Beancount file: a new one in a folder you choose, or one you already
@@ -127,8 +128,9 @@ See [AI setup](user-guide.md#configure-optional-ai-features) and
   accessible local copy on each device and finish syncing before editing on
   another device.
   See [synchronization](synchronization.md).
-- **Personalization:** Choose light, dark or system appearance, set motion to
-  system default, reduced or full, and customize language, display and timezone.
+- **Personalization:** Choose one of eight color themes and light, dark or
+  system appearance, set motion to system default, reduced or full, and customize
+  language, display and timezone.
   Configure shared
   defaults for transaction accounts, fees and budget ordering.
   See [the user guide](user-guide.md#adjust-appearance-and-display-settings),

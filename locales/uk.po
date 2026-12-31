@@ -2196,6 +2196,42 @@ msgstr "Українська"
 msgid "ui.appearance"
 msgstr "Вигляд"
 
+#. Stable TextMoney key: ui.color_theme; do not translate this identifier.
+msgid "ui.color_theme"
+msgstr "Колірна тема"
+
+#. Stable TextMoney key: ui.color_theme_mint; do not translate this identifier.
+msgid "ui.color_theme_mint"
+msgstr "М'ята"
+
+#. Stable TextMoney key: ui.color_theme_teal; do not translate this identifier.
+msgid "ui.color_theme_teal"
+msgstr "Бірюза"
+
+#. Stable TextMoney key: ui.color_theme_grey; do not translate this identifier.
+msgid "ui.color_theme_grey"
+msgstr "Сірий"
+
+#. Stable TextMoney key: ui.color_theme_sunflower; do not translate this identifier.
+msgid "ui.color_theme_sunflower"
+msgstr "Соняшник"
+
+#. Stable TextMoney key: ui.color_theme_tangerine; do not translate this identifier.
+msgid "ui.color_theme_tangerine"
+msgstr "Мандарин"
+
+#. Stable TextMoney key: ui.color_theme_berry; do not translate this identifier.
+msgid "ui.color_theme_berry"
+msgstr "Ягоди"
+
+#. Stable TextMoney key: ui.color_theme_violet; do not translate this identifier.
+msgid "ui.color_theme_violet"
+msgstr "Фіалка"
+
+#. Stable TextMoney key: ui.color_theme_espresso; do not translate this identifier.
+msgid "ui.color_theme_espresso"
+msgstr "Еспресо"
+
 #. Stable TextMoney key: ui.motion; do not translate this identifier.
 msgid "ui.motion"
 msgstr "Анімація"
@@ -2488,6 +2524,10 @@ msgstr "Не вдалося зберегти мову. Поточний вибі
 #. Stable TextMoney key: ui.error_theme_save; do not translate this identifier.
 msgid "ui.error_theme_save"
 msgstr "Не вдалося зберегти вигляд."
+
+#. Stable TextMoney key: ui.error_color_theme_save; do not translate this identifier.
+msgid "ui.error_color_theme_save"
+msgstr "Не вдалося зберегти колірну тему."
 
 #. Stable TextMoney key: ui.account_list_title; do not translate this
 #. identifier.

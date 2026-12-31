@@ -217,30 +217,6 @@ def test_busy_day_has_complete_totals_on_every_page(view: FinanceView) -> None:
     asyncio.run(scenario())
 
 
-def test_paging_resets_the_summary_theme_when_a_slot_becomes_a_date(view: FinanceView) -> None:
-    async def scenario() -> None:
-        view._refresh()
-        old = {id(control): control.data for control in view.history.controls}
-        await view.operations.move("older")
-        recycled_dates = [
-            control
-            for control in view.history.controls
-            if isinstance(control, ft.Container)
-            and control.data == "transaction-date"
-            and id(control) in old
-            and old[id(control)] != "transaction-date"
-        ]
-        assert recycled_dates
-        assert all(
-            control.theme is None and control.dark_theme is None for control in recycled_dates
-        )
-        for control in view.history.controls:
-            if isinstance(control, ft.Container) and isinstance(control.content, ft.Column):
-                assert control.theme is not None and control.dark_theme is not None
-
-    asyncio.run(scenario())
-
-
 def test_filters_query_the_whole_history_and_keep_date_totals(view: FinanceView) -> None:
     assert view.journal is not None
     ledger = view.journal.ledger

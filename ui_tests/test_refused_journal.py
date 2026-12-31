@@ -120,8 +120,8 @@ async def tap_reaches(app: Driver, control: ft.Text, shown: str) -> bool:
 
 async def assert_no_figures(app: Driver) -> None:
     """Nothing is shown as if the journal had loaded, and nothing can be added."""
-    # The window drops the add button a moment after the view appears.
-    await app.wait_for_gone(label("add_transaction"))
+    # The window drops or disables the add button a moment after the view appears.
+    await app.wait_until_adding_is_blocked()
     for figure in (
         WALLET,
         BAKERY,
@@ -237,7 +237,7 @@ async def test_reload_opens_the_file_only_once_it_is_corrected(app: Driver) -> N
     # The same screen as before, with its figures and the add button.
     assert app.view.current_screen == "budgets"
     await app.wait_for_text(f"{label('budget_actual')}: {BAKERY_AMOUNT} {CURRENCY}")
-    await app.wait_for_text(label("add_transaction"))
+    await app.wait_until_adding_is_possible()
     await app.navigate("home")
     await app.wait_for_text(WALLET)
     await app.wait_for_text(BAKERY)
@@ -248,7 +248,7 @@ async def test_reload_opens_the_file_only_once_it_is_corrected(app: Driver) -> N
 async def test_a_journal_broken_while_open_is_replaced_by_the_view(app: Driver) -> None:
     await app.navigate("transactions")
     await app.wait_for_text(BAKERY)
-    assert await app.count(label("add_transaction")) == 1
+    await app.wait_until_adding_is_possible()
 
     broken = break_journal(app)
 
@@ -263,7 +263,7 @@ async def test_a_journal_broken_while_open_is_replaced_by_the_view(app: Driver) 
 
 @STARTS_GOOD
 async def test_an_open_form_keeps_its_input_and_cannot_save(app: Driver) -> None:
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, NEW_EXPENSE)
     await app.enter_text(TRANSACTION_AMOUNT_KEY, "45.50")
     await app.tap_text(label("source_account"))
@@ -318,7 +318,7 @@ async def test_another_journal_can_be_cancelled_or_opened_instead(
     await app.tap_text(label("journal_open_file"))
     await app.wait_for_gone(label("refused_title"))
     await app.wait_for_text(WALLET)
-    await app.wait_for_text(label("add_transaction"))
+    await app.wait_until_adding_is_possible()
     remembered = decode_journals(await app.view.preferences.get(JOURNALS_KEY))
     assert remembered.journals[0].location == str(other)
     assert app.journal_bytes() == before

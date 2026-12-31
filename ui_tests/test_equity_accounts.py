@@ -173,7 +173,7 @@ async def account_row_action(app: Driver, name: str, currency: str, action: str)
 
 
 async def open_money_received(app: Driver, account: str) -> None:
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.tap_text("+")
     await app.wait_for_text(label("income_category"))
     await app.tap_text(label("destination_account"))
@@ -344,7 +344,7 @@ async def test_new_edited_and_deleted_entries_leave_equity_lines_alone(app: Driv
     await app.wait_for_gone(label("crud_save"))
     assert edited == before.replace(BAKERY_AMOUNT, "130.00")
 
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, NEW)
     await app.enter_text(TRANSACTION_AMOUNT_KEY, "4.00")
     await app.tap_text(label("source_account"))

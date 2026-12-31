@@ -256,8 +256,7 @@ class NotificationRecentPreview:
             data=("recent_card", item.id, kind),
             padding=12,
             border_radius=12,
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-            bgcolor=ft.Colors.SURFACE,
+            bgcolor=ft.Colors.SURFACE_CONTAINER,
         )
 
     def _change(self, kind: ChangeKind) -> ft.Container:

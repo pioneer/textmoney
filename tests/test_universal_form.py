@@ -13,6 +13,7 @@ from form_controls import (
     click,
     click_async,
     dropdown_field,
+    field_of,
     form_rows,
     transaction_form,
     unwrapped,
@@ -229,7 +230,7 @@ def test_advanced_fields_reserve_space_for_floating_time_label(
         assert fields.spacing == 16 and fields.tight
         assert fields.horizontal_alignment == ft.CrossAxisAlignment.STRETCH
         assert form.advanced.controls_padding == ft.Padding.only(top=8)
-        index = fields.controls.index(form.payee)
+        index = [field_of(c) for c in fields.controls].index(form.payee)
         assert fields.controls[index + 1] is form.when.time_controls
         assert form.when.clock.label == translate(language, "time")
         occurred = form.when.occurred.value
@@ -418,12 +419,12 @@ def test_create_category_from_transaction_and_select_it(
         assert category_type.value == ("Дохід" if mode == "+" else "Витрата")
         path = next(
             control
-            for control in category_dialog.content.controls
+            for control in map(field_of, category_dialog.content.controls)
             if isinstance(control, ft.TextField) and control.data == "quick_category_path"
         )
         name = next(
             control
-            for control in category_dialog.content.controls
+            for control in map(field_of, category_dialog.content.controls)
             if isinstance(control, ft.TextField) and control.data == "quick_category_name"
         )
         path.value, name.value = "Daily", "Щоденні покупки"
@@ -480,12 +481,12 @@ def test_inline_category_suggestion_uses_parent_and_preserves_transaction_draft(
         assert parent_row.width is None and not parent_row.wrap
         name = next(
             control
-            for control in controls
+            for control in map(field_of, controls)
             if isinstance(control, ft.TextField) and control.data == "quick_category_name"
         )
         path = next(
             control
-            for control in controls
+            for control in map(field_of, controls)
             if isinstance(control, ft.TextField) and control.data == "quick_category_path"
         )
         restore = next(
@@ -514,7 +515,7 @@ def test_inline_category_suggestion_uses_parent_and_preserves_transaction_draft(
             child
             for control in controls
             if isinstance(control, ft.Row)
-            for child in control.controls
+            for child in map(dropdown_field, control.controls)
             if isinstance(child, ft.Dropdown)
             and child.label == view.tr("code_suggestion_alternatives")
         )
@@ -560,12 +561,12 @@ def test_failed_quick_category_creation_keeps_transaction_and_category_dialog(
         category_dialog = page.show_dialog.call_args.args[0]
         path = next(
             control
-            for control in category_dialog.content.controls
+            for control in map(field_of, category_dialog.content.controls)
             if isinstance(control, ft.TextField) and control.data == "quick_category_path"
         )
         name = next(
             control
-            for control in category_dialog.content.controls
+            for control in map(field_of, category_dialog.content.controls)
             if isinstance(control, ft.TextField) and control.data == "quick_category_name"
         )
         path.value, name.value = "Food", "Food"
@@ -800,7 +801,8 @@ def test_sign_second_account_and_hidden_controls_preserve_draft_and_infer_only_v
         # The currency menus sit under the account and the destination, hidden until needed.
         for index, menu in ((4, form.currency_menu), (9, form.received_currency)):
             menu_row = rows[index]
-            assert isinstance(menu_row, ft.Row) and menu_row.controls == [menu]
+            assert isinstance(menu_row, ft.Row)
+            assert [dropdown_field(child) for child in menu_row.controls] == [menu]
         # The split button and the (hidden) category lines follow the category row.
         assert isinstance(rows[6], ft.TextButton)
         assert rows[6].data == "split_start"
@@ -817,7 +819,7 @@ def test_sign_second_account_and_hidden_controls_preserve_draft_and_infer_only_v
                     form.category_create,
                 ]
             else:
-                assert row.controls == [dropdown]
+                assert [dropdown_field(child) for child in row.controls] == [dropdown]
         assert len(form.when.controls) == 1
         assert form.advanced.controls is not None
         advanced_fields = form.advanced.controls[0]
@@ -1245,7 +1247,7 @@ def test_fields_without_an_android_label_carry_identifiers(
             "transaction-category",
         }
         assert wrappers["transaction-description"].content is form.description
-        assert wrappers["transaction-amount"].content is form.amount
+        assert field_of(wrappers["transaction-amount"].content) is form.amount
         # The wrapper takes the field's share of the row.
         assert wrappers["transaction-amount"].expand is True and not form.amount.expand
         category = wrappers["transaction-category"]

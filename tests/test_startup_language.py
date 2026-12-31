@@ -118,10 +118,12 @@ def test_startup_shows_only_spinner_until_preferences_and_language_are_ready(
         assert view.bottom_buttons[0].tooltip == ft.Tooltip(
             view.tr("nav_home"), exclude_from_semantics=True
         )
-        assert page.floating_action_button is view.fab
         if width == 390:
             assert page.bottom_appbar is view.navigation_bar
+            # A phone adds from the bar, not from a floating button.
+            assert page.floating_action_button is None
         else:
+            assert page.floating_action_button is view.fab
             assert page.bottom_appbar is None
             assert view.body in view.controls
 

@@ -55,7 +55,7 @@ async def test_opens_the_synthetic_journal(app: Driver) -> None:
 
 async def test_add_expense(app: Driver) -> None:
     before = app.journal_text()
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, "Synthetic coffee")
     await app.enter_text(TRANSACTION_AMOUNT_KEY, "45.50")
     await app.tap_text(label("source_account"))
@@ -250,7 +250,7 @@ async def test_the_new_transaction_has_no_beancount_view_with_the_established_en
     await turn_on_beancount_features(app)
     await app.navigate("home")
     await app.wait_for_text(BAKERY)
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     # Adding text needs the new engine, which is turned off here.
     assert await app.count(label("source_view_beancount")) == 0
     assert await app.count(label("source_view_form")) == 0

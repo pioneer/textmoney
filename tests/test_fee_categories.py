@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 import flet as ft
 import pytest
 from flet.controls.device_info import DeviceInfo
-from form_controls import category_content, change, click, click_async, transaction_form
+from form_controls import category_content, change, click, click_async, field_of, transaction_form
 
 from app.domain.ledger import BANK_FEES
 from app.infrastructure.desktop_storage import DesktopFolder
@@ -177,7 +177,9 @@ def test_inline_fee_category_enforces_branches_and_preserves_transaction(
         child = page.show_dialog.call_args.args[0]
         assert isinstance(child, ft.AlertDialog) and isinstance(child.content, ft.Column)
         fields = {
-            item.data: item for item in child.content.controls if isinstance(item, ft.TextField)
+            item.data: item
+            for item in map(field_of, child.content.controls)
+            if isinstance(item, ft.TextField)
         }
         path, name = fields["quick_category_path"], fields["quick_category_name"]
         name.value = "Service"

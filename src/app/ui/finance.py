@@ -189,6 +189,13 @@ from app.ui.entity_labels import (
     ledger_names,
 )
 from app.ui.expense_lines import ExpenseLines
+from app.ui.fields import (
+    FIELD_HEIGHT,
+    FieldSurface,
+    field_height,
+    field_of,
+    pinned_field_height,
+)
 from app.ui.home_budgets import HomeBudgets, home_heading
 from app.ui.icon_samples import IconReference
 from app.ui.icons import (
@@ -239,17 +246,15 @@ from app.ui.operation_summary import (
     transaction_title,
 )
 from app.ui.operations import OperationsLocation, OperationsView
+from app.ui.palettes import DEFAULT_PALETTE, PALETTES
 from app.ui.refused_journal import RefusedJournalView
 from app.ui.setup_wizard import SetupWizard
 from app.ui.shared_summary import summary_content, summary_panel
 from app.ui.theme import (
-    DARK_NAVIGATION_SURFACE,
-    NAVIGATION_SURFACE,
-    action_gradient,
     click_cursor,
+    dark_theme,
     desktop_pointer,
-    selection_gradient,
-    summary_theme,
+    light_theme,
 )
 from app.ui.transaction_source import TransactionSourceView
 from app.ui.tree_style import (
@@ -278,6 +283,7 @@ JOURNAL_MISSING = "The journal disappeared. Restore it before reloading; forms r
 REPAIR_PREVIEW_LINES = 50
 LANGUAGE_KEY = "textmoney.language.v1"
 THEME_KEY = "textmoney.theme.v1"
+COLOR_THEME_KEY = "textmoney.color-theme.v1"
 MOTION_KEY = "textmoney.motion.v1"
 TIMEZONE_KEY = "textmoney.timezone.v1"
 # Logical pixels of form body before a wide-layout transaction editor scrolls.
@@ -289,6 +295,7 @@ TRANSACTION_AMOUNT_KEY = "transaction-amount"
 # (their `resource-id`), which is neither shown nor announced.
 TRANSACTION_ACCOUNT_IDENTIFIER = "transaction-account"
 TRANSACTION_CATEGORY_IDENTIFIER = "transaction-category"
+COLOR_THEME_IDENTIFIER = "color-theme"
 TRANSACTION_FEE_KEY = "transaction-fee"
 TRANSACTION_CURRENCY_KEY = "transaction-currency"
 TRANSACTION_RECEIVED_KEY = "transaction-received"
@@ -299,6 +306,7 @@ QUICK_CATEGORY_NAME_KEY = "quick-category-name"
 TRANSACTION_VIEW_SWITCH_KEY = "transaction-view-switch"
 TRANSACTION_FILE_KEY = "transaction-file"
 BEANCOUNT_SECTION_KEY = "beancount-settings-section"
+DEVICE_SECTION_KEY = "device-settings-section"
 
 
 class NothingToSave(Exception):
@@ -564,6 +572,7 @@ class FinanceView(ft.Row):
         self.manual_language = False
         self.system_language_name = "en"
         self.theme_name = "system"
+        self.color_theme = DEFAULT_PALETTE
         self.motion_mode = MotionMode.SYSTEM
         self._motion_lock = asyncio.Lock()
         self._motion_service: ft.SemanticsService | None = None
@@ -680,7 +689,7 @@ class FinanceView(ft.Row):
             value="Assets", expand=True, on_select=self._account_type_changed
         )
         self.default_fee = ft.Dropdown(expand=True, on_select=self._entity_dropdown_selected)
-        self.default_fee_row = ft.Row([self.default_fee])
+        self.default_fee_row = ft.Row([FieldSurface(self.default_fee)])
         self.default_account = ft.Dropdown(
             expand=True, value="", on_select=self._entity_dropdown_selected
         )
@@ -750,6 +759,7 @@ class FinanceView(ft.Row):
         self.category_parent.on_select = self._category_attributes_changed
         self.category_root.on_select = self._category_type_changed
         self.operating_currencies = ft.TextField(width=320, margin=ft.Margin.only(top=8))
+        self.operating_surface = FieldSurface(self.operating_currencies)
         self.operating_save = ft.Button(on_click=self._save_operating_currencies)
         self.operating_cancel = ft.TextButton(on_click=self._reset_operating_currencies)
         self.journal_viewer_open = ft.TextButton(
@@ -798,6 +808,7 @@ class FinanceView(ft.Row):
         self.category_expansion: dict[str, bool] = {}
         self.operations = OperationsView(self)
         self.history = self.operations.history
+        self.operations_pager_frame = ft.Container(content=self.operations.navigation[1])
         self.operations_account = ft.Dropdown(
             value="",
             expand=True,
@@ -810,14 +821,14 @@ class FinanceView(ft.Row):
             text_style=ft.TextStyle(size=16),
             on_select=self._operations_filter_changed,
         )
-        self.operations_category_row = ft.Row([self.operations_category])
+        self.operations_category_row = ft.Row([FieldSurface(self.operations_category)])
         self.operations_filter_toggle = ft.IconButton(
             icon=ft.Icons.FILTER_LIST,
             on_click=self._toggle_operations_filters,
         )
         self.operations_filters = ft.Column(
             [
-                ft.Row([self.operations_account]),
+                ft.Row([FieldSurface(self.operations_account)]),
                 self.operations_category_row,
                 *self.operations.extra_filters,
             ],
@@ -826,23 +837,18 @@ class FinanceView(ft.Row):
         )
         self.operations_totals_values = ft.Row(spacing=10, tight=True)
         self.operations_totals_label = ft.Text(
-            size=14, color=ft.Colors.ON_SURFACE_VARIANT, no_wrap=True
+            size=14, color=ft.Colors.ON_PRIMARY_CONTAINER, no_wrap=True
         )
         self.operations_totals = ft.Container(
             visible=False,
-            theme=summary_theme(),
-            dark_theme=summary_theme(dark=True),
-            content=ft.Container(
-                bgcolor=ft.Colors.SURFACE,
-                padding=ft.Padding.symmetric(horizontal=14, vertical=10),
-                border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-                border_radius=12,
-                content=ft.Row(
-                    [self.operations_totals_label, self.operations_totals_values],
-                    spacing=10,
-                    scroll=ft.ScrollMode.AUTO,
-                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                ),
+            bgcolor=ft.Colors.PRIMARY_CONTAINER,
+            padding=ft.Padding.symmetric(horizontal=14, vertical=10),
+            border_radius=12,
+            content=ft.Row(
+                [self.operations_totals_label, self.operations_totals_values],
+                spacing=10,
+                scroll=ft.ScrollMode.AUTO,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
         )
         today = self._today()
@@ -907,16 +913,18 @@ class FinanceView(ft.Row):
         self.report_balances = ft.Column(
             spacing=12, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
         )
+        # Both frames keep clear of the floating button where there is one.
+        self.report_balances_frame = ft.Container(content=self.report_balances)
         self.report_overview = ft.Column(
             spacing=16,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
             controls=[
-                ft.Row([self.report_period]),
+                ft.Row([FieldSurface(self.report_period)]),
                 self.report_month_navigation,
                 self.report_range,
                 self.report_error,
                 self.report_summary,
-                ft.Container(content=self.report_balances, padding=ft.Padding.only(bottom=96)),
+                self.report_balances_frame,
             ],
         )
         self._report_ledger: object | None = None
@@ -951,17 +959,17 @@ class FinanceView(ft.Row):
         )
         self.fab_label = ft.Text(
             self.tr("add_transaction"),
-            color=ft.Colors.ON_PRIMARY,
+            color=ft.Colors.ON_TERTIARY,
             size=14,
             weight=ft.FontWeight.W_500,
         )
         self.fab_surface = ft.Container(
             content=ft.Row(
-                [ft.Icon(ft.Icons.ADD, color=ft.Colors.ON_PRIMARY), self.fab_label],
+                [ft.Icon(ft.Icons.ADD, color=ft.Colors.ON_TERTIARY), self.fab_label],
                 tight=True,
                 spacing=8,
             ),
-            gradient=action_gradient(),
+            bgcolor=ft.Colors.TERTIARY,
             border_radius=16,
             padding=ft.Padding.symmetric(horizontal=16),
             height=56,
@@ -994,14 +1002,22 @@ class FinanceView(ft.Row):
             value=self.theme_name,
             on_select=self._theme_changed,
         )
+        self.color_theme_choice = ft.Dropdown(
+            expand=True,
+            options=[],
+            value=self.color_theme,
+            on_select=self._color_theme_changed,
+        )
         self.motion_value = ft.Text(expand=True)
+        # As tall as the fields around it, which differs between phones and desktops.
+        self.motion_box = ft.Container(
+            padding=ft.Padding.symmetric(horizontal=12, vertical=10),
+            height=FIELD_HEIGHT,
+            content=ft.Row([self.motion_value, ft.Icon(ft.Icons.ARROW_DROP_DOWN)]),
+        )
         self.motion_choice = ft.PopupMenuButton(
-            border_radius=4,
-            content=ft.Container(
-                padding=ft.Padding.symmetric(horizontal=12, vertical=10),
-                height=48,
-                content=ft.Row([self.motion_value, ft.Icon(ft.Icons.ARROW_DROP_DOWN)]),
-            ),
+            border_radius=12,
+            content=self.motion_box,
             items=[
                 ft.PopupMenuItem(data=mode, on_click=self._motion_changed) for mode in MotionMode
             ],
@@ -1010,10 +1026,6 @@ class FinanceView(ft.Row):
         self.motion_field = ft.Card(
             content=self.motion_choice,
             expand=True,
-            elevation=0,
-            margin=0,
-            bgcolor=ft.Colors.SURFACE,
-            shape=ft.RoundedRectangleBorder(radius=4, side=ft.BorderSide(1, ft.Colors.OUTLINE)),
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
         )
         self.timezone_choice = ft.Dropdown(
@@ -1033,7 +1045,7 @@ class FinanceView(ft.Row):
         self.welcome_content = ft.Column(spacing=12)
         self.welcome = ft.Container(
             padding=20,
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             border_radius=16,
             content=self.welcome_content,
         )
@@ -1062,12 +1074,16 @@ class FinanceView(ft.Row):
             on_click=self._forward_clicked,
             visible=False,
         )
+        # "More" on a phone: at the end of the screen header, not in the bottom bar.
         self.overflow_menu = ft.PopupMenuButton(
             key=navigation_key("more"),
             padding=0,
-            menu_position=ft.PopupMenuPosition.OVER,
+            border_radius=24,
+            menu_position=ft.PopupMenuPosition.UNDER,
         )
-        self.more_semantics = ft.Semantics(content=self.overflow_menu)
+        self.more_semantics = ft.Semantics(content=self.overflow_menu, button=True)
+        # One accessible node, so that Android reads the name with the button.
+        self.more_slot = ft.MergeSemantics(content=self.more_semantics)
         self.header_titles = ft.Row(
             [self.page_title, self.release_label],
             expand=True,
@@ -1094,13 +1110,9 @@ class FinanceView(ft.Row):
         )
         self.desktop_rail = ft.Column(spacing=0, tight=True, scroll=ft.ScrollMode.AUTO)
         self.desktop_rail_surface = ft.Container(
-            theme=ft.Theme(color_scheme=ft.ColorScheme(surface=NAVIGATION_SURFACE)),
-            dark_theme=ft.Theme(color_scheme=ft.ColorScheme(surface=DARK_NAVIGATION_SURFACE)),
-            content=ft.Container(
-                bgcolor=ft.Colors.SURFACE,
-                padding=ft.Padding.symmetric(horizontal=5),
-                content=self.desktop_rail,
-            ),
+            bgcolor=ft.Colors.SECONDARY_FIXED,
+            padding=ft.Padding.symmetric(horizontal=5),
+            content=self.desktop_rail,
         )
         self.desktop_rail_divider = ft.VerticalDivider(width=1)
         self.desktop_rail_buttons: list[ft.TextButton] = []
@@ -1109,6 +1121,26 @@ class FinanceView(ft.Row):
         self.bottom_semantics: list[ft.Semantics] = []
         self.bottom_items: list[tuple[ft.Container, ft.Icon, ft.Text]] = []
         self.navigation_row = ft.Row(spacing=0)
+        # A phone's add button sits in the middle of the bar; only the button reacts to taps.
+        self.bottom_add = ft.Container(
+            key=navigation_key("add"),
+            content=ft.Icon(ft.Icons.ADD, color=ft.Colors.ON_TERTIARY, size=28),
+            width=60,
+            height=48,
+            alignment=ft.Alignment.CENTER,
+            bgcolor=ft.Colors.TERTIARY,
+            border_radius=16,
+            ink=True,
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            on_click=self._new_transaction,
+        )
+        self.bottom_add_semantics = ft.Semantics(button=True, content=self.bottom_add)
+        self.bottom_add_slot = ft.Container(
+            expand=1,
+            height=80,
+            alignment=ft.Alignment.CENTER,
+            content=ft.MergeSemantics(content=self.bottom_add_semantics),
+        )
         # A Flet height here also constrains the outer widget, leaving no room
         # for BottomAppBar's system-safe-area padding.
         self.navigation_bar = ft.BottomAppBar(
@@ -1124,6 +1156,7 @@ class FinanceView(ft.Row):
                     self.navigation_forward,
                     self.header_titles,
                     self.header_actions,
+                    self.more_slot,
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
@@ -1210,6 +1243,10 @@ class FinanceView(ft.Row):
         self.fab.disabled = not ready
         self.fab_surface.opacity = 0.9 if ready else 0.38
         self.fab.mouse_cursor = ft.MouseCursor.CLICK if ready and self._desktop_pointer else None
+        # The bar keeps its button where the floating one is hidden: a refused journal disables it.
+        usable = ready and self._blocked() is None
+        self.bottom_add.disabled = not usable
+        self.bottom_add.opacity = 1 if usable else 0.38
 
     def will_unmount(self) -> None:
         if self.page.on_keyboard_event == self._navigation_key:
@@ -1355,7 +1392,7 @@ class FinanceView(ft.Row):
         return [
             ft.Divider(),
             ft.Text(self.tr("home_currencies_help")),
-            self.operating_currencies,
+            self.operating_surface,
             ft.Text(self.tr("display_currency_codes"), size=12),
             action_toolbar(self.operating_cancel, self.operating_save),
         ]
@@ -1464,6 +1501,11 @@ class FinanceView(ft.Row):
             ft.DropdownOption(key="dark", text=self.tr("theme_dark")),
         ]
         self.theme_choice.value = self.theme_name
+        self.color_theme_choice.label = self.tr("color_theme")
+        self.color_theme_choice.options = [
+            ft.DropdownOption(key=name, text=self.tr(f"color_theme_{name}")) for name in PALETTES
+        ]
+        self.color_theme_choice.value = self.color_theme
         self._sync_motion_choice()
         self.timezone_choice.label = self.tr("timezone")
         self.timezone_choice.options[0].text = self.tr("timezone_system")
@@ -1510,9 +1552,10 @@ class FinanceView(ft.Row):
         self.notification_banner_action.value = self.tr("notification_inbox_review_short")
         self.release_label.visible = self.current_screen == "settings"
         # 48 dp icon buttons with 8 dp padding keep the header as tall as the text-only one.
+        # On a phone every screen ends with "More", so all headers have that height.
         self.screen_header.padding = (
             ft.Padding.only(left=20, right=8, top=8, bottom=8)
-            if operations
+            if operations or self.screen_class == ScreenClass.COMPACT
             else ft.Padding.symmetric(horizontal=20, vertical=16)
         )
 
@@ -1573,10 +1616,15 @@ class FinanceView(ft.Row):
                 self.bottom_items.append((indicator, icon_control, label_control))
             self.bottom_semantics = [ft.Semantics(content=button) for button in self.bottom_buttons]
             # Announce each button and its selection as one accessible action.
-            self.navigation_row.controls = [
+            slots = [
                 ft.Container(expand=1, content=ft.MergeSemantics(content=semantics))
-                for semantics in (*self.bottom_semantics, self.more_semantics)
+                for semantics in self.bottom_semantics
             ]
+            middle = len(slots) // 2
+            self.navigation_row.controls = [*slots[:middle], self.bottom_add_slot, *slots[middle:]]
+        add_label = self.tr("add_transaction")
+        self.bottom_add.tooltip = ft.Tooltip(add_label, exclude_from_semantics=True)
+        self.bottom_add_semantics.label = add_label
         for index, (button, semantics, screen, item) in enumerate(
             zip(self.bottom_buttons, self.bottom_semantics, bottom, self.bottom_items, strict=True)
         ):
@@ -1590,11 +1638,11 @@ class FinanceView(ft.Row):
                 else None
             )
             button.tooltip = ft.Tooltip(self.tr(label), exclude_from_semantics=True)
-            indicator.gradient = selection_gradient() if is_selected else None
+            indicator.bgcolor = ft.Colors.PRIMARY_FIXED if is_selected else None
             icon_control.icon = selected_icon if is_selected else icon
             icon_control.badge = badge if screen == "transactions" else None
             icon_control.color = (
-                ft.Colors.ON_SECONDARY_CONTAINER if is_selected else ft.Colors.ON_SURFACE_VARIANT
+                ft.Colors.ON_PRIMARY_FIXED if is_selected else ft.Colors.ON_SECONDARY_FIXED
             )
             label_control.value = self.tr(label)
         self.nav_rail.destinations = [
@@ -1615,15 +1663,19 @@ class FinanceView(ft.Row):
                     if screen == "settings" and update_dot
                     else self.tr(label)
                 ),
-                icon=ft.Icon(icon, badge=badge)
-                if screen == "transactions" and badge
-                else ft.Icon(icon, badge=update_dot)
-                if screen == "settings" and update_dot
-                else icon,
+                icon=ft.Icon(
+                    icon,
+                    color=ft.Colors.ON_SECONDARY_FIXED,
+                    badge=badge
+                    if screen == "transactions"
+                    else update_dot
+                    if screen == "settings"
+                    else None,
+                ),
                 selected_icon=ft.Container(
                     content=ft.Icon(
                         selected_icon,
-                        color=ft.Colors.ON_SECONDARY_CONTAINER,
+                        color=ft.Colors.ON_PRIMARY_FIXED,
                         badge=badge
                         if screen == "transactions"
                         else update_dot
@@ -1634,7 +1686,7 @@ class FinanceView(ft.Row):
                     height=32,
                     alignment=ft.Alignment.CENTER,
                     border_radius=16,
-                    gradient=selection_gradient(),
+                    bgcolor=ft.Colors.PRIMARY_FIXED,
                 ),
             )
             for screen in RAIL_DESTINATIONS
@@ -1681,21 +1733,21 @@ class FinanceView(ft.Row):
                         badge=update_dot if screen == "settings" else None,
                         size=24,
                         color=(
-                            ft.Colors.ON_SECONDARY_CONTAINER
+                            ft.Colors.ON_PRIMARY_FIXED
                             if is_selected
-                            else ft.Colors.ON_SURFACE_VARIANT
+                            else ft.Colors.ON_SECONDARY_FIXED
                         ),
                     ),
                     width=56,
                     height=32,
                     alignment=ft.Alignment.CENTER,
                     border_radius=16,
-                    gradient=selection_gradient() if is_selected else None,
+                    bgcolor=ft.Colors.PRIMARY_FIXED if is_selected else None,
                 )
                 text = ft.Text(
                     self.tr(label),
                     size=14 if expanded else 12,
-                    color=ft.Colors.ON_SURFACE,
+                    color=ft.Colors.ON_SECONDARY_FIXED,
                     max_lines=1,
                     overflow=ft.TextOverflow.ELLIPSIS,
                     expand=expanded,
@@ -1728,16 +1780,69 @@ class FinanceView(ft.Row):
                     else None
                 )
         compact = self.screen_class == ScreenClass.COMPACT
-        if tuple(item.data for item in self.overflow_menu.items if item.data) != overflow:
-            items: list[ft.PopupMenuItem] = []
-            for screen in overflow:
+        menu_screens = {
+            screen: (destinations[screen][0], destinations[screen][1]) for screen in overflow
+        }
+        self.overflow_menu.items = self._more_items(
+            self.overflow_menu.items, menu_screens, update_dot
+        )
+        inbox = self.notification_inbox
+        if inbox is not None:
+            # The inbox replaces the screen header, so its own menu carries these entries.
+            inbox.set_more(
+                self._more_items(inbox.more, menu_screens, update_dot) if compact else [],
+                update_dot if compact else None,
+            )
+        self.overflow_menu.tooltip = ft.Tooltip(self.tr("nav_more"), exclude_from_semantics=True)
+        more_content = ft.Container(
+            content=ft.Icon(
+                ft.Icons.MORE_HORIZ, color=ft.Colors.ON_SURFACE_VARIANT, badge=update_dot
+            ),
+            width=48,
+            height=48,
+            alignment=ft.Alignment.CENTER,
+        )
+        self.overflow_menu.content = (
+            ft.GestureDetector(content=more_content, mouse_cursor=ft.MouseCursor.CLICK)
+            if self._desktop_pointer
+            else more_content
+        )
+        self.more_semantics.selected = selected == len(bottom)
+        # The button is an icon without text, so its name is always given here.
+        self.more_semantics.label = (
+            self.tr("update_label_available", label=self.tr("nav_more"))
+            if update_dot
+            else self.tr("nav_more")
+        )
+        self.overflow_menu.visible = compact and bool(overflow)
+        self.more_semantics.visible = self.more_slot.visible = self.overflow_menu.visible
+        desktop = self.desktop_navigation
+        self.navigation_back.visible = desktop
+        self.navigation_back.disabled = self.history_index == 0
+        self.navigation_back.tooltip = self.tr("nav_back")
+        self.navigation_forward.visible = desktop
+        self.navigation_forward.disabled = self.history_index + 1 == len(self._history)
+        self.navigation_forward.tooltip = self.tr("nav_forward")
+
+    def _more_items(
+        self,
+        items: list[ft.PopupMenuItem],
+        screens: dict[str, tuple[str, ft.IconData]],
+        update_dot: ft.Badge | None,
+    ) -> list[ft.PopupMenuItem]:
+        """One menu's entries for `screens`, kept between builds.
+
+        Each menu passes its own list: a control cannot be in two menus.
+        """
+        if tuple(item.data for item in items if item.data) != tuple(screens):
+            items = []
+            for screen in screens:
                 if screen == "settings" and items:
                     items.append(ft.PopupMenuItem())
                 items.append(ft.PopupMenuItem(data=screen, on_click=self._overflow_selected))
-            self.overflow_menu.items = items
-        for item in self.overflow_menu.items:
+        for item in items:
             if isinstance(item.data, str):
-                label, icon, _selected_icon = destinations[item.data]
+                label, icon = screens[item.data]
                 with_dot = item.data == "settings" and update_dot is not None
                 item.content = (
                     ft.Semantics(
@@ -1749,64 +1854,7 @@ class FinanceView(ft.Row):
                     else self.tr(label)
                 )
                 item.icon = ft.Icon(icon, badge=update_dot) if with_dot else icon
-        self.overflow_menu.tooltip = ft.Tooltip(self.tr("nav_more"), exclude_from_semantics=True)
-        more_content = self._bottom_content(
-            self.tr("nav_more"), ft.Icons.MORE_HORIZ, selected == len(bottom), badge=update_dot
-        )
-        self.overflow_menu.content = (
-            ft.GestureDetector(content=more_content, mouse_cursor=ft.MouseCursor.CLICK)
-            if self._desktop_pointer
-            else more_content
-        )
-        self.more_semantics.selected = selected == len(bottom)
-        self.more_semantics.label = (
-            self.tr("update_label_available", label=self.tr("nav_more")) if update_dot else None
-        )
-        self.overflow_menu.visible = compact and bool(overflow)
-        desktop = self.desktop_navigation
-        self.navigation_back.visible = desktop
-        self.navigation_back.disabled = self.history_index == 0
-        self.navigation_back.tooltip = self.tr("nav_back")
-        self.navigation_forward.visible = desktop
-        self.navigation_forward.disabled = self.history_index + 1 == len(self._history)
-        self.navigation_forward.tooltip = self.tr("nav_forward")
-
-    @staticmethod
-    def _bottom_content(
-        label: str, icon: ft.IconData, selected: bool, *, badge: ft.Badge | None = None
-    ) -> ft.Column:
-        return ft.Column(
-            [
-                ft.Container(
-                    content=ft.Icon(
-                        icon,
-                        badge=badge,
-                        size=24,
-                        color=(
-                            ft.Colors.ON_SECONDARY_CONTAINER
-                            if selected
-                            else ft.Colors.ON_SURFACE_VARIANT
-                        ),
-                    ),
-                    width=64,
-                    height=32,
-                    alignment=ft.Alignment.CENTER,
-                    border_radius=16,
-                    gradient=selection_gradient() if selected else None,
-                ),
-                ft.Text(
-                    label,
-                    size=12,
-                    color=ft.Colors.ON_SURFACE,
-                    max_lines=1,
-                    overflow=ft.TextOverflow.ELLIPSIS,
-                ),
-            ],
-            height=80,
-            spacing=4,
-            alignment=ft.MainAxisAlignment.CENTER,
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-        )
+        return items
 
     @staticmethod
     def _bottom_item_content(
@@ -1823,7 +1871,7 @@ class FinanceView(ft.Row):
         label_control = ft.Text(
             label,
             size=12,
-            color=ft.Colors.ON_SURFACE,
+            color=ft.Colors.ON_SECONDARY_FIXED,
             max_lines=1,
             overflow=ft.TextOverflow.ELLIPSIS,
         )
@@ -1879,7 +1927,7 @@ class FinanceView(ft.Row):
             self.operations.navigation[0],
             self.history,
             self.operations.status,
-            ft.Container(content=self.operations.navigation[1], padding=ft.Padding.only(bottom=96)),
+            self.operations_pager_frame,
         ]
         inbox = self._open_inbox()
         if inbox is not None:
@@ -1923,6 +1971,37 @@ class FinanceView(ft.Row):
             ft.Text(f"{self.tr('app_version')}: {version} ({build})"),
             *self._update_controls(),
         ]
+        device_section = settings_section(
+            ft.Column(
+                [
+                    ft.Text(self.tr("device_settings"), size=18),
+                    ft.Text(self.tr("language"), size=18),
+                    settings_field(ft.Row([FieldSurface(self.language_choice)])),
+                    ft.Text(self.tr("color_theme"), size=18),
+                    settings_field(
+                        ft.Row(
+                            [
+                                ft.Semantics(
+                                    content=FieldSurface(self.color_theme_choice),
+                                    identifier=COLOR_THEME_IDENTIFIER,
+                                    expand=True,
+                                )
+                            ]
+                        )
+                    ),
+                    ft.Text(self.tr("appearance"), size=18),
+                    settings_field(ft.Row([FieldSurface(self.theme_choice)])),
+                    ft.Text(self.tr("motion"), size=18),
+                    settings_field(ft.Row([self.motion_field])),
+                    ft.Text(self.tr("timezone"), size=18),
+                    ft.Text(self.tr("timezone_help")),
+                    settings_field(ft.Row([FieldSurface(self.timezone_choice)])),
+                    action_toolbar(self.timezone_save),
+                ],
+                spacing=12,
+            ),
+        )
+        device_section.key = ft.ScrollKey(DEVICE_SECTION_KEY)
         self.settings_screen.controls = [
             settings_section(
                 ft.Column(
@@ -1953,24 +2032,7 @@ class FinanceView(ft.Row):
                     spacing=12,
                 ),
             ),
-            settings_section(
-                ft.Column(
-                    [
-                        ft.Text(self.tr("device_settings"), size=18),
-                        ft.Text(self.tr("language"), size=18),
-                        settings_field(ft.Row([self.language_choice])),
-                        ft.Text(self.tr("appearance"), size=18),
-                        settings_field(ft.Row([self.theme_choice])),
-                        ft.Text(self.tr("motion"), size=18),
-                        settings_field(ft.Row([self.motion_field])),
-                        ft.Text(self.tr("timezone"), size=18),
-                        ft.Text(self.tr("timezone_help")),
-                        settings_field(ft.Row([self.timezone_choice])),
-                        action_toolbar(self.timezone_save),
-                    ],
-                    spacing=12,
-                ),
-            ),
+            device_section,
             settings_section(
                 ft.Column(
                     [
@@ -1987,7 +2049,7 @@ class FinanceView(ft.Row):
                         ft.Text(self.tr("journal_defaults"), size=18),
                         self.shared_legacy_notice,
                         self.shared_review,
-                        settings_field(ft.Row([self.default_account])),
+                        settings_field(ft.Row([FieldSurface(self.default_account)])),
                         ft.Text(self.tr("default_account_help"), size=12),
                         action_toolbar(self.default_account_save),
                         self.default_account_notice,
@@ -2150,15 +2212,9 @@ class FinanceView(ft.Row):
                 if self._desktop_pointer
                 else [
                     ft.Container(
-                        theme=ft.Theme(color_scheme=ft.ColorScheme(surface=NAVIGATION_SURFACE)),
-                        dark_theme=ft.Theme(
-                            color_scheme=ft.ColorScheme(surface=DARK_NAVIGATION_SURFACE)
-                        ),
-                        content=ft.Container(
-                            bgcolor=ft.Colors.SURFACE,
-                            padding=ft.Padding.symmetric(horizontal=5),
-                            content=self.nav_rail,
-                        ),
+                        bgcolor=ft.Colors.SECONDARY_FIXED,
+                        padding=ft.Padding.symmetric(horizontal=5),
+                        content=self.nav_rail,
                     ),
                     ft.VerticalDivider(width=1),
                     self.body,
@@ -2183,24 +2239,26 @@ class FinanceView(ft.Row):
         frame = self.body.controls[-1]
         assert isinstance(frame, ft.Container)
         frame.padding = self._screen_padding()
+        # Room for the floating button, which a phone does not have.
+        compact = self.screen_class == ScreenClass.COMPACT
+        clearance = None if compact else ft.Padding.only(bottom=96)
+        self.report_balances_frame.padding = self.operations_pager_frame.padding = clearance
         self.screen_host.padding = (
-            ft.Padding.only(bottom=96)
-            if (self.current_screen in {"home", "budgets"} or secondary)
-            and not (secondary and self.screen_class == ScreenClass.COMPACT)
-            else None
+            clearance if self.current_screen in {"home", "budgets"} or secondary else None
         )
         if self.current_screen == "reports" and (
             self._report_two_columns() != self._report_two_columns_shown
         ):
             self._render_reports()
         if self.page:
+            self.motion_box.height = field_height(self.page.platform)
             self.fab_label.value = self.tr("add_transaction")
             self._set_fab_ready(bool(self.journal and self.journal.ready))
             self.page.floating_action_button = (
                 None
-                if inbox_shown
+                if compact
+                or inbox_shown
                 or (self._blocked() is not None and self.current_screen in DATA_SCREENS)
-                or (self.screen_class == ScreenClass.COMPACT and secondary)
                 else self.fab
             )
 
@@ -2391,7 +2449,7 @@ class FinanceView(ft.Row):
             ft.Container(
                 width=250,
                 padding=16,
-                border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                 border_radius=12,
                 content=ft.Column(
                     [
@@ -2465,7 +2523,7 @@ class FinanceView(ft.Row):
         self.account_list.controls = [
             ft.Container(
                 padding=16,
-                border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                 border_radius=12,
                 content=ft.Column(
                     [
@@ -2491,7 +2549,7 @@ class FinanceView(ft.Row):
             self.account_list.controls.append(
                 ft.Container(
                     padding=16,
-                    border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                    bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                     border_radius=12,
                     content=ft.Column(
                         [
@@ -2765,7 +2823,7 @@ class FinanceView(ft.Row):
         self.report_summary.controls = [
             CompactTree(
                 padding=16,
-                border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                 border_radius=12,
                 content=ft.Column(
                     [
@@ -2812,6 +2870,7 @@ class FinanceView(ft.Row):
                 format_amount(amount, self.language, currency),
                 size=15,
                 weight=ft.FontWeight.W_600,
+                color=ft.Colors.ON_PRIMARY_CONTAINER,
                 no_wrap=True,
             )
             for currency, amount in sorted(
@@ -2868,7 +2927,7 @@ class FinanceView(ft.Row):
                     ft.Container(
                         col=6 if two_columns else 12,
                         padding=16,
-                        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                         border_radius=12,
                         content=ft.Column(
                             [
@@ -4018,7 +4077,9 @@ class FinanceView(ft.Row):
                 title=self.tr("budget_transactions"),
                 scrollable=True,
                 content=ft.Column(
-                    [ft.Column(labels, tight=True), search, listing], tight=True, width=420
+                    [ft.Column(labels, tight=True), FieldSurface(search), listing],
+                    tight=True,
+                    width=420,
                 ),
                 actions=[
                     ft.TextButton(self.tr("crud_cancel"), on_click=self._dismiss),
@@ -4113,7 +4174,8 @@ class FinanceView(ft.Row):
             ),
             style=ft.ButtonStyle(
                 padding=8,
-                side=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT),
+                bgcolor=ft.Colors.PRIMARY_CONTAINER,
+                color=ft.Colors.ON_PRIMARY_CONTAINER,
                 shape=ft.RoundedRectangleBorder(radius=8),
                 alignment=ft.Alignment.CENTER_LEFT,
                 mouse_cursor=click_cursor() if self._desktop_pointer else None,
@@ -4122,8 +4184,6 @@ class FinanceView(ft.Row):
         )
         return ft.Container(
             padding=ft.Padding.only(bottom=4),
-            theme=summary_theme(),
-            dark_theme=summary_theme(dark=True),
             content=ft.Column([ft.Row([button])], spacing=0),
         )
 
@@ -4555,6 +4615,10 @@ class FinanceView(ft.Row):
             if isinstance(saved_theme, str) and saved_theme in {"system", "light", "dark"}:
                 self.theme_name = saved_theme
                 self._apply_theme(saved_theme)
+            saved_color_theme = await self.preferences.get(COLOR_THEME_KEY)
+            # No saved choice, or one this version does not know, keeps the default.
+            if isinstance(saved_color_theme, str) and saved_color_theme in PALETTES:
+                self._apply_color_theme(saved_color_theme)
             await self._load_motion()
             saved_timezone = await self.preferences.get(TIMEZONE_KEY)
             if isinstance(saved_timezone, str) and saved_timezone != "system":
@@ -4858,6 +4922,25 @@ class FinanceView(ft.Row):
             self._set_message("error_theme_save")
             self.page.update()
 
+    def _apply_color_theme(self, name: str) -> None:
+        """Recolor the whole app: controls only name color roles, so no screen is rebuilt."""
+        self.color_theme = name
+        self.color_theme_choice.value = name
+        desktop = self._desktop_pointer
+        self.page.theme = light_theme(name, desktop=desktop)
+        self.page.dark_theme = dark_theme(name, desktop=desktop)
+        self._apply_page_transitions()
+
+    async def _color_theme_changed(self, event: ft.Event[ft.Dropdown]) -> None:
+        value = event.control.value
+        if value not in PALETTES:
+            return
+        self._apply_color_theme(value)
+        self.page.update()
+        if self.preferences is None or not await self.preferences.set(COLOR_THEME_KEY, value):
+            self._set_message("error_color_theme_save")
+            self.page.update()
+
     @property
     def reveal_duration(self) -> int:
         return 0 if self._reduced_motion else 350
@@ -4882,7 +4965,11 @@ class FinanceView(ft.Row):
         self.motion_choice.popup_animation_style = style
         for tile in (self.fee_category_settings, self.ai_panel.control):
             tile.animation_style = style
-        transition = ft.PageTransitionTheme.NONE if reduced else None
+        self._apply_page_transitions()
+        return True
+
+    def _apply_page_transitions(self) -> None:
+        transition = ft.PageTransitionTheme.NONE if self._reduced_motion else None
         for theme in (self.page.theme, self.page.dark_theme):
             if theme is not None:
                 theme.page_transitions = ft.PageTransitionsTheme(
@@ -4892,7 +4979,6 @@ class FinanceView(ft.Row):
                     macos=transition,
                     windows=transition,
                 )
-        return True
 
     async def _refresh_system_motion(self) -> bool:
         if self.motion_mode != MotionMode.SYSTEM:
@@ -6871,7 +6957,7 @@ class FinanceView(ft.Row):
                     account.id,
                     ft.Text(f"{self._entity_display_name(account.id, account.name)} ({held})"),
                 ),
-                amount,
+                FieldSurface(amount),
                 opening_date,
                 ft.Text(self.tr("crud_opening_help"), size=12),
                 self._opening_details(transaction),
@@ -7168,7 +7254,7 @@ class FinanceView(ft.Row):
         self._edit_dialog(
             self.tr("crud_edit"),
             [
-                self._view_switch(form_available=False),
+                ft.Card(content=self._view_switch(form_available=False)),
                 ft.Text(self.tr("source_form_unavailable"), size=12),
                 view,
                 *([entry_file] if entry_file is not None else []),
@@ -7199,7 +7285,9 @@ class FinanceView(ft.Row):
         except Exception as exc:
             self._error(exc, notify=True)
 
-    def _new_transaction(self, event: ft.Event[ft.FloatingActionButton]) -> None:
+    def _new_transaction(
+        self, event: ft.Event[ft.FloatingActionButton] | ft.Event[ft.Container]
+    ) -> None:
         try:
             self._transaction_dialog(self._require_journal())
         except Exception as exc:
@@ -7468,20 +7556,22 @@ class FinanceView(ft.Row):
         category_parent.leading_icon = self._entity_dropdown_icon(category_parent.value or "")
         form = ft.Column(
             [
-                ft.Row([category_root]) if len(roots) > 1 else ft.Text(root_labels[roots[0]]),
+                ft.Row([FieldSurface(category_root)])
+                if len(roots) > 1
+                else ft.Text(root_labels[roots[0]]),
                 *(
                     [ft.Text(self.tr("fee_category_branch_required"))]
                     if fee_branches and "Expenses" not in fee_branches
                     else []
                 ),
-                ft.Row([self._category_menu_anchor(category_parent)]),
-                category_name,
+                ft.Row([FieldSurface(self._category_menu_anchor(category_parent))]),
+                FieldSurface(category_name),
                 icon,
-                category_path,
+                FieldSurface(category_path),
                 category_opened,
                 category_status,
                 regenerate,
-                ft.Row([category_alternatives]),
+                ft.Row([FieldSurface(category_alternatives)]),
             ],
             tight=True,
             spacing=12,
@@ -7712,10 +7802,10 @@ class FinanceView(ft.Row):
             payee.on_change = changed
             details = ft.Column(
                 [
-                    ft.Row([account]),
-                    ft.Row([self._category_menu_anchor(category)]),
+                    ft.Row([FieldSurface(account)]),
+                    ft.Row([FieldSurface(self._category_menu_anchor(category))]),
                     override_payee,
-                    payee,
+                    FieldSurface(payee),
                     when.time_controls,
                 ],
                 data="batch_row_details_body",
@@ -7798,8 +7888,8 @@ class FinanceView(ft.Row):
             container.controls = [
                 ft.Row([title, remove_button]),
                 when,
-                row_amount,
-                description,
+                FieldSurface(row_amount),
+                FieldSurface(description),
                 ft.Row([details_button, add_button], spacing=0),
                 details,
                 error,
@@ -7840,14 +7930,14 @@ class FinanceView(ft.Row):
         form = ft.Column(
             [
                 ft.Text(self.tr("batch_shared"), weight=ft.FontWeight.BOLD),
-                ft.Row([shared_kind]),
-                ft.Row([shared_account]),
-                ft.Row([self._category_menu_anchor(shared_category)]),
-                *([ft.Row([target_file])] if target_file is not None else []),
+                ft.Row([FieldSurface(shared_kind)]),
+                ft.Row([FieldSurface(shared_account)]),
+                ft.Row([FieldSurface(self._category_menu_anchor(shared_category))]),
+                *([ft.Row([FieldSurface(target_file)])] if target_file is not None else []),
                 ft.ExpansionTile(
                     data="batch_advanced",
                     title=self.tr("transaction_advanced"),
-                    controls=[shared_payee],
+                    controls=[FieldSurface(shared_payee)],
                     controls_padding=ft.Padding.only(top=8),
                     maintain_state=True,
                     expanded_cross_axis_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -8103,14 +8193,15 @@ class FinanceView(ft.Row):
         source = journal.source
         dropdown_rows: list[ft.Row] = []
 
-        def aligned_dropdown(control: ft.Control, *actions: ft.Control) -> ft.Row:
-            row = ft.Row([control, *actions])
+        def aligned_dropdown(
+            control: ft.Dropdown | CategoryMenuAnchor, *actions: ft.Control
+        ) -> ft.Row:
+            row = ft.Row([FieldSurface(control), *actions])
             dropdown_rows.append(row)
             return row
 
         def dropdown_row_field(row: ft.Row) -> ft.Control:
-            control = row.controls[0]
-            return control.dropdown if isinstance(control, CategoryMenuAnchor) else control
+            return field_of(row.controls[0])
 
         transfer = (
             ledger.transfer_details(transaction)
@@ -8221,7 +8312,9 @@ class FinanceView(ft.Row):
             icon=ft.Icons.ADD,
             tooltip=self.tr("create_category"),
         )
-        category_row = ft.Row([self._category_menu_anchor(category), category_create], spacing=0)
+        category_row = ft.Row(
+            [FieldSurface(self._category_menu_anchor(category)), category_create], spacing=0
+        )
         category_field = ft.Semantics(
             content=category_row, identifier=TRANSACTION_CATEGORY_IDENTIFIER
         )
@@ -8325,7 +8418,7 @@ class FinanceView(ft.Row):
         fee_fields = ft.Column(
             [
                 fee_enabled,
-                fee,
+                FieldSurface(fee),
                 aligned_dropdown(fee_mode),
                 aligned_dropdown(fee_currency),
                 aligned_dropdown(self._category_menu_anchor(fee_category), fee_category_create),
@@ -8492,7 +8585,7 @@ class FinanceView(ft.Row):
                         aligned_dropdown(reference),
                         *([marks.fee_note] if marks is not None else []),
                         fee_fields,
-                        payee,
+                        FieldSurface(payee),
                         *([] if surface_time else [when.time_controls]),
                         *([self._transaction_code(transaction)] if transaction else []),
                         *(
@@ -9941,7 +10034,7 @@ class FinanceView(ft.Row):
                         ],
                     ),
                     *([marks.summary] if marks is not None else []),
-                    notification_currency,
+                    FieldSurface(notification_currency),
                 ]
                 if review is not None
                 else []
@@ -9949,8 +10042,12 @@ class FinanceView(ft.Row):
             ft.Semantics(content=description, identifier=TRANSACTION_DESCRIPTION_KEY),
             ft.Row(
                 [
-                    sign,
-                    ft.Semantics(content=amount, identifier=TRANSACTION_AMOUNT_KEY, expand=True),
+                    ft.Card(content=sign),
+                    ft.Semantics(
+                        content=FieldSurface(amount),
+                        identifier=TRANSACTION_AMOUNT_KEY,
+                        expand=True,
+                    ),
                 ],
                 spacing=8,
             ),
@@ -9964,12 +10061,12 @@ class FinanceView(ft.Row):
             split.control,
             aligned_dropdown(destination),
             aligned_dropdown(received_currency),
-            received,
+            FieldSurface(received),
             preview,
             when,
             *([when.time_controls] if surface_time else []),
             advanced,
-            *([ft.Row([target_file])] if target_file is not None else []),
+            *([ft.Row([FieldSurface(target_file)])] if target_file is not None else []),
             batch_button,
             batch_help,
         ]
@@ -10061,7 +10158,7 @@ class FinanceView(ft.Row):
         paste_view = self._paste_view(journal) if paste_enabled else None
         pasted_file = self._destination_field(journal) if paste_view is not None else None
         if paste_view is not None and pasted_file is not None:
-            paste_view.controls.append(ft.Row([pasted_file]))
+            paste_view.controls.append(ft.Row([FieldSurface(pasted_file)]))
         view_busy = ft.ProgressRing(width=16, height=16, visible=False)
         shown_text: str | None = None
         duplicates_allowed_for: str | None = None
@@ -10322,9 +10419,17 @@ class FinanceView(ft.Row):
             controls, spacing=12, tight=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH
         )
         if paste_view is not None:
-            body: list[ft.Control] = [ft.Row([view_switch]), form_body, paste_view]
+            body: list[ft.Control] = [
+                ft.Row([ft.Card(content=view_switch)]),
+                form_body,
+                paste_view,
+            ]
         elif source_enabled:
-            body = [ft.Row([view_switch, view_busy], spacing=12), form_body, source_view]
+            body = [
+                ft.Row([ft.Card(content=view_switch), view_busy], spacing=12),
+                form_body,
+                source_view,
+            ]
         else:
             body = controls
         entry_file = self._entry_file(journal, transaction.id) if transaction is not None else None
@@ -10426,7 +10531,7 @@ class FinanceView(ft.Row):
                 ft.Text(identifier, selectable=True, weight=ft.FontWeight.BOLD),
                 *self._closed_caption(item),
                 ft.Text(self.tr("crud_category_help" if category else "crud_account_help")),
-                name,
+                FieldSurface(name),
                 active,
                 *([category_opened] if category_opened is not None else []),
                 icon,
@@ -10445,7 +10550,7 @@ class FinanceView(ft.Row):
                         for currency, amount in held.items()
                     )
                 controls.append(
-                    opening
+                    FieldSurface(opening)
                     if opening is not None
                     else ft.Text(
                         self.tr("crud_opening_several" if several else "crud_opening_complex")
@@ -10564,8 +10669,8 @@ class FinanceView(ft.Row):
                     [
                         ft.Text(identifier, weight=ft.FontWeight.BOLD, selectable=True),
                         ft.Text(self.tr("category_migration_intro")),
-                        ft.Row([self._category_menu_anchor(parent)]),
-                        code,
+                        ft.Row([FieldSurface(self._category_menu_anchor(parent))]),
+                        FieldSurface(code),
                         ft.Text(self.tr("category_migration_code")),
                     ],
                     width=360,
@@ -11096,7 +11201,7 @@ class FinanceView(ft.Row):
     def _category_menu_base_style(self) -> ft.MenuStyle | None:
         return category_menu_base_style(self.page)
 
-    def _category_menu_anchor(self, dropdown: ft.Dropdown) -> ft.Control:
+    def _category_menu_anchor(self, dropdown: ft.Dropdown) -> ft.Dropdown | CategoryMenuAnchor:
         if self.screen_class != ScreenClass.COMPACT:
             return dropdown
         return CategoryMenuAnchor(
@@ -11104,13 +11209,18 @@ class FinanceView(ft.Row):
             menu_style_provider=self._category_menu_base_style,
             mobile=self._mobile_item_actions,
             menu_height=self._category_menu_height(),
+            field_height=pinned_field_height(self.page.platform),
         )
 
     def _set_category_menu_row(self, row: ft.Row, dropdown: ft.Dropdown) -> None:
         current = row.controls[0]
-        if isinstance(current, CategoryMenuAnchor):
-            current.restore()
-        row.controls = [self._category_menu_anchor(dropdown)]
+        content = current.wrapped if isinstance(current, FieldSurface) else current
+        if isinstance(content, CategoryMenuAnchor):
+            content.restore()
+        anchor = self._category_menu_anchor(dropdown)
+        # An unchanged field keeps its box, and with it the client's state.
+        if not isinstance(current, FieldSurface) or anchor is not content:
+            row.controls = [FieldSurface(anchor)]
 
     def _category_option_lines(
         self, options: list[ft.DropdownOption], *, fit_content: bool = False
@@ -11389,15 +11499,15 @@ class FinanceView(ft.Row):
         self._edit_dialog(
             self.tr("account_form_title"),
             [
-                ft.Row([self.account_root]),
-                self.account_name,
+                ft.Row([FieldSurface(self.account_root)]),
+                FieldSurface(self.account_name),
                 icon,
-                self.account_id,
+                FieldSurface(self.account_id),
                 self.account_suggestion_status,
                 self.account_suggestion_regenerate,
-                ft.Row([self.account_suggestion_alternatives]),
-                self.currency,
-                self.opening,
+                ft.Row([FieldSurface(self.account_suggestion_alternatives)]),
+                FieldSurface(self.currency),
+                FieldSurface(self.opening),
                 account_opened,
                 opening_effective,
             ],
@@ -11770,14 +11880,14 @@ class FinanceView(ft.Row):
         self._edit_dialog(
             self.tr("category_form_title"),
             [
-                ft.Row([self.category_root]),
-                ft.Row([self._category_menu_anchor(self.category_parent)]),
-                self.category_name,
+                ft.Row([FieldSurface(self.category_root)]),
+                ft.Row([FieldSurface(self._category_menu_anchor(self.category_parent))]),
+                FieldSurface(self.category_name),
                 icon,
-                self.category_id,
+                FieldSurface(self.category_id),
                 self.category_suggestion_status,
                 self.category_suggestion_regenerate,
-                ft.Row([self.category_suggestion_alternatives]),
+                ft.Row([FieldSurface(self.category_suggestion_alternatives)]),
                 category_opened,
             ],
             journal,

@@ -72,7 +72,7 @@ def split_route() -> str:
 
 async def fill_income(app: Driver, amount: str, *, fee: str | None = None) -> None:
     """A new salary of `amount` arriving in Wallet, still with a single category."""
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.tap_text("+")
     if fee is not None:
         # The fee lives under Advanced. `amount` is what arrives, so the fee came off before.

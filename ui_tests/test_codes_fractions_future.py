@@ -167,7 +167,7 @@ async def row_action(app: Driver, narration: str, action: str) -> None:
 
 
 async def open_share_expense(app: Driver, amount: str) -> None:
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, NEW)
     await app.enter_text(TRANSACTION_AMOUNT_KEY, amount)
     await app.tap_text(label("source_account"))

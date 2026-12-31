@@ -18,6 +18,7 @@ from form_controls import (
     category_content,
     click,
     click_async,
+    field_of,
     transaction_form,
 )
 from icon_sample_controls import choose_sample, open_samples, sample_rows
@@ -49,6 +50,7 @@ from app.journal import FILENAME, Journal
 from app.localization import format_amount
 from app.storage import StorageError
 from app.ui.dialogs import show_dialog
+from app.ui.fields import FieldSurface
 from app.ui.finance import FinanceView
 from app.ui.icon_samples import IconReference
 from app.ui.icons import (
@@ -58,6 +60,7 @@ from app.ui.icons import (
     IconRemovalDialog,
     icon_image,
 )
+from app.ui.theme import raised_style
 from app.ui.tree_picker import TreePicker
 
 
@@ -1379,7 +1382,7 @@ def test_picker_selection_panel_tracks_draft_and_keeps_original_reference(
         assert picker.ai_section.controls is not None
         assert picker.ai_section.controls[1] is picker.ai_reference_row
         assert picker.ai_section.controls[2] is picker.picture_tiles
-        assert picker.ai_section.controls[3] is picker.ai_prompt
+        assert field_of(picker.ai_section.controls[3]) is picker.ai_prompt
         action_row = picker.ai_section.controls[4]
         assert isinstance(action_row, ft.Row) and action_row.controls[0] is picker.ai_generate
         assert any(
@@ -2520,7 +2523,8 @@ def test_picker_is_full_screen_on_phone_widths_even_over_an_editor(
         assert picker.ai_prompt.scroll_padding == (
             ft.Padding.only(left=20, top=28, right=20, bottom=2000) if compact else 20
         )
-        assert picker.ai_prompt.margin == ft.Margin.only(top=12)
+        boxed = (picker.ai_section.controls or [])[3]
+        assert isinstance(boxed, FieldSurface) and boxed.margin == ft.Margin.only(top=12)
         assert len(picker.actions) == 2
 
     asyncio.run(scenario())
@@ -2572,10 +2576,8 @@ def test_picker_separates_generating_from_saving_before_and_after_generation(
         assert picker.ai_generate.content == "Generate again"
         assert "Save icon" in (picker.ai_status.value or "")
         if width <= 599:
-            assert picker.submit.style is not None
-            assert picker.submit.style.bgcolor == ft.Colors.PRIMARY
-            assert picker.ai_generate.style is not None
-            assert picker.ai_generate.style.bgcolor == ft.Colors.SECONDARY_CONTAINER
+            assert picker.submit.style == raised_style()
+            assert picker.ai_generate.style == raised_style()
         else:
             assert picker.submit.style is None and picker.ai_generate.style is None
         persist.assert_not_awaited()

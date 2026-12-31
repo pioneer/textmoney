@@ -242,12 +242,9 @@ class NotificationRuleApplication:
                 tight=True,
             ),
             padding=12,
-            border=ft.Border.all(
-                1,
-                ft.Colors.ERROR if error else ft.Colors.OUTLINE_VARIANT,
-            ),
+            border=ft.Border.all(1, ft.Colors.ERROR) if error else None,
             border_radius=10,
-            bgcolor=ft.Colors.ERROR_CONTAINER if error else ft.Colors.SURFACE_CONTAINER_LOW,
+            bgcolor=ft.Colors.ERROR_CONTAINER if error else ft.Colors.SURFACE_CONTAINER,
         )
 
     def _draft_changes(

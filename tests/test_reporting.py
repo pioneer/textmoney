@@ -9,6 +9,7 @@ from unittest.mock import MagicMock
 
 import flet as ft
 import pytest
+from form_controls import field_of
 
 from app.domain.ledger import (
     EPOCH,
@@ -877,7 +878,8 @@ def test_reports_keep_scroll_clearance_for_floating_action(
             period_row = next(
                 control
                 for control in view.report_overview.controls
-                if isinstance(control, ft.Row) and control.controls == [view.report_period]
+                if isinstance(control, ft.Row)
+                and [field_of(c) for c in control.controls] == [view.report_period]
             )
             assert period_row.width is None and not period_row.wrap
             assert view.report_period.expand is True and view.report_period.width is None
@@ -891,9 +893,9 @@ def test_reports_keep_scroll_clearance_for_floating_action(
             listing = view.report_overview.controls[-1]
             assert isinstance(listing, ft.Container)
             assert listing.content is view.report_balances
-            assert listing.padding == ft.Padding.only(bottom=96)
+            assert listing.padding == (ft.Padding.only(bottom=96) if width >= 600 else None)
             assert view.body.scroll == ft.ScrollMode.AUTO
-            assert page.floating_action_button is view.fab
+            assert page.floating_action_button is (view.fab if width >= 600 else None)
             assert view.fab.disabled == (state == "unavailable")
             assert isinstance(view.report_summary.controls[0], ft.Container) == (
                 state == "populated"

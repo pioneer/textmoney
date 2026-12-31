@@ -8,6 +8,7 @@ import flet as ft
 
 from app.journal import FILENAME, JournalSnapshot, JournalSnapshotState
 from app.localization import catalog_keys
+from app.ui.fields import FieldSurface
 
 INITIAL_LINES = 400
 NEXT_LINES = 400
@@ -110,7 +111,6 @@ class JournalSourceLines(ft.Column):
         self.box = ft.Container(
             visible=False,
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             border_radius=12,
             padding=ft.Padding.symmetric(horizontal=10, vertical=8),
             clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
@@ -281,7 +281,6 @@ class JournalViewer(ft.Column):
         self.read_only_text = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.read_only = ft.Container(
             bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
             border_radius=16,
             padding=ft.Padding.symmetric(horizontal=10, vertical=5),
             content=self.read_only_text,
@@ -299,7 +298,7 @@ class JournalViewer(ft.Column):
         self.file_menu = ft.Dropdown(
             key=VIEWER_FILE_KEY, expand=True, on_select=self._file_selected
         )
-        self.file_row = ft.Row([self.file_menu], visible=False)
+        self.file_row = ft.Row([FieldSurface(self.file_menu)], visible=False)
         super().__init__(
             [
                 ft.Row([self.back_button], alignment=ft.MainAxisAlignment.START),

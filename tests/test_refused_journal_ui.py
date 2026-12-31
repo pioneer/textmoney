@@ -226,7 +226,7 @@ def test_correcting_the_file_finishes_opening_the_folder_exactly_once(app: App) 
         assert view.current_screen == "budgets"
         assert view.screen_host.content is view.budgets_screen
         assert app.frame is not frame
-        assert view.page.floating_action_button is view.fab
+        assert view.page.floating_action_button is None and not view.bottom_add.disabled
         assert view.refused_view.refusal is None
         await app.reload()
         assert len(seeds) == 1

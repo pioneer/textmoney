@@ -7,6 +7,7 @@ import flet as ft
 import pytest
 
 from app.ui.dialogs import EDITOR_WIDTH
+from app.ui.fields import field_of
 from app.ui.finance import NEW_ENGINE_KEY, TRANSACTION_AMOUNT_KEY, TRANSACTION_DESCRIPTION_KEY
 from app.ui.transaction_source import TransactionSourceView
 from ui_tests.driver import Driver, label
@@ -72,7 +73,7 @@ async def resize(app: Driver, width: int) -> None:
 
 
 async def open_add_transaction(app: Driver) -> None:
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     # A dialog needs several frames to open.
     await app.pump(500)
 
@@ -172,7 +173,7 @@ async def test_opening_balance_fields_fill_the_form(app: Driver) -> None:
     await app.tap_option(label("crud_edit"))
     await app.wait_for_text(label("opening_balance_date"))
     await app.pump(500)
-    amount = editor_form(app).controls[1]
+    amount = field_of(editor_form(app).controls[1])
     assert isinstance(amount, ft.TextField)
     await wait_for_width(app, watch_width(app, amount), form_width(app))
     await cancel(app)

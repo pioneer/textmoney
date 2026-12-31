@@ -21,6 +21,7 @@ from app.domain.operations import (
 )
 from app.localization import date_input, format_date, localized_error, parse_date_input, translate
 from app.ui.entity_labels import equity_names
+from app.ui.fields import FieldSurface
 
 if TYPE_CHECKING:
     from app.ui.finance import FinanceView
@@ -76,9 +77,9 @@ class OperationsView:
         )
         self.summary_help = ft.Text(size=12)
         self.extra_filters = [
-            ft.Row([self.start, self.end_date]),
-            ft.Row([self.currency]),
-            ft.Row([self.search]),
+            ft.Row([FieldSurface(self.start), FieldSurface(self.end_date)]),
+            ft.Row([FieldSurface(self.currency)]),
+            ft.Row([FieldSurface(self.search)]),
         ]
         self.history = ft.Column(spacing=0, key="operations-history")
         self.error = ft.Text(visible=False, color=ft.Colors.ERROR)
@@ -437,8 +438,6 @@ class OperationsView:
                 previous.padding = control.padding
                 previous.alignment = control.alignment
                 previous.border = control.border
-                previous.theme = control.theme
-                previous.dark_theme = control.dark_theme
                 controls[index] = previous
         self.page = page
         self.history.controls = controls or [

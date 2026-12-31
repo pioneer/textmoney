@@ -208,7 +208,7 @@ async def test_the_figures_match_beancounts(app: Driver) -> None:
 
 async def test_adding_an_expense_keeps_the_amounts_left_out(app: Driver) -> None:
     await opened(app)
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, "Synthetic coffee")
     await app.enter_text(TRANSACTION_AMOUNT_KEY, "4.00")
     await app.tap_text(label("source_account"))

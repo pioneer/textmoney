@@ -13,6 +13,7 @@ from app.infrastructure.notification_store import (
 )
 from app.localization import format_epoch_compact
 from app.ui.dialogs import EditorDialog, show_dialog
+from app.ui.fields import FieldSurface
 from app.ui.notification_text import compact_notification_text
 
 logger = logging.getLogger(__name__)
@@ -60,7 +61,7 @@ class NotificationOldHistory:
             [
                 ft.Text(self.tr("notification_old_help")),
                 ft.Row([self.previous, self.page_label, self.next], wrap=True),
-                self.selection,
+                FieldSurface(self.selection),
                 self.sample,
                 self.acknowledge,
                 self.status,

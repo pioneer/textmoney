@@ -573,9 +573,7 @@ def test_navigation_has_consistent_destinations_and_adapts_on_resize(
     assert view.screen_class == ScreenClass.MEDIUM
     assert not view.nav_rail.extended
     assert isinstance(view.controls[0], ft.Container)
-    surface = view.controls[0].content
-    assert isinstance(surface, ft.Container)
-    assert surface.content is view.nav_rail
+    assert view.controls[0].content is view.nav_rail
     assert page.bottom_appbar is None
     assert not view.overflow_menu.visible
     assert view.nav_rail.destinations[-1].label == "Settings"
@@ -786,7 +784,8 @@ def test_page_owned_controls_receive_language_theme_and_transaction_updates(
         event.control.value = "uk"
         await view._language_changed(event)
         assert view.bottom_buttons[0].tooltip == ft.Tooltip("Головна", exclude_from_semantics=True)
-        assert page.floating_action_button is view.fab
+        assert page.floating_action_button is None
+        assert view.bottom_add_semantics.label == "Додати операцію"
         assert view.fab_label.value == "Додати операцію"
         page.update.assert_called()
 
@@ -801,9 +800,10 @@ def test_page_owned_controls_receive_language_theme_and_transaction_updates(
         view.journal = MagicMock()
         view.journal.ready = True
         view.journal.files.multiple = False
+        view.journal.refusal = None
         view._refresh()
         view._navigate("accounts")
-        assert not view.fab.disabled
+        assert not view.fab.disabled and not view.bottom_add.disabled
         page.update.assert_called()
         view._new_transaction(MagicMock())
         assert view.current_screen == "accounts"

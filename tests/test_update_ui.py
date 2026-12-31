@@ -162,7 +162,7 @@ def test_off_by_default_and_nothing_is_requested(env: Env) -> None:
         assert env.calls == 0
         assert not panel.status.visible and not panel.notice.visible
         assert panel.available_update() is None
-        assert dot_of(env.view.overflow_menu.content.controls[0].content) is None  # type: ignore[union-attr]
+        assert dot_of(env.view.overflow_menu.content.content) is None  # type: ignore[union-attr]
 
     run(scenario())
 
@@ -337,7 +337,7 @@ def test_the_dot_marks_more_settings_and_the_rail_with_screen_reader_labels(env:
         await probe.turn_on()
         env.view._build_navigation()
         more = view.overflow_menu.content
-        assert isinstance(more, ft.Column)
+        assert isinstance(more, ft.Container)
         icons = [control for control in _controls(more) if isinstance(control, ft.Icon)]
         dot = dot_of(icons[0])
         assert dot is not None and dot.small_size == 8 and dot.label is None
@@ -385,7 +385,7 @@ def test_skip_and_turning_the_switch_off_clear_the_dot_and_notice(env: Env) -> N
 
         await panel._skip_clicked(ft.Event(name="click", control=panel.skip_button))
         assert not panel.notice.visible and not panel.skip_button.visible
-        assert view.more_semantics.label is None and panel.state.skipped == "0.4.34"
+        assert view.more_semantics.label == "More" and panel.state.skipped == "0.4.34"
         env.releases = [make_release("0.4.34"), make_release("0.4.35")]
         restarted = await env.start(env.new_view())
         assert restarted.panel.available_update() is None
@@ -400,7 +400,7 @@ def test_skip_and_turning_the_switch_off_clear_the_dot_and_notice(env: Env) -> N
         assert restarted.panel.available_update() is None
         assert not restarted.panel.notice.visible and not restarted.panel.test_options.visible
         assert restarted.panel.state.found is not None, "the result is kept, but hidden"
-        assert restarted.view.more_semantics.label is None
+        assert restarted.view.more_semantics.label == "More"
 
     run(scenario())
 

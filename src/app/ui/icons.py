@@ -41,6 +41,7 @@ from app.infrastructure.icon_sources import search_icons
 from app.localization import translate
 from app.storage import StorageError
 from app.ui.dialogs import EditorDialog, deletion_title, show_dialog
+from app.ui.fields import FieldSurface
 from app.ui.icon_samples import (
     NO_SAMPLE,
     OPENING,
@@ -51,6 +52,7 @@ from app.ui.icon_samples import (
     assigned_identifier,
     assigned_key,
 )
+from app.ui.theme import raised_style
 
 logger = logging.getLogger(__name__)
 
@@ -488,17 +490,8 @@ class IconPicker(EditorDialog):
         self.ai_reference_row = ft.Column(
             [
                 ft.Text(self.tr("icon_ai_reference"), size=12),
-                # The card gives the field its outline and clips the native ripple.
-                ft.Card(
-                    content=self.ai_reference,
-                    margin=0,
-                    elevation=0,
-                    bgcolor=ft.Colors.TRANSPARENT,
-                    shape=ft.RoundedRectangleBorder(
-                        radius=4, side=ft.BorderSide(1, ft.Colors.OUTLINE)
-                    ),
-                    clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-                ),
+                # The card gives the field its box and clips the native ripple.
+                ft.Card(content=self.ai_reference, clip_behavior=ft.ClipBehavior.ANTI_ALIAS),
             ],
             spacing=4,
             tight=True,
@@ -514,7 +507,7 @@ class IconPicker(EditorDialog):
                 ),
                 self.ai_reference_row,
                 self.picture_tiles,
-                self.ai_prompt,
+                FieldSurface(self.ai_prompt),
                 ft.Row(
                     [self.ai_generate, self.ai_cut, self.ai_progress, self.ai_cancel], wrap=True
                 ),
@@ -637,19 +630,8 @@ class IconPicker(EditorDialog):
     def _emphasize(self) -> None:
         """On a phone, give an unsaved choice's save action the strongest button."""
         unsaved = self._compact() and not self.busy and self.selected != self.opening
-        self.submit.style = (
-            ft.ButtonStyle(bgcolor=ft.Colors.PRIMARY, color=ft.Colors.ON_PRIMARY)
-            if unsaved
-            else None
-        )
-        self.ai_generate.style = (
-            ft.ButtonStyle(
-                bgcolor=ft.Colors.SECONDARY_CONTAINER, color=ft.Colors.ON_SECONDARY_CONTAINER
-            )
-            # An explicit colour would also paint over the disabled state.
-            if unsaved and self.generate_ready
-            else None
-        )
+        self.submit.style = raised_style() if unsaved else None
+        self.ai_generate.style = raised_style() if unsaved and self.generate_ready else None
 
     def did_mount(self) -> None:
         if self.ai_settings is not None:

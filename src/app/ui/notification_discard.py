@@ -6,6 +6,7 @@ import flet as ft
 
 from app.infrastructure.notification_store import QueueItem
 from app.ui.dialogs import deletion_title, show_dialog
+from app.ui.theme import raised_style
 
 
 def review_label_key(errors: list[str]) -> str:
@@ -38,7 +39,7 @@ class NotificationDiscardDialog:
         self.cancel = ft.TextButton(self.tr("crud_cancel"), on_click=self._cancel)
         self.review = ft.TextButton(
             self.tr(review_label_key(errors)),
-            style=ft.ButtonStyle(bgcolor=ft.Colors.PRIMARY, color=ft.Colors.ON_PRIMARY),
+            style=raised_style(),
             on_click=self._review,
         )
         self.discard = ft.TextButton(

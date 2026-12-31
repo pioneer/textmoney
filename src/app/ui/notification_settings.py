@@ -31,6 +31,7 @@ from app.infrastructure.notifications_android import (
 from app.localization import format_epoch_compact
 from app.notification_sharing import NotificationSharing
 from app.ui.dialogs import show_dialog
+from app.ui.fields import FieldSurface
 from app.ui.layout import menu_item, tap_menu
 from app.ui.notification_combine import show_combine
 from app.ui.notification_privacy import (
@@ -64,31 +65,19 @@ def _faded(opacity: float) -> ft.ColorValue:
 
 
 # Every state is given explicitly: a state-less colour would stay vivid while disabled.
-_PRIMARY_STYLE = ft.ButtonStyle(
-    bgcolor={ft.ControlState.DEFAULT: ft.Colors.PRIMARY, ft.ControlState.DISABLED: _faded(0.12)},
-    color={ft.ControlState.DEFAULT: ft.Colors.ON_PRIMARY, ft.ControlState.DISABLED: _faded(0.38)},
-)
-_TONAL_STYLE = ft.ButtonStyle(
-    bgcolor={
-        ft.ControlState.DEFAULT: ft.Colors.SECONDARY_CONTAINER,
-        ft.ControlState.DISABLED: _faded(0.12),
-    },
-    color={
-        ft.ControlState.DEFAULT: ft.Colors.ON_SECONDARY_CONTAINER,
-        ft.ControlState.DISABLED: _faded(0.38),
-    },
-)
+_DESTRUCTIVE_COLOR: dict[ft.ControlState, ft.ColorValue] = {
+    ft.ControlState.DEFAULT: ft.Colors.ERROR,
+    ft.ControlState.DISABLED: _faded(0.38),
+}
 _DESTRUCTIVE_STYLE = ft.ButtonStyle(
-    color={ft.ControlState.DEFAULT: ft.Colors.ERROR, ft.ControlState.DISABLED: _faded(0.38)},
+    color=_DESTRUCTIVE_COLOR,
+    # The theme colors a button's icon on its own.
+    icon_color=_DESTRUCTIVE_COLOR,
     side={
         ft.ControlState.DEFAULT: ft.BorderSide(1, ft.Colors.ERROR),
         ft.ControlState.DISABLED: ft.BorderSide(1, _faded(0.12)),
     },
 )
-
-
-def _set_emphasis(button: ft.FilledButton, primary: bool) -> None:
-    button.style = _PRIMARY_STYLE if primary else _TONAL_STYLE
 
 
 def _rule_traits(rule: Rule, translate: Callable[..., str]) -> ft.Container:
@@ -344,14 +333,6 @@ class NotificationSettingsPanel:
         self.reset.content = self.tr("notification_settings_reset")
         primary = self._primary()
         self.refresh_action.visible = primary is self.refresh_action
-        for button in (
-            self.enable,
-            self.access_button,
-            self.refresh_action,
-            self.choose_apps,
-            self.open_inbox,
-        ):
-            _set_emphasis(button, button is primary)
         for control in (
             self.enable,
             self.disable,
@@ -568,7 +549,7 @@ class NotificationSettingsPanel:
             key=entry.id,
             data=(app_id, entry.id),
             padding=0 if mobile else 12,
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
             border_radius=8,
             clip_behavior=ft.ClipBehavior.HARD_EDGE if mobile else None,
             content=content,
@@ -1051,7 +1032,9 @@ class NotificationSettingsPanel:
             scrollable=True,
             title=self.tr("notification_settings_apps"),
             inset_padding=ft.Padding.symmetric(horizontal=16, vertical=24),
-            content=ft.Column([self.search, self.app_status, self.app_list], width=420),
+            content=ft.Column(
+                [FieldSurface(self.search), self.app_status, self.app_list], width=420
+            ),
             actions=[ft.TextButton(self.tr("notification_settings_apps_close"), on_click=close)],
             on_dismiss=dismissed,
         )

@@ -56,6 +56,14 @@ def open_edit(
     return dialog, transaction_form(dialog)
 
 
+def marked(field: ft.Dropdown) -> bool:
+    """Whether the box draws the red line under an input that still needs a value."""
+    assert isinstance(field.border, dict)
+    border = field.border[ft.ControlState.DEFAULT]
+    assert isinstance(border, ft.UnderlineInputBorder) and border.side is not None
+    return border.side.color == ft.Colors.ERROR
+
+
 def save_of(dialog: ft.AlertDialog) -> ft.TextButton:
     button = (dialog.actions or [])[-1]
     assert isinstance(button, ft.TextButton)
@@ -400,7 +408,7 @@ def test_the_same_category_twice_blocks_saving(
         type_amount(second[1], "20")
         assert save_of(dialog).disabled
         assert counter(form).value == view.tr("split_duplicate")
-        assert second[0].border_color == ft.Colors.ERROR and first[0].border_color is None
+        assert marked(second[0]) and not marked(first[0])
         pick(second[0], HOME)
         assert not save_of(dialog).disabled
 

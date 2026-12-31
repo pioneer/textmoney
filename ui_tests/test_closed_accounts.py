@@ -122,7 +122,7 @@ async def open_new_form(app: Driver) -> None:
     """Add a transaction from Budgets, whose screen names none of the closed items."""
     await app.navigate("budgets")
     await app.wait_for_text_containing(label("budget_planned"))
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
 
 
 async def assert_offered(
@@ -365,7 +365,7 @@ async def test_new_and_edited_entries_leave_the_close_lines_alone(app: Driver) -
     edited = await save_edit(app, before)
     assert edited == before.replace(BAKERY_AMOUNT, "130.00")
 
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.enter_text(TRANSACTION_DESCRIPTION_KEY, NEW)
     await app.enter_text(TRANSACTION_AMOUNT_KEY, "4.00")
     await assert_offered(app, "source_account", ("Wallet (EUR)",), ())
@@ -405,7 +405,7 @@ async def test_pasted_text_dated_after_the_closing_day_is_refused(app: Driver) -
     await app.navigate("home")
     await app.wait_for_text(BAKERY)
     before = app.journal_text()
-    await app.tap_text_until(label("add_transaction"), label("crud_description_label"))
+    await app.open_add_transaction()
     await app.tap_text(label("source_view_beancount"))
     await app.wait_for_text(label("source_text_label"))
     await app.enter_text(TRANSACTION_SOURCE_KEY, late_purchase())

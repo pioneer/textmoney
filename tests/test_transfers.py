@@ -13,7 +13,7 @@ from autobean_refactor import models
 from beancount import loader
 from beancount.ops import summarize
 from fava.core import FavaLedger
-from form_controls import change, transaction_form
+from form_controls import change, field_of, transaction_form
 from journal_fixtures import flat_balances, review_external_fixture, source_transaction
 from test_daily_summary import walk
 from test_icons import asset, store_at
@@ -484,7 +484,9 @@ def test_liability_opening_row_and_editor_use_account_name_and_amount_owed(
         event.control.data = opening.id
         view._edit_transaction(event)
         dialog = page.show_dialog.call_args.args[0]
-        amount = next(c for c in dialog.content.controls if isinstance(c, ft.TextField))
+        amount = next(
+            c for c in map(field_of, dialog.content.controls) if isinstance(c, ft.TextField)
+        )
         assert amount.label == "Opening amount owed" and amount.value == "1500"
         amount.value = "1600"
         await dialog.actions[-1].on_click(MagicMock())

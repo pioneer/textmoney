@@ -1,5 +1,6 @@
 """#147: the shared Beancount setting in the phone and desktop windows."""
 
+import re
 from hashlib import sha256
 from pathlib import Path
 
@@ -10,7 +11,7 @@ from app.infrastructure.desktop_storage import DesktopFolder
 from app.infrastructure.record_files import DesktopRecordFiles
 from app.journal import FILENAME
 from app.shared_defaults import POLICY, SharedDefaults
-from app.ui.finance import BEANCOUNT_SECTION_KEY
+from app.ui.finance import BEANCOUNT_SECTION_KEY, COLOR_THEME_KEY, FinanceView
 from ui_tests.driver import Driver, label
 from ui_tests.journal import BAKERY, CURRENCY
 from ui_tests.test_in_place_saves import retype
@@ -103,6 +104,72 @@ async def test_beancount_features_toggle_updates_settings_and_codes(app: Driver)
     assert app.view.operating_currencies.value == CURRENCY
     assert app.journal_bytes() == before
     assert not list(app.folder.glob("backups/*"))
+
+
+def viewer_spans(view: FinanceView) -> list[ft.TextSpan]:
+    spans: list[ft.TextSpan] = []
+    for control in view.journal_viewer.lines.line_controls.controls:
+        if isinstance(control, ft.Container):
+            column = control.content
+            assert isinstance(column, ft.Column)
+            row = column.controls[0]
+        else:
+            row = control
+        assert isinstance(row, ft.Row)
+        source = row.controls[1]
+        assert isinstance(source, ft.Text)
+        spans.extend(source.spans or [])
+    return spans
+
+
+def contrast(first: str, second: str) -> float:
+    def luminance(color: str) -> float:
+        channels = [int(color[index : index + 2], 16) / 255 for index in (1, 3, 5)]
+        linear = [
+            value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+            for value in channels
+        ]
+        return sum(
+            value * weight for value, weight in zip(linear, (0.2126, 0.7152, 0.0722), strict=True)
+        )
+
+    lighter, darker = sorted((luminance(first), luminance(second)), reverse=True)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+@pytest.mark.parametrize(
+    "extra_preferences",
+    [
+        pytest.param({COLOR_THEME_KEY: name}, id=name)
+        for name in ("mint", "sunflower", "tangerine", "espresso")
+    ],
+)
+async def test_journal_viewer_highlighting_is_readable_in_light_themes(
+    app: Driver, extra_preferences: dict[str, str]
+) -> None:
+    before = app.journal_bytes()
+    await turn_on_beancount_features(app)
+    await app.wait_for_text(label("journal_viewer_open"))
+    await open_viewer(app)
+
+    assert app.view.color_theme == extra_preferences[COLOR_THEME_KEY]
+    theme = app.app.page.theme
+    assert theme is not None
+    scheme = theme.color_scheme
+    assert scheme is not None
+    variant = scheme.on_surface_variant
+    surface = scheme.surface_container_low
+    assert isinstance(variant, str) and isinstance(surface, str)
+    assert variant != scheme.on_surface
+    assert contrast(variant, surface) >= 4.5
+    spans = viewer_spans(app.view)
+    date = next(
+        span for span in spans if span.text and re.fullmatch(r"\d{4}-\d{2}-\d{2}", span.text)
+    )
+    for span in (date, *(span for span in spans if span.text in {"Assets", "name"})):
+        assert span.style is not None
+        assert span.style.color == ft.Colors.ON_SURFACE_VARIANT
+    assert app.journal_bytes() == before
 
 
 async def test_beancount_features_restore_an_older_folders_codes_choice(

@@ -63,9 +63,7 @@ def highlight_spans(line: str) -> list[ft.TextSpan]:
             style = ft.TextStyle(color=ft.Colors.SECONDARY)
         elif kind == "keyword" and text in _KEYWORDS:
             style = ft.TextStyle(color=ft.Colors.PRIMARY, weight=ft.FontWeight.W_600)
-        elif kind in {"date", "literal", "metadata"}:
-            style = ft.TextStyle(color=ft.Colors.TERTIARY)
-        elif kind == "number":
+        elif kind in {"date", "literal", "metadata", "number"}:
             style = ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT)
         else:
             style = None

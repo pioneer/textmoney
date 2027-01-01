@@ -61,6 +61,18 @@ def test_syntax_highlighting_preserves_every_character_and_gives_tokens_styles()
         if span.text == "open"
     )
     assert any(span.style is not None and span.style.italic for span in spans)
+    for text in ("2026-01-02", "Assets", "TRUE"):
+        style = next(span.style for span in spans if span.text == text)
+        assert style is not None and style.color == ft.Colors.ON_SURFACE_VARIANT
+    plain = next(span for span in spans if span.text and "Cash" in span.text)
+    assert plain.style is None
+
+
+def test_metadata_names_use_the_readable_variant_color() -> None:
+    spans = highlight_spans('  name: "Wallet"')
+
+    style = next(span.style for span in spans if span.text == "name")
+    assert style is not None and style.color == ft.Colors.ON_SURFACE_VARIANT
 
 
 @pytest.mark.parametrize(

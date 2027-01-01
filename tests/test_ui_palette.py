@@ -8,6 +8,7 @@ import pytest
 from app.domain.ledger import LedgerError
 from app.ui.budgets import budget_progress_bar
 from app.ui.finance import FinanceView
+from app.ui.journal_viewer import highlight_spans
 from app.ui.palettes import DEFAULT_PALETTE, PALETTES, desktop_palette
 from app.ui.theme import add_style, dark_theme, light_theme, raised_style
 from app.ui.tree_style import CategoryMenuAnchor
@@ -391,6 +392,27 @@ def test_palette_text_contrast(name: str, dark: bool, desktop: bool) -> None:
         assert contrast(scheme.error, getattr(palette, surface)) >= 4.5, ("error", surface)
     # The bar is a graphic, which needs less than text does.
     assert contrast(palette.primary, palette.track) >= 3
+
+
+@pytest.mark.parametrize("desktop", [False, True], ids=["phone", "desktop"])
+@pytest.mark.parametrize("name,dark", APPEARANCES, ids=APPEARANCE_IDS)
+def test_journal_viewer_tokens_stay_readable_and_stand_out(
+    name: str, dark: bool, desktop: bool
+) -> None:
+    palette = PALETTES[name][dark]
+    if desktop:
+        palette = desktop_palette(palette, dark=dark)
+    spans = highlight_spans('2026-01-02 open Assets:Wallet name: "Wallet"')
+    roles: dict[str, ft.Colors] = {}
+    for span in spans:
+        if span.text and span.style is not None and isinstance(span.style.color, ft.Colors):
+            roles[span.text] = span.style.color
+    role_colors = {ft.Colors.ON_SURFACE_VARIANT: palette.muted}
+    for token in ("2026-01-02", "Assets", "name"):
+        color = role_colors[roles[token]]
+        assert contrast(color, palette.card) >= 4.5, token
+        assert color != palette.ink, token
+    assert roles["2026-01-02"] != ft.Colors.TERTIARY
 
 
 @pytest.mark.parametrize("desktop", [False, True])

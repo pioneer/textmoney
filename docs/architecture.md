@@ -972,7 +972,11 @@ test says what the proposed rule would do with it at its priority and how that
 differs from the saved rules, previewing a suggested transaction as its card
 would read. Fields the review asks for anyway are listed
 as still to do, apart from mistakes in the rule. Testing changes no stored
-notification. The inbox menu, transaction review and rule editor offer drafting
+notification. A mapping whose capture is no longer in either pattern is marked
+until its value is chosen again, while fields whose names remain keep their
+choice as a pattern is typed; an invalid pattern is marked on its own field,
+except while a capture name is still being typed. The inbox menu, transaction
+review and rule editor offer drafting
 when a rule-drafting model is selected and its provider's key is saved. Otherwise
 they offer AI settings in the same eligible places. Checking readiness never
 reads the key. Opening setup and saving a key there are local operations.

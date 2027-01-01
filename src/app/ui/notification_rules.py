@@ -183,6 +183,40 @@ def _field_label(text: str) -> ft.Text:
     return ft.Text(text, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, no_wrap=True)
 
 
+def _strip_unfinished_capture(source: str) -> str:
+    """Remove a capture whose opening brace has no closing brace, ignoring doubled braces."""
+    pos = 0
+    while pos < len(source):
+        char = source[pos]
+        if char in "{}" and source[pos : pos + 2] == char * 2:
+            pos += 2
+            continue
+        if char == "{":
+            end = pos + 1
+            while end < len(source) and source[end] not in "{}":
+                end += 1
+            if end < len(source) and source[end] == "}":
+                pos = end + 1
+                continue
+            return source[:pos] + _strip_unfinished_capture(source[end:])
+        pos += 1
+    return source
+
+
+def _only_unfinished_capture(source: str) -> bool:
+    """Whether a pattern fails only because a capture name is still being typed."""
+    stripped = _strip_unfinished_capture(source)
+    if stripped == source:
+        return False
+    if not stripped:
+        return True
+    try:
+        Pattern.parse(stripped)
+    except NotificationRuleError:
+        return False
+    return True
+
+
 class NotificationRuleEditor:
     """Build and test a rule draft, then save it with a revision check.
 
@@ -257,13 +291,16 @@ class NotificationRuleEditor:
             helper_max_lines=_PATTERN_HELP_LINES,
             error_max_lines=4,
             on_change=self._draft_changed,
+            on_blur=self._pattern_blur,
         )
         self.body_pattern = ft.TextField(
             max_length=512,
             helper_max_lines=_PATTERN_HELP_LINES,
             error_max_lines=4,
             on_change=self._draft_changed,
+            on_blur=self._pattern_blur,
         )
+        self._pattern_capture_names: dict[str, tuple[str, ...]] = {"title": (), "body": ()}
         self.enabled = ft.Checkbox(value=False, on_change=self._draft_changed)
         self.priority = ft.TextField(on_change=self._draft_changed)
         self.decimal_separator = ft.Dropdown(
@@ -312,6 +349,7 @@ class NotificationRuleEditor:
             ft.Text(size=16, weight=ft.FontWeight.W_600) for _ in range(4)
         )
         self.test_help = ft.Text(size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.mapping_note = ft.Text(size=12, color=ft.Colors.ERROR, visible=False)
         self.test_button = ft.OutlinedButton(icon=ft.Icons.FACT_CHECK, on_click=self._test)
         # Scroll targets are looked up page-wide, and editors can be stacked.
         suffix = uuid4().hex[:8]
@@ -325,7 +363,7 @@ class NotificationRuleEditor:
         self._category_compact = self._is_compact()
         self.category_row = ft.Row(
             spacing=_MAPPING_ROW_SPACING,
-            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            vertical_alignment=ft.CrossAxisAlignment.START,
         )
         self.form = ft.Column(
             spacing=10,
@@ -482,6 +520,7 @@ class NotificationRuleEditor:
             self.enabled,
             FieldSurface(self.priority),
             self.mapping_header,
+            self.mapping_note,
         ]
         for field, _label in _MAPPING_FIELDS:
             mode, value = self.mappings[field]
@@ -496,7 +535,7 @@ class NotificationRuleEditor:
                     ft.Row(
                         [FieldSurface(mode), FieldSurface(value)],
                         spacing=_MAPPING_ROW_SPACING,
-                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                        vertical_alignment=ft.CrossAxisAlignment.START,
                     )
                 )
         rows.extend(
@@ -553,6 +592,7 @@ class NotificationRuleEditor:
             value.label = _field_label(self.tr("notification_rule_mapping_value"))
             value.disabled = mode.value == "none" or self.action.value == "ignore"
             self._mapping_options(field, mode, value)
+        self._mark_missing_captures()
         self.decimal_separator.label = self.tr("notification_rule_decimal_separator")
         self.decimal_separator.options = [
             ft.DropdownOption(key=".", text="."),
@@ -614,6 +654,20 @@ class NotificationRuleEditor:
 
     def _mapping_mode_changed(self, event: ft.Event[ft.Dropdown]) -> None:
         self._clear_feedback()
+        changed = event.control if isinstance(event.control, ft.Dropdown) else None
+        fields = (
+            [field for field, (mode, _value) in self.mappings.items() if mode is changed]
+            if changed is not None
+            else [
+                field for field, (mode, _value) in self.mappings.items() if mode.value == "capture"
+            ]
+        )
+        names = self._capture_names()
+        for field in fields:
+            mode, value = self.mappings[field]
+            if mode.value == "capture" and value.value and value.value not in names:
+                value.value = None
+                value.text = None
         self.render()
         self._update_form()
 
@@ -623,19 +677,54 @@ class NotificationRuleEditor:
         self._clear_feedback()
         if event.control is self.mappings["kind"][1]:
             self.render()
+        else:
+            self._mark_missing_captures()
         self._update_form()
 
     def _capture_names(self) -> tuple[str, ...]:
         names: list[str] = []
-        for source in (self.title_pattern.value, self.body_pattern.value):
+        for key, source in (
+            ("title", self.title_pattern.value),
+            ("body", self.body_pattern.value),
+        ):
             if not source:
+                self._pattern_capture_names[key] = ()
                 continue
             try:
                 parsed = Pattern.parse(source)
             except NotificationRuleError:
-                continue
-            names.extend(parsed.capture_names)
+                pass
+            else:
+                self._pattern_capture_names[key] = parsed.capture_names
+            names.extend(self._pattern_capture_names[key])
         return tuple(dict.fromkeys(names))
+
+    def _mark_missing_captures(self) -> None:
+        """Mark fields whose capture left the pattern, and summarise them above the rows."""
+        names = set(self._capture_names())
+        missing: list[str] = []
+        suggest = self.action.value == "suggest"
+        for mode, value in self.mappings.values():
+            chosen = value.value or ""
+            absent = (
+                suggest
+                and mode.value == "capture"
+                and isinstance(chosen, str)
+                and bool(chosen)
+                and chosen not in names
+            )
+            value.error_text = self.tr("notification_rule_capture_missing") if absent else None
+            if absent and chosen not in missing:
+                missing.append(chosen)
+        self.mapping_note.visible = bool(missing)
+        self.mapping_note.value = (
+            self.tr(
+                "notification_rule_captures_missing",
+                names=", ".join(f"{{{name}}}" for name in missing),
+            )
+            if missing
+            else ""
+        )
 
     def _suffixes(self, labels: dict[str, str], ambiguous: set[str]) -> dict[str, str]:
         names = ledger_names(self.ledger) if self.ledger is not None else {}
@@ -802,9 +891,14 @@ class NotificationRuleEditor:
             else:
                 editable = True
         value.editable = editable
-        if selected_value and selected_value not in {option.key for option in options} and options:
-            label = f"{{{selected_value}}}" if selected_mode == "capture" else str(selected_value)
-            if selected_mode != "capture" and field in ("account", "destination", "category"):
+        if (
+            selected_value
+            and selected_mode != "capture"
+            and selected_value not in {option.key for option in options}
+            and options
+        ):
+            label = str(selected_value)
+            if field in ("account", "destination", "category"):
                 label = entity_display_name(str(selected_value), "")
             options.append(ft.DropdownOption(key=str(selected_value), text=label))
         value.options = options
@@ -822,10 +916,31 @@ class NotificationRuleEditor:
         self.render()
         self._update_form()
 
+    def _pattern_error(self, field: ft.TextField, *, allow_unfinished: bool) -> str | None:
+        source = field.value or ""
+        if not source:
+            return None
+        try:
+            Pattern.parse(source)
+        except NotificationRuleError as exc:
+            if allow_unfinished and _only_unfinished_capture(source):
+                return None
+            return self.tr(_RULE_ERROR_KEYS.get(str(exc), "notification_rule_invalid"))
+        return None
+
+    def _pattern_blur(self, event: ft.Event[ft.TextField]) -> None:
+        field = event.control
+        if field is self.title_pattern or field is self.body_pattern:
+            field.error = self._pattern_error(cast(ft.TextField, field), allow_unfinished=False)
+        else:
+            self._mark_patterns()
+        self._update_form()
+
     def _draft_changed(self, event: ft.Event) -> None:
         self._clear_feedback()
         if event.control is self.title_pattern or event.control is self.body_pattern:
-            cast(ft.TextField, event.control).error = None
+            field = cast(ft.TextField, event.control)
+            field.error = self._pattern_error(field, allow_unfinished=True)
             self.render()
         elif event.control is self.sample_title or event.control is self.sample_body:
             item = self.samples.get(self.sample_choice.value or "")
@@ -1004,12 +1119,8 @@ class NotificationRuleEditor:
             (self.title_pattern, self.title_key),
             (self.body_pattern, self.body_key),
         ):
-            if not field.value:
-                continue
-            try:
-                Pattern.parse(field.value)
-            except NotificationRuleError as exc:
-                field.error = self.tr(_RULE_ERROR_KEYS.get(str(exc), "notification_rule_invalid"))
+            field.error = self._pattern_error(field, allow_unfinished=False)
+            if field.error is not None:
                 first = first or key
         return first
 
@@ -1125,7 +1236,9 @@ class NotificationRuleEditor:
         try:
             rule = self.save_rule()
         except NotificationRuleError as exc:
+            self._mark_patterns()
             self.status.value = self.tr(_RULE_ERROR_KEYS.get(str(exc), "notification_rule_invalid"))
+            self._update_form()
         except NotificationStoreError as exc:
             key = (
                 "notification_rule_conflict"

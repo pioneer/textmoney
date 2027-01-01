@@ -3054,6 +3054,12 @@ msgstr "Fixed"
 msgid "ui.notification_rule_capture"
 msgstr "From text"
 
+msgid "ui.notification_rule_capture_missing"
+msgstr "Choose again"
+
+msgid "ui.notification_rule_captures_missing"
+msgstr "No longer in the pattern: {names}. Choose again in the marked fields."
+
 msgid "ui.notification_rule_mapping_value"
 msgstr "Value"
 

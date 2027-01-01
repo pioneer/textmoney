@@ -3062,6 +3062,12 @@ msgstr "Фіксоване"
 msgid "ui.notification_rule_capture"
 msgstr "З тексту"
 
+msgid "ui.notification_rule_capture_missing"
+msgstr "Вибрати знову"
+
+msgid "ui.notification_rule_captures_missing"
+msgstr "Більше немає в шаблоні: {names}. Виберіть знову у позначених полях."
+
 msgid "ui.notification_rule_mapping_value"
 msgstr "Значення"
 

@@ -3565,6 +3565,12 @@ msgstr "Fest"
 msgid "ui.notification_rule_capture"
 msgstr "Aus dem Text"
 
+msgid "ui.notification_rule_capture_missing"
+msgstr "Erneut wählen"
+
+msgid "ui.notification_rule_captures_missing"
+msgstr "Nicht mehr im Muster: {names}. Bitte in den markierten Feldern erneut wählen."
+
 msgid "ui.notification_rule_mapping_value"
 msgstr "Wert"
 

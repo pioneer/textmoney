@@ -3449,6 +3449,12 @@ msgstr "Fixo"
 msgid "ui.notification_rule_capture"
 msgstr "Do texto"
 
+msgid "ui.notification_rule_capture_missing"
+msgstr "Escolher novamente"
+
+msgid "ui.notification_rule_captures_missing"
+msgstr "Não está mais no padrão: {names}. Escolha novamente nos campos marcados."
+
 msgid "ui.notification_rule_mapping_value"
 msgstr "Valor"
 

@@ -13,7 +13,13 @@ from form_controls import field_of, unwrapped
 from popup_keyboard import CategoryMenuConnector, MobileCategoryMenu, PopupMenuBackScope
 
 from app.domain.ledger import Account, Category, Ledger
-from app.domain.notification_rules import NotificationRuleError, Pattern, Rule, Value
+from app.domain.notification_rules import (
+    NotificationRuleError,
+    Pattern,
+    Rule,
+    TransactionMapping,
+    Value,
+)
 from app.infrastructure.notification_store import (
     Evaluation,
     IncomingNotification,
@@ -1373,3 +1379,288 @@ def test_failed_scroll_is_logged_and_keeps_the_result(
         assert _verdict(editor)[0] == "suggest"
         assert "was not scrolled into view" in caplog.text
         assert _PAID not in caplog.text
+
+
+def _capture_rule(editor: NotificationRuleEditor) -> None:
+    editor.name.value = "Card purchase"
+    editor.body_pattern.value = "Paid {amount} {currency} at {timestamp}"
+    _set_mapping(editor, "kind", "fixed", "expense")
+    _set_mapping(editor, "amount", "capture", "amount")
+    _set_mapping(editor, "currency", "capture", "currency")
+    _set_mapping(editor, "account", "fixed", "Assets:Bank:Main")
+    _set_mapping(editor, "category", "fixed", "Expenses:Food:Groceries")
+    _set_mapping(editor, "date", "capture", "timestamp")
+    _set_mapping(editor, "time", "capture", "timestamp")
+    editor.render()
+
+
+def _choose_mapping(editor: NotificationRuleEditor, field: str, name: str) -> None:
+    _mode, value = editor.mappings[field]
+    value.value = name
+    editor._mapping_value_changed(ft.Event(name="select", control=value))
+
+
+def _blur_pattern(editor: NotificationRuleEditor, field: ft.TextField) -> None:
+    assert field.on_blur is not None
+    cast(Callable[[ft.Event], None], field.on_blur)(ft.Event(name="blur", control=field))
+
+
+def _option_keys(editor: NotificationRuleEditor, field: str) -> list[str]:
+    return [
+        option.key for option in editor.mappings[field][1].options if isinstance(option.key, str)
+    ]
+
+
+def test_removed_capture_marks_fields_and_stops_offering_the_old_name(
+    tmp_path: Path,
+) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _capture_rule(editor)
+        assert editor.mappings["date"][1].error_text is None
+
+        _changed(editor, editor.body_pattern, "Paid {amount} {currency} at {date} {time}")
+
+        for field in ("date", "time"):
+            mode, value = editor.mappings[field]
+            assert mode.value == "capture"
+            assert value.value == "timestamp"
+            assert "timestamp" not in _option_keys(editor, field)
+            assert _option_keys(editor, field) == ["amount", "currency", "date", "time"]
+            assert value.error_text == _english("notification_rule_capture_missing")
+        assert editor.mappings["amount"][1].value == "amount"
+        assert editor.mappings["currency"][1].value == "currency"
+        assert editor.mappings["amount"][1].error_text is None
+        assert editor.mapping_note.visible
+        assert editor.mapping_note.value == (
+            "No longer in the pattern: {timestamp}. Choose again in the marked fields."
+        )
+
+
+def test_typing_a_pattern_keeps_choices_of_names_still_present(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _capture_rule(editor)
+        before = "Paid {amount} {currency} at {timestamp}"
+        prefix = "Paid {amount} {currency} at "
+        suffix = "{date} {time}"
+        steps = [before[:-length] for length in range(1, len("{timestamp}") + 1)]
+        steps.extend(prefix + suffix[:length] for length in range(1, len(suffix) + 1))
+
+        for pattern in steps:
+            _changed(editor, editor.body_pattern, pattern)
+            for field in ("amount", "currency"):
+                _mode, value = editor.mappings[field]
+                assert value.value == field
+                assert field in _option_keys(editor, field)
+                assert value.error_text is None
+
+
+def test_removed_capture_returns_with_its_choice_and_a_new_choice_clears_the_mark(
+    tmp_path: Path,
+) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _capture_rule(editor)
+        changed = "Paid {amount} {currency} at {date} {time}"
+        _changed(editor, editor.body_pattern, changed)
+        date_mode, date_value = editor.mappings["date"]
+        time_mode, time_value = editor.mappings["time"]
+        assert date_value.error_text is not None
+        assert time_value.error_text is not None
+
+        _changed(editor, editor.body_pattern, "Paid {amount} {currency} at {timestamp}")
+        assert date_value.value == time_value.value == "timestamp"
+        assert date_value.error_text is None and time_value.error_text is None
+        assert "timestamp" in _option_keys(editor, "date")
+        assert not editor.mapping_note.visible
+
+        _changed(editor, editor.body_pattern, changed)
+        assert date_value.error_text is not None
+        _choose_mapping(editor, "date", "date")
+        assert (date_mode.value, date_value.value) == ("capture", "date")
+        assert date_value.error_text is None
+        assert time_value.error_text == _english("notification_rule_capture_missing")
+        assert editor.mapping_note.visible
+        _choose_mapping(editor, "time", "time")
+        assert (time_mode.value, time_value.value) == ("capture", "time")
+        assert date_value.error_text is None and time_value.error_text is None
+        assert not editor.mapping_note.visible
+
+
+@pytest.mark.parametrize(
+    "pattern",
+    [
+        "Paid {amount} {currency} on {date}{time}",
+        "Paid {amount} {amount} {currency}",
+        "Paid {a} {b} {c} {d} {e} {f} {g} {h} {i}",
+    ],
+    ids=["adjacent", "duplicate", "too-many"],
+)
+def test_invalid_pattern_is_marked_at_once_and_keeps_the_last_names(
+    tmp_path: Path, pattern: str
+) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _capture_rule(editor)
+
+        _changed(editor, editor.body_pattern, pattern)
+
+        assert editor.body_pattern.error == _english("notification_rule_error_pattern")
+        assert _option_keys(editor, "amount") == ["amount", "currency", "timestamp"]
+        assert editor.mappings["amount"][1].error_text is None
+        assert editor.mappings["date"][1].error_text is None
+
+
+def test_a_half_typed_capture_is_reported_after_blur_and_save(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _capture_rule(editor)
+        half_typed = "Paid {amount} {currency} at {da"
+
+        _changed(editor, editor.body_pattern, half_typed)
+        assert editor.body_pattern.error is None
+        assert _option_keys(editor, "amount") == ["amount", "currency", "timestamp"]
+
+        _blur_pattern(editor, editor.body_pattern)
+        assert editor.body_pattern.error == _english("notification_rule_error_pattern")
+
+        _changed(editor, editor.body_pattern, "Paid {amount} {currency} at {timestamp}")
+        assert editor.body_pattern.error is None
+        _changed(editor, editor.body_pattern, half_typed)
+        assert editor.body_pattern.error is None
+        asyncio.run(editor._save(MagicMock()))
+        assert editor.body_pattern.error == _english("notification_rule_error_pattern")
+        assert editor.status.value == _english("notification_rule_error_pattern")
+        assert store.rules("bank.app") == ()
+
+
+def test_capture_moved_to_the_title_pattern_keeps_its_choice(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _capture_rule(editor)
+
+        _changed(editor, editor.title_pattern, "Bank {timestamp}")
+        _changed(editor, editor.body_pattern, "Paid {amount} {currency} at")
+
+        date_value = editor.mappings["date"][1]
+        assert date_value.value == "timestamp"
+        assert date_value.error_text is None
+        assert "timestamp" in _option_keys(editor, "date")
+        assert not editor.mapping_note.visible
+
+
+def test_switching_fixed_to_from_text_clears_a_stale_value(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _complete(editor)
+        mode, value = editor.mappings["account"]
+        assert value.value == "Assets:Bank:Main"
+
+        mode.value = "capture"
+        editor._mapping_mode_changed(ft.Event(name="select", control=mode))
+
+        assert value.value is None and value.text is None
+        assert value.error_text is None
+        assert "Assets:Bank:Main" not in _option_keys(editor, "account")
+        assert set(_option_keys(editor, "account")) == {
+            "amount",
+            "currency",
+            "payee",
+            "fee",
+            "fee_currency",
+            "card",
+        }
+        assert not editor.mapping_note.visible
+
+
+def test_fixed_missing_category_is_still_offered(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _complete(editor)
+        _mode, value = editor.mappings["category"]
+        value.value = "Expenses:Old"
+
+        editor.render()
+
+        assert "Expenses:Old" in _option_keys(editor, "category")
+        assert value.error_text is None
+
+
+def test_ignore_action_and_unset_fields_are_not_marked(tmp_path: Path) -> None:
+    with closing(_store(tmp_path / "n.sqlite")) as store:
+        editor = _synthetic(store)
+        _capture_rule(editor)
+        _changed(editor, editor.body_pattern, "Paid {amount} {currency} at {date} {time}")
+        assert editor.mappings["date"][1].error_text is not None
+
+        editor.action.value = "ignore"
+        editor._action_changed(MagicMock())
+        assert all(value.error_text is None for _mode, value in editor.mappings.values())
+        assert not editor.mapping_note.visible
+
+        editor.action.value = "suggest"
+        editor._action_changed(MagicMock())
+        assert editor.mappings["date"][1].error_text is not None
+        for field in ("date", "time"):
+            mode, _value = editor.mappings[field]
+            mode.value = "none"
+            editor._mapping_mode_changed(ft.Event(name="select", control=mode))
+        assert all(value.error_text is None for _mode, value in editor.mappings.values())
+        assert not editor.mapping_note.visible
+
+
+def _missing_timestamp_rule() -> Rule:
+    return Rule(
+        "Card payments",
+        "bank.app",
+        "suggest",
+        body=Pattern("Paid {amount} {currency} at {date} {time}"),
+        enabled=False,
+        mapping=TransactionMapping(
+            kind=Value("expense"),
+            amount=Value("amount", captured=True),
+            currency=Value("currency", captured=True),
+            account=Value("Assets:Bank:Main"),
+            category=Value("Expenses:Food:Groceries"),
+            date=Value("timestamp", captured=True),
+            time=Value("timestamp", captured=True),
+        ),
+    )
+
+
+def test_existing_rule_with_a_missing_capture_opens_marked(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "n.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        store.save_rule("stale", _missing_timestamp_rule())
+
+        editor = _synthetic(store, rule_id="stale")
+
+        for field in ("date", "time"):
+            _mode, value = editor.mappings[field]
+            assert value.error_text == _english("notification_rule_capture_missing")
+            assert "timestamp" not in _option_keys(editor, field)
+        assert editor.mapping_note.visible
+
+
+def test_rule_with_a_missing_capture_saves_while_off_and_refuses_when_on(
+    tmp_path: Path,
+) -> None:
+    with closing(NotificationStore(tmp_path / "n.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        store.save_rule("stale", _missing_timestamp_rule())
+        editor = _synthetic(store, rule_id="stale")
+
+        asyncio.run(editor._save(MagicMock()))
+        assert len(store.rules("bank.app")) == 1
+        reopened = _synthetic(store, rule_id="stale")
+        value = reopened.mappings["date"][1]
+        assert value.error_text == _english("notification_rule_capture_missing")
+        assert value.value == "timestamp"
+
+        revision = store.rule_revision("bank.app")
+        reopened.enabled.value = True
+        asyncio.run(reopened._save(MagicMock()))
+        assert reopened.status.value == _english("notification_rule_error_mapping_config")
+        assert store.rule_revision("bank.app") == revision
+        assert store.rules("bank.app")[0].rule.enabled is False

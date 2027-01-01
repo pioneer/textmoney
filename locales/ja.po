@@ -3043,6 +3043,12 @@ msgstr "固定"
 msgid "ui.notification_rule_capture"
 msgstr "テキストから"
 
+msgid "ui.notification_rule_capture_missing"
+msgstr "もう一度選択"
+
+msgid "ui.notification_rule_captures_missing"
+msgstr "パターンに含まれなくなりました：{names}。印の付いたフィールドでもう一度選択してください。"
+
 msgid "ui.notification_rule_mapping_value"
 msgstr "値"
 

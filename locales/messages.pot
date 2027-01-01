@@ -2,10 +2,10 @@
 # Stable msgids are translation keys; translate msgstr values only.
 msgid ""
 msgstr ""
-"Project-Id-Version: TextMoney 0.4.34\n"
+"Project-Id-Version: TextMoney 0.4.35-alpha2\n"
 "Report-Msgid-Bugs-To: https://github.com/pioneer/textmoney/issues\n"
-"POT-Creation-Date: 2026-12-31 00:38+0200\n"
-"PO-Revision-Date: 2026-12-31 00:38+0200\n"
+"POT-Creation-Date: 2027-01-01 22:24+0200\n"
+"PO-Revision-Date: 2027-01-01 22:24+0200\n"
 "Last-Translator: TextMoney localization contributors\n"
 "Language-Team: TextMoney language translators\n"
 "MIME-Version: 1.0\n"
@@ -2981,6 +2981,12 @@ msgid "ui.notification_rule_fixed"
 msgstr ""
 
 msgid "ui.notification_rule_capture"
+msgstr ""
+
+msgid "ui.notification_rule_capture_missing"
+msgstr ""
+
+msgid "ui.notification_rule_captures_missing"
 msgstr ""
 
 msgid "ui.notification_rule_mapping_value"

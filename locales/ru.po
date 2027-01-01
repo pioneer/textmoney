@@ -3063,6 +3063,12 @@ msgstr "Постоянное"
 msgid "ui.notification_rule_capture"
 msgstr "Из текста"
 
+msgid "ui.notification_rule_capture_missing"
+msgstr "Выбрать снова"
+
+msgid "ui.notification_rule_captures_missing"
+msgstr "Больше нет в шаблоне: {names}. Выберите снова в отмеченных полях."
+
 msgid "ui.notification_rule_mapping_value"
 msgstr "Значение"
 

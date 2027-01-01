@@ -3463,6 +3463,12 @@ msgstr "Fijo"
 msgid "ui.notification_rule_capture"
 msgstr "Del texto"
 
+msgid "ui.notification_rule_capture_missing"
+msgstr "Elegir de nuevo"
+
+msgid "ui.notification_rule_captures_missing"
+msgstr "Ya no está en el patrón: {names}. Elige de nuevo en los campos marcados."
+
 msgid "ui.notification_rule_mapping_value"
 msgstr "Valor"
 

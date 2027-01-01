@@ -3503,6 +3503,12 @@ msgstr "Fixe"
 msgid "ui.notification_rule_capture"
 msgstr "Depuis le texte"
 
+msgid "ui.notification_rule_capture_missing"
+msgstr "Choisir à nouveau"
+
+msgid "ui.notification_rule_captures_missing"
+msgstr "Plus dans le motif : {names}. Choisissez à nouveau dans les champs marqués."
+
 msgid "ui.notification_rule_mapping_value"
 msgstr "Valeur"
 

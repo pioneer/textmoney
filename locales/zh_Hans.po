@@ -3006,6 +3006,12 @@ msgstr "固定值"
 msgid "ui.notification_rule_capture"
 msgstr "来自文本"
 
+msgid "ui.notification_rule_capture_missing"
+msgstr "重新选择"
+
+msgid "ui.notification_rule_captures_missing"
+msgstr "模式中已不再包含：{names}。请在标记的字段中重新选择。"
+
 msgid "ui.notification_rule_mapping_value"
 msgstr "值"
 

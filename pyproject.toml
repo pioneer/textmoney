@@ -104,7 +104,7 @@ popup-keyboard = "extensions/popup-keyboard"
 
 [tool.flet.android]
 res_dir = "platform/android/res"
-adaptive_icon_background = "#E0F8EF"
+adaptive_icon_background = "#E2F8EA"
 # Parsers and Babel open grammar/locale data using real __file__-relative paths.
 extract_packages = ["autobean_refactor", "beancount_parser", "lark", "babel"]
 dependencies = ["textmoney-engine==0.3.0+textmoney.5"]

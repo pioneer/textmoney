@@ -173,6 +173,23 @@ def test_canonical_app_icon_contains_the_mint_ledger_artwork() -> None:
         assert currency[0] < 20 and currency[1] < 100 and currency[2] < 70
         ledger_stroke = _icon_pixel(icon, (512, 640))
         assert ledger_stroke[1] > 120 and ledger_stroke[1] > ledger_stroke[0] * 3
+        # Mint's green leans less towards blue than the teal it replaced.
+        assert rim[1] - rim[2] >= 35
+        peach = _icon_pixel(icon, (610, 700))
+        assert peach[0] > 240 and 160 < peach[1] < 210 and 130 < peach[2] < peach[1]
+        pencil = _icon_pixel(icon, (690, 700))
+        assert pencil[0] < 100 and pencil[0] > pencil[1] > pencil[2]
+
+
+def test_android_icon_background_matches_the_canonical_field() -> None:
+    with (tasks.ROOT / "pyproject.toml").open("rb") as stream:
+        configured = tomllib.load(stream)["tool"]["flet"]["android"]["adaptive_icon_background"]
+    assert configured == tasks.ANDROID_ICON_BACKGROUND
+    with Image.open(tasks.ROOT / "assets/icon.png") as icon:
+        field = _icon_pixel(icon, (110, 512))
+    background = Image.new("RGB", (1, 1), configured).getpixel((0, 0))
+    assert isinstance(background, tuple)
+    assert all(abs(a - b) <= 3 for a, b in zip(field[:3], background, strict=True))
 
 
 @pytest.mark.parametrize(
@@ -483,7 +500,8 @@ def test_android_icon_staging_preserves_precomposed_round_framing(
     staged = tmp_path / "src/assets/icon_android.png"
     assert staged.read_bytes() != source.read_bytes()
     with tasks.Image.open(staged) as image:
-        assert image.getpixel((512, 100)) == (224, 248, 239, 255)
+        background = Image.new("RGBA", (1, 1), tasks.ANDROID_ICON_BACKGROUND)
+        assert image.getpixel((512, 100)) == background.getpixel((0, 0))
         generated = render_icons(image, platform="android", derived=False)
         mask = _icon_artwork_mask(image)
         bounds = mask.getbbox()

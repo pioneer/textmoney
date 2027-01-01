@@ -904,8 +904,8 @@ Narrower layouts have no separators. Resize across 1023/1024px in both direction
 and switch between Home and Transactions; date headings must never be underlined.
 Check light and dark themes.
 Home and the dedicated Transactions view reserve 96px of scrollable space after
-their content for the floating Add button. With a long list, scroll fully to the bottom
-at phone and desktop widths and check that the final amount and Edit/Delete
+their content for the floating Add button, on wide touch screens only (desktop has its
+button in the header). With a long list, scroll fully to the bottom and check that the final amount and Edit/Delete
 actions sit above the button and remain clickable. Recheck Home after navigation,
 resizing and label refreshes; the clearance must not disappear or accumulate.
 Empty lists still show their
@@ -919,8 +919,8 @@ layout; blank descriptions do not add an empty summary.
 ## Reports scrolling clearance
 
 Reports → Overview also reserves 96px of scrollable space after the category breakdowns,
-matching Transactions. With a long report, scroll fully to the bottom at phone
-and desktop widths and confirm the last category and amount sit above the
+matching Transactions. With a long report, scroll fully to the bottom on a wide
+touch screen and confirm the last category and amount sit above the
 floating Add button. Recheck after changing the period and navigating away and
 back; empty reports retain their normal message. Recheck the separate Budgets
 tab with a long list and its own expanded transaction details.
@@ -928,9 +928,9 @@ tab with a long list and its own expanded transaction details.
 ## Accounting and Settings scrolling clearance
 
 Accounting reserves 96px of scrollable space after each of Accounts, Categories
-and Budgets. Settings reserves the same space on medium and expanded layouts,
+and Budgets. Settings reserves the same space on wide touch screens,
 where the floating Add button is present, including with diagnostics expanded.
-Compact Settings has no Add button and needs no extra clearance. Check the final
+Phones and desktop windows have no floating button and need no extra clearance. Check the final
 controls at maximum scroll, then resize across 599/600px and navigate between
 screens; padding must update without accumulating or resetting the selected tab.
 

@@ -55,6 +55,7 @@ def test_version_is_shown_beside_the_title_in_settings_only(
             view.navigation_forward,
             view.header_titles,
             view.header_actions,
+            view.header_add,
             view.more_slot,
         ]
         assert isinstance(view.header_titles, ft.Row)

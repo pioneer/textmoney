@@ -2576,8 +2576,10 @@ def test_picker_separates_generating_from_saving_before_and_after_generation(
         assert picker.ai_generate.content == "Generate again"
         assert "Save icon" in (picker.ai_status.value or "")
         if width <= 599:
-            assert picker.submit.style == raised_style()
-            assert picker.ai_generate.style == raised_style()
+            # A narrow desktop window: the emphasized buttons are flat.
+            assert picker.submit.style == raised_style(desktop=True)
+            assert picker.ai_generate.style == raised_style(desktop=True)
+            assert picker.ai_generate.elevation == 0
         else:
             assert picker.submit.style is None and picker.ai_generate.style is None
         persist.assert_not_awaited()

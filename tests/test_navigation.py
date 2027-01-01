@@ -577,6 +577,7 @@ def test_mobile_groups_follow_the_shared_order_and_navigate_directly(
         view.navigation_forward,
         view.header_titles,
         view.header_actions,
+        view.header_add,
         view.more_slot,
     ]
     tabs = [slot for slot in view.navigation_row.controls if slot is not view.bottom_add_slot]
@@ -1614,3 +1615,108 @@ def test_only_a_floating_add_button_needs_scroll_clearance(
     assert view.screen_host.padding == expected
     assert view.report_balances_frame.padding == expected
     assert view.operations_pager_frame.padding == expected
+
+
+def mount(view: FinanceView, page: MagicMock, platform: ft.PagePlatform, width: int) -> None:
+    page.platform, page.web, page.width = platform, False, width
+    page.views = [ft.View()]
+    view.did_mount()
+
+
+@pytest.mark.parametrize("width", [600, 1280])
+def test_desktop_adds_from_a_header_that_stays_outside_the_scrolling_body(
+    navigation: tuple[FinanceView, MagicMock], width: int
+) -> None:
+    view, page = navigation
+    mount(view, page, ft.PagePlatform.LINUX, width)
+    main = view.main
+    view.did_mount()
+    assert view.main is main and main.controls == [view.screen_header, view.body]
+    assert main.expand and view.screen_header not in view.body.controls
+    assert view.controls[-1] is main
+    assert view.header_add.on_click == view._new_transaction
+    assert view.header_add.icon == ft.Icons.ADD and view.header_add.height == 40
+    # The style's own elevation would otherwise be replaced by the button's.
+    assert view.header_add.elevation == 0
+    for screen in finance.RAIL_DESTINATIONS:
+        view._navigate(screen)
+        assert view.header_add.visible, screen
+        assert page.floating_action_button is None
+        assert view.screen_header.height == 72
+        assert view.screen_header.padding == ft.Padding.symmetric(horizontal=20)
+        assert view.screen_host.padding is None
+        assert view.report_balances_frame.padding is None
+        assert view.operations_pager_frame.padding is None
+    header = view.screen_header.content
+    assert isinstance(header, ft.Row) and header.controls[-2] is view.header_add
+
+
+def test_narrow_desktop_window_adds_from_the_bar_until_it_is_widened(
+    navigation: tuple[FinanceView, MagicMock],
+) -> None:
+    view, page = navigation
+    mount(view, page, ft.PagePlatform.WINDOWS, 1280)
+    for width in (480, 1280, 599):
+        page.width = width
+        view._apply_layout(width)
+        narrow = width < 600
+        assert view.header_add.visible != narrow
+        assert page.floating_action_button is None
+        assert page.bottom_appbar is (view.navigation_bar if narrow else None)
+        assert view.screen_header.height == (None if narrow else 72)
+        assert view.controls[-1] is view.main
+
+
+@pytest.mark.parametrize("width", [390, 800, 1366])
+def test_touch_screens_keep_the_header_in_the_body_and_the_floating_button(
+    navigation: tuple[FinanceView, MagicMock], width: int
+) -> None:
+    view, page = navigation
+    mount(view, page, ft.PagePlatform.ANDROID, width)
+    assert view.main is view.body and view.body.controls[0] is view.screen_header
+    assert not view.header_add.visible and view.screen_header.height is None
+    assert page.floating_action_button is (view.fab if width >= 600 else None)
+
+
+def test_header_add_button_waits_for_a_journal_and_follows_the_language(
+    navigation: tuple[FinanceView, MagicMock],
+) -> None:
+    view, page = navigation
+    mount(view, page, ft.PagePlatform.LINUX, 1280)
+    assert view.header_add.visible and view.header_add.disabled
+    view._set_fab_ready(True)
+    assert not view.header_add.disabled
+    view._set_fab_ready(False)
+    assert view.header_add.disabled
+    for language in ("uk", "en"):
+        view.language = language
+        view._refresh_labels()
+        assert view.header_add.content == view.tr("add_transaction")
+        view._apply_layout(1280)
+        assert view.header_add.content == view.tr("add_transaction")
+
+
+def test_header_add_button_is_hidden_while_the_journal_cannot_be_shown(
+    navigation: tuple[FinanceView, MagicMock], tmp_path: Path
+) -> None:
+    view, page = navigation
+    mount(view, page, ft.PagePlatform.LINUX, 1280)
+    view.lost = JournalRef(str(tmp_path), FILENAME)
+    view._navigate("home")
+    assert not view.header_add.visible and page.floating_action_button is None
+    # Settings stays usable, with the button there but disabled.
+    view._navigate("settings")
+    view._set_fab_ready(True)
+    assert view.header_add.visible
+
+
+@pytest.mark.parametrize(
+    "platform,height", [(ft.PagePlatform.LINUX, 40), (ft.PagePlatform.ANDROID, 48)]
+)
+def test_page_buttons_are_as_high_as_the_header_button_on_desktop(
+    navigation: tuple[FinanceView, MagicMock], platform: ft.PagePlatform, height: int
+) -> None:
+    view, page = navigation
+    mount(view, page, platform, 1280)
+    for button in (view.account_save, view.category_save, view.budgets.add, view.budgets.history):
+        assert button.height == height

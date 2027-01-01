@@ -52,7 +52,7 @@ from app.ui.icon_samples import (
     assigned_identifier,
     assigned_key,
 )
-from app.ui.theme import raised_style
+from app.ui.theme import DESKTOP_CORNER_RADIUS, desktop_pointer, raised_style
 
 logger = logging.getLogger(__name__)
 
@@ -630,8 +630,12 @@ class IconPicker(EditorDialog):
     def _emphasize(self) -> None:
         """On a phone, give an unsaved choice's save action the strongest button."""
         unsaved = self._compact() and not self.busy and self.selected != self.opening
-        self.submit.style = raised_style() if unsaved else None
-        self.ai_generate.style = raised_style() if unsaved and self.generate_ready else None
+        desktop = desktop_pointer(self.owner)
+        self.submit.style = raised_style(desktop=desktop) if unsaved else None
+        generate = unsaved and self.generate_ready
+        self.ai_generate.style = raised_style(desktop=desktop) if generate else None
+        # A button's own elevation wins over the one in its style.
+        self.ai_generate.elevation = 0 if desktop else 1
 
     def did_mount(self) -> None:
         if self.ai_settings is not None:
@@ -718,11 +722,13 @@ class IconPicker(EditorDialog):
         self.selection_rights.visible = asset is not None and asset is self.generated
         self.remove.disabled = asset is None
         self._emphasize()
+        desktop = desktop_pointer(self.owner)
         for button in self.picture_tiles.controls:
             assert isinstance(button, ft.OutlinedButton)
             chosen = asset is not None and self.picture_assets.get(button.data) is asset
             button.style = ft.ButtonStyle(
-                shape=ft.RoundedRectangleBorder(radius=12),
+                shape=ft.RoundedRectangleBorder(radius=DESKTOP_CORNER_RADIUS if desktop else 12),
+                elevation=0 if desktop else None,
                 side=ft.BorderSide(2, ft.Colors.PRIMARY if chosen else ft.Colors.OUTLINE_VARIANT),
                 bgcolor=ft.Colors.SECONDARY_CONTAINER if chosen else ft.Colors.TRANSPARENT,
                 padding=8,

@@ -8,8 +8,8 @@ import pytest
 from app.domain.ledger import LedgerError
 from app.ui.budgets import budget_progress_bar
 from app.ui.finance import FinanceView
-from app.ui.palettes import DEFAULT_PALETTE, PALETTES
-from app.ui.theme import dark_theme, light_theme, raised_style
+from app.ui.palettes import DEFAULT_PALETTE, PALETTES, desktop_palette
+from app.ui.theme import add_style, dark_theme, light_theme, raised_style
 from app.ui.tree_style import CategoryMenuAnchor
 
 APPEARANCES = [(name, dark) for name, dark in product(PALETTES, (False, True))]
@@ -94,21 +94,114 @@ def test_buttons_fields_and_cards_share_corners_edge_and_shadow(name: str, dark:
 
 
 @pytest.mark.parametrize("name,dark", APPEARANCES, ids=APPEARANCE_IDS)
-def test_pointer_cursor_is_added_without_losing_the_boxed_look(name: str, dark: bool) -> None:
+def test_desktop_adds_the_pointer_cursor_to_boxed_buttons(name: str, dark: bool) -> None:
     mobile = theme_of(name, dark)
     desktop = theme_of(name, dark, desktop=True)
     assert desktop.button_theme is not None and desktop.button_theme.style is not None
     assert mobile.button_theme is not None and mobile.button_theme.style is not None
-    assert desktop.button_theme.style.bgcolor == mobile.button_theme.style.bgcolor
-    assert desktop.button_theme.style.side == mobile.button_theme.style.side
     assert desktop.button_theme.style.mouse_cursor is not None
     assert mobile.button_theme.style.mouse_cursor is None
+
+
+@pytest.mark.parametrize("name,dark", APPEARANCES, ids=APPEARANCE_IDS)
+def test_desktop_surfaces_are_neutral_and_accents_are_the_themes_own(name: str, dark: bool) -> None:
+    palette = PALETTES[name][dark]
+    neutral = desktop_palette(palette, dark=dark)
+    scheme = theme_of(name, dark, desktop=True).color_scheme
+    mint = theme_of("mint", dark, desktop=True).color_scheme
+    assert scheme is not None and mint is not None
+    for role in (
+        "surface",
+        "surface_container_low",
+        "surface_container",
+        "surface_container_lowest",
+        "on_surface",
+        "on_surface_variant",
+        "outline_variant",
+        "secondary_fixed",
+        "on_secondary_fixed",
+        "tertiary_fixed",
+        "on_tertiary_fixed",
+    ):
+        assert getattr(scheme, role) == getattr(mint, role), role
+    assert scheme.surface == neutral.page == ("#181818" if dark else "#ffffff")
+    assert scheme.tertiary_fixed == ("#2c2c2c" if dark else "#ededed")
+    assert scheme.primary == palette.primary and scheme.tertiary == palette.add
+    assert scheme.primary_container == palette.track
+    assert scheme.secondary_container == palette.tile
+    assert scheme.primary_fixed == palette.pill
+    assert scheme.tertiary_container == palette.notice
+
+
+def test_desktop_themes_can_still_be_told_apart() -> None:
+    for dark in (False, True):
+        accents = set()
+        for name in PALETTES:
+            scheme = theme_of(name, dark, desktop=True).color_scheme
+            assert scheme is not None
+            accents.add((scheme.primary, scheme.primary_fixed, scheme.tertiary))
+        assert len(accents) == len(PALETTES)
+
+
+@pytest.mark.parametrize("name,dark", APPEARANCES, ids=APPEARANCE_IDS)
+def test_desktop_controls_are_flat_with_small_corners(name: str, dark: bool) -> None:
+    neutral = desktop_palette(PALETTES[name][dark], dark=dark)
+    theme = theme_of(name, dark, desktop=True)
+    edge = ft.BorderSide(1, neutral.edge)
+    shape = ft.RoundedRectangleBorder(radius=8)
+    for button in (theme.button_theme, theme.outlined_button_theme, theme.filled_button_theme):
+        assert button is not None and button.style is not None
+        assert button.style.elevation == 0 and button.style.side == edge
+        assert button.style.shape == shape
+    assert theme.segmented_button_theme is not None
+    segments = theme.segmented_button_theme.style
+    assert segments is not None and segments.elevation == 0 and segments.shape == shape
+    assert theme.card_theme is not None and theme.card_theme.elevation == 0
+    assert theme.card_theme.shape == ft.RoundedRectangleBorder(radius=8, side=edge)
+    assert theme.input_decoration_theme is not None
+    fields = theme.input_decoration_theme.border
+    assert isinstance(fields, dict)
+    for border in fields.values():
+        assert isinstance(border, ft.OutlineInputBorder) and border.border_radius == 8
+    search = theme.search_bar_theme
+    assert search is not None and search.elevation == 0
+    assert search.shape == shape and search.border_side == edge
+    assert search.bgcolor == neutral.field
+    assert theme_of(name, dark).search_bar_theme is None
+
+
+@pytest.mark.parametrize("name,dark", APPEARANCES, ids=APPEARANCE_IDS)
+def test_phone_total_bands_keep_the_color_of_the_budget_track(name: str, dark: bool) -> None:
+    scheme = theme_of(name, dark).color_scheme
+    assert scheme is not None
+    assert scheme.tertiary_fixed == scheme.primary_container == PALETTES[name][dark].track
+    assert scheme.on_tertiary_fixed == scheme.on_primary_container
 
 
 def test_raised_style_names_roles_so_it_follows_the_theme() -> None:
     style = raised_style()
     assert style.bgcolor == ft.Colors.SURFACE_CONTAINER_LOWEST
     assert style.side == ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)
+    assert style.shape == ft.RoundedRectangleBorder(radius=12)
+
+
+def test_raised_style_is_flat_on_desktop() -> None:
+    style = raised_style(desktop=True)
+    assert style.elevation == 0
+    assert style.shape == ft.RoundedRectangleBorder(radius=8)
+
+
+def test_add_button_style_leaves_nothing_to_flets_own_defaults() -> None:
+    style = add_style()
+    assert style.shape == ft.RoundedRectangleBorder(radius=8)
+    assert style.side == ft.BorderSide(0, ft.Colors.TRANSPARENT)
+    assert style.padding is not None and style.overlay_color is not None
+    assert style.color == style.icon_color == ft.Colors.ON_TERTIARY
+    assert isinstance(style.bgcolor, dict)
+    assert style.bgcolor[ft.ControlState.DEFAULT] == ft.Colors.TERTIARY
+    assert style.bgcolor[ft.ControlState.DISABLED] == ft.Colors.with_opacity(
+        0.38, ft.Colors.TERTIARY
+    )
 
 
 def test_navigation_marks_the_selected_screen_with_the_pill() -> None:
@@ -266,9 +359,12 @@ def contrast(first: str, second: str) -> float:
     return (lighter + 0.05) / (darker + 0.05)
 
 
+@pytest.mark.parametrize("desktop", [False, True], ids=["phone", "desktop"])
 @pytest.mark.parametrize("name,dark", APPEARANCES, ids=APPEARANCE_IDS)
-def test_palette_text_contrast(name: str, dark: bool) -> None:
+def test_palette_text_contrast(name: str, dark: bool, desktop: bool) -> None:
     palette = PALETTES[name][dark]
+    if desktop:
+        palette = desktop_palette(palette, dark=dark)
     pairs = [
         (text, surface)
         for text in ("ink", "muted", "primary")
@@ -285,9 +381,11 @@ def test_palette_text_contrast(name: str, dark: bool) -> None:
         ("ink", "tile"),
         ("ink", "track"),
     ]
+    if desktop:
+        pairs.append(("on_total", "total"))
     for text, surface in pairs:
         assert contrast(getattr(palette, text), getattr(palette, surface)) >= 4.5, (text, surface)
-    scheme = theme_of(name, dark).color_scheme
+    scheme = theme_of(name, dark, desktop=desktop).color_scheme
     assert scheme is not None and isinstance(scheme.error, str)
     for surface in ("page", "card", "dialog", "field"):
         assert contrast(scheme.error, getattr(palette, surface)) >= 4.5, ("error", surface)

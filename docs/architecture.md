@@ -365,10 +365,14 @@ delegates at the start. On web, screen changes create browser history entries
 and browser Back/Forward restore the same session cursor. Web is not a released
 or validated platform.
 Medium/expanded layouts use Home, Transactions, Budgets, Reports, Accounts, Categories and
-Settings rail destinations without the header gear or More menu, and keep the
-floating add button. Budgets
+Settings rail destinations without the header gear or More menu. Budgets
 selects its own item in both layouts and has no temporary back-to-Reports action.
 This follows available width, not the operating system.
+Where **Add transaction** sits follows both. A desktop platform with a rail shows it as a
+button at the end of the screen header; a compact window keeps the add button of the
+bottom bar; a wide touch screen, such as an Android tablet, keeps the floating add button.
+On a desktop platform, at every width, the header sits above the scrolling body and stays
+in view. It is moved there once, when the view mounts, so that resizing never moves it.
 Per-item action presentation is instead platform-based: Android/iOS use native
 single-tap context menus with the item as their trigger; desktop platforms
 generally retain inline action controls, including at compact widths. Web follows the
@@ -436,7 +440,8 @@ means Mint. `app.ui.palettes` holds one light and one dark palette per theme, an
 | `SURFACE_CONTAINER_LOW` | cards on the page |
 | `SURFACE_CONTAINER` | cards inside dialogs |
 | `SURFACE_CONTAINER_LOWEST` | fields and boxed buttons |
-| `PRIMARY_CONTAINER` | totals and the unfilled part of budget bars |
+| `PRIMARY_CONTAINER` | the unfilled part of budget bars |
+| `TERTIARY_FIXED` | total bands |
 | `SECONDARY_CONTAINER` | icon tiles and information notes |
 | `TERTIARY` | the add button |
 | `TERTIARY_CONTAINER` | notices such as "May already be entered" |
@@ -446,8 +451,21 @@ means Mint. `app.ui.palettes` holds one light and one dark palette per theme, an
 
 Error colors are the same in every theme, so over-budget bars are always the same
 red. Cards have a soft background and no outline. Buttons, dropdowns and text
-fields share rounded corners, a faint edge and a light shadow; text actions
-without a box stay plain. Flet inputs cannot draw a shadow, so layouts place each
+fields share rounded corners and an edge; text actions without a box stay plain.
+On phones and tablets the corners are 12 pixels and the boxes have a faint edge and a
+light shadow. On desktop platforms they are flat, with 8-pixel corners and a stronger
+edge, the icon search box included; Create account, Create category, Create budget and
+Budget history are 40 pixels high, like the header's Add transaction.
+
+Desktop platforms also replace the surfaces of every theme with one neutral set per
+appearance (`desktop_palette`): page, cards, dialogs, fields, side menu, bottom bar,
+text and total bands. The theme's accents are unchanged: primary, the selected tab, icon
+tiles, budget bars, notices and the add button. This follows the platform, not the window
+width. A button given its own `ButtonStyle` takes Flet's defaults, not the theme's, for
+whatever the style leaves out, and its `elevation` property overrides the style's, so
+such a button states its shape and elevation itself.
+
+Flet inputs cannot draw a shadow, so layouts place each
 single-line field and dropdown in a `FieldSurface` (`app.ui.fields`), which draws
 the box behind it and follows the field's visibility, width and height. Read the
 input back from a layout with `field_of`.
@@ -478,7 +496,7 @@ Cancel precedes Save. Shared action and month-navigation layouts live in
 headings, calendar icons and 48-pixel arrow targets. Budgets groups its month
 navigation with Current month and the right-aligned filter toggle to avoid an
 extra toolbar row. Screens keep 96 pixels of scroll clearance only where the
-floating add button exists, not on phones.
+floating add button exists: wide touch screens.
 On medium and expanded layouts, editable list rows use a faint, theme-aware
 hover background spanning their content and actions. This includes Accounts,
 category leaves, Operations and Home transactions, budget cards and dated budget

@@ -251,6 +251,7 @@ from app.ui.refused_journal import RefusedJournalView
 from app.ui.setup_wizard import SetupWizard
 from app.ui.shared_summary import summary_content, summary_panel
 from app.ui.theme import (
+    add_style,
     click_cursor,
     dark_theme,
     desktop_pointer,
@@ -837,11 +838,11 @@ class FinanceView(ft.Row):
         )
         self.operations_totals_values = ft.Row(spacing=10, tight=True)
         self.operations_totals_label = ft.Text(
-            size=14, color=ft.Colors.ON_PRIMARY_CONTAINER, no_wrap=True
+            size=14, color=ft.Colors.ON_TERTIARY_FIXED, no_wrap=True
         )
         self.operations_totals = ft.Container(
             visible=False,
-            bgcolor=ft.Colors.PRIMARY_CONTAINER,
+            bgcolor=ft.Colors.TERTIARY_FIXED,
             padding=ft.Padding.symmetric(horizontal=14, vertical=10),
             border_radius=12,
             content=ft.Row(
@@ -980,6 +981,18 @@ class FinanceView(ft.Row):
             content=self.fab_surface,
             on_click=self._new_transaction,
             disabled=True,
+        )
+        # A desktop window has room for the action in its header, clear of the content.
+        self.header_add = ft.Button(
+            content=self.tr("add_transaction"),
+            icon=ft.Icons.ADD,
+            height=40,
+            # A button's own elevation wins over the one in its style.
+            elevation=0,
+            visible=False,
+            disabled=True,
+            on_click=self._new_transaction,
+            style=add_style(),
         )
         self.select_button = ft.Button(on_click=self._select)
         self.welcome_select_button = ft.Button(on_click=self._select)
@@ -1156,6 +1169,7 @@ class FinanceView(ft.Row):
                     self.navigation_forward,
                     self.header_titles,
                     self.header_actions,
+                    self.header_add,
                     self.more_slot,
                 ],
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -1188,6 +1202,8 @@ class FinanceView(ft.Row):
                 self._screen_frame(),
             ],
         )
+        # What fills the window beside the menu: the body, under a fixed header on desktop.
+        self.main: ft.Column = self.body
         self.controls.append(self.startup_spinner)
         self.forms = [
             self.account_id,
@@ -1213,6 +1229,8 @@ class FinanceView(ft.Row):
             self.page.platform == ft.PagePlatform.ANDROID and not self.page.web
         )
         self._desktop_pointer = desktop_pointer(self.page, mobile_preview=self._mobile_preview)
+        if self._desktop_pointer:
+            self._fix_header()
         self._set_fab_ready(not self.fab.disabled)
         self._mobile_item_actions = self._mobile_preview or self.page.platform in {
             ft.PagePlatform.ANDROID,
@@ -1239,8 +1257,21 @@ class FinanceView(ft.Row):
         self._apply_layout(self.page.width or self.page.window.width)
         self.page.update()
 
+    def _fix_header(self) -> None:
+        """Keep the header in view while the screen under it scrolls."""
+        if self.main is not self.body:
+            return
+        # Done once, before the first layout: moving it later risks stale child updates.
+        self.body.controls.remove(self.screen_header)
+        self.main = ft.Column(
+            [self.screen_header, self.body],
+            expand=True,
+            spacing=0,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        )
+
     def _set_fab_ready(self, ready: bool) -> None:
-        self.fab.disabled = not ready
+        self.fab.disabled = self.header_add.disabled = not ready
         self.fab_surface.opacity = 0.9 if ready else 0.38
         self.fab.mouse_cursor = ft.MouseCursor.CLICK if ready and self._desktop_pointer else None
         # The bar keeps its button where the floating one is hidden: a refused journal disables it.
@@ -1553,11 +1584,15 @@ class FinanceView(ft.Row):
         self.release_label.visible = self.current_screen == "settings"
         # 48 dp icon buttons with 8 dp padding keep the header as tall as the text-only one.
         # On a phone every screen ends with "More", so all headers have that height.
-        self.screen_header.padding = (
-            ft.Padding.only(left=20, right=8, top=8, bottom=8)
-            if operations or self.screen_class == ScreenClass.COMPACT
-            else ft.Padding.symmetric(horizontal=20, vertical=16)
-        )
+        roomy = self._desktop_pointer and self.screen_class != ScreenClass.COMPACT
+        # One height on every desktop screen, so the add button does not move between them.
+        self.screen_header.height = 72 if roomy else None
+        if roomy:
+            self.screen_header.padding = ft.Padding.symmetric(horizontal=20)
+        elif operations or self.screen_class == ScreenClass.COMPACT:
+            self.screen_header.padding = ft.Padding.only(left=20, right=8, top=8, bottom=8)
+        else:
+            self.screen_header.padding = ft.Padding.symmetric(horizontal=20, vertical=16)
 
     def _build_navigation(self) -> None:
         bottom, overflow = mobile_destination_groups()
@@ -1916,7 +1951,7 @@ class FinanceView(ft.Row):
             ft.Text(self.tr("home_recent"), size=21, weight=ft.FontWeight.W_600),
             self.home_activity,
         ]
-        self.fab_label.value = self.tr("add_transaction")
+        self.fab_label.value = self.header_add.content = self.tr("add_transaction")
         self._set_fab_ready(ready)
         self.transactions_screen.controls = [
             self.notification_banner,
@@ -2196,7 +2231,7 @@ class FinanceView(ft.Row):
                 self.page.floating_action_button = None
             return
         if self.screen_class == ScreenClass.COMPACT:
-            self.controls = [self.body]
+            self.controls = [self.main]
             self.body.width = width
             if self.page:
                 self.page.bottom_appbar = self.navigation_bar
@@ -2208,7 +2243,7 @@ class FinanceView(ft.Row):
             self.nav_rail.label_type = ft.NavigationRailLabelType.ALL if not expanded else None
             self.body.width = max(320, (width or 900) - rail_width)
             self.controls = (
-                [self.desktop_rail_surface, self.desktop_rail_divider, self.body]
+                [self.desktop_rail_surface, self.desktop_rail_divider, self.main]
                 if self._desktop_pointer
                 else [
                     ft.Container(
@@ -2228,6 +2263,10 @@ class FinanceView(ft.Row):
         action_width = available if available < 560 else 240
         self.account_save.width = self.category_save.width = action_width
         self.budgets.add.width = self.budgets.history.width = action_width
+        if self._desktop_pointer:
+            # As high as the add button in the header.
+            self.account_save.height = self.category_save.height = 40
+            self.budgets.add.height = self.budgets.history.height = 40
         self._build_navigation()
         self.home_budgets.sync()
         self._build_home_layout()
@@ -2239,9 +2278,9 @@ class FinanceView(ft.Row):
         frame = self.body.controls[-1]
         assert isinstance(frame, ft.Container)
         frame.padding = self._screen_padding()
-        # Room for the floating button, which a phone does not have.
+        # Room for the floating button, which only a wide touch screen has.
         compact = self.screen_class == ScreenClass.COMPACT
-        clearance = None if compact else ft.Padding.only(bottom=96)
+        clearance = None if compact or self._desktop_pointer else ft.Padding.only(bottom=96)
         self.report_balances_frame.padding = self.operations_pager_frame.padding = clearance
         self.screen_host.padding = (
             clearance if self.current_screen in {"home", "budgets"} or secondary else None
@@ -2252,14 +2291,16 @@ class FinanceView(ft.Row):
             self._render_reports()
         if self.page:
             self.motion_box.height = field_height(self.page.platform)
-            self.fab_label.value = self.tr("add_transaction")
+            self.fab_label.value = self.header_add.content = self.tr("add_transaction")
             self._set_fab_ready(bool(self.journal and self.journal.ready))
-            self.page.floating_action_button = (
-                None
-                if compact
+            adding = not (
+                compact
                 or inbox_shown
                 or (self._blocked() is not None and self.current_screen in DATA_SCREENS)
-                else self.fab
+            )
+            self.header_add.visible = adding and self._desktop_pointer
+            self.page.floating_action_button = (
+                self.fab if adding and not self._desktop_pointer else None
             )
 
     def _build_home_layout(self) -> None:
@@ -2870,7 +2911,7 @@ class FinanceView(ft.Row):
                 format_amount(amount, self.language, currency),
                 size=15,
                 weight=ft.FontWeight.W_600,
-                color=ft.Colors.ON_PRIMARY_CONTAINER,
+                color=ft.Colors.ON_TERTIARY_FIXED,
                 no_wrap=True,
             )
             for currency, amount in sorted(
@@ -4174,8 +4215,8 @@ class FinanceView(ft.Row):
             ),
             style=ft.ButtonStyle(
                 padding=8,
-                bgcolor=ft.Colors.PRIMARY_CONTAINER,
-                color=ft.Colors.ON_PRIMARY_CONTAINER,
+                bgcolor=ft.Colors.TERTIARY_FIXED,
+                color=ft.Colors.ON_TERTIARY_FIXED,
                 shape=ft.RoundedRectangleBorder(radius=8),
                 alignment=ft.Alignment.CENTER_LEFT,
                 mouse_cursor=click_cursor() if self._desktop_pointer else None,
@@ -7286,7 +7327,8 @@ class FinanceView(ft.Row):
             self._error(exc, notify=True)
 
     def _new_transaction(
-        self, event: ft.Event[ft.FloatingActionButton] | ft.Event[ft.Container]
+        self,
+        event: ft.Event[ft.FloatingActionButton] | ft.Event[ft.Button] | ft.Event[ft.Container],
     ) -> None:
         try:
             self._transaction_dialog(self._require_journal())

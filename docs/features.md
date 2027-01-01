@@ -104,7 +104,8 @@ See [AI setup](user-guide.md#configure-optional-ai-features) and
   item-menu triggers use native bounded ink ripples.
   Category expansion and read-only restrictions remain unchanged.
   See [item actions](user-guide.md#item-actions).
-- **Desktop navigation:** Shared Back/Forward arrows and keyboard shortcuts
+- **Desktop navigation:** **Add transaction** stays at the top right of the
+  screen. Shared Back/Forward arrows and keyboard shortcuts
   retrace screen visits, restoring each Operations visit's filters and page.
   Escape cancels the active popup, including after closing a dropdown menu.
   Mobile retains Back navigation without a Forward button. A phone's bottom bar

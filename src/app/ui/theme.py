@@ -6,9 +6,10 @@ and `page.dark_theme`. Some roles have a fixed meaning here; see docs/architectu
 
 import flet as ft
 
-from app.ui.palettes import DEFAULT_PALETTE, PALETTES, Palette
+from app.ui.palettes import DEFAULT_PALETTE, PALETTES, Palette, desktop_palette
 
 CORNER_RADIUS = 12
+DESKTOP_CORNER_RADIUS = 8
 _SHADOW = "#000000"
 # Error colors are the same in every theme, so overspending is always the same red.
 _LIGHT_ERRORS = ("#ba1a1a", "#ffffff", "#ffdad6", "#410002")
@@ -30,15 +31,15 @@ def click_cursor() -> dict[ft.ControlState, ft.MouseCursor]:
     }
 
 
-def _button_style(*, fill: str, edge: str, text: str, ink: str) -> ft.ButtonStyle:
+def _button_style(*, fill: str, edge: str, text: str, ink: str, desktop: bool) -> ft.ButtonStyle:
     foreground: dict[ft.ControlState, str] = {
         ft.ControlState.DISABLED: ft.Colors.with_opacity(0.38, ink),
         ft.ControlState.DEFAULT: text,
     }
     return ft.ButtonStyle(
-        shape=ft.RoundedRectangleBorder(radius=CORNER_RADIUS),
+        shape=ft.RoundedRectangleBorder(radius=DESKTOP_CORNER_RADIUS if desktop else CORNER_RADIUS),
         side=ft.BorderSide(1, edge),
-        elevation={ft.ControlState.DISABLED: 0, ft.ControlState.DEFAULT: 1},
+        elevation=0 if desktop else {ft.ControlState.DISABLED: 0, ft.ControlState.DEFAULT: 1},
         # Without an explicit shadow color an OutlinedButton draws no shadow.
         shadow_color=_SHADOW,
         bgcolor=fill,
@@ -47,13 +48,31 @@ def _button_style(*, fill: str, edge: str, text: str, ink: str) -> ft.ButtonStyl
     )
 
 
-def raised_style() -> ft.ButtonStyle:
+def raised_style(*, desktop: bool = False) -> ft.ButtonStyle:
     """The boxed look of `Button`, for a control that only sometimes has a box."""
     return _button_style(
         fill=ft.Colors.SURFACE_CONTAINER_LOWEST,
         edge=ft.Colors.OUTLINE_VARIANT,
         text=ft.Colors.PRIMARY,
         ink=ft.Colors.ON_SURFACE,
+        desktop=desktop,
+    )
+
+
+def add_style() -> ft.ButtonStyle:
+    """The one filled button: Add transaction in the desktop header."""
+    # Flet fills whatever a button's own style leaves out with its defaults, not the theme's.
+    return ft.ButtonStyle(
+        shape=ft.RoundedRectangleBorder(radius=DESKTOP_CORNER_RADIUS),
+        side=ft.BorderSide(0, ft.Colors.TRANSPARENT),
+        padding=ft.Padding.symmetric(horizontal=16),
+        bgcolor={
+            ft.ControlState.DISABLED: ft.Colors.with_opacity(0.38, ft.Colors.TERTIARY),
+            ft.ControlState.DEFAULT: ft.Colors.TERTIARY,
+        },
+        color=ft.Colors.ON_TERTIARY,
+        icon_color=ft.Colors.ON_TERTIARY,
+        overlay_color=ft.Colors.with_opacity(0.12, ft.Colors.ON_TERTIARY),
     )
 
 
@@ -83,6 +102,8 @@ def _color_scheme(p: Palette, *, dark: bool) -> ft.ColorScheme:
         on_tertiary_container=p.on_notice,
         primary_fixed=p.pill,
         on_primary_fixed=p.on_pill,
+        tertiary_fixed=p.total or p.track,
+        on_tertiary_fixed=p.on_total or p.on_track,
         secondary_fixed=p.nav,
         on_secondary_fixed=p.on_nav,
         outline_variant=p.edge,
@@ -94,15 +115,19 @@ def _color_scheme(p: Palette, *, dark: bool) -> ft.ColorScheme:
 
 
 def _theme(p: Palette, *, dark: bool, desktop: bool) -> ft.Theme:
+    if desktop:
+        p = desktop_palette(p, dark=dark)
+    radius = DESKTOP_CORNER_RADIUS if desktop else CORNER_RADIUS
+    elevation = 0 if desktop else 1
     side = ft.BorderSide(1, p.edge)
-    shape = ft.RoundedRectangleBorder(radius=CORNER_RADIUS)
+    shape = ft.RoundedRectangleBorder(radius=radius)
     error = (_DARK_ERRORS if dark else _LIGHT_ERRORS)[0]
 
     def button() -> ft.ButtonStyle:
-        return _button_style(fill=p.field, edge=p.edge, text=p.primary, ink=p.ink)
+        return _button_style(fill=p.field, edge=p.edge, text=p.primary, ink=p.ink, desktop=desktop)
 
     def box(line: ft.BorderSide) -> ft.OutlineInputBorder:
-        return ft.OutlineInputBorder(border_radius=CORNER_RADIUS, side=line)
+        return ft.OutlineInputBorder(border_radius=radius, side=line)
 
     theme = ft.Theme(
         color_scheme_seed=p.primary,
@@ -113,7 +138,7 @@ def _theme(p: Palette, *, dark: bool, desktop: bool) -> ft.Theme:
         filled_button_theme=ft.FilledButtonTheme(style=button()),
         segmented_button_theme=ft.SegmentedButtonTheme(
             style=ft.ButtonStyle(
-                shape=shape, side=side, elevation=1, shadow_color=_SHADOW, bgcolor=p.field
+                shape=shape, side=side, elevation=elevation, shadow_color=_SHADOW, bgcolor=p.field
             )
         ),
         # For the fields without a `FieldSurface`; the wrapped ones replace the border.
@@ -128,11 +153,11 @@ def _theme(p: Palette, *, dark: bool, desktop: bool) -> ft.Theme:
         ),
         # A plain `ft.Card` is the raised box behind a field.
         card_theme=ft.CardTheme(
-            elevation=1,
+            elevation=elevation,
             margin=0,
             color=p.field,
             shadow_color=_SHADOW,
-            shape=ft.RoundedRectangleBorder(radius=CORNER_RADIUS, side=side),
+            shape=ft.RoundedRectangleBorder(radius=radius, side=side),
         ),
         navigation_rail_theme=ft.NavigationRailTheme(
             bgcolor=p.nav,
@@ -157,6 +182,14 @@ def _theme(p: Palette, *, dark: bool, desktop: bool) -> ft.Theme:
             size_constraints=ft.BoxConstraints(min_width=56, min_height=56, max_height=56),
         ),
     )
+    if desktop:
+        # Flutter's own search box is a tinted pill with a shadow, unlike the other fields.
+        theme.search_bar_theme = ft.SearchBarTheme(
+            bgcolor=p.field,
+            elevation=0,
+            shape=shape,
+            border_side=side,
+        )
     if dark:
         theme.surfaces = ft.ThemeSurfaces.TONAL
     return _desktop_actions(theme) if desktop else theme

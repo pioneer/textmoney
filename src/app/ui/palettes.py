@@ -1,6 +1,6 @@
 """The colors of every color theme: one light and one dark palette per name."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -27,9 +27,48 @@ class Palette:
     on_add: str
     notice: str
     on_notice: str
+    # Total bands; a palette that names none gives them the budget track's colors.
+    total: str | None = None
+    on_total: str | None = None
 
 
 DEFAULT_PALETTE = "mint"
+
+
+def desktop_palette(palette: Palette, *, dark: bool) -> Palette:
+    """The same accents on neutral surfaces: a desktop window shows far more of them."""
+    if dark:
+        return replace(
+            palette,
+            page="#181818",
+            card="#202020",
+            dialog="#202020",
+            dialog_card="#181818",
+            ink="#ececec",
+            muted="#b4b4b4",
+            field="#2a2a2a",
+            edge="#4a4a4a",
+            nav="#1e1e1e",
+            on_nav="#b4b4b4",
+            total="#2c2c2c",
+            on_total="#ececec",
+        )
+    return replace(
+        palette,
+        page="#ffffff",
+        card="#f7f7f7",
+        dialog="#ffffff",
+        dialog_card="#f7f7f7",
+        ink="#1f1f1f",
+        muted="#5a5a5a",
+        field="#ffffff",
+        edge="#cfcfcf",
+        nav="#f5f5f5",
+        on_nav="#5a5a5a",
+        total="#ededed",
+        on_total="#1f1f1f",
+    )
+
 
 # Each pair is (light, dark). The order is the order Settings lists the themes in.
 PALETTES: dict[str, tuple[Palette, Palette]] = {

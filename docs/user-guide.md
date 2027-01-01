@@ -16,7 +16,9 @@ For release-file selection and platform caveats, see
 ## Find your way around
 
 On desktop, the sidebar opens Home, Transactions, Budgets, Reports, Accounts,
-Categories and Settings. On a phone, the bottom bar shows Home, Transactions,
+Categories and Settings, and **Add transaction** is at the top right of the screen,
+where it stays while the screen scrolls. A narrow desktop window uses the bottom bar
+instead. On a phone, the bottom bar shows Home, Transactions,
 the add button (**+**), Budgets and Reports. **More** (⋯) at the top right opens
 Accounts, Categories and Settings, with Settings separated from the
 journal-management entries. In the notification inbox, the same entries are at

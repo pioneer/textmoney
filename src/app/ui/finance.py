@@ -298,6 +298,7 @@ TRANSACTION_AMOUNT_KEY = "transaction-amount"
 TRANSACTION_ACCOUNT_IDENTIFIER = "transaction-account"
 TRANSACTION_CATEGORY_IDENTIFIER = "transaction-category"
 COLOR_THEME_IDENTIFIER = "color-theme"
+SPECIAL_RECEIPT_IDENTIFIER = "special-receipt"
 TRANSACTION_FEE_KEY = "transaction-fee"
 TRANSACTION_CURRENCY_KEY = "transaction-currency"
 TRANSACTION_RECEIVED_KEY = "transaction-received"
@@ -8628,6 +8629,10 @@ class FinanceView(ft.Row):
             max_lines=1,
             overflow=ft.TextOverflow.ELLIPSIS,
         )
+        # Android gets no label for a menu. Hidden with its menu, or it would leave a gap.
+        special_field = ft.Semantics(
+            content=aligned_dropdown(special), identifier=SPECIAL_RECEIPT_IDENTIFIER
+        )
         advanced = ft.ExpansionTile(
             data="advanced",
             title=self.tr("transaction_advanced"),
@@ -8635,7 +8640,7 @@ class FinanceView(ft.Row):
             controls=[
                 ft.Column(
                     [
-                        aligned_dropdown(special),
+                        special_field,
                         aligned_dropdown(reference),
                         *([marks.fee_note] if marks is not None else []),
                         fee_fields,
@@ -9469,7 +9474,7 @@ class FinanceView(ft.Row):
             reference.visible = kind == "reimbursement" and transaction is None
             if reference.visible:
                 fill_references()
-            special.visible = sign.selected == {"+"}
+            special.visible = special_field.visible = sign.selected == {"+"}
             update_advanced_summary()
             for row in dropdown_rows:
                 row.visible = dropdown_row_field(row).visible

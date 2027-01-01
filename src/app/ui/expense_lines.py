@@ -19,10 +19,17 @@ def split_amount_key(index: int) -> str:
     return f"split-amount-{index}"
 
 
+def split_category_identifier(index: int) -> str:
+    """What Android calls the category menu of the line now at ``index``."""
+    return f"split-category-{index}"
+
+
 @dataclass
 class LineRow:
     category: ft.Dropdown
+    category_semantics: ft.Semantics
     amount: ft.TextField
+    amount_semantics: ft.Semantics
     remove: ft.IconButton
     control: ft.Container
 
@@ -181,13 +188,18 @@ class ExpenseLines:
                 alignment=ft.Alignment.CENTER,
             )
         )
+        # Android gets no label for a menu or a field; `_layout` numbers them.
+        category_semantics = ft.Semantics(content=FieldSurface(self.anchor(dropdown)), expand=True)
+        amount_semantics = ft.Semantics(content=FieldSurface(field))
         row = LineRow(
             dropdown,
+            category_semantics,
             field,
+            amount_semantics,
             remove,
             ft.Container(
                 ft.Row(
-                    [handle, FieldSurface(self.anchor(dropdown)), FieldSurface(field), remove],
+                    [handle, category_semantics, amount_semantics, remove],
                     spacing=4,
                     vertical_alignment=ft.CrossAxisAlignment.CENTER,
                 ),
@@ -201,6 +213,8 @@ class ExpenseLines:
         self._flagged = None  # Positions moved, so the next check marks them again.
         for index, row in enumerate(self.rows):
             row.amount.key = split_amount_key(index)
+            row.amount_semantics.identifier = split_amount_key(index)
+            row.category_semantics.identifier = split_category_identifier(index)
         self.listing.controls = [row.control for row in self.rows]
         self.listing.height = ROW_HEIGHT * len(self.rows)
 

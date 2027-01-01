@@ -384,9 +384,12 @@ def test_description_first_aligned_fields_and_sign_explanation_follow_account_ro
                 category_row = form_rows(dialog)[5]
                 assert isinstance(category_row, ft.Row)
                 assert category_row.visible == (not transferring)
-                special_row = advanced_fields.controls[0]
+                # The wrapper that names the menu for Android hides with it, leaving no gap.
+                special_field = advanced_fields.controls[0]
+                assert isinstance(special_field, ft.Semantics)
+                special_row = special_field.content
                 assert isinstance(special_row, ft.Row)
-                assert special_row.visible == (sign == "+")
+                assert special_field.visible == special_row.visible == (sign == "+")
                 assert (form.amount.value, form.second_amount.value) == ("105", "4200")
                 assert form.description.value == "Description stays primary"
 

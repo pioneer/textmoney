@@ -82,7 +82,12 @@ class FieldSurface(ft.Stack):
 
 
 def field_of(control: ft.Control) -> ft.Control:
-    """The input inside a `FieldSurface` or `CategoryMenuAnchor`, or the control itself."""
+    """The input inside a `FieldSurface` or `CategoryMenuAnchor`, or the control itself.
+
+    A `Semantics` that only names the field for Android is looked through.
+    """
+    if isinstance(control, ft.Semantics) and control.content is not None:
+        return field_of(control.content)
     if isinstance(control, FieldSurface):
         return control.field
     if isinstance(control, CategoryMenuAnchor):

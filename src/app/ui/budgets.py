@@ -42,6 +42,8 @@ if TYPE_CHECKING:
     from app.ui.finance import FinanceView
 
 _REPORT_TEXT_INSET = 14
+# Android gets no label for a text field; UI tests find the limit by this.
+BUDGET_AMOUNT_IDENTIFIER = "budget-amount"
 logger = logging.getLogger(__name__)
 
 
@@ -1383,7 +1385,7 @@ class BudgetView(ft.Column):
                     )
                 ),
                 category_row,
-                FieldSurface(amount),
+                ft.Semantics(content=FieldSurface(amount), identifier=BUDGET_AMOUNT_IDENTIFIER),
                 FieldSurface(currency),
                 ft.Row([FieldSurface(interval)]),
                 ft.Text(tr("budget_effective")),

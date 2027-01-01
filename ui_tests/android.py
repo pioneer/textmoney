@@ -259,9 +259,18 @@ class Android:
                 time.sleep(POLL_SECONDS)
 
     def swipe_up(self) -> None:
+        self._swipe(3, 1)
+
+    def swipe_down(self) -> None:
+        self._swipe(1, 3)
+
+    def _swipe(self, start: int, end: int) -> None:
+        """Drag between two quarters of the screen's height."""
         width, height = self.size()
         x = str(width // 2)
-        self.adb.shell("input", "swipe", x, str(height * 3 // 4), x, str(height // 4), "400")
+        self.adb.shell(
+            "input", "swipe", x, str(height * start // 4), x, str(height * end // 4), "400"
+        )
 
     def size(self) -> tuple[int, int]:
         match = re.findall(r"(\d+)x(\d+)", self.adb.shell("wm", "size"))
@@ -270,15 +279,26 @@ class Android:
         # An override, when set, is listed last.
         return int(match[-1][0]), int(match[-1][1])
 
-    def scroll_to(self, label: str, *, swipes: int = 10) -> Node:
-        """Swipe up until `label` is on the screen, for long screens such as Settings."""
+    def scroll_to(self, label: str, *, up: bool = False, swipes: int = 10) -> Node:
+        """Swipe until `label` is on the screen, for long screens such as Settings.
+
+        `up` looks back towards the top.
+        """
         for _ in range(swipes):
             if found := [node for node in self.screen() if node.matches(label)]:
                 return found[0]
-            self.swipe_up()
+            self.swipe_down() if up else self.swipe_up()
         return self.wait_for(label, index=0, timeout=5)
 
     # Forms ----------------------------------------------------------------------
+
+    def scroll_to_field(self, identifier: str, *, up: bool = False, swipes: int = 6) -> None:
+        """Scroll a long form until the field shows; `up` looks back towards its top."""
+        for _ in range(swipes):
+            if any(node.identifier == identifier for node in self.screen()):
+                return
+            self.swipe_down() if up else self.swipe_up()
+        self.wait_for_field(identifier, timeout=5)
 
     def wait_for_field(self, identifier: str, *, timeout: float = TIMEOUT_SECONDS) -> Node:
         """The field with this identifier: Android is given no label for a text field.
@@ -293,8 +313,11 @@ class Android:
         assert isinstance(found, Node)
         return found
 
-    def fill(self, identifier: str, value: str) -> None:
-        """Type `value` into an empty field and close the on-screen keyboard."""
+    def fill(self, identifier: str, value: str, *, replacing: str = "") -> None:
+        """Type `value` into a field and close the on-screen keyboard.
+
+        The field is empty, or holds `replacing`, which is deleted first.
+        """
         input_text_argument(value)
         self.tap_node(self.wait_for_field(identifier))
 
@@ -304,6 +327,9 @@ class Android:
 
         # Text typed before the field has the focus is lost or goes elsewhere.
         self.wait_until(focused, f"{identifier!r} to take the focus")
+        if replacing:
+            erase = ["KEYCODE_DEL"] * len(replacing)
+            self.adb.shell("input", "keyevent", "KEYCODE_MOVE_END", *erase)
         self.type_text(value)
         self.wait_until(
             lambda nodes: any(node.text == value for node in nodes), f"{value!r} in {identifier!r}"

@@ -909,6 +909,9 @@ and with your key; TextMoney shows no price.
 The draft opens full screen, switched off. TextMoney checks that its pattern
 matches your sample, and you read it, choose **Test rule** and **Save** it. The
 rule name follows the app language; patterns keep the notification's own words.
+The AI is asked to take the date and the time separately. A date or time
+TextMoney cannot read, such as one with a month name or with AM/PM, is left for
+you to fill in.
 Cancelling keeps the rule you were editing.
 
 ### What TextMoney keeps

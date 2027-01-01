@@ -24,8 +24,20 @@ Capture names are unique identifiers. Every pattern must match the complete
 sample field. Generalize variable values, especially transaction IDs, dates,
 times, card digits, merchants, amounts, balances and URLs. Keep stable source
 words and punctuation literal. Do not use "..." or regex syntax other than .*.
-Use the broadest useful capture when a field contains several changeable
-values. At most eight captures are allowed.
+Capture a date and a time separately, never together as one value. Keep the text
+between them literal, for example {date} {time}, {date}, {time} or {date}T{time},
+and map the fields date and time to these captures. When only one of them is
+present, map only that field and leave the other null.
+Use the capture name date only for a numeric date with a day, a month and a
+four-digit year in one of the date formats below. Use the capture name time only
+for a 24-hour time written as HH:MM or HH:MM:SS with a two-digit hour. Any other
+date or time, such as one with a month name, without a year, with AM or PM or
+with a time zone, needs a different capture name, for example date_text or
+time_text, and its field must be null. Still map a readable date or time next to
+it. When neither can be read, one capture such as date_time_text may cover both.
+When several dates or times are present, map the ones of the transaction itself.
+For all other text, use the broadest useful capture when a field contains several
+changeable values. At most eight captures are allowed.
 When an amount is followed by its currency token, even with optional spaces
 between them, use adjacent {amount}{currency} captures and set the transaction
 currency mapping to the captured currency. Use the same pattern for other

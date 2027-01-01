@@ -1,5 +1,7 @@
 import asyncio
 import json
+from dataclasses import replace
+from datetime import date
 from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
@@ -7,9 +9,10 @@ import httpx
 import pytest
 
 import app.ui.notification_ai as notification_ai_ui
-from app.domain.notification_rules import Pattern, Rule
+from app.domain.ledger import Ledger
+from app.domain.notification_rules import Pattern, Rule, first_match, preview_transaction
 from app.infrastructure.ai import AIError, AIService, AISettings, Capability, Model, Provider
-from app.infrastructure.notification_ai import draft_notification_rule
+from app.infrastructure.notification_ai import draft_notification_rule, rule_instructions
 from app.infrastructure.notification_store import IncomingNotification
 from app.infrastructure.preferences import DesktopPreferences
 from app.ui.notification_ai import NotificationAIConsent
@@ -227,6 +230,150 @@ def test_ai_invalid_rules_are_rejected_without_changing_configuration(
         assert await settings.selection(Capability.UNDERSTAND) == ""
 
     asyncio.run(exercise())
+
+
+def _draft_from_reply(
+    tmp_path, body: str, pattern: str, date_format: str, mapped: dict[str, str]
+) -> Rule:
+    """Draft a rule from a synthetic model reply that maps `mapped` fields to captures."""
+    captures = {"amount": "amount", "currency": "currency", **mapped}
+    reply = {
+        "name": "Synthetic payment",
+        "action": "suggest",
+        "title": None,
+        "body": pattern,
+        "mapping": {
+            "fields": {
+                "kind": {"text": "expense", "captured": False},
+                **{field: {"text": name, "captured": True} for field, name in captures.items()},
+            },
+            "decimal_separator": ".",
+            "grouping_separator": None,
+            "date_format": date_format,
+            "currency_symbols": [],
+        },
+    }
+    settings = AISettings(DesktopPreferences(tmp_path / "settings.json"), Credentials())
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        content = [{"type": "output_text", "text": json.dumps(reply)}]
+        return httpx.Response(200, json={"output": [{"type": "message", "content": content}]})
+
+    async def exercise() -> Rule:
+        await settings.select(Capability.NOTIFICATION_RULE, "openai:gpt-5.4-mini")
+        return await draft_notification_rule(
+            AIService(settings, transport=httpx.MockTransport(handle)),
+            app_id="bank.app",
+            title=None,
+            body=body,
+            confirmed=True,
+            expected_model_id="openai:gpt-5.4-mini",
+        )
+
+    return asyncio.run(exercise())
+
+
+def test_ai_rule_instructions_ask_for_separate_date_and_time() -> None:
+    instructions = " ".join(rule_instructions((), None).split())
+
+    assert "Capture a date and a time separately, never together as one value." in instructions
+    assert "{date} {time}, {date}, {time} or {date}T{time}" in instructions
+    assert "When only one of them is present, map only that field" in instructions
+    assert "with a month name, without a year, with AM or PM or with a time zone" in instructions
+    # Merchants and other text still get the broad capture; dates and times no longer do.
+    assert "For all other text, use the broadest useful capture" in instructions
+
+
+@pytest.mark.parametrize(
+    ("body", "pattern", "date_format", "mapped", "expected"),
+    [
+        (
+            "Paid 9.50 EUR at 2026-11-20 10:15",
+            "Paid {amount} {currency} at {date} {time}",
+            "%Y-%m-%d",
+            {"date": "date", "time": "time"},
+            (date(2026, 11, 20), "10:15"),
+        ),
+        (
+            "Paid 9.50 EUR on 20.11.2026, 10:15",
+            "Paid {amount} {currency} on {date}, {time}",
+            "%d.%m.%Y",
+            {"date": "date", "time": "time"},
+            (date(2026, 11, 20), "10:15"),
+        ),
+        (
+            "Paid 9.50 EUR at 2026-11-20T10:15",
+            "Paid {amount} {currency} at {date}T{time}",
+            "%Y-%m-%d",
+            {"date": "date", "time": "time"},
+            (date(2026, 11, 20), "10:15"),
+        ),
+        (
+            "Paid 9.50 EUR on 2026-11-20",
+            "Paid {amount} {currency} on {date}",
+            "%Y-%m-%d",
+            {"date": "date"},
+            (date(2026, 11, 20), None),
+        ),
+        (
+            "Paid 9.50 EUR at 10:15",
+            "Paid {amount} {currency} at {time}",
+            "%Y-%m-%d",
+            {"time": "time"},
+            (None, "10:15"),
+        ),
+        (
+            "Paid 9.50 EUR on 20 Nov 10:15",
+            "Paid {amount} {currency} on {date_text} {time}",
+            "%Y-%m-%d",
+            {"time": "time"},
+            (None, "10:15"),
+        ),
+        (
+            "Paid 9.50 EUR on 2026-11-20 09:15 PM",
+            "Paid {amount} {currency} on {date} {time_text}",
+            "%Y-%m-%d",
+            {"date": "date"},
+            (date(2026, 11, 20), None),
+        ),
+        (
+            "Paid 9.50 EUR on 20 Nov 9:15 PM",
+            "Paid {amount} {currency} on {date_time_text}",
+            "%Y-%m-%d",
+            {},
+            (None, None),
+        ),
+    ],
+    ids=["space", "comma", "iso", "date-only", "time-only", "month-name", "pm", "neither"],
+)
+def test_ai_draft_fills_date_and_time_from_separate_captures(
+    tmp_path,
+    body: str,
+    pattern: str,
+    date_format: str,
+    mapped: dict[str, str],
+    expected: tuple[date | None, str | None],
+) -> None:
+    rule = _draft_from_reply(tmp_path, body, pattern, date_format, mapped)
+
+    match = first_match((replace(rule, enabled=True),), "bank.app", None, body)
+    assert match is not None
+    draft = preview_transaction(match, Ledger(), today=date(2026, 11, 23))
+    assert (draft.date, draft.time) == expected
+    # An unset date is left for the review; nothing is reported as misread.
+    problems = [error for error in draft.errors if error[0] in ("date", "time")]
+    assert problems == ([] if expected[0] else [("date", "Required for import.")])
+
+
+def test_ai_draft_naming_an_unreadable_date_date_is_refused(tmp_path) -> None:
+    with pytest.raises(AIError, match="notification_ai_sample_mismatch"):
+        _draft_from_reply(
+            tmp_path,
+            "Paid 9.50 EUR on 20 Nov 10:15",
+            "Paid {amount} {currency} on {date} {time}",
+            "%Y-%m-%d",
+            {"date": "date", "time": "time"},
+        )
 
 
 def test_ai_provider_failure_does_not_fall_back(tmp_path) -> None:

@@ -981,8 +981,10 @@ requires confirmation of the sample. An AI-generated rule
 draft opens full screen; cancelling it preserves its parent editor, and saving it
 returns to the originating flow. Its drafted name follows the interface language
 sent with the request, while title and body patterns keep the sample's own words;
-an existing or manually edited name is never rewritten. Its
-`saving` state blocks duplicate retries until a journal outcome is explicitly
+an existing or manually edited name is never rewritten. The instructions ask
+for separate `date` and `time` captures and for another name where a value has
+no supported format, because the matcher gives those two names a numeric shape.
+Its `saving` state blocks duplicate retries until a journal outcome is explicitly
 resolved. The flows described here are implemented and were run through the
 device checklist (see [testing](testing.md#android-notification-capture-on-a-device)),
 so the feature is in beta.

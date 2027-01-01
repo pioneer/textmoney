@@ -1,6 +1,6 @@
 [project]
 name = "textmoney"
-version = "0.4.35-alpha1"
+version = "0.4.35-alpha2"
 description = "TextMoney: offline-first personal expense tracking"
 requires-python = ">=3.13"
 license = "Apache-2.0"
@@ -75,7 +75,7 @@ product = "TextMoney"
 org = "com.pioneer"
 bundle_id = "com.pioneer.textmoney"
 company = "Pioneer"
-build_number = 116
+build_number = 117
 icon_background = "#ffffff"
 
 [tool.textmoney.android_release]

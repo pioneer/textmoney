@@ -10,6 +10,8 @@ from app.ui.palettes import DEFAULT_PALETTE, PALETTES, Palette, desktop_palette
 
 CORNER_RADIUS = 12
 DESKTOP_CORNER_RADIUS = 8
+# A highlighted or rippling row, on every device; a card keeps CORNER_RADIUS around it.
+ROW_RADIUS = 8
 _SHADOW = "#000000"
 # Error colors are the same in every theme, so overspending is always the same red.
 _LIGHT_ERRORS = ("#ba1a1a", "#ffffff", "#ffdad6", "#410002")
@@ -136,6 +138,7 @@ def _theme(p: Palette, *, dark: bool, desktop: bool) -> ft.Theme:
         button_theme=ft.ButtonTheme(style=button()),
         outlined_button_theme=ft.OutlinedButtonTheme(style=button()),
         filled_button_theme=ft.FilledButtonTheme(style=button()),
+        list_tile_theme=ft.ListTileTheme(shape=ft.RoundedRectangleBorder(radius=ROW_RADIUS)),
         segmented_button_theme=ft.SegmentedButtonTheme(
             style=ft.ButtonStyle(
                 shape=shape, side=side, elevation=elevation, shadow_color=_SHADOW, bgcolor=p.field

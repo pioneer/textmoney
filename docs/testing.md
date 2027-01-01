@@ -756,6 +756,16 @@ They cover Escape dismissal, pointer/keyboard selection, outside clicks, and
 mouse-opened date/icon dialogs closed with Escape, Cancel or Save.
 `uv run inv check` remains the Python/protocol suite and does not require Flutter.
 
+## Side menu keyboard focus
+
+The real-window tests cannot press keys, so check by hand on a desktop:
+
+- Open Budgets with the mouse, then press the arrow keys: nothing in the side
+  menu is highlighted.
+- Press Tab: a ring shows on the focused item, starting with the first press.
+- Click another item: the ring goes, and only the opened screen is marked.
+- Repeat in a narrow window, where the menu is the bottom bar.
+
 ## Add subcategory
 
 `ui_tests/test_add_subcategory.py` and the unit tests cover both layouts; the

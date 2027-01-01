@@ -378,7 +378,10 @@ def test_compact_tree_theme_applies_in_light_and_dark_mode() -> None:
     assert panel.dark_theme is not None
     assert panel.dark_theme == panel.theme
     assert panel.dark_theme.list_tile_theme == ft.ListTileTheme(
-        horizontal_spacing=12, min_leading_width=DISPLAY_SIZE, min_vertical_padding=0
+        horizontal_spacing=12,
+        min_leading_width=DISPLAY_SIZE,
+        min_vertical_padding=0,
+        shape=ft.RoundedRectangleBorder(radius=8),
     )
     assert panel.dark_theme.icon_theme == ft.IconTheme(size=DISPLAY_SIZE)
     assert panel.dark_theme is not panel.theme
@@ -391,7 +394,10 @@ def test_income_expense_sections_have_equal_layout_and_nested_actions(language: 
     assert view.category_list.spacing == 0
     assert view.categories_panel.theme is not None
     assert view.categories_panel.theme.list_tile_theme == ft.ListTileTheme(
-        horizontal_spacing=12, min_leading_width=DISPLAY_SIZE, min_vertical_padding=0
+        horizontal_spacing=12,
+        min_leading_width=DISPLAY_SIZE,
+        min_vertical_padding=0,
+        shape=ft.RoundedRectangleBorder(radius=8),
     )
     assert view.categories_panel.theme.icon_theme == ft.IconTheme(size=DISPLAY_SIZE)
     assert view.accounts_panel.theme is None

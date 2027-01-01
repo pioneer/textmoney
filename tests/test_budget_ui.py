@@ -1028,7 +1028,10 @@ def test_explicit_parent_budget_remains_visible(
         assert isinstance(listing, ft.Container) and listing.content is host.budgets.results
         assert listing.theme is not None
         assert listing.theme.list_tile_theme == ft.ListTileTheme(
-            horizontal_spacing=12, min_leading_width=16, min_vertical_padding=0
+            horizontal_spacing=12,
+            min_leading_width=16,
+            min_vertical_padding=0,
+            shape=ft.RoundedRectangleBorder(radius=8),
         )
         assert listing.theme.icon_theme == ft.IconTheme(size=16)
         tiles = [tile for tile in walk(host.budgets.results) if isinstance(tile, ft.ListTile)]
@@ -1039,7 +1042,14 @@ def test_explicit_parent_budget_remains_visible(
         for tile in tiles:
             assert tile.dense and tile.min_height == 40
             assert tile.on_click is None
-            assert tile.shape == ft.RoundedRectangleBorder()
+            assert tile.shape == ft.RoundedRectangleBorder(radius=8)
+        # The category and its subcategory share one card.
+        (card,) = host.budgets.results.controls
+        assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
+        assert card.padding == 8 and card.border_radius == 12
+        assert card.bgcolor == ft.Colors.SURFACE_CONTAINER_LOW
+        assert [type(row) for row in card.content.controls] == [HoverRow, HoverRow]
+        assert all(cast(HoverRow, row).border_radius == 8 for row in card.content.controls)
 
     asyncio.run(scenario())
 

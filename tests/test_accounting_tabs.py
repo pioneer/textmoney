@@ -164,7 +164,7 @@ def test_home_balance_card_width_matches_accounts_only_on_compact_mobile(
                     assert isinstance(accounts, ft.Container)
                     assert home.width == expected_width
                     assert accounts.width is None
-                    assert home.padding == accounts.padding == 16
+                    assert home.padding == 16 and accounts.padding == 8
                     assert home.border == accounts.border
                     assert home.border_radius == accounts.border_radius == 12
                 if expected_width != 250:
@@ -209,17 +209,24 @@ def test_currency_groups_preserve_account_rows_and_actions_after_edit_and_reload
                 strict=True,
             ):
                 assert isinstance(group, ft.Container) and group.width is None
-                assert group.padding == 16 and group.border_radius == 12
+                assert group.padding == 8 and group.border_radius == 12
                 assert isinstance(group.content, ft.Column)
                 heading, listing = group.content.controls
+                assert isinstance(heading, ft.Container)
+                assert heading.padding == ft.Padding(left=8, top=8, right=8)
+                heading = heading.content
                 assert isinstance(heading, ft.Text)
                 currency = "EUR" if expected == ["Liabilities:Credit"] else "USD"
                 assert heading.value == view.tr("currency_group", currency=currency)
                 assert isinstance(listing, ft.Column)
                 assert listing.horizontal_alignment == ft.CrossAxisAlignment.STRETCH
                 for row, identifier in zip(listing.controls, expected, strict=True):
-                    assert isinstance(row, HoverRow) and isinstance(row.content, ft.Row)
-                    labels, operations, check, edit, remove = row.content.controls
+                    assert isinstance(row, HoverRow) and isinstance(row.content, ft.Container)
+                    assert row.border_radius == 8
+                    assert row.content.padding == ft.Padding.symmetric(horizontal=8)
+                    line = row.content.content
+                    assert isinstance(line, ft.Row)
+                    labels, operations, check, edit, remove = line.controls
                     assert isinstance(labels, ft.Column)
                     account = next(a for a in view.journal.ledger.accounts if a.id == identifier)
                     texts = [label.value for label in labels.controls if isinstance(label, ft.Text)]

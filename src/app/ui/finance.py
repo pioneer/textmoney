@@ -15,7 +15,7 @@ from enum import StrEnum
 from heapq import nlargest
 from itertools import groupby
 from pathlib import Path
-from typing import Literal, cast
+from typing import Any, Literal, cast
 from uuid import uuid4
 from zoneinfo import available_timezones
 
@@ -251,6 +251,7 @@ from app.ui.refused_journal import RefusedJournalView
 from app.ui.setup_wizard import SetupWizard
 from app.ui.shared_summary import summary_content, summary_panel
 from app.ui.theme import (
+    ROW_RADIUS,
     add_style,
     click_cursor,
     dark_theme,
@@ -645,6 +646,7 @@ class FinanceView(ft.Row):
         self._history = [NavigationVisit("home")]
         self.history_index = 0
         self.desktop_navigation = False
+        self._menu_focus_visible = False
         self._mobile_preview = mobile_preview
         self._mobile_item_actions = False
         self._desktop_pointer = False
@@ -1247,6 +1249,7 @@ class FinanceView(ft.Row):
         )
         if self.desktop_navigation:
             self.page.on_keyboard_event = self._navigation_key
+        self._style_menu_focus()
         if self.page.web:
             self._setup_browser_navigation()
         if self.page.platform == ft.PagePlatform.ANDROID and not self.page.web:
@@ -1644,6 +1647,7 @@ class FinanceView(ft.Row):
                         style=ft.ButtonStyle(
                             padding=0,
                             shape=ft.RoundedRectangleBorder(radius=0),
+                            **self._menu_focus(),
                         ),
                         on_click=self._bottom_selected,
                     )
@@ -1740,6 +1744,7 @@ class FinanceView(ft.Row):
                             padding=0,
                             shape=ft.RoundedRectangleBorder(radius=24),
                             mouse_cursor=click_cursor(),
+                            **self._menu_focus(),
                         ),
                     )
                     for screen in RAIL_DESTINATIONS
@@ -2563,12 +2568,12 @@ class FinanceView(ft.Row):
         self._update_transaction_separators()
         self.account_list.controls = [
             ft.Container(
-                padding=16,
+                padding=8,
                 bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                 border_radius=12,
                 content=ft.Column(
                     [
-                        ft.Text(self.tr("currency_group", currency=currency), size=16),
+                        self._account_group_title(self.tr("currency_group", currency=currency)),
                         ft.Column(
                             [
                                 self._entity_card(
@@ -2589,12 +2594,12 @@ class FinanceView(ft.Row):
         if no_currency:
             self.account_list.controls.append(
                 ft.Container(
-                    padding=16,
+                    padding=8,
                     bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                     border_radius=12,
                     content=ft.Column(
                         [
-                            ft.Text(self.tr("no_currency_group"), size=16),
+                            self._account_group_title(self.tr("no_currency_group")),
                             ft.Column(
                                 [self._entity_card(account) for account in no_currency],
                                 spacing=4,
@@ -3480,6 +3485,7 @@ class FinanceView(ft.Row):
                         content,
                         min_height=min_height,
                         bgcolor=bgcolor,
+                        border_radius=ROW_RADIUS,
                         ink=True,
                         clip_behavior=ft.ClipBehavior.HARD_EDGE,
                         on_tap_down=pressed,
@@ -3604,6 +3610,10 @@ class FinanceView(ft.Row):
             return ft.Text(self.tr("crud_inactive_label"), size=size)
         return None
 
+    @staticmethod
+    def _account_group_title(title: str) -> ft.Container:
+        return ft.Container(ft.Text(title, size=16), padding=ft.Padding(left=8, top=8, right=8))
+
     def _entity_card(
         self, item: Account | Category, balance: Decimal | None = None, currency: str = ""
     ) -> ft.Control:
@@ -3634,6 +3644,8 @@ class FinanceView(ft.Row):
             ],
             spacing=0,
         )
+        # Inside the menu, so that a tap's ripple covers the inset too.
+        content = ft.Container(content, padding=ft.Padding.symmetric(horizontal=8))
         return self._action_row(
             padding=ft.Padding.symmetric(vertical=2),
             content=self._item_menu(content, item.name, actions)
@@ -11967,6 +11979,8 @@ class FinanceView(ft.Row):
             screen = "settings"
         changed = screen != self.current_screen
         self.current_screen = screen
+        self._menu_focus_visible = False
+        self._style_menu_focus()
         self._refresh_labels()
         if screen == "reports":
             self._render_reports()
@@ -12131,6 +12145,31 @@ class FinanceView(ft.Row):
     def _forward_clicked(self, event: ft.Event[ft.IconButton]) -> None:
         self._forward()
 
+    def _menu_focus(self) -> dict[str, Any]:
+        """The desktop menu's style for its states; None keeps Flet's own elsewhere.
+
+        Arrow keys move keyboard focus into the menu and clicks elsewhere leave it
+        there. Mark it with a ring, which cannot pass for the selection, and only
+        after Tab. An outline, not a fill: Flutter keeps a fill's first opacity.
+        """
+        if not self.desktop_navigation:
+            return {"overlay_color": None, "side": None}
+        none = ft.BorderSide(0, ft.Colors.TRANSPARENT)
+        ring = ft.BorderSide(2, ft.Colors.PRIMARY) if self._menu_focus_visible else none
+        return {
+            "overlay_color": {
+                ft.ControlState.PRESSED: ft.Colors.with_opacity(0.1, ft.Colors.PRIMARY),
+                ft.ControlState.HOVERED: ft.Colors.with_opacity(0.08, ft.Colors.PRIMARY),
+                ft.ControlState.FOCUSED: ft.Colors.TRANSPARENT,
+            },
+            "side": {ft.ControlState.FOCUSED: ring, ft.ControlState.DEFAULT: none},
+        }
+
+    def _style_menu_focus(self) -> None:
+        for button in (*self.desktop_rail_buttons, *self.bottom_buttons):
+            assert button.style is not None
+            button.style = replace(button.style, **self._menu_focus())
+
     def _navigation_key(self, event: ft.KeyboardEvent) -> None:
         if (
             not self.desktop_navigation
@@ -12140,6 +12179,11 @@ class FinanceView(ft.Row):
                 for dialog in self.page._dialogs.controls
             )
         ):
+            return
+        if event.key == "Tab":
+            self._menu_focus_visible = True
+            self._style_menu_focus()
+            self.page.update()
             return
         if event.shift or event.ctrl:
             return

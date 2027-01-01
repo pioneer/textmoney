@@ -7,6 +7,8 @@ from uuid import uuid4
 
 import flet as ft
 
+from app.ui.theme import CORNER_RADIUS, ROW_RADIUS
+
 logger = logging.getLogger(__name__)
 
 
@@ -18,7 +20,9 @@ class HoverRow(ft.Container):
         enabled: Callable[[], bool],
         padding: ft.PaddingValue | None = None,
     ) -> None:
-        super().__init__(content=content, padding=padding, on_hover=self._hovered)
+        super().__init__(
+            content=content, padding=padding, border_radius=ROW_RADIUS, on_hover=self._hovered
+        )
         self._hover_enabled = enabled
 
     def before_update(self) -> None:
@@ -39,6 +43,21 @@ class HoverRow(ft.Container):
         if row.bgcolor != color:
             row.bgcolor = color
             row.update()
+
+
+def row_card(*rows: ft.Control) -> ft.Container:
+    """Rows that belong together, on one surface with room for their rounded highlight."""
+    return ft.Container(
+        ft.Column(
+            list(rows),
+            spacing=0,
+            tight=True,
+            horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
+        ),
+        padding=8,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+        border_radius=CORNER_RADIUS,
+    )
 
 
 def action_toolbar(*controls: ft.Control) -> ft.Container:
@@ -84,7 +103,7 @@ def tap_menu(
     merge_semantics: bool = True,
     padding: ft.PaddingValue | None = None,
     min_height: int | None = 64,
-    border_radius: ft.BorderRadiusValue | None = None,
+    border_radius: ft.BorderRadiusValue = ROW_RADIUS,
 ) -> ft.ContextMenu:
     """A tappable entry with ripple inside its bounds, opening its menu where tapped.
 

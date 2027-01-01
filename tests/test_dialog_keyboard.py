@@ -269,7 +269,9 @@ def test_budget_history_keys_and_nested_editor_preserve_report_state(
         assert isinstance(history.content, ft.KeyboardListener)
         assert isinstance(history.content.content, ft.Column)
         assert history.content.content.controls[-1] is report.definitions
-        record = report.definitions.controls[0]
+        card = report.definitions.controls[0]
+        assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
+        record = card.content.controls[0]
         assert isinstance(record, ft.Container) and isinstance(record.content, ft.Column)
         actions = record.content.controls[-1]
         assert isinstance(actions, ft.Row)

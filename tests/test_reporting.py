@@ -725,7 +725,10 @@ def test_report_category_tree_is_compact_borderless_and_has_no_root_indent(
         assert isinstance(card, ft.Container) and isinstance(card.content, ft.Column)
         assert card.theme is not None
         assert card.theme.list_tile_theme == ft.ListTileTheme(
-            horizontal_spacing=12, min_leading_width=16, min_vertical_padding=0
+            horizontal_spacing=12,
+            min_leading_width=16,
+            min_vertical_padding=0,
+            shape=ft.RoundedRectangleBorder(radius=8),
         )
         assert card.theme.icon_theme == ft.IconTheme(size=16)
         expenses, _ = category_sections(card)

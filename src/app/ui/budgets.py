@@ -34,7 +34,8 @@ from app.storage import StorageError
 from app.ui.datetime_fields import DateTimeFields
 from app.ui.dialogs import show_dialog
 from app.ui.fields import FieldSurface
-from app.ui.layout import action_toolbar, month_navigation
+from app.ui.layout import action_toolbar, month_navigation, row_card
+from app.ui.theme import ROW_RADIUS
 from app.ui.tree_style import CompactTree
 
 if TYPE_CHECKING:
@@ -198,7 +199,7 @@ class BudgetView(ft.Column):
             self.model_key = model_key
             if journal and journal.ready:
                 self.definitions.controls = [
-                    self._definition(budget)
+                    row_card(self._definition(budget))
                     for budget in sorted(journal.ledger.budgets, key=lambda b: (b.account, b.date))
                 ] or [ft.Text(tr("budget_empty"))]
             else:
@@ -997,7 +998,7 @@ class BudgetView(ft.Column):
                     min_vertical_padding=0,
                     visual_density=ft.VisualDensity.COMPACT,
                     content_padding=ft.Padding(left=16 * (depth + 1), top=16, right=16, bottom=16),
-                    shape=ft.RoundedRectangleBorder(),
+                    shape=ft.RoundedRectangleBorder(radius=ROW_RADIUS),
                     bgcolor=ft.Colors.SECONDARY_CONTAINER
                     if highlighted and not self.host._mobile_item_actions
                     else None,
@@ -1022,7 +1023,8 @@ class BudgetView(ft.Column):
             roots = [
                 account for account in by_account if not budget_parent(account, set(by_account))
             ]
-            controls.extend(control for root in roots for control in node(root))
+            # A category and its subcategories share one card, as their totals do.
+            controls.extend(row_card(*node(root)) for root in roots)
         self.results.controls = controls or [ft.Text(tr("budget_report_empty"))]
 
     def _limit_controls(self, row: BudgetRow) -> list[ft.Control]:
@@ -1250,7 +1252,7 @@ class BudgetView(ft.Column):
                 f" · {format_date(budget.date, self.host.language)}",
                 [*report.controls, *actions.controls],
             )
-        return self.host._action_row(content)
+        return self.host._action_row(content, padding=ft.Padding.all(8))
 
     def _new(self, event: ft.Event[ft.Button]) -> None:
         self._form()

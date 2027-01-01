@@ -9,6 +9,7 @@ import flet.canvas as fc
 from popup_keyboard import CategoryMenuConnector, MobileCategoryMenu
 
 from app.icons import DISPLAY_SIZE
+from app.ui.theme import ROW_RADIUS
 
 TREE_ROW_HEIGHT = 40
 TREE_MENU_ROW_HEIGHT = 40
@@ -223,6 +224,8 @@ def compact_tree_theme() -> ft.Theme:
             horizontal_spacing=12,
             min_leading_width=DISPLAY_SIZE,
             min_vertical_padding=0,
+            # This theme replaces the page's list tile theme, corners included.
+            shape=ft.RoundedRectangleBorder(radius=ROW_RADIUS),
         ),
     )
 

@@ -305,6 +305,8 @@ def currency_group_titles(groups: ft.Row | ft.Column) -> list[str]:
         assert isinstance(group, ft.Container)
         assert isinstance(group.content, ft.Column)
         heading = group.content.controls[0]
+        if isinstance(heading, ft.Container):
+            heading = heading.content
         assert isinstance(heading, ft.Text)
         titles.append(heading.value)
     return titles

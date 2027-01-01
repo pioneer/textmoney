@@ -391,3 +391,10 @@ def test_palette_text_contrast(name: str, dark: bool, desktop: bool) -> None:
         assert contrast(scheme.error, getattr(palette, surface)) >= 4.5, ("error", surface)
     # The bar is a graphic, which needs less than text does.
     assert contrast(palette.primary, palette.track) >= 3
+
+
+@pytest.mark.parametrize("desktop", [False, True])
+def test_list_tiles_highlight_with_rounded_corners_on_every_device(desktop: bool) -> None:
+    for theme in (light_theme("mint", desktop=desktop), dark_theme("mint", desktop=desktop)):
+        assert theme.list_tile_theme is not None
+        assert theme.list_tile_theme.shape == ft.RoundedRectangleBorder(radius=8)

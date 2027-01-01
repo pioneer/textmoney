@@ -503,6 +503,12 @@ category leaves, Operations and Home transactions, budget cards and dated budget
 history; category parents retain their native header-only hover feedback.
 Hover never makes a row clickable, highlights a whole subtree or replaces a
 budget's existing report-reveal highlight. Compact layouts do not add this feedback.
+On every device a row's hover, highlight and tap ripple has 8-pixel corners
+(`ROW_RADIUS`), and budgets and their history stand in cards like the account
+groups (`row_card`); a category shares its card with its subcategories.
+In the desktop side menu and bottom bar, keyboard focus is a ring that appears
+after Tab and goes with the next screen change. Flutter's arrow keys move focus
+there too, and a filled highlight would look like a second selected item.
 Operations account/category filters use matching input text and 16-pixel artwork
 with name-only labels; category menus retain their hierarchy. Category menu
 labels inherit the same native size and weight as account menu labels, including

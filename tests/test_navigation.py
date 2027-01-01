@@ -1720,3 +1720,61 @@ def test_page_buttons_are_as_high_as_the_header_button_on_desktop(
     mount(view, page, platform, 1280)
     for button in (view.account_save, view.category_save, view.budgets.add, view.budgets.history):
         assert button.height == height
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_the_menu_shows_keyboard_focus_only_after_tab(
+    navigation: tuple[FinanceView, MagicMock], width: int
+) -> None:
+    view, page = navigation
+    mount(view, page, ft.PagePlatform.LINUX, width)
+    page._dialogs.controls = []
+    buttons = view.bottom_buttons if width < 600 else view.desktop_rail_buttons
+
+    def rings() -> set[float]:
+        widths = set()
+        for button in buttons:
+            assert button.style is not None
+            overlay = cast(dict[ft.ControlState, object], button.style.overlay_color)
+            # Focus never fills the row, which would read as a second selection.
+            assert overlay[ft.ControlState.FOCUSED] == ft.Colors.TRANSPARENT
+            side = cast(dict[ft.ControlState, ft.BorderSide], button.style.side)
+            widths.add(side[ft.ControlState.FOCUSED].width)
+        return widths
+
+    def press(key: str, *, shift: bool = False) -> None:
+        view._navigation_key(MagicMock(key=key, shift=shift, ctrl=False, alt=False, meta=False))
+
+    hidden, shown = {0}, {2}
+    assert rings() == hidden
+    # Arrows move Flutter's focus into the menu; that must not look like a selection.
+    press("Arrow Down")
+    assert rings() == hidden
+    press("Tab")
+    assert rings() == shown
+    view._navigate("budgets")
+    assert rings() == hidden
+    press("Tab", shift=True)
+    assert rings() == shown
+    view._back()
+    assert rings() == hidden
+
+
+def test_a_phone_keeps_its_own_menu_focus(navigation: tuple[FinanceView, MagicMock]) -> None:
+    view, page = navigation
+    mount(view, page, ft.PagePlatform.ANDROID, 390)
+    assert view.bottom_buttons
+    for button in view.bottom_buttons:
+        assert button.style is not None
+        assert button.style.overlay_color is None and button.style.side is None
+
+
+def test_a_phones_tap_ripple_follows_a_rows_rounded_corners(
+    navigation: tuple[FinanceView, MagicMock],
+) -> None:
+    view, page = navigation
+    mount(view, page, ft.PagePlatform.ANDROID, 390)
+    menu = view._item_menu(ft.Text("Synthetic"), "Synthetic", [])
+    semantics = cast(ft.Semantics, cast(ft.MergeSemantics, menu.content).content)
+    ripple = cast(ft.Container, semantics.content)
+    assert ripple.ink and ripple.border_radius == 8

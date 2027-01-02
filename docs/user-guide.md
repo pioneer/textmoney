@@ -868,7 +868,8 @@ or use the card's switch.
 Saving or changing a rule never re-sorts notifications already in the inbox. The
 next check uses it for new notifications. After **Create rule** on a card,
 a dialog previews what your saved rules would do to that one notification and
-changes it only when you confirm; a switched-off rule changes nothing.
+changes it only when you confirm; a switched-off rule changes nothing. If you
+saved the rule switched off, TextMoney says so and how to turn it on.
 
 ### Apply rules to recent notifications
 

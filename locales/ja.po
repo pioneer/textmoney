@@ -3682,6 +3682,12 @@ msgstr "この通知がすでにインポートされている可能性がある
 msgid "ui.notification_apply_confirm"
 msgstr "この項目に適用"
 
+msgid "ui.notification_rule_off_title"
+msgstr "ルールは保存されましたがオフです"
+
+msgid "ui.notification_rule_off_help"
+msgstr "「{name}」はオフのため適用されません。オンにするには「設定 → 通知のインポート」を開き、ルールのスイッチを切り替えてください。その後、受信トレイに表示される「確認」から最近の通知に適用できます。"
+
 msgid "ui.notification_apply_failed"
 msgstr "通知またはルールが変更されました。もう一度、変更をプレビューしてください。"
 

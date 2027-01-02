@@ -17,8 +17,10 @@ from app.infrastructure.notification_store import (
     IncomingNotification,
     NotificationStore,
     NotificationStoreError,
+    Outcome,
     QueueItem,
 )
+from app.ui.dialogs import EditorDialog
 from app.ui.notification_apply import _FIELDS, NotificationRuleApplication
 
 
@@ -58,6 +60,7 @@ def _view(
     show_codes: bool = False,
     line_kinds: frozenset[str] = frozenset(),
     proposed: dict[str, str | None] | None = None,
+    saved_rule: Rule | None = None,
 ) -> tuple[NotificationRuleApplication, MagicMock]:
     callback = MagicMock()
     view = NotificationRuleApplication(
@@ -76,6 +79,7 @@ def _view(
         on_applied=callback,
         show_codes=lambda: show_codes,
         line_kinds=line_kinds,
+        saved_rule=saved_rule,
     )
     return view, callback
 
@@ -572,3 +576,125 @@ def test_split_refusals_keep_the_dialog_and_write_nothing(
         assert store.count(("pending",)) == 1
         callback.assert_not_called()
         cast(MagicMock, view.page).pop_dialog.assert_not_called()
+
+
+def _saved(store: NotificationStore, rule_id: str, pattern: str, *, enabled: bool) -> Rule:
+    rule = Rule(f"Rule {rule_id}", "bank.app", "suggest", body=Pattern(pattern), enabled=enabled)
+    store.save_rule(rule_id, rule)
+    return rule
+
+
+def _waiting(store: NotificationStore, status: Outcome) -> QueueItem:
+    store.set_mode("manual")
+    store.set_app_selected("bank.app", True)
+    store.intake(
+        IncomingNotification("bank.app", "key", 100, "v1", "Bank", "Paid 5"),
+        now=101,
+        source="manual",
+        evaluate=lambda _: Evaluation(status),
+    )
+    return store.items((status,))[0]
+
+
+def _off_note(view: NotificationRuleApplication) -> list[str]:
+    return [text for text in _texts(view) if text.startswith("notification_rule_off_help")]
+
+
+@pytest.mark.parametrize("status", ["unmatched", "uncertain"])
+def test_a_switched_off_rule_that_fits_is_only_named_as_off(
+    tmp_path: Path, status: Outcome
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        store.set_app_selected("bank.app", True)
+        rule = _saved(store, "off", "Paid {amount}", enabled=False)
+        if status == "uncertain":
+            store.set_mode("manual")
+            store.set_app_selected("bank.app", True)
+            store.reset_history(200)
+            # Only a second recovery under one key stays a possible duplicate.
+            for posted in (99, 100):
+                _recover(
+                    store,
+                    IncomingNotification("bank.app", "key", posted, "v1", "Bank", "Paid 5"),
+                )
+            (item,) = store.items(("uncertain",))
+        else:
+            item = _waiting(store, status)
+
+        view, callback = _view(store, item, saved_rule=rule)
+        dialog = view.open()
+
+        assert not isinstance(dialog, EditorDialog)
+        assert _texts(view) == ["notification_rule_off_help {'name': 'Rule off'}"]
+        assert dialog.title == "notification_rule_off_title {}"
+        assert view.cancel.content == "notification_close {}"
+        assert view.apply not in list(_dialog_buttons(dialog))
+        asyncio.run(view._cancel(MagicMock()))
+        callback.assert_not_called()
+        assert store.items((status,))[0].snapshot == item.snapshot
+
+
+def _dialog_buttons(dialog: ft.AlertDialog):
+    pending = [dialog.content, *(dialog.actions or [])]
+    while pending:
+        control = pending.pop()
+        if isinstance(control, ft.TextButton):
+            yield control
+        for name in ("content", "controls"):
+            child = getattr(control, name, None)
+            if isinstance(child, list):
+                pending.extend(child)
+            elif isinstance(child, ft.Control):
+                pending.append(child)
+
+
+@pytest.mark.parametrize(
+    ("pattern", "other"),
+    [("Received {amount}", False), ("Paid {amount}", True)],
+    ids=["does-not-fit", "another-rule-matches"],
+)
+def test_a_switched_off_rule_is_named_above_what_still_applies(
+    tmp_path: Path, pattern: str, other: bool
+) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        item = _waiting(store, "unmatched")
+        if other:
+            _saved(store, "on", "Paid {amount}", enabled=True)
+        rule = _saved(store, "off", pattern, enabled=False)
+
+        view, _callback = _view(store, item, saved_rule=rule)
+        view.page.width = 360
+        dialog = view.open()
+
+        assert _off_note(view) == ["notification_rule_off_help {'name': 'Rule off'}"]
+        assert any(text.startswith("notification_apply_rule_section") for text in _texts(view))
+        assert view.apply in list(_dialog_buttons(dialog))
+
+
+def test_a_switched_off_rule_still_offers_to_remove_a_suggestion(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        item = _waiting(store, "unmatched")
+        store.apply_evaluation(
+            item.id, item.snapshot, Evaluation("pending", "Gone", draft={"amount": "5"})
+        )
+        (item,) = store.items(("pending",))
+        rule = _saved(store, "off", "Paid {amount}", enabled=False)
+
+        view, callback = _view(store, item, saved_rule=rule)
+
+        assert _off_note(view)
+        assert view.cancel.content == "crud_cancel {}"
+        asyncio.run(view._apply(MagicMock()))
+        callback.assert_called_once_with(item.id, "unmatched")
+
+
+def test_a_switched_on_rule_is_offered_without_a_note(tmp_path: Path) -> None:
+    with closing(NotificationStore(tmp_path / "notifications.sqlite")) as store:
+        item = _waiting(store, "unmatched")
+        rule = _saved(store, "on", "Paid {amount}", enabled=True)
+
+        view, callback = _view(store, item, saved_rule=rule)
+
+        assert not _off_note(view)
+        asyncio.run(view._apply(MagicMock()))
+        callback.assert_called_once_with(item.id, "pending")

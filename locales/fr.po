@@ -4248,6 +4248,12 @@ msgstr "Je comprends que cette notification a peut-être déjà été importée.
 msgid "ui.notification_apply_confirm"
 msgstr "Appliquer à cet élément"
 
+msgid "ui.notification_rule_off_title"
+msgstr "Règle enregistrée, mais désactivée"
+
+msgid "ui.notification_rule_off_help"
+msgstr "« {name} » est désactivée et n’est donc pas appliquée. Pour l’activer, ouvrez Paramètres → Imports de notifications et utilisez l’interrupteur de la règle. La boîte de réception propose alors « Examiner » pour l’appliquer aux notifications récentes."
+
 msgid "ui.notification_apply_failed"
 msgstr ""
 "La notification ou les règles ont changé. Relancez l’aperçu des "

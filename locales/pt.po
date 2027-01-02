@@ -4183,6 +4183,12 @@ msgstr "Entendo que esta notificação pode já ter sido importada."
 msgid "ui.notification_apply_confirm"
 msgstr "Aplicar a este item"
 
+msgid "ui.notification_rule_off_title"
+msgstr "Regra salva, mas desativada"
+
+msgid "ui.notification_rule_off_help"
+msgstr "“{name}” está desativada e, por isso, não é aplicada. Para ativá-la, abra Configurações → Importações de notificações e use o interruptor da regra. A caixa de entrada então oferece “Revisar” para aplicá-la às notificações recentes."
+
 msgid "ui.notification_apply_failed"
 msgstr "A notificação ou as regras mudaram. Gere a prévia das alterações de novo."
 

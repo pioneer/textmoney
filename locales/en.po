@@ -3688,6 +3688,12 @@ msgstr "I understand this notification may already have been imported."
 msgid "ui.notification_apply_confirm"
 msgstr "Apply to this item"
 
+msgid "ui.notification_rule_off_title"
+msgstr "Rule saved, but switched off"
+
+msgid "ui.notification_rule_off_help"
+msgstr "“{name}” is switched off, so it is not applied. To turn it on, open Settings → Notification imports and use the rule’s switch. The inbox then offers Review to apply it to recent notifications."
+
 msgid "ui.notification_apply_failed"
 msgstr "The notification or rules changed. Preview the changes again."
 

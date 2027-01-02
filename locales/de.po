@@ -4323,6 +4323,12 @@ msgstr ""
 msgid "ui.notification_apply_confirm"
 msgstr "Auf diesen Eintrag anwenden"
 
+msgid "ui.notification_rule_off_title"
+msgstr "Regel gespeichert, aber ausgeschaltet"
+
+msgid "ui.notification_rule_off_help"
+msgstr "„{name}“ ist ausgeschaltet und wird daher nicht angewendet. Zum Einschalten öffnen Sie Einstellungen → Benachrichtigungsimporte und betätigen den Schalter der Regel. Der Eingang bietet dann „Prüfen“ an, um sie auf aktuelle Benachrichtigungen anzuwenden."
+
 msgid "ui.notification_apply_failed"
 msgstr ""
 "Die Benachrichtigung oder die Regeln haben sich geändert. Lassen Sie die "

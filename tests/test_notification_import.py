@@ -1692,13 +1692,16 @@ def _capture_applications(
 
 
 def _apply_open_rule(
-    view: FinanceView, dialog: ft.AlertDialog, monkeypatch: pytest.MonkeyPatch
+    view: FinanceView,
+    dialog: ft.AlertDialog,
+    monkeypatch: pytest.MonkeyPatch,
+    saved: Rule | None = None,
 ) -> None:
     """Press the review's rule button and save the editor straight away."""
 
     def save_at_once(editor: finance_ui.NotificationRuleEditor) -> None:
         assert editor.on_saved is not None
-        editor.on_saved(MagicMock())
+        editor.on_saved(saved or MagicMock())
 
     monkeypatch.setattr(finance_ui.NotificationRuleEditor, "open", save_at_once)
     assert isinstance(dialog.content, PopupMenuBackScope)
@@ -1712,6 +1715,34 @@ def _apply_open_rule(
     button = tile.controls[-1].controls[0]
     assert isinstance(button, ft.TextButton)
     click(button)
+
+
+def test_review_names_a_rule_saved_switched_off(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario() -> None:
+        journal = Journal(DesktopFolder(str(tmp_path), FILENAME), today=lambda: date(2026, 11, 23))
+        await journal.load()
+        await journal.create_account("Cash", "Cash", "EUR", "100", opened=EPOCH)
+        await journal.create_category("Food", "Food", opened=EPOCH)
+        store = NotificationStore(tmp_path / "notifications.sqlite")
+        try:
+            view, _page, dialog, _review = _open_review(store, journal, monkeypatch)
+            previews = _capture_applications(monkeypatch)
+            rule = replace(store.rules("bank.app")[0].rule, enabled=False)
+            store.save_rule("purchase", rule)
+
+            _apply_open_rule(view, dialog, monkeypatch, rule)
+
+            texts = _dialog_texts(previews[0].form)
+            assert view.tr("notification_rule_off_help", name="Purchase") in texts
+            # Applying would remove the suggestion, so the choice stays.
+            assert view.tr("notification_apply_removes_suggestion") in texts
+            assert store.items(("pending",))
+        finally:
+            store.close()
+
+    asyncio.run(scenario())
 
 
 @pytest.mark.parametrize(

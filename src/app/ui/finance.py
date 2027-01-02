@@ -5620,7 +5620,13 @@ class FinanceView(ft.Row):
     def _notification_split(self, item: QueueItem) -> None:
         self._notification_rule_preview(item, split=True)
 
-    def _notification_rule_preview(self, item: QueueItem, *, split: bool = False) -> None:
+    def _notification_rule_preview(
+        self,
+        item: QueueItem,
+        *,
+        split: bool = False,
+        saved_rule: NotificationRule | None = None,
+    ) -> None:
         """Preview the current rules for one queued notification or its re-post."""
         store = self.notification_store
         if store is None:
@@ -5642,6 +5648,7 @@ class FinanceView(ft.Row):
                 language=lambda: self.language,
                 show_codes=lambda: self.show_codes,
                 split=split,
+                saved_rule=saved_rule,
             ).open()
         except (NotificationStoreError, ValueError) as exc:
             self._error(exc, notify=True)
@@ -5662,8 +5669,8 @@ class FinanceView(ft.Row):
             return
         journal = self.journal
 
-        def saved(rule: object) -> None:
-            self._notification_rule_preview(item)
+        def saved(rule: NotificationRule) -> None:
+            self._notification_rule_preview(item, saved_rule=rule)
 
         try:
             NotificationRuleEditor(
@@ -9845,7 +9852,7 @@ class FinanceView(ft.Row):
                     values["fee_currency"] = paid_in or None
             return values
 
-        def apply_review_rule() -> None:
+        def apply_review_rule(saved_rule: NotificationRule) -> None:
             if review is None:
                 return
             active_review = review
@@ -9951,6 +9958,7 @@ class FinanceView(ft.Row):
                     prefilled_fields=active_review.prefilled,
                     on_applied=applied,
                     line_kinds=frozenset(lines_on),
+                    saved_rule=saved_rule,
                     language=lambda: self.language,
                     show_codes=lambda: self.show_codes,
                 ).open()
@@ -9986,7 +9994,7 @@ class FinanceView(ft.Row):
                     sample_body=sample_body if draft is not None else review.item.body,
                     ledger=journal.ledger,
                     today=journal.today,
-                    on_saved=lambda _rule: apply_review_rule(),
+                    on_saved=apply_review_rule,
                     on_ai=self._notification_ai_starter(review.item.app_id),
                     on_ai_settings=self._open_notification_ai_settings,
                     ai_ready=lambda: self.notification_ai_ready,

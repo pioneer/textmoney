@@ -4,6 +4,7 @@ import logging
 import sqlite3
 import time
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from datetime import date
 
 import flet as ft
@@ -11,7 +12,7 @@ import flet as ft
 from app.domain.ledger import Ledger
 from app.domain.notification_duplicates import notification_duplicates
 from app.domain.notification_review import field_changes
-from app.domain.notification_rules import Draft
+from app.domain.notification_rules import Draft, Rule, first_match
 from app.infrastructure.notification_import import (
     RulePreview,
     decode_review_draft,
@@ -57,7 +58,11 @@ _KINDS = frozenset({"expense", "income", "transfer", "reimbursement", "adjustmen
 
 
 class NotificationRuleApplication:
-    """Preview the current rules for one notification, or for a re-post split off it."""
+    """Preview the current rules for one notification, or for a re-post split off it.
+
+    Pass `saved_rule` after saving one from the notification: a switched-off rule
+    is named as such, since the preview leaves it out.
+    """
 
     def __init__(
         self,
@@ -77,6 +82,7 @@ class NotificationRuleApplication:
         show_codes: Callable[[], bool] = lambda: False,
         split: bool = False,
         line_kinds: frozenset[str] = frozenset(),
+        saved_rule: Rule | None = None,
         now: Callable[[], int] = lambda: int(time.time()),
     ) -> None:
         self.page = page
@@ -121,6 +127,20 @@ class NotificationRuleApplication:
         self.preview: RulePreview = preview(
             store, current, ledger, today=today, journal_id=journal_id
         )
+        evaluation = self.preview.evaluation
+        off = saved_rule if saved_rule is not None and not saved_rule.enabled else None
+        # The switched-off rule fits and no other takes its place: only say it is off.
+        # A suggestion is still previewed, since applying would remove it.
+        self.off_only = (
+            off is not None
+            and current.status != "pending"
+            and evaluation.outcome == "unmatched"
+            and first_match(
+                (replace(off, enabled=True),), current.app_id, current.title, current.body
+            )
+            is not None
+        )
+        off_text = None if off is None else self.tr("notification_rule_off_help", name=off.name)
         # Either may add a transaction the journal already holds.
         self.needs_acknowledgement = split or current.status == "uncertain"
         self.confirm_duplicate = ft.Checkbox(
@@ -129,13 +149,15 @@ class NotificationRuleApplication:
             on_change=self._changed,
         )
         self.status = ft.Text(color=ft.Colors.ERROR, selectable=True)
-        self.cancel = ft.TextButton(self.tr("crud_cancel"), on_click=self._cancel)
+        self.cancel = ft.TextButton(
+            self.tr("notification_close" if self.off_only else "crud_cancel"),
+            on_click=self._cancel,
+        )
         self.apply = ft.TextButton(
             self.tr("notification_split_confirm" if split else "notification_apply_confirm"),
             disabled=self.needs_acknowledgement,
             on_click=self._apply,
         )
-        evaluation = self.preview.evaluation
         rule_lines: list[ft.Control] = [
             rule_heading(self.tr, evaluation.rule_name, evaluation.outcome)
         ]
@@ -159,6 +181,7 @@ class NotificationRuleApplication:
                 )
             )
         details: list[ft.Control] = [
+            *([] if off_text is None else [info_line(ft.Icons.TOGGLE_OFF, off_text)]),
             ft.Text(
                 self.tr("notification_split_help" if split else "notification_apply_help"), size=12
             ),
@@ -192,7 +215,10 @@ class NotificationRuleApplication:
         if self.needs_acknowledgement:
             details.append(self._duplicate_section(ledger))
         details.extend([self.confirm_duplicate, self.status])
-        self.form = ft.Column(details, spacing=10)
+        if self.off_only:
+            assert off_text is not None
+            details = [ft.Text(off_text)]
+        self.form = ft.Column(details, spacing=10, tight=self.off_only)
         self.dialog: EditorDialog | None = None
 
     def _duplicate_section(self, ledger: Ledger | None) -> ft.Container:
@@ -397,7 +423,18 @@ class NotificationRuleApplication:
         )
         return rows
 
-    def open(self) -> EditorDialog:
+    def open(self) -> ft.AlertDialog:
+        if self.off_only:
+            # Only a notice: a popup rather than the preview's full-screen editor.
+            notice = ft.AlertDialog(
+                modal=True,
+                scrollable=True,
+                title=self.tr("notification_rule_off_title"),
+                content=self.form,
+                actions=[self.cancel],
+            )
+            show_dialog(self.page, notice)
+            return notice
         self.dialog = EditorDialog(
             self.tr("notification_split_title" if self.split else "notification_apply_title"),
             self.form,

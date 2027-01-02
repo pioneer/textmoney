@@ -3638,6 +3638,12 @@ msgstr "我明白此通知可能已被导入。"
 msgid "ui.notification_apply_confirm"
 msgstr "应用于此项"
 
+msgid "ui.notification_rule_off_title"
+msgstr "规则已保存，但处于关闭状态"
+
+msgid "ui.notification_rule_off_help"
+msgstr "“{name}”已关闭，因此不会应用。要开启它，请打开“设置 → 通知导入”并使用该规则的开关。之后收件箱会显示“查看”，可将其应用于最近的通知。"
+
 msgid "ui.notification_apply_failed"
 msgstr "通知或规则已更改。请重新预览更改。"
 

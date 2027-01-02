@@ -4199,6 +4199,12 @@ msgstr "Entiendo que esta notificación puede haberse importado ya."
 msgid "ui.notification_apply_confirm"
 msgstr "Aplicar a este elemento"
 
+msgid "ui.notification_rule_off_title"
+msgstr "Regla guardada, pero desactivada"
+
+msgid "ui.notification_rule_off_help"
+msgstr "«{name}» está desactivada, por lo que no se aplica. Para activarla, abra Ajustes → Importaciones de notificaciones y use el interruptor de la regla. La bandeja ofrecerá entonces «Revisar» para aplicarla a las notificaciones recientes."
+
 msgid "ui.notification_apply_failed"
 msgstr ""
 "La notificación o las reglas cambiaron. Vuelva a generar la vista previa "

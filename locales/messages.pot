@@ -3617,6 +3617,12 @@ msgstr ""
 msgid "ui.notification_apply_confirm"
 msgstr ""
 
+msgid "ui.notification_rule_off_title"
+msgstr ""
+
+msgid "ui.notification_rule_off_help"
+msgstr ""
+
 msgid "ui.notification_apply_failed"
 msgstr ""
 

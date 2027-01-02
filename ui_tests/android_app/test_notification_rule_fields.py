@@ -32,9 +32,10 @@ EDITOR = label("notification_rule_editor")
 def to_field(android: Android, identifier: str, *, up: bool = False) -> None:
     """Scroll the rule editor to a field and bring it into the upper part of the screen.
 
-    A field low on the screen stays behind the keyboard until something is typed, so
-    `fill` would not see it take the focus. The keyboard also comes back when a menu
-    closes, and a swipe across it types into a field.
+    With animations off, as on the test emulator, a field low on the screen stays behind
+    the keyboard until something is typed, so `fill` would not see it take the focus.
+    The keyboard also comes back when a menu closes, and a swipe across it types into
+    a field.
     """
     android.wait_for(EDITOR)
     android.hide_keyboard()

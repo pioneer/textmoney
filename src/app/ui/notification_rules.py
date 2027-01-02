@@ -70,6 +70,10 @@ _MAPPING_FIELDS = (
     ("time", "notification_rule_time"),
 )
 _MAPPING_MODES = ("none", "fixed", "capture")
+# Android gives UI tests no label of a text field or menu, so these carry an identifier
+# (their `resource-id`), which is neither shown nor announced.
+RULE_NAME_IDENTIFIER = "rule-name"
+RULE_BODY_PATTERN_IDENTIFIER = "rule-body-pattern"
 _GROUPING_SEPARATORS: dict[str, str | None] = {
     "none": None,
     ".": ".",
@@ -176,6 +180,14 @@ def _anchored(key: str, control: ft.Control) -> ft.Column:
         tight=True,
         horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
     )
+
+
+def mapping_mode_identifier(field: str) -> str:
+    return f"rule-{field}-mode"
+
+
+def mapping_value_identifier(field: str) -> str:
+    return f"rule-{field}-value"
 
 
 def _field_label(text: str) -> ft.Text:
@@ -512,11 +524,17 @@ class NotificationRuleEditor:
             self.ai_hint,
             self.ai_again,
             self.details_header,
-            FieldSurface(self.name),
+            ft.Semantics(content=FieldSurface(self.name), identifier=RULE_NAME_IDENTIFIER),
             FieldSurface(self.source),
             FieldSurface(self.action),
             _anchored(self.title_key, FieldSurface(self.title_pattern)),
-            _anchored(self.body_key, FieldSurface(self.body_pattern)),
+            _anchored(
+                self.body_key,
+                ft.Semantics(
+                    content=FieldSurface(self.body_pattern),
+                    identifier=RULE_BODY_PATTERN_IDENTIFIER,
+                ),
+            ),
             self.enabled,
             FieldSurface(self.priority),
             self.mapping_header,
@@ -533,7 +551,18 @@ class NotificationRuleEditor:
             else:
                 rows.append(
                     ft.Row(
-                        [FieldSurface(mode), FieldSurface(value)],
+                        [
+                            ft.Semantics(
+                                content=FieldSurface(mode),
+                                identifier=mapping_mode_identifier(field),
+                                expand=True,
+                            ),
+                            ft.Semantics(
+                                content=FieldSurface(value),
+                                identifier=mapping_value_identifier(field),
+                                expand=True,
+                            ),
+                        ],
                         spacing=_MAPPING_ROW_SPACING,
                         vertical_alignment=ft.CrossAxisAlignment.START,
                     )
